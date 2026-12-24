@@ -341,6 +341,29 @@ describe("buildPiLaunch per-session MCP (KOBE-111)", () => {
     }
   });
 
+  it("KOBE-1067: loads Pi's tool_search (before kaiju-policy) only for a deferred connector", () => {
+    const deferred = { servers: [{ ...mcp.servers[0]!, tool_exposure: "deferred" as const }] };
+    const launch = buildPiLaunch({ ...base, parentEnv, modelsExtension: MODELS, mcp: deferred });
+    expect(extensionsOf(launch.args)).toEqual([
+      "builtin:mcp",
+      "builtin:tool-search",
+      MODELS,
+      POLICY,
+    ]);
+    // Asked for again by the caller: still once.
+    const again = buildPiLaunch({
+      ...base,
+      parentEnv,
+      mcp: deferred,
+      extensions: ["builtin:tool-search"],
+    });
+    expect(extensionsOf(again.args)).toEqual(["builtin:mcp", "builtin:tool-search", POLICY]);
+    // A change of exposure is a new key: an idle Pi restarts with the new mcp.json.
+    expect(buildPiLaunch({ ...base, parentEnv, mcp }).key).not.toBe(
+      buildPiLaunch({ ...base, parentEnv, mcp: deferred }).key,
+    );
+  });
+
   it("a changed connector set changes the key, so an idle Pi restarts with the new config", () => {
     const a = buildPiLaunch({ ...base, parentEnv, mcp });
     const b = buildPiLaunch({ ...base, parentEnv, mcp: { servers: [] } });

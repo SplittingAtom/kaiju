@@ -126,6 +126,12 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
       ],
       [
         "put",
+        "/v1/site/connectors/{id}/tool-exposure",
+        "Set how a connector's tools reach the agent",
+        "Site admins (`site.connectors.manage`). `auto` (default) defers them above 15 offered tools; `direct` or `deferred` (looked up with `tool_search`). Every call is still decided by policy.",
+      ],
+      [
+        "put",
         "/v1/site/connectors/{id}/link-origins",
         "Set the origins a connector's apps may open without asking",
         "Site admins (`site.connectors.manage`). At most 32 https origins (`*.` allowed), no path.",

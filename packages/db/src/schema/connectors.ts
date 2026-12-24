@@ -15,6 +15,7 @@ import {
 import type { PinnedTool } from "../connectors/snapshot.js";
 import type { ExcludedTool } from "../connectors/param-headers.js";
 import { PROTOCOL_DISCOVER_MAX_BYTES, type ProtocolEra } from "../connectors/protocol.js";
+import type { ConnectorToolExposure } from "@kaiju/protocol";
 import { users } from "./auth.js";
 import { teams } from "./teams.js";
 
@@ -262,6 +263,11 @@ export const connectors = pgTable(
      * the elicitation capability to its server, so it cannot ask. Site admins; audited.
      */
     elicitationEnabled: boolean().notNull().default(true),
+    /**
+     * KOBE-1067: how its tools reach the model, `auto` (deferred above the threshold in
+     * @kaiju/protocol `connector-tool-exposure.ts`), `direct` or `deferred`. Site admins; audited.
+     */
+    toolExposure: text().$type<ConnectorToolExposure>().notNull().default("auto"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -329,6 +335,7 @@ export const connectors = pgTable(
       "connectors_protocol",
       sql`(${t.protocolEra} IS NULL AND ${t.protocolVersion} IS NULL AND ${t.protocolDiscover} IS NULL) OR (${t.protocolEra} IN ('modern', 'legacy') AND ${t.protocolVersion} IS NOT NULL AND ${t.protocolVersion} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND (${t.protocolDiscover} IS NULL OR (${t.protocolEra} = 'modern' AND jsonb_typeof(${t.protocolDiscover}) = 'object' AND octet_length(${t.protocolDiscover}::text) <= ${sql.raw(String(PROTOCOL_DISCOVER_MAX_BYTES * 2))})))`,
     ),
+    check("connectors_tool_exposure", sql`${t.toolExposure} IN ('auto', 'direct', 'deferred')`),
     check(
       "connectors_refresh_skipped",
       sql`${t.refreshSkipped} IS NULL OR ${t.refreshSkipped} ~ '^[a-z_]{1,32}$'`,

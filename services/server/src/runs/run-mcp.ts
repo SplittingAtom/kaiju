@@ -10,12 +10,17 @@ import {
   type ConnectorGrantKind,
   type KaijuTx,
 } from "@kaiju/db";
-import { matchGlob } from "@kaiju/protocol";
+import {
+  matchGlob,
+  parseConnectorToolExposure,
+  runToolExposure,
+  type ConnectorToolExposure,
+} from "@kaiju/protocol";
 import { type RunMcpContext } from "@kaiju/protocol/sandbox-wire";
 import { factMatches, type SiteCredentialFact } from "../connectors/site-credential-store.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
-import { allowListOffers } from "../policy/agent-allow.js";
+import { allowListOffers, hiddenBuiltins } from "../policy/agent-allow.js";
 
 /**
  * Which connectors a run really has (KOBE-111, 62a of KOBE-62). A connector is effective when it is team-exposed (KOBE-104/106), the run's
@@ -43,6 +48,8 @@ export interface AgentToolGlobs {
 /** A team connector with whose key members call it: their own, or the site's (KOBE-303). */
 export interface RunConnectorRow extends TeamConnector {
   readonly credentialSource: ConnectorCredentialSource;
+  /** KOBE-1067: the Site admin's setting for how its tools reach the model. */
+  readonly toolExposure: ConnectorToolExposure;
 }
 
 /** Active connectors the team enabled, in the shape the MCP proxy core uses. */
@@ -57,6 +64,7 @@ export async function loadTeamConnectorRows(
       url: connectors.url,
       authKind: connectors.authKind,
       credentialSource: connectors.credentialSource,
+      toolExposure: connectors.toolExposure,
       snapshot: connectors.toolsSnapshot,
       exposure: teamConnectors.exposure,
       enabledTools: teamConnectors.enabledTools,
@@ -70,6 +78,7 @@ export async function loadTeamConnectorRows(
     url: r.url,
     authKind: r.authKind,
     credentialSource: r.credentialSource,
+    toolExposure: parseConnectorToolExposure(r.toolExposure),
     exposure: r.exposure,
     enabledTools: r.enabledTools,
     tools: parseToolsSnapshot(r.snapshot),
@@ -202,26 +211,50 @@ function allowedByAgent(piName: string, globs: AgentToolGlobs | undefined): bool
   return allowListOffers(globs?.allow, (g) => matchGlob(g, piName));
 }
 
+/** Pi's tool that finds and loads deferred tools (KOBE-1067); the server decides its calls too. */
+export const TOOL_SEARCH = "tool_search";
+
+/**
+ * Whether the agent is offered `tool_search`, by the built-in rule (KOBE-776): its allow list
+ * limits built-ins only when it names one, and a deny glob removes it.
+ */
+function offersToolSearch(globs: AgentToolGlobs | undefined): boolean {
+  if (globs?.deny?.some((g) => matchGlob(g, TOOL_SEARCH))) return false;
+  return !hiddenBuiltins(globs?.allow).includes(TOOL_SEARCH);
+}
+
 /**
  * `run.start.mcp` for the resolver's effective connector names: each with the tools the team
  * exposes (pinned, not drifted) that the agent's globs allow. A connector left with no tool is not
  * listed: Pi would only learn of a server it can use nothing from.
+ *
+ * KOBE-1067: each server's `tool_exposure` from the Site setting and the number of tools this run
+ * is offered (`runToolExposure`: `auto` defers above the threshold). `deferred` needs Pi's
+ * `tool_search`, so an agent whose tool list leaves it out keeps every connector `direct`.
  */
 export function buildRunMcp(
-  rows: readonly TeamConnector[],
+  rows: readonly (TeamConnector & { readonly toolExposure?: ConnectorToolExposure })[],
   effective: readonly string[],
   agentTools: AgentToolGlobs | undefined,
 ): RunMcpContext {
   const wanted = new Set(effective);
+  const canSearch = offersToolSearch(agentTools);
   const servers = rows
     .filter((c) => wanted.has(c.name))
-    .map((c) => ({
-      name: c.name,
-      connector_id: c.id,
-      tools: exposedTools(c)
+    .map((c) => {
+      const tools = exposedTools(c)
         .filter((t) => allowedByAgent(t.pi_name, agentTools))
-        .map((t) => ({ name: t.name, pi_name: t.pi_name })),
-    }))
+        .map((t) => ({ name: t.name, pi_name: t.pi_name }));
+      const exposure = canSearch
+        ? runToolExposure(c.toolExposure ?? "auto", tools.length)
+        : "direct";
+      return {
+        name: c.name,
+        connector_id: c.id,
+        tools,
+        ...(exposure === "deferred" ? { tool_exposure: exposure } : {}),
+      };
+    })
     .filter((s) => s.tools.length > 0);
   return { servers };
 }
