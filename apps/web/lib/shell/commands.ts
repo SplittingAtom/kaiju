@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  CopyPlusIcon,
   HistoryIcon,
   Columns2Icon,
   ArrowLeftRightIcon,
@@ -526,6 +527,9 @@ const LIST = [
     scope: "file-menu",
   },
   { id: "delete-file", name: "Delete", icon: Trash2Icon, scope: "file-menu" },
+  // A memory note's copy as an ordinary file of My files (KOBE-1056, MN-6): on the note's tab and
+  // its ⋯ menu in the Files panel's Memory section.
+  { id: "copy-note-to-files", name: "Copy to My files", icon: CopyPlusIcon, scope: "file-menu" },
   // A project's work (Workspaces CM8, FP1, FP4; KOBE-581): on a mounted project's row in Files
   // and on a project's header in the Threads panel, for editors and up.
   { id: "checkout-project", name: "Check out to edit", icon: PencilIcon, scope: "file-menu" },
