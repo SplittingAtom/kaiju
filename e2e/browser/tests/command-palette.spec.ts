@@ -91,7 +91,7 @@ async function memory(page: Page, method: "PUT" | "DELETE", path: string, body?:
  * it as a note tab beside the chat. Deletes the note at the end. No model tokens.
  */
 test("the palette finds a memory note by its path and opens it", async ({ chat, page }) => {
-  const name = `kobe1059${Date.now().toString(36)}`;
+  const name = `palette1059${Date.now().toString(36)}`;
   await chat.open();
   const written = await memory(page, "PUT", "/v1/memory", {
     scope: "user",
