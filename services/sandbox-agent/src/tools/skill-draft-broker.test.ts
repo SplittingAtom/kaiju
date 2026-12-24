@@ -84,6 +84,7 @@ function setup(options: { sends?: boolean; push?: (rel: string) => Promise<Pushe
       while (frames.length === 0 && replies.length === 0 && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 10));
       }
+      // eslint-disable-next-line kaiju/no-test-sleep -- negative checks: a late frame would show in this window; nothing marks its absence
       await new Promise((r) => setTimeout(r, 30));
     },
   };

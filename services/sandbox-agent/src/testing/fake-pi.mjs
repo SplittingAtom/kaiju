@@ -61,6 +61,8 @@ appendFileSync(
   log,
   `${JSON.stringify({
     argv: args,
+    // KOBE-1104: tests wait for this process to be gone instead of sleeping.
+    pid: process.pid,
     // KOBE-123: the file named by `--append-system-prompt`, as read at launch.
     appendSystemPromptFile: appendFile ?? null,
     appendSystemPromptText: appendFile === undefined ? null : readPromptFile(appendFile),

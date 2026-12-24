@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { waitFor } from "@kaiju/protocol/testing";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -67,7 +67,7 @@ describe("app-role connection timeouts (KOBE-732)", () => {
     });
     const run = d.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT 1`);
-      await sleep(1_500);
+      await waitFor(() => logged.length > 0, "the server to end the idle transaction");
       await tx.execute(sql`SELECT 1`);
     });
     const err: unknown = await run.then(

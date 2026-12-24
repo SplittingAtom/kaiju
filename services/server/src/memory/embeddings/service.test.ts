@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import type { KaijuDb } from "@kaiju/db";
 import { BackgroundTasks } from "../../background.js";
 import type { EmbeddingClient } from "../../models/embedding-client.js";
@@ -87,6 +88,7 @@ describe("recall query embedding (KOBE-664)", () => {
     });
     // The selector's 30 ms deadline does not apply: recall is a tool call, not the run's start.
     s.usableModel = async () => {
+      // eslint-disable-next-line kaiju/no-test-sleep -- a model lookup slower than the deadline (simulated latency)
       await sleep(40);
       return "kaiju-local/nomic-embed-text";
     };
@@ -166,16 +168,24 @@ describe("query embedding started when the message is accepted (KOBE-409 review 
   /** A gateway call that takes `ms` (token checks, budget reservation, Bifrost, the provider). */
   const slowEmbed = (ms: number, order: string[]) => async () => {
     order.push("embed");
+    // eslint-disable-next-line kaiju/no-test-sleep -- the gateway call's latency (simulated)
     await sleep(ms);
     return [[0.3, 0.4]];
   };
 
   it("starts the embedding before selection, which only waits for it within the deadline", async () => {
     const order: string[] = [];
-    const s = service(slowEmbed(80, order), 20);
+    const embed = slowEmbed(80, order);
+    let answered = false;
+    const s = service(async () => {
+      const vectors = await embed();
+      answered = true;
+      return vectors;
+    }, 20);
     s.runWantsVectors = async () => true;
     s.prefetchQuery(input);
-    await sleep(120); // the sandbox claim or wake
+    // The sandbox claim or wake takes longer than the embedding: selection comes after it answered.
+    await waitFor(() => answered, "the early embedding");
     order.push("select");
     const t0 = Date.now();
     expect(await s.queryVector(input)).toEqual({
@@ -220,7 +230,7 @@ describe("query embedding started when the message is accepted (KOBE-409 review 
     }, 50);
     s.runWantsVectors = async () => true;
     s.prefetchQuery({ ...input, message: "an edited message" });
-    await sleep(5);
+    await waitFor(() => seen === "an edited message", "the early embedding");
     expect(await s.queryVector(input)).toEqual({
       model: "kaiju-local/nomic-embed-text",
       vector: [1],
@@ -241,7 +251,8 @@ describe("vector leg deadline (KOBE-409 L5)", () => {
       setTimeout(() => resolve({ model: "m/x", vector: [1] }), 40),
     );
     expect(await startVectorLeg(db, { teamId: "t", userId: "u" }, late, 10, read)).toBeUndefined();
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await late; // the late vector arrives; the leg, already past its deadline, reads nothing
+    await new Promise((resolve) => setImmediate(resolve));
     expect(reads).toBe(0);
     const inTime = Promise.resolve({ model: "m/x", vector: [1] });
     expect(await startVectorLeg(db, { teamId: "t", userId: "u" }, inTime, 50, read)).toEqual([]);

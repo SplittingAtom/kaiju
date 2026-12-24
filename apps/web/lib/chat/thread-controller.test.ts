@@ -97,6 +97,8 @@ describe("auto-title after the first run (KOBE-219 ac-2, ac-6)", () => {
     fake.agent.complete(runId, { epilogue: ["title"] });
     await until(c, (s) => s.live?.terminal !== undefined);
     fake.emit(runId, "thread.updated", { thread_id: other, title: "Elsewhere" });
+    // The epilogue's stream ends with this event: no later one can mark that it was handled.
+    // eslint-disable-next-line kaiju/no-test-sleep -- no sentinel exists (see above)
     await new Promise((r) => setTimeout(r, 30));
     expect(c.getState().summary?.title ?? null).toBeNull();
     expect(retitles).toEqual([]);

@@ -19,6 +19,19 @@ afterEach(async () => {
 const settledFrames = () =>
   h.server.frames("pi.event").filter((f) => f.event.type === "agent_settled");
 const lastSeq = () => Math.max(0, ...h.server.frames("pi.event").map((f) => f.seq));
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Every Pi this harness launched has exited (its launch record names its pid). */
+const piGone = async () =>
+  (await h.commandsLog())
+    .filter((c) => typeof c.pid === "number")
+    .every((c) => !alive(c.pid as number));
 
 describe("SIGTERM: active runs are reported lost (KOBE-444)", () => {
   it("reports a run still active after the deadline with pi.exited and never aborts it", async () => {
@@ -47,7 +60,7 @@ describe("SIGTERM: active runs are reported lost (KOBE-444)", () => {
     await h.server.command(runStart("hang"));
     await h.server.waitFor((f) => f.type === "pi.event" && f.event.type === "agent_start");
     const stopping = h.agent.terminate(50);
-    await new Promise((r) => setTimeout(r, 400));
+    await until(piGone, 5000, "the terminate to stop Pi");
     // Pi is stopped, but the run's frames are not acked yet: not reported, not exited.
     expect(h.server.frames("pi.exited")).toEqual([]);
     expect(h.exits).toEqual([]);
@@ -63,7 +76,7 @@ describe("SIGTERM: active runs are reported lost (KOBE-444)", () => {
     await h.server.waitFor((f) => f.type === "pi.event" && f.event.type === "agent_start");
     const sent = lastSeq();
     const stopping = h.agent.terminate(50);
-    await new Promise((r) => setTimeout(r, 200));
+    await until(piGone, 5000, "the terminate to stop Pi");
     expect(h.server.frames("pi.exited")).toEqual([]);
     h.server.terminate();
     // The new connection's hello still lists the run; the fake server acks what it resends.

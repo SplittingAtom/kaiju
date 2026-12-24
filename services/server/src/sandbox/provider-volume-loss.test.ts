@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createFakeKube, simulateAgentSandbox, type FakeKube } from "../testing/fake-kube.js";
 import { SETTINGS, TEAM, USER, seedCluster } from "../testing/sandbox-fixtures.js";
 import { gateFor } from "../testing/sandbox-fixtures.js";
@@ -244,7 +245,7 @@ describe("discardLostVolume (KOBE-739)", () => {
     const pvc = seedLocalVolume(kube, old.sandboxName, "compute4");
     kube.failNext("delete", "SandboxClaim", 500, 1);
     const leftover = provider.discardLostVolume(TEAM, USER);
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => gated, "the leftover discard's first retry wait");
     // Meanwhile a retry deleted the old claim and volume, and the member woke a new sandbox
     // under the same names.
     await kube.delete({ ...PVC(pvc) });

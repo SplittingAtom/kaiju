@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect } from "vitest";
 import { CAPABILITY_MEMORY, type PolicyEngine } from "@kaiju/protocol";
+import { waitFor } from "@kaiju/protocol/testing";
 import { memoryResultFrameSchema } from "@kaiju/protocol/sandbox-wire";
 import { approvalKeyring } from "../approvals/index.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
@@ -274,19 +275,9 @@ export const setTeamSwitches = async (w: World, body: Record<string, boolean>) =
   expect(res.status, JSON.stringify(res.json)).toBe(200);
 };
 
-/** Polls an async condition (the sandbox's `until` takes sync predicates only). */
-export async function eventually<T>(
-  fn: () => Promise<T | undefined | false>,
-  ms = 5000,
-): Promise<T> {
-  const deadline = Date.now() + ms;
-  for (;;) {
-    const value = await fn();
-    if (value !== undefined && value !== false) return value;
-    if (Date.now() > deadline) throw new Error("eventually timed out");
-    await new Promise((r) => setTimeout(r, 50));
-  }
-}
+/** Polls an async condition (KOBE-1104: `waitFor` from `@kaiju/protocol/testing`). */
+export const eventually = <T>(fn: () => Promise<T | undefined | false>, ms = 5000): Promise<T> =>
+  waitFor(fn, { timeout: ms, interval: 50 });
 
 export const errorCode = (r: Record<string, any>) => r.error?.code;
 

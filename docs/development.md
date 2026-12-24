@@ -146,6 +146,40 @@ still checks the sha256, and later upgrades keep the URL (`--reuse-values` or th
 Locally, without `KAIJU_E2E_MODEL_PORT`, the cluster downloads from the public URL as before. A new
 model pin needs nothing here: its sha256 is a new cache key.
 
+### Waiting in tests (KOBE-1104)
+
+A test waits for the effect it expects, never for a fixed time: a fixed sleep before an
+assertion passes on a fast machine and fails on a busy runner (most flake fixes since 2026-11
+were this race: an audit row or a background write read too early). The lint rule
+`kaiju/no-test-sleep` (`scripts/eslint/no-test-sleep.mjs`) fails on an awaited
+`new Promise((r) => setTimeout(r, N))`, `sleep(N)`, `delay(N)` or `timers/promises` `setTimeout(N)`
+in a `*.test.ts` file outside a loop.
+
+- **`waitFor(condition, { timeout, interval, description })`** from `@kaiju/protocol/testing`
+  polls until the condition returns anything but `undefined`, `null` or `false` and returns it;
+  a condition that throws is retried. On timeout the error names `description` and the last value
+  or error seen. Default 5 s, every 20 ms.
+
+  ```ts
+  import { waitFor } from "@kaiju/protocol/testing";
+  const row = await waitFor(() => auditRow(team, "skill.installed"), "the install audit row");
+  ```
+
+  `expect.poll(fn).toEqual(...)` (vitest) is fine for a single assertion.
+- **A transaction blocked on a lock:** `waitForLockWaiters(client, { count })` from
+  `@kaiju/db/testing` waits until that many sessions in the test's database wait on a lock (it
+  reads `pg_locks`, so it works from any role). Use it where a test starts a statement that must
+  queue behind a held lock before the next step.
+- **Nothing happens:** to show that something did not happen (no NOTIFY, no close, no write),
+  wait for a later sentinel that must come after it: a NOTIFY sent after the actions on the same
+  channel (notifications arrive in commit order), a `ping` answered by `pong` on the sandbox wire,
+  or `deps.background.idle()`. Then assert the absence.
+- **A deadline that is the point of the test** (a TTL, a grace period): wait for the state after
+  it (`waitFor` on the admit, the row's status) rather than sleeping past it.
+- **The rare legitimate sleep** (a timer under test, simulated latency in a fake, a window that is
+  the behaviour itself) stays, with a reason:
+  `// eslint-disable-next-line kaiju/no-test-sleep -- <reason>`.
+
 ## Migrations
 
 Schema changes go through drizzle (`pnpm --filter @kaiju/db db:generate`; never edit snapshots by
