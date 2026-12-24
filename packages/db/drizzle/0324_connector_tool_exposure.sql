@@ -1,2 +1,0 @@
-ALTER TABLE "connectors" ADD COLUMN "tool_exposure" text DEFAULT 'auto' NOT NULL;--> statement-breakpoint
-ALTER TABLE "connectors" ADD CONSTRAINT "connectors_tool_exposure" CHECK ("connectors"."tool_exposure" IN ('auto', 'direct', 'deferred'));
