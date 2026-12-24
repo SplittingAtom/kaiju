@@ -16,9 +16,6 @@ export const createMetaSchema = z
   .object({ scope: creatableScope, slug: agentSlugSchema.optional() })
   .strict();
 
-/** Meta when a site admin creates (or imports) a gallery agent. */
-export const galleryCreateMetaSchema = z.object({ slug: agentSlugSchema.optional() }).strict();
-
 /**
  * Replacing a draft: slugs are immutable; `memory` sets the draft's memory setting (KOBE-1030,
  * Agent builder 5.1; null: as the current version), absent keeps it.

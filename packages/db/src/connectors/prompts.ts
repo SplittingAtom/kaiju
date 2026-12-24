@@ -18,7 +18,6 @@ export const CONNECTOR_PROMPT_TITLE_MAX = 256;
 export const CONNECTOR_PROMPT_DESCRIPTION_MAX = 2048;
 /** Most arguments per prompt, and the caps on each. */
 export const CONNECTOR_PROMPT_ARGS_MAX = 32;
-export const CONNECTOR_PROMPT_ARG_NAME_MAX = 64;
 /** Largest value a member may send for one argument. */
 export const CONNECTOR_PROMPT_ARG_VALUE_MAX = 4096;
 /** Largest expanded prompt text Kaiju puts into a member's composer (UTF-8 bytes). */

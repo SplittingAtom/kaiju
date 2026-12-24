@@ -117,9 +117,6 @@ const CONNECTION_READ_RULE = { windowMs: 60 * 60_000, max: GIT_CONNECTION_READS_
 
 let running = 0;
 
-/** Refreshes this process runs now (tests). */
-export const runningRefreshes = (): number => running;
-
 export async function refreshRepository(
   deps: MirrorDeps,
   teamId: string,

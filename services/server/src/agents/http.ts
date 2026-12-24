@@ -296,15 +296,6 @@ export function publishError(c: Context, error: PublishError) {
   return c.json({ code, message }, status);
 }
 
-export const preconditionFailed = (c: Context) =>
-  c.json(
-    {
-      code: "revision_mismatch",
-      message: "Someone else changed this agent. Reload it and try again.",
-    },
-    412,
-  );
-
 const CREATE_ERRORS = {
   slug_taken: [409, "An agent with that slug already exists here."],
   limit_reached: [409, "This scope has reached its agent limit. Delete an agent first."],
@@ -313,8 +304,4 @@ const CREATE_ERRORS = {
 export function createError(c: Context, error: CreateError) {
   const [status, message] = CREATE_ERRORS[error];
   return c.json({ code: error, message }, status);
-}
-
-export function agentDefinitionOf(agent: AgentRecord): AgentDefinition {
-  return { frontmatter: agent.frontmatter, prompt: agent.prompt };
 }

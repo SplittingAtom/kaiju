@@ -140,7 +140,6 @@ export const listThreadsQuerySchema = z.strictObject({
    */
   folder: threadFolderFilterSchema.optional(),
 });
-export type ListThreadsQuery = z.infer<typeof listThreadsQuerySchema>;
 
 /**
  * `POST /v1/threads/{id}/move` (CE19, KOBE-220): the project to move the thread to, where the

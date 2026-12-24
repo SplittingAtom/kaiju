@@ -20,8 +20,6 @@ import { normalizeEmail } from "../invitations/site-invites.js";
 import { SITE_ADMIN_VIA } from "./members.js";
 import { reopenRetentionInTx } from "../offboarding/reopen.js";
 
-/** Most users one Add takes (the Site console picker sends a handful). */
-export const ADD_MEMBERS_MAX = 50;
 /** Most candidates one search returns. */
 export const CANDIDATES_MAX = 20;
 
