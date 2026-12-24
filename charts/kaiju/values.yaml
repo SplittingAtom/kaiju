@@ -862,8 +862,8 @@ postgres:
     # The -ro (standbys) and -r (any instance) Services. Kaiju only ever uses -rw; false removes
     # the other two (CloudNativePG 1.24+).
     readServices: true
-    # Roles kobe_app is a member of: none. The migration Job refuses an app role with any role
-    # membership (KOBE-967), so only [] is accepted; System health's long-transaction row shows
+    # Further roles kobe_app is a member of: none. The migration Job refuses an app role with any
+    # role membership but the chart's kobe_quick_setup (KOBE-967, KOBE-1092), so only [] is accepted; System health's long-transaction row shows
     # Unknown on a bundled install (docs/install.md "System health").
     appRoleInRoles: []
     # Collation and character classification of the new database (read only when the Cluster is
