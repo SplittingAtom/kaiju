@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadEnvelope, type Envelope } from "@kaiju/db";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { runWithAuditContext } from "../audit/context.js";
 import { deleteProvider, seedHelmProviders } from "./providers.js";
 import { ssoRequired } from "./required.js";
@@ -545,7 +546,7 @@ describe("the Owner keeps a sign-in while it is required (second review)", () =>
       await locker.query("BEGIN");
       await locker.query(`SELECT pg_advisory_xact_lock(hashtext('kobe.sso.required'))`);
       const pending = admin.patch(`${PROVIDERS}/${corpId}`, { enabled: false });
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(locker, { description: "the disable to wait on the SSO lock" });
       expect(await corpEnabled()).toBe(true); // blocked before changing anything
       // A turn-on commits while the disable waits.
       await locker.query(
@@ -619,7 +620,7 @@ describe("the Site always has an active Owner (third review)", () => {
       await locker.query("BEGIN");
       await locker.query(`SELECT pg_advisory_xact_lock(hashtext('kobe.sso.required'))`);
       const result = Promise.resolve(pending());
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(locker, { description: "the change to wait on the SSO lock" });
       await during(locker);
       await locker.query("COMMIT");
       return await result;

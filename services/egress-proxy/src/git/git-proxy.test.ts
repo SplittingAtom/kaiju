@@ -581,8 +581,10 @@ describe("git smart-HTTP through the egress proxy (KOBE-763)", () => {
         );
         socket.pause();
       });
+      // eslint-disable-next-line kaiju/no-test-sleep -- the test is that the relay stops growing over time
       await new Promise((r) => setTimeout(r, 2_500));
       const first = streamed;
+      // eslint-disable-next-line kaiju/no-test-sleep -- a second window, to compare growth
       await new Promise((r) => setTimeout(r, 2_000));
       const second = streamed;
       // Held by back-pressure, not cut by the backstop (the exchange is still open, unaudited).

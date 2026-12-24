@@ -8,6 +8,7 @@ import { assertAllMigrationsApplied, assertJournalExtendsBase } from "./upgrade.
 export { migrationsBefore } from "./upgrade.js";
 export { attachPoolErrorLogger, type PoolErrorLog } from "./pool-errors.js";
 export { dropTestLane, listTestLanes, prepareTestLane, resolveTestLane } from "./lane.js";
+export { lockWaiters, waitForLockWaiters, type LockQueryable } from "./lock-wait.js";
 
 /** Random suffix for throwaway database and role names, ending in this run's lane if any. */
 export function testNameSuffix(): string {

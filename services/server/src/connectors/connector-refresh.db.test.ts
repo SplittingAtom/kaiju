@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { withTestLoopback } from "@kaiju/address-policy/testing";
+import { waitFor } from "@kaiju/protocol/testing";
 import { loadEnvelope } from "@kaiju/db";
 import { logger } from "../logger.js";
 import { createInternalApp } from "../routes/internal.js";
@@ -195,8 +196,9 @@ describe("refreshing an expired access token", () => {
     expect((await direct()).ok).toBe(false);
     expect(fake.refreshRequests.length).toBe(before + 1); // the second call backed off
     fake.options = { ...fake.options, refreshUnavailable: false };
-    await new Promise((r) => setTimeout(r, 450));
-    expect((await direct()).ok).toBe(true);
+    // Refused (no request) until the backoff ends, then the refresh goes through.
+    expect(await waitFor(async () => (await direct()).ok, "the backoff to end")).toBe(true);
+    expect(fake.refreshRequests.length).toBe(before + 2);
   });
 
   it("treats invalid_grant as needs-reconnect: grant dropped, audited, no secrets", async () => {
@@ -266,8 +268,9 @@ describe("refresh does not hold the database (compare-and-set)", () => {
   it("a revoke during an in-flight refresh leaves the grant deleted", async () => {
     await expire();
     fake.options = { ...fake.options, refreshDelayMs: 300 };
+    const before = fake.refreshRequests.length;
     const flight = revealCredential(db(), envelope(), subject(), new Date(), replica());
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(() => fake.refreshRequests.length > before, "the refresh to reach the server");
     expect((await disconnect()).status).toBe(204);
     expect(await as(flight)).toBe(false);
     fake.options = { ...fake.options, refreshDelayMs: 0 };
@@ -278,9 +281,13 @@ describe("refresh does not hold the database (compare-and-set)", () => {
   it("invalid_grant after another replica rotated the grant does not drop it", async () => {
     await connect();
     await expire();
-    fake.options = { ...fake.options, refreshRejects: true, refreshDelayMs: 300 };
+    // The token endpoint answers only once the other replica has rotated the grant.
+    let answer = () => {};
+    const gate = new Promise<void>((r) => (answer = r));
+    fake.options = { ...fake.options, refreshRejects: true, refreshGate: gate };
+    const before = fake.refreshRequests.length;
     const flight = revealCredential(db(), envelope(), subject(), new Date(), replica());
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(() => fake.refreshRequests.length > before, "the refresh to reach the server");
     // Another replica stores a rotated bundle while this one waits.
     const { rows } = await h.admin.query<{ sealed: string }>(`SELECT sealed FROM connector_grants`);
     const ctx = grantContext(team, aliceId, connectorId);
@@ -293,8 +300,10 @@ describe("refresh does not hold the database (compare-and-set)", () => {
       `UPDATE connector_grants SET sealed = $1, expires_at = now() + interval '1 hour'`,
       [rotated],
     );
+    answer();
     const result = await flight;
-    fake.options = { ...fake.options, refreshRejects: false, refreshDelayMs: 0 };
+    const { refreshGate: _answered, ...restOptions } = fake.options;
+    fake.options = { ...restOptions, refreshRejects: false };
     expect(result).toEqual({
       ok: true,
       credential: { kind: "oauth", accessToken: "rotated-by-other-replica" },
@@ -354,6 +363,7 @@ describe("refresh lease across replicas (KOBE-778)", () => {
     );
     const before = fake.refreshRequests.length;
     const flight = revealCredential(db(), envelope(), subject(), new Date(), replica());
+    // eslint-disable-next-line kaiju/no-test-sleep -- needs a hook in grant-refresh's lease poll to see the refused takeLease (KOBE-1104 ledger)
     await new Promise((r) => setTimeout(r, 300));
     // The lease holder stores its rotated bundle and releases the lease.
     const ctx = grantContext(team, aliceId, connectorId);
@@ -418,7 +428,7 @@ describe("an unknown refresh outcome keeps the lease (KOBE-778 review F2)", () =
     expect(b.ok).toBe(false);
     expect(fake.refreshRequests.length).toBe(before + 1);
     expect(fake.revokedFamilies.size).toBe(0);
-    await new Promise((r) => setTimeout(r, 600));
+    // A's answer, still delayed on the fake, finds its request gone and writes nothing.
     fake.options = { ...fake.options, reuseRevokesFamily: false, refreshDelayAfterRotateMs: 0 };
     await disconnect();
   });
@@ -497,8 +507,9 @@ describe("revocation and suspension", () => {
     await connect();
     await expire();
     fake.options = { ...fake.options, refreshDelayMs: 200 };
+    const before = fake.refreshRequests.length;
     const reveal = grantFor();
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => fake.refreshRequests.length > before, "the refresh to reach the server");
     const revoke = disconnect();
     expect((await revoke).status).toBe(204);
     await reveal;

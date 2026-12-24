@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import pino from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { waitForLockWaiters } from "@kaiju/db/testing";
+import { waitFor } from "@kaiju/protocol/testing";
 import { runWithAuditContext } from "../audit/context.js";
 import { createSandboxLifecycle, type LifecycleProvider } from "./index.js";
 import { completeRebuild, type RebuildProvider } from "./rebuild.js";
@@ -419,9 +421,11 @@ describe("a finished rebuild can never be discarded again (review g72-2 HIGH)", 
     let open: () => void = () => undefined;
     provider.gate = new Promise((r) => (open = r));
     const a = completeRebuild(h.deps.database.db, provider, teamRef(), member, quiet);
-    await new Promise((r) => setTimeout(r, 100));
+    // a holds the lock inside its discard...
+    await waitFor(() => provider.calls.includes(`discard:${member}`), "a's discard to start");
     const b = completeRebuild(h.deps.database.db, provider, teamRef(), member, quiet);
-    await new Promise((r) => setTimeout(r, 100));
+    // ...and b waits for it.
+    await waitForLockWaiters(h.admin, { description: "b to wait on a's lock" });
     open();
     expect([await a, await b]).toEqual(["rebuilt", "already"]);
     expect(provider.calls).toEqual([`discard:${member}`]);
