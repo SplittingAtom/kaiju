@@ -1,6 +1,6 @@
 ---
 title: Approvals
-summary: When Kaiju asks before a tool call runs, how to allow or deny it, how remembered approvals work and where to revoke them.
+summary: When Kaiju asks before a tool call runs, how to allow or deny it, View note on a project note's approval, how remembered approvals work and where to revoke them.
 section: Internet access and approvals
 order: 2
 audience: member
@@ -64,6 +64,13 @@ thread with cannot.
 - While an approval waits, "Waiting for your approval" shows above the composer and the edge of
   the conversation glows gold until you decide. See
   [Writing messages](../chat/composer.md#when-the-conversation-waits-for-you).
+
+When the agent wants to save a project note, the card also shows **Current note: _path_** with
+**View note**, which opens that note as it is now in a tab beside the chat, so you
+can compare it with the proposed text on the card. A new note has nothing to show yet ("A new
+note: nothing saved yet."). Once you allow it, the card shows **Saved note: _path_** and **View
+note** opens the saved version. View note only reads: what you allow is still exactly the input on
+the card. See [Open a note from the conversation](../memory.md#open-a-note-from-the-conversation).
 
 When several calls of one run wait, **Approve all waiting (N)** allows them together after a
 confirmation (**Allow all N**). It is not offered when any of them could delete or overwrite,

@@ -10,7 +10,11 @@ import { error, json, NOW, type FakeAnswer, type FakeRequest } from "./state";
 export function memoryRoute(k: FakeCore, method: string, url: URL, headers: Headers): Response {
   if (headers.get("x-kaiju-team") !== k.teamId) return error(409, "team_mismatch");
   const [, , id, leaf] = url.pathname.split("/").filter(Boolean); // v1 memory id restore
-  if (method === "DELETE" && id && leaf === undefined) return new Response(null, { status: 204 });
+  if (method === "DELETE" && id && leaf === undefined) {
+    const at = k.memoryNotes.findIndex((n) => n.id === id);
+    if (at >= 0) k.memoryNotes.splice(at, 1); // KOBE-1054: a deleted note is gone from the list
+    return new Response(null, { status: 204 });
+  }
   if (method === "POST" && id && leaf === "restore") {
     return json(200, {
       id,

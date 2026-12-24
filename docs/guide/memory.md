@@ -1,6 +1,6 @@
 ---
 title: Memory
-summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, the Memory section of the Files panel (My notes and the conversation's Project notes, a note opened beside the chat in the file editor with Save, the changed-meanwhile notice with Reload and Keep mine, History and Restore, Delete and Undo, read-only for project readers), the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
+summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, the Memory section of the Files panel (My notes and the conversation's Project notes, a note opened beside the chat in the file editor with Save, the changed-meanwhile notice with Reload and Keep mine, History and Restore, Delete and Undo, read-only for project readers), the Open links on Note saved and on recall answers and View note on a project note's approval card, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
 section: Memory
 order: 1
 audience: member
@@ -24,7 +24,7 @@ This page explains how both work and how to control them.
 ## Two kinds of notes
 
 - **My notes** are about you. Only you and your own agents read them. The agent saves to them
-  straight away; the conversation shows a **Note saved** chip with **Undo**.
+  straight away; the conversation shows a **Note saved** chip with **Open** and **Undo**.
 - **Project memory** (a project's notes) belongs to a project. Everyone who can read the project can read it. Because
   it is shared, an agent's write to it waits for approval by a project member before it is stored.
   The agent writes project memory only in a conversation of an editor or owner of that project.
@@ -677,6 +677,20 @@ Your own notes are always yours to edit. A project's notes can be changed by its
 owners (and Workspace admins), and their saves apply at once, with no approval. Members who can
 only read the project see its notes in the same view, read-only, with a line saying so: no
 Save, History or Delete.
+
+### Open a note from the conversation
+
+You can also open a note straight from the chat, in the same tab beside it (a sheet on a phone):
+
+- **Note saved: _path_** has **Open** next to **Undo**.
+- When the agent uses **recall**, the notes its answer showed or listed appear under the tool
+  call, each with **Open**.
+- A project note waiting for approval has **View note** on its approval card: see
+  [Approvals](internet-and-approvals/approvals.md#the-approval-card).
+
+An **Open** you can't use is greyed out with the reason beside it: the note was deleted (for
+example with **Undo**) or is not saved yet, it is not yours (a conversation someone shared with
+you), it belongs to a project this conversation is not in, or notes are turned off here.
 
 Notes are not files in My files: they are not on your sandbox's volume, and project notes are not
 committed with the project. The Memory section shows only the notes you may read, and it is not

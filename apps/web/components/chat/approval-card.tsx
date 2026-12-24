@@ -7,6 +7,7 @@ import type { ChatApi } from "../../lib/chat/api";
 import { visible } from "../../lib/security/visible";
 import { AdminChange, ApprovalTitle, InputPreview } from "./approval-card-parts";
 import { GitChange } from "./git-approval";
+import { ApprovalViewNote } from "./approval-view-note";
 import { RememberControls, askedForUnattendedRun, type RememberChoice } from "./approval-remember";
 import { useApprovalInput, useRememberOptions } from "./use-approval-card";
 import styles from "./chat.module.css";
@@ -123,9 +124,14 @@ export function ApprovalCard({
 
   if (resolved) {
     return (
-      <p className={resolved.decision === "allowed" ? styles.notice : styles.denied} role="note">
-        {resolvedText(resolved)}
-      </p>
+      <>
+        <p className={resolved.decision === "allowed" ? styles.notice : styles.denied} role="note">
+          {resolvedText(resolved)}
+        </p>
+        {resolved.decision === "allowed" && (
+          <ApprovalViewNote requested={requested} resolved={resolved} />
+        )}
+      </>
     );
   }
   // Every unicode-escaped character of the name, so lookalikes can't pass for another tool.
@@ -187,6 +193,7 @@ export function ApprovalCard({
       {requested.git !== undefined && <GitChange git={requested.git} />}
       <p className={styles.who}>Exactly this input runs if you allow it:</p>
       <InputPreview tool={requested.tool} input={input} state={inputState} onRetry={retry} />
+      <ApprovalViewNote requested={requested} resolved={undefined} />
       {expired ? (
         <p className={styles.denied} role="note">
           This approval request expired. The tool did not run.
