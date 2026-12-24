@@ -21,7 +21,7 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 `watcher` (watch resource status), and without the flag Helm 4 waits only for hooks (`hookOnly`), so
 pass `--wait` where a script relied on Helm 3 waiting. A post-renderer is a plugin on Helm 4
 (`--post-renderer` takes a plugin name, not an executable path). `--server-side` defaults to `auto`
-(the previous release's method; server-side apply for a new release): if a field is owned by another
+(it follows the previous release's apply method): if a field is owned by another
 manager, pass `--force-conflicts` or `--server-side=false`. Helm 3 does none of this, and neither version needs a change to the chart's values.
 
 ## Isolation
