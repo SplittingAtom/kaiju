@@ -18,15 +18,13 @@ import {
 } from "./rows.js";
 import { staleSql } from "./stale.js";
 import { assertEnabled, type MemoryWho } from "./who.js";
-import { z } from "zod";
+import { stampIdCursorSchema } from "../cursor-schema.js";
 
 /** Trigram similarity a search match needs when the words don't match (SM10 search). */
 const SEARCH_SIMILARITY = 0.3;
 
 /** Keyset position: the last item's change stamp (µs) and id. */
-export const itemCursor = makeCursorCodec(
-  z.object({ us: z.string().regex(/^\d{1,20}$/), id: z.string().regex(/^[0-9a-f-]{36}$/) }),
-);
+export const itemCursor = makeCursorCodec(stampIdCursorSchema);
 
 function decodeCursor(raw: string): { us: string; id: string } {
   const cursor = itemCursor.decode(raw);
