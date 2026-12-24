@@ -40,6 +40,7 @@ import { OPEN_FILE_TOOL, PROPOSE_FILE_EDIT_TOOL, SHOW_MEMORY_ITEM_TOOL } from "@
 import { FileEditCard } from "../files/file-edit-card";
 import { OpenFileCard } from "../files/open-file-card";
 import { OpenInMemoryChip } from "./open-in-memory-chip";
+import { RecallNoteLinks } from "../memory/note-link";
 import styles from "./chat.module.css";
 
 const NO_ACTIVITY: ToolActivity = { egressBlocked: [], artifacts: [], files: [] };
@@ -325,6 +326,9 @@ function ToolCardSlots({
           done={result !== undefined}
           failed={failed}
         />
+      )}
+      {toolName === "recall" && (
+        <RecallNoteLinks result={result} done={result !== undefined} failed={failed} />
       )}
       {toolName === SHOW_MEMORY_ITEM_TOOL && (
         <OpenInMemoryChip args={args} done={result !== undefined} failed={failed} />

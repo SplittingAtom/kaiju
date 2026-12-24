@@ -1,0 +1,5 @@
+title: Open notes from the conversation
+summary: Note saved now has Open, a recall answer lists its notes with Open, and a project note's approval card has View note. Each opens the note beside the chat; a note you can't open says why.
+guide: memory.md#open-a-note-from-the-conversation
+audience: member
+icon: brain
