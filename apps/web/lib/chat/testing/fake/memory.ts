@@ -20,6 +20,8 @@ export function memoryRoute(k: FakeCore, method: string, url: URL, headers: Head
       size_bytes: 1,
       updated_at: NOW,
       updated_by: null,
+      project_id: null,
+      can_edit: true,
       content: "",
       versions: [],
     });
@@ -54,7 +56,47 @@ function memoryRead(k: FakeCore, url: URL, headers: Headers): Response | undefin
   const note = leaf === undefined ? k.memoryNotes.find((n) => n.id === id) : undefined;
   if (!note) return undefined;
   if (k.memoryOff.has(note.scope)) return error(403, "memory_disabled");
-  return json(200, { ...noteBody(note), content: note.content, versions: [] });
+  return json(200, noteDetail(note));
+}
+
+const noteDetail = (n: FakeCore["memoryNotes"][number]) => ({
+  ...noteBody(n),
+  project_id: n.projectId ?? null,
+  can_edit: n.canEdit ?? true,
+  content: n.content,
+  versions: Array.from({ length: n.version ?? 1 }, (_, i) => ({
+    version: (n.version ?? 1) - i,
+    size_bytes: n.content.length,
+    created_at: NOW,
+    source: "panel",
+  })),
+});
+
+/**
+ * `PUT /v1/memory` (KOBE-1055: the note editor's save): replaces a known note's content at
+ * `expected_version` (409 `version_conflict` when it moved on, 403 `read_only` without edit).
+ */
+function memoryWrite(k: FakeCore, url: URL, req: FakeRequest): Response {
+  if (req.headers.get("x-kaiju-team") !== k.teamId) return error(409, "team_mismatch");
+  const body = (req.body ?? {}) as {
+    scope?: string;
+    path?: string;
+    content?: string;
+    expected_version?: number;
+  };
+  const project = url.searchParams.get("project_id") ?? undefined;
+  const at = k.memoryNotes.findIndex(
+    (n) => n.scope === body.scope && n.path === body.path && n.projectId === project,
+  );
+  const note = k.memoryNotes[at];
+  if (!note || typeof body.content !== "string") return error(404, "memory_not_found");
+  if (note.canEdit === false) return error(403, "read_only");
+  const version = note.version ?? 1;
+  if (body.expected_version !== undefined && body.expected_version !== version)
+    return error(409, "version_conflict");
+  const next = { ...note, content: body.content, version: version + 1 };
+  k.memoryNotes.splice(at, 1, next);
+  return json(200, noteDetail(next));
 }
 
 /** Answers its paths; undefined for any other. */
@@ -67,6 +109,7 @@ export function memoryArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     const read = memoryRead(k, url, headers);
     if (read !== undefined) return read;
   }
+  if (method === "PUT" && url.pathname === "/v1/memory") return memoryWrite(k, url, req);
   if (url.pathname.startsWith("/v1/memory/")) return memoryRoute(k, method, url, headers);
   return undefined;
 }

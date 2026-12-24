@@ -13,7 +13,8 @@ site admin has placed a picker app in the rail for you).
 
 Below them the Files panel has a **Memory** section: **My notes** and, in a project conversation,
 **Project notes** of that project. These are the agent's memory notes, not files: they open
-read-only beside the chat. See [See your notes](../memory.md#see-your-notes).
+beside the chat in the file editor and save to memory (read-only for a project's readers). See
+[See your notes](../memory.md#see-your-notes).
 
 ## The workspace
 

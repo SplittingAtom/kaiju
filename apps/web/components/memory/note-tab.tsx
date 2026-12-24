@@ -1,31 +1,20 @@
-"use client";
-
 /**
  * A memory note in the artifact column (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1):
  * the tab of kind `note` (`lib/memory/note-tabs.ts`), opened from the Files panel's Memory
- * section, a sheet on phones like every tab. Read-only: the note's Markdown rendered by the chat's
- * Markdown component (no raw HTML, unsafe links dropped), named by its file; **Edit in My memory**
- * leads to where notes are changed today (editing here is KOBE-1055, which replaces the body
- * with the file editor). Read through `/v1/memory/:id`, so access and switches are the server's;
- * it reads again each time the tab comes back on screen, so the agent's newer version shows.
+ * section or a chat link, a sheet on phones like every tab, named by its file. KOBE-1055 (MN-3):
+ * the body is the file editor over the memory API (`note-editor.tsx`): members who may change the
+ * note edit, save, restore and delete it there; others read it in the same view, read-only.
+ * **Edit in My memory** still leads to the notes list. Read through `/v1/memory/:id`, so access
+ * and switches are the server's; it reads again each time the tab comes back on screen.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  createMemoryApi,
-  describeMemoryError,
-  type MemoryApi,
-  type MemoryDocDetail,
-} from "../../lib/memory/api";
+import { useEffect, useMemo } from "react";
+import { createMemoryApi, type MemoryApi, type MemoryDocDetail } from "../../lib/memory/api";
 import { MEMORY_PAGE_HREF } from "../../lib/memory/tabs";
 import { visible } from "../../lib/security/visible";
 import { fileName } from "../../lib/files/preview";
-import { Markdown } from "../chat/markdown";
 import { IconAction } from "../shell/icon-action";
-
-type State =
-  | { readonly status: "loading" }
-  | { readonly status: "error"; readonly message: string }
-  | { readonly status: "ready"; readonly note: MemoryDocDetail };
+import { DeletedNote, NoteEditor } from "./note-editor";
+import { useNoteEditor } from "./use-note-editor";
 
 /** The words for a note's group, as the Files panel names it. */
 export const noteGroupLabel = (scope: MemoryDocDetail["scope"]): string =>
@@ -49,31 +38,12 @@ export function NoteTabContent({
   readonly api?: MemoryApi | undefined;
 }) {
   const api = useMemo(() => given ?? createMemoryApi(teamId), [given, teamId]);
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [reads, setReads] = useState(0);
-  const wasShown = useRef(shown);
+  const editor = useNoteEditor(api, docId, shown);
+  const { note, readError, deleted } = editor;
+  const name = note !== null ? visible(fileName(note.path)) : "Note";
   useEffect(() => {
-    if (shown && !wasShown.current) setReads((n) => n + 1);
-    wasShown.current = shown;
-  }, [shown]);
-  useEffect(() => {
-    let live = true;
-    void api.get(docId).then((res) => {
-      if (!live) return;
-      setState(
-        res.ok
-          ? { status: "ready", note: res.data }
-          : { status: "error", message: describeMemoryError(res.error) },
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, [api, docId, reads]);
-  const name = state.status === "ready" ? visible(fileName(state.note.path)) : "Note";
-  useEffect(() => {
-    if (state.status === "ready") onTitle(name);
-  }, [state.status, name, onTitle]);
+    if (note !== null) onTitle(name);
+  }, [note, name, onTitle]);
 
   return (
     <>
@@ -82,9 +52,9 @@ export function NoteTabContent({
           <h2 id={titleId} className="m-0 truncate text-sm font-medium">
             {name}
           </h2>
-          {state.status === "ready" && (
+          {note !== null && deleted === null && (
             <p className="text-muted-foreground m-0 truncate text-xs">
-              {`${noteGroupLabel(state.note.scope)} · ${visible(state.note.path)} · version ${state.note.currentVersion}`}
+              {`${noteGroupLabel(note.scope)} · ${visible(note.path)} · version ${note.currentVersion}`}
             </p>
           )}
         </div>
@@ -96,14 +66,19 @@ export function NoteTabContent({
           size="sm"
         />
       </header>
-      <div className="min-h-0 flex-1 overflow-auto p-3" data-kaiju-note={docId}>
-        {state.status === "loading" && <p role="status">Loading the note…</p>}
-        {state.status === "error" && (
-          <p role="alert" className="text-destructive m-0 text-sm">
-            {state.message}
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3" data-kaiju-note={docId}>
+        {readError !== null && (
+          <p role="alert" className="text-destructive m-0 mb-2 text-sm">
+            {readError}
           </p>
         )}
-        {state.status === "ready" && <Markdown text={state.note.content} />}
+        {note === null ? (
+          readError === null && <p role="status">Loading the note…</p>
+        ) : deleted !== null ? (
+          <DeletedNote name={name} busy={editor.busy} onUndo={() => void editor.undoDelete()} />
+        ) : (
+          <NoteEditor note={note} name={name} editor={editor} />
+        )}
       </div>
     </>
   );
