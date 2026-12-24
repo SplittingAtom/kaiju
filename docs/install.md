@@ -6,13 +6,23 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 
 | Requirement                  | Notes                                                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| k3s ≥ 1.30 with Helm 3       | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3) |
+| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3) |
 | An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                        |
 | agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                           |
 | Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                             |
 | S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                            |
 | Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                 |
 | metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                              |
+
+**Helm 3 or 4.** The chart renders the same on both (CI lints, renders and tests it with Helm 3.22 and
+4.3; KOBE-1066). The values and every command in this guide are unchanged, including
+`--reset-values`. Helm 4 renamed a few flags you may have in scripts: `--atomic` is
+`--rollback-on-failure`, `--force` is `--force-replace`. `--wait` takes a strategy: alone it means
+`watcher` (watch resource status), and without the flag Helm 4 waits only for hooks (`hookOnly`), so
+pass `--wait` where a script relied on Helm 3 waiting. A post-renderer is a plugin on Helm 4
+(`--post-renderer` takes a plugin name, not an executable path). `--server-side` defaults to `auto`
+(it follows the previous release's apply method): if a field is owned by another
+manager, pass `--force-conflicts` or `--server-side=false`. Helm 3 does none of this, and neither version needs a change to the chart's values.
 
 ## Isolation
 
