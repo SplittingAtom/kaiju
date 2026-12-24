@@ -172,7 +172,7 @@ spec:
         - name: sandbox
           image: $KAIJU_SANDBOX_IMAGE
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "dmesg | head -1; id -u; pi --version; sleep 600"]
+          command: ["sh", "-c", "cat /proc/version; id -u; pi --version; sleep 600"]
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
           volumeMounts: [{ name: tmp, mountPath: /tmp }, { name: home, mountPath: /home/kaiju }]
       volumes: [{ name: tmp, emptyDir: {} }, { name: home, emptyDir: {} }]
@@ -188,7 +188,9 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" ]]; then
   out=$(wait_for 90 '^1\.10\.' sandbox_logs)
   contains "agent-sandbox Sandbox becomes Ready" '^True$' \
     "$($KUBECTL -n "$SANDBOX_NS" get sandbox e2e -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
-  contains "sandbox boots under gVisor" 'Starting gVisor' "$out"
+  # gVisor's /proc/version names it (release-20261123.2: "Linux version 4.19.0-gvisor"); dmesg is
+  # refused to a non-root process since runsc enforces seccomp by default (KOBE-1074).
+  contains "sandbox boots under gVisor" 'gvisor' "$out"
   contains "sandbox runs as uid 1000" '^1000$' "$out"
   contains "sandbox has Pi 1.10.x" '^1\.10\.' "$out"
 elif [[ "${CI:-}" == "true" ]]; then
