@@ -2,8 +2,9 @@ import type { KubeObject } from "./manifests.js";
 
 /**
  * A sandbox pod that has ended for good (KOBE-636): phase Failed (evicted, killed) or Succeeded.
- * agent-sandbox v1.0.4 leaves such a pod in place (its Sandbox only reports Ready=False,
- * `PodFailed`) and never starts another while it exists, so every wake would wait for it in vain.
+ * agent-sandbox (v1.0.4 to v1.0.15, `failedPodPolicy: Retain`, the default) leaves such a pod in
+ * place (its Sandbox only reports Ready=False, `PodFailed`) and never starts another while it
+ * exists, so every wake would wait for it in vain.
  */
 export interface PodTermination {
   /** `Running`: a pod crash-looping on an old image (`staleImageCrashLoop`, KOBE-904). */
