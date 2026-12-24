@@ -134,10 +134,6 @@ export function removeMemberBudget(
   });
 }
 
-export function getBudgetStatus(teamId: string): Promise<ApiResult<BudgetStatus>> {
-  return apiRequest<BudgetStatus>("/v1/team/budgets/status", { teamId });
-}
-
 export function getSiteBudget(): Promise<ApiResult<SiteLimits>> {
   return apiRequest<SiteLimits>("/v1/site/budget");
 }

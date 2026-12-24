@@ -13,6 +13,7 @@ import {
   dropOrphans,
   finish,
   reschedule,
+  taskWorkOf,
   type CancelCause,
   type ClaimedTask,
 } from "./store.js";
@@ -110,8 +111,10 @@ export class ConnectorTaskPoller {
     for (const { id: teamId } of all) {
       try {
         const claimed = await withTeam(this.#o.db, teamId, async (tx) => {
-          await dropOrphans(tx, teamId);
-          return claimDue(tx, teamId, this.#now());
+          // Most Workspaces have no task: one cheap check instead of the delete and the claim.
+          const work = await taskWorkOf(tx, teamId);
+          if (work.orphans) await dropOrphans(tx, teamId);
+          return work.open ? claimDue(tx, teamId, this.#now()) : [];
         });
         for (const task of claimed) {
           await this.#work(task).catch((err: unknown) =>

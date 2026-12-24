@@ -61,6 +61,31 @@ interface ClaimRow extends Record<string, unknown> {
   connector_deleted: boolean;
 }
 
+export interface TaskWork {
+  /** The team has a task the poller may need to work on (open: working, input required, cancelling). */
+  readonly open: boolean;
+  /** The team has an ended task whose conversation is gone (`dropOrphans` removes it). */
+  readonly orphans: boolean;
+}
+
+/**
+ * Whether this team's tick has anything to do (KOBE-1049). Every replica ticks every Workspace
+ * every tick (`TASK_TICK_MS`), and almost all of them have no task: this one cheap statement (plan
+ * ~0.3 ms, the open check on the partial due index) replaces the orphan delete and the claim
+ * (plan ~1.6 ms together) for such a Workspace.
+ */
+export async function taskWorkOf(tx: KaijuTx, teamId: string): Promise<TaskWork> {
+  const res = await tx.execute<{ open: boolean; orphans: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM connector_tasks
+                    WHERE team_id = ${teamId}
+                      AND state IN ('working', 'input_required', 'cancelling')) AS open,
+           EXISTS (SELECT 1 FROM connector_tasks
+                    WHERE team_id = ${teamId} AND thread_id IS NULL
+                      AND state NOT IN ('working', 'input_required', 'cancelling')) AS orphans`);
+  const row = res.rows[0];
+  return { open: row?.open === true, orphans: row?.orphans === true };
+}
+
 /**
  * Leases this team's tasks that need work now: due for a poll, past their expiry, to be
  * cancelled (Stop, the member, the run was stopped, the conversation deleted). A row leased by a

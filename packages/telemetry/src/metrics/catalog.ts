@@ -13,6 +13,8 @@ export const metrics = new MetricsRegistry();
 
 const TOKEN_BUCKETS = [100, 1_000, 4_000, 16_000, 64_000, 256_000, 1_000_000];
 const LONG_SECONDS = [1, 5, 15, 30, 60, 120, 300, 600, 1_800, 3_600, 7_200];
+/** Sandbox wakes: fine around the 20 s cold-start budget (KOBE-525), where the test install's wakes land. */
+const WAKE_SECONDS = [0.5, 1, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20, 25, 30, 45, 60, 120, 300];
 
 export const kaijuMetrics = {
   // ---- every service --------------------------------------------------------------------------
@@ -110,7 +112,7 @@ export const kaijuMetrics = {
     name: "kaiju_sandbox_wake_duration_seconds",
     help: "Time from wake request to a ready sandbox.",
     labels: [],
-    buckets: SECONDS_BUCKETS,
+    buckets: WAKE_SECONDS,
   }),
   sandboxHibernations: metrics.counter({
     name: "kaiju_sandbox_hibernations_total",

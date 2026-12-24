@@ -135,7 +135,3 @@ export function getTeamUsage(teamId: string, q: UsageQuery): Promise<ApiResult<U
 export function getSiteUsage(q: UsageQuery): Promise<ApiResult<UsageReport>> {
   return apiRequest<UsageReport>(`/v1/site/usage${query(q)}`);
 }
-
-export function getRunUsage(teamId: string, runId: string): Promise<ApiResult<RunUsage>> {
-  return apiRequest<RunUsage>(`/v1/runs/${enc(runId)}/usage`, { teamId });
-}

@@ -61,9 +61,6 @@ export type StagingAction =
   | { readonly type: "settle"; readonly results: readonly ApplyResult[] }
   | { readonly type: "discard" };
 
-export const columnOfRef = (ref: TileRef): Column =>
-  ref.kind === "catalog" ? "catalog" : ref.kind === "personal" ? "mine" : "team";
-
 /** Personal skills are kept: nothing is removed from Mine, and moving out of it copies. */
 export const canRemoveFrom = (column: Column): boolean => column !== "mine";
 

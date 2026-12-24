@@ -1,0 +1,4987 @@
+{
+  "generatedAt": "2026-12-22",
+  "records": [
+    {
+      "name": "actions/cache",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/actions/setup-kaiju/action.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/e2e.yml"
+      ],
+      "declared": [
+        "v6.1.0"
+      ],
+      "resolved": [
+        "55cc8345863c…"
+      ],
+      "latest": "v6.1.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 5,
+        "files": 3
+      },
+      "transitive": null,
+      "lastRelease": "2026-06-26T19:17:06Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/cache",
+      "stars": 5625,
+      "lastCommit": "2026-07-15T18:13:46Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "actions/checkout",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/e2e.yml",
+        ".github/workflows/orbit-eval-image.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/sandbox-image.yml",
+        ".github/workflows/security-audit.yml",
+        ".github/workflows/skill-scan-image.yml"
+      ],
+      "declared": [
+        "v7.0.1"
+      ],
+      "resolved": [
+        "3d3c42e5aac5…"
+      ],
+      "latest": "v7.0.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 20,
+        "files": 7
+      },
+      "transitive": null,
+      "lastRelease": "2026-07-20T15:10:05Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/checkout",
+      "stars": 9086,
+      "lastCommit": "2026-12-04T12:23:27Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "actions/download-artifact",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/e2e.yml"
+      ],
+      "declared": [
+        "v8.0.2"
+      ],
+      "resolved": [
+        "9000827ccba6…"
+      ],
+      "latest": "v8.0.2",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 3,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-07T10:09:51Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/download-artifact",
+      "stars": 1947,
+      "lastCommit": "2026-10-07T10:19:59Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "actions/setup-node",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/actions/setup-kaiju/action.yml"
+      ],
+      "declared": [
+        "v7.2.0"
+      ],
+      "resolved": [
+        "8fccf151e3ba…"
+      ],
+      "latest": "v7.2.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-02T02:48:31Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/setup-node",
+      "stars": 5048,
+      "lastCommit": "2026-12-21T18:37:36Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "actions/setup-python",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/ci.yml"
+      ],
+      "declared": [
+        "v7.1.0"
+      ],
+      "resolved": [
+        "6d4fd22b2046…"
+      ],
+      "latest": "v7.1.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-22T02:56:04Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/setup-python",
+      "stars": 2268,
+      "lastCommit": "2026-12-22T19:27:33Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "actions/upload-artifact",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/e2e.yml",
+        ".github/workflows/orbit-eval-image.yml",
+        ".github/workflows/sandbox-image.yml",
+        ".github/workflows/skill-scan-image.yml"
+      ],
+      "declared": [
+        "v7.0.2"
+      ],
+      "resolved": [
+        "cf430e030ddb…"
+      ],
+      "latest": "v7.0.2",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 7,
+        "files": 5
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-07T10:08:14Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "actions/upload-artifact",
+      "stars": 4285,
+      "lastCommit": "2026-10-07T10:18:23Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "aquasecurity/trivy-action",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/orbit-eval-image.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/sandbox-image.yml",
+        ".github/workflows/skill-scan-image.yml"
+      ],
+      "declared": [
+        "v0.36.0"
+      ],
+      "resolved": [
+        "ed142fd0673e…"
+      ],
+      "latest": "v0.36.0",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 8,
+        "files": 4
+      },
+      "transitive": null,
+      "lastRelease": "2026-04-22T09:39:33Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "aquasecurity/trivy-action",
+      "stars": 1507,
+      "lastCommit": "2026-12-01T12:26:16Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "azure/setup-helm",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/e2e.yml",
+        ".github/workflows/publish.yml"
+      ],
+      "declared": [
+        "v5.1.0"
+      ],
+      "resolved": [
+        "2f5e7bc67f1f…"
+      ],
+      "latest": "v5.1.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 3
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-09T22:43:31Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "azure/setup-helm",
+      "stars": 194,
+      "lastCommit": "2026-12-16T04:52:37Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "azure/setup-kubectl",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/e2e.yml"
+      ],
+      "declared": [
+        "v5.2.0"
+      ],
+      "resolved": [
+        "bda439f5f36b…"
+      ],
+      "latest": "v5.2.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-06T19:40:47Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "azure/setup-kubectl",
+      "stars": 158,
+      "lastCommit": "2026-12-16T04:53:45Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "docker/build-push-action",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/e2e.yml",
+        ".github/workflows/publish.yml"
+      ],
+      "declared": [
+        "v7.4.0"
+      ],
+      "resolved": [
+        "c3c9e263c25d…"
+      ],
+      "latest": "v7.4.0",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 3,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2026-09-15T08:22:01Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "docker/build-push-action",
+      "stars": 5451,
+      "lastCommit": "2026-12-21T19:05:27Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "docker/login-action",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/publish.yml"
+      ],
+      "declared": [
+        "v4.8.0"
+      ],
+      "resolved": [
+        "8aa5831fb8d4…"
+      ],
+      "latest": "v4.8.0",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 2,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-05T12:56:58Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "docker/login-action",
+      "stars": 1523,
+      "lastCommit": "2026-12-21T19:19:04Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "docker/setup-buildx-action",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/workflows/e2e.yml",
+        ".github/workflows/publish.yml"
+      ],
+      "declared": [
+        "v4.4.1"
+      ],
+      "resolved": [
+        "f87e5991a6d7…"
+      ],
+      "latest": "v4.4.1",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 4,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2026-09-16T07:50:21Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "docker/setup-buildx-action",
+      "stars": 1410,
+      "lastCommit": "2026-12-21T19:19:14Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pnpm/action-setup",
+      "title": null,
+      "ecosystem": "action",
+      "kind": "ci",
+      "where": [
+        ".github/actions/setup-kaiju/action.yml"
+      ],
+      "declared": [
+        "v6.1.1"
+      ],
+      "resolved": [
+        "73e46992e05b…"
+      ],
+      "latest": "v6.1.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-03T13:50:23Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "pnpm/action-setup",
+      "stars": 1339,
+      "lastCommit": "2026-11-04T10:08:57Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "agent-sandbox",
+      "title": "agent-sandbox controller (kubernetes-sigs/agent-sandbox)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "separate process (cluster prerequisite, installed by the site)"
+      ],
+      "declared": [
+        "v1.0.4 (scripts/install-agent-sandbox.sh)"
+      ],
+      "resolved": [],
+      "latest": "v1.0.15",
+      "gap": "patch",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-17T19:58:56Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "kubernetes-sigs/agent-sandbox",
+      "stars": 4980,
+      "lastCommit": "2026-12-22T20:34:56Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "bifrost",
+      "title": "Bifrost model gateway (`maximhq/bifrost`)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "separate process (pulled unmodified by the chart)"
+      ],
+      "declared": [
+        "v2.6.0, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`)"
+      ],
+      "resolved": [],
+      "latest": "transports/v2.9.2",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-18T14:34:56Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "maximhq/bifrost",
+      "stars": 10609,
+      "lastCommit": "2026-12-22T20:10:26Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "cert-manager",
+      "title": "cert-manager",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, external (`ingress.tls.clusterIssuer`)"
+      ],
+      "declared": [
+        "chosen by the site"
+      ],
+      "resolved": [],
+      "latest": "v1.22.0",
+      "gap": "?",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-17T16:31:26Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "cert-manager/cert-manager",
+      "stars": 14222,
+      "lastCommit": "2026-12-22T17:38:29Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "clamav",
+      "title": "ClamAV (`clamav/clamav`)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, separate process (off by default; `clamav.enabled`)"
+      ],
+      "declared": [
+        "1.4"
+      ],
+      "resolved": [],
+      "latest": "clamav-1.5.5",
+      "gap": "minor",
+      "license": "GPL-2.0-only",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-11-18T16:09:58Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "Cisco-Talos/clamav",
+      "stars": 7911,
+      "lastCommit": "2026-12-21T23:08:35Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "cnpg",
+      "title": "CloudNativePG operator",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, external (`postgres.mode=cnpg`; the chart creates a Cluster resource)"
+      ],
+      "declared": [
+        "chosen by the site"
+      ],
+      "resolved": [],
+      "latest": "v1.31.0",
+      "gap": "?",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-10T11:26:30Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "cloudnative-pg/cloudnative-pg",
+      "stars": 9767,
+      "lastCommit": "2026-12-22T18:31:55Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "gvisor",
+      "title": "gVisor (runsc)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "separate process (container runtime, cluster prerequisite)"
+      ],
+      "declared": [
+        "20260928.0 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)"
+      ],
+      "resolved": [],
+      "latest": "release-20261222.0",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-22T00:43:18Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "google/gvisor",
+      "stars": 20384,
+      "lastCommit": "2026-12-22T20:46:17Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "helm",
+      "title": "Helm",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "external (installs the chart)"
+      ],
+      "declared": [
+        "3.x"
+      ],
+      "resolved": [],
+      "latest": "v4.3.3",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-06T22:37:48Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "helm/helm",
+      "stars": 30824,
+      "lastCommit": "2026-12-22T14:12:13Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "k3s",
+      "title": "k3s (with its bundled Traefik ingress and kube-router network policy)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "external (the cluster Kaiju is installed on)"
+      ],
+      "declared": [
+        ">= 1.30 (CI and dev: v1.34.6-k3s1)"
+      ],
+      "resolved": [],
+      "latest": "v1.37.4+k3s1",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-16T18:11:43Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "k3s-io/k3s",
+      "stars": 34792,
+      "lastCommit": "2026-12-22T18:17:17Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "kata",
+      "title": "Kata Containers",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "separate process (container runtime, optional)"
+      ],
+      "declared": [
+        "chosen by the site (alternative to gVisor)"
+      ],
+      "resolved": [],
+      "latest": "4.5.0",
+      "gap": "?",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-18T16:44:04Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "kata-containers/kata-containers",
+      "stars": 9382,
+      "lastCommit": "2026-12-22T19:24:37Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "langfuse",
+      "title": "Langfuse (one possible OpenTelemetry tracing backend)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, external (an OTLP endpoint in `telemetry`; not shipped by Kaiju)"
+      ],
+      "declared": [
+        "chosen by the site"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "MIT AND LicenseRef-Langfuse-Enterprise",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "llama-cpp",
+      "title": "llama.cpp server (`ghcr.io/ggml-org/llama.cpp`, `server-*` image)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, separate process (on by default; `embeddings.local.enabled`)"
+      ],
+      "declared": [
+        "server-b12004, digest-pinned (chart `embeddings.local.image`)"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "MIT",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "ggml-org/llama.cpp",
+      "stars": 140259,
+      "lastCommit": "2026-12-22T20:46:58Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "llama-cpp-image-packages",
+      "title": "Ubuntu distribution packages in the llama.cpp server image (ffmpeg, curl)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, separate process (inside the `embeddings.local` image; not run by Kaiju)"
+      ],
+      "declared": [
+        "as shipped in `server-b12004` (Ubuntu base)"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "GPL-2.0-or-later AND LGPL-2.1-or-later AND curl",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "longhorn",
+      "title": "Longhorn",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, external (`sandbox.workspace.longhornStrictLocal`)"
+      ],
+      "declared": [
+        "chosen by the site"
+      ],
+      "resolved": [],
+      "latest": "v1.13.1",
+      "gap": "?",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-15T00:31:54Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "longhorn/longhorn",
+      "stars": 8117,
+      "lastCommit": "2026-12-22T15:47:25Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "node-image",
+      "title": "Node.js official image (`node`)",
+      "ecosystem": "component",
+      "kind": "images",
+      "where": [
+        "bundled (base image; Node.js runs Kaiju's services)"
+      ],
+      "declared": [
+        "24-slim (services, web) and 22-trixie-slim (sandbox build stages and the node binary in the sandbox), both digest-pinned"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "MIT",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "nomic-embed-text",
+      "title": "nomic-embed-text v1.5 model weights (GGUF, `nomic-ai/nomic-embed-text-v1.5-GGUF`)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, data (downloaded at install by the embedding service, or preloaded)"
+      ],
+      "declared": [
+        "f16, commit 0188c9bf409793f810680a5a431e7b899c46104c"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pgvector",
+      "title": "pgvector Postgres extension (`vector`; Debian `postgresql-17-pgvector` in CI)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, separate process (inside the site's Postgres server; Kaiju never ships it)"
+      ],
+      "declared": [
+        "0.8.x (whatever the site's Postgres ships; optional)"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "PostgreSQL",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "pgvector/pgvector",
+      "stars": 24089,
+      "lastCommit": "2026-12-22T14:55:58Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "postgres",
+      "title": "PostgreSQL (CloudNativePG image `ghcr.io/cloudnative-pg/postgresql`, or an external server)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "separate process (Kaiju's database; bundled image only with postgres.mode=cnpg)"
+      ],
+      "declared": [
+        "17"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "PostgreSQL",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "postgres/postgres",
+      "stars": 23305,
+      "lastCommit": "2026-12-22T19:53:26Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "python-image",
+      "title": "Python official image (`python`), CPython 3.12",
+      "ecosystem": "component",
+      "kind": "images",
+      "where": [
+        "bundled (base image; separate process)"
+      ],
+      "declared": [
+        "3.12-slim-trixie, digest-pinned"
+      ],
+      "resolved": [],
+      "latest": null,
+      "gap": null,
+      "license": "Python-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "rancher",
+      "title": "Rancher",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "optional, external (`rancher.enabled` grants one RBAC verb)"
+      ],
+      "declared": [
+        "chosen by the site"
+      ],
+      "resolved": [],
+      "latest": "v2.16.0",
+      "gap": "?",
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-11-30T16:19:14Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "rancher/rancher",
+      "stars": 26490,
+      "lastCommit": "2026-12-22T16:38:02Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "tini",
+      "title": "tini",
+      "ecosystem": "component",
+      "kind": "images",
+      "where": [
+        "bundled (separate process, PID 1)"
+      ],
+      "declared": [
+        "0.19.0-3+b8 (Debian)"
+      ],
+      "resolved": [],
+      "latest": "v0.19.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2020-04-19T17:39:57Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "krallin/tini",
+      "stars": 11343,
+      "lastCommit": "2025-05-08T14:42:27Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "traefik",
+      "title": "Traefik ingress controller (bundled with k3s)",
+      "ecosystem": "component",
+      "kind": "chart",
+      "where": [
+        "external (ingress, `ingress.className`)"
+      ],
+      "declared": [
+        "as shipped by k3s"
+      ],
+      "resolved": [],
+      "latest": "v3.8.3",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": "2026-12-17T14:20:20Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "traefik/traefik",
+      "stars": 66122,
+      "lastCommit": "2026-12-22T10:58:24Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "maximhq/bifrost",
+      "title": null,
+      "ecosystem": "image",
+      "kind": "base image",
+      "where": [
+        "images/bifrost"
+      ],
+      "declared": [
+        "v2.6.0"
+      ],
+      "resolved": [
+        "v2.6.0@sha256:5968d007ba4f…"
+      ],
+      "latest": null,
+      "gap": null,
+      "license": "Apache-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "node",
+      "title": null,
+      "ecosystem": "image",
+      "kind": "base image",
+      "where": [
+        "apps/web",
+        "images/sandbox",
+        "services"
+      ],
+      "declared": [
+        "24-slim",
+        "22-trixie-slim"
+      ],
+      "resolved": [
+        "24-slim@sha256:f3690d9da7fc…",
+        "22-trixie-slim@sha256:68c76cfad899…"
+      ],
+      "latest": null,
+      "gap": null,
+      "license": "MIT",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "python",
+      "title": null,
+      "ecosystem": "image",
+      "kind": "base image",
+      "where": [
+        "images/orbit-eval",
+        "images/sandbox",
+        "images/skill-scan"
+      ],
+      "declared": [
+        "3.12-slim-trixie"
+      ],
+      "resolved": [
+        "3.12-slim-trixie@sha256:5e2bdb1b0d54…"
+      ],
+      "latest": null,
+      "gap": null,
+      "license": "Python-2.0",
+      "usage": null,
+      "transitive": null,
+      "lastRelease": null,
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@assistant-ui/react",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "0.15.38"
+      ],
+      "resolved": [
+        "0.15.38"
+      ],
+      "latest": "0.15.45",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 79,
+        "files": 79
+      },
+      "transitive": 126,
+      "lastRelease": "2026-12-22T05:17:33.510Z",
+      "releases12m": 102,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "assistant-ui/assistant-ui",
+      "stars": 13730,
+      "lastCommit": "2026-12-22T17:29:17Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-8988-4f7v-96qf",
+          "module": "@opentelemetry/core",
+          "severity": "moderate",
+          "title": "OpenTelemetry Core: Unbounded memory allocation in W3C Baggage propagation",
+          "via": "@assistant-ui/react > @assistant-ui/core > assistant-cloud > @opentelemetry/exporter-trace-otlp-http > @opentelemetry/otlp-exporter-base > @opentelemetry/otlp-transformer > @opentelemetry/sdk-metrics > @opentelemetry/core"
+        }
+      ]
+    },
+    {
+      "name": "@aws-sdk/client-s3",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/cli",
+        "services/server"
+      ],
+      "declared": [
+        "^3.1183.0"
+      ],
+      "resolved": [
+        "3.1194.0"
+      ],
+      "latest": "3.1196.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 10,
+        "files": 9
+      },
+      "transitive": 27,
+      "lastRelease": "2026-12-22T19:50:20.790Z",
+      "releases12m": 231,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "aws/aws-sdk-js-v3",
+      "stars": 3687,
+      "lastCommit": "2026-12-22T19:44:50Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@aws-sdk/lib-storage",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^3.1183.0"
+      ],
+      "resolved": [
+        "3.1194.0"
+      ],
+      "latest": "3.1196.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 38,
+      "lastRelease": "2026-12-22T19:49:20.142Z",
+      "releases12m": 231,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "aws/aws-sdk-js-v3",
+      "stars": 3687,
+      "lastCommit": "2026-12-22T19:44:50Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@better-auth/passkey",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web",
+        "services/server"
+      ],
+      "declared": [
+        "1.7.14"
+      ],
+      "resolved": [
+        "1.7.14"
+      ],
+      "latest": "1.7.31",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 69,
+      "lastRelease": "2026-12-18T19:09:43.104Z",
+      "releases12m": 151,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "better-auth/better-auth",
+      "stars": 31179,
+      "lastCommit": "2026-12-22T06:17:27Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-q747-mqgr-4gh7",
+          "module": "better-auth",
+          "severity": "high",
+          "title": "better-auth: Phone numbers can be claimed before they are verified",
+          "via": "@better-auth/passkey > better-auth"
+        }
+      ]
+    },
+    {
+      "name": "@cfworker/json-schema",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "4.1.1"
+      ],
+      "resolved": [
+        "4.1.1"
+      ],
+      "latest": "4.1.9",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-17T14:08:48.615Z",
+      "releases12m": 7,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "cfworker/cfworker",
+      "stars": 711,
+      "lastCommit": "2026-12-17T14:06:44Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/autocomplete",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.20.4"
+      ],
+      "resolved": [
+        "6.20.4"
+      ],
+      "latest": "6.20.4",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 4
+      },
+      "transitive": 11,
+      "lastRelease": "2026-10-19T17:41:23.990Z",
+      "releases12m": 4,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/commands",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.11.1"
+      ],
+      "resolved": [
+        "6.11.1"
+      ],
+      "latest": "6.11.2",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 11,
+      "lastRelease": "2026-11-25T10:13:14.255Z",
+      "releases12m": 6,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-html",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.4.12"
+      ],
+      "resolved": [
+        "6.4.12"
+      ],
+      "latest": "6.4.12",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 18,
+      "lastRelease": "2026-08-04T20:39:38.520Z",
+      "releases12m": 1,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-javascript",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.2.5"
+      ],
+      "resolved": [
+        "6.2.5"
+      ],
+      "latest": "6.2.5",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 14,
+      "lastRelease": "2026-03-02T07:58:09.714Z",
+      "releases12m": 1,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "codemirror/lang-javascript",
+      "stars": 79,
+      "lastCommit": "2026-04-15T10:21:13Z",
+      "archived": true,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-json",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.0.2"
+      ],
+      "resolved": [
+        "6.0.2"
+      ],
+      "latest": "6.0.2",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 12,
+      "lastRelease": "2025-06-19T11:55:06.657Z",
+      "releases12m": 0,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "codemirror/lang-json",
+      "stars": 35,
+      "lastCommit": "2026-04-15T10:21:03Z",
+      "archived": true,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-markdown",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.5.2"
+      ],
+      "resolved": [
+        "6.5.2"
+      ],
+      "latest": "6.5.3",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 20,
+      "lastRelease": "2026-11-28T17:41:55.805Z",
+      "releases12m": 3,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-python",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.2.1"
+      ],
+      "resolved": [
+        "6.2.1"
+      ],
+      "latest": "6.2.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 13,
+      "lastRelease": "2025-05-14T08:53:53.266Z",
+      "releases12m": 0,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "codemirror/lang-python",
+      "stars": 43,
+      "lastCommit": "2026-04-15T10:20:49Z",
+      "archived": true,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/lang-yaml",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.1.3"
+      ],
+      "resolved": [
+        "6.1.3"
+      ],
+      "latest": "6.1.4",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 13,
+      "lastRelease": "2026-12-14T10:28:39.974Z",
+      "releases12m": 2,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/language",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.13.1"
+      ],
+      "resolved": [
+        "6.13.1"
+      ],
+      "latest": "6.13.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 5,
+        "files": 5
+      },
+      "transitive": 10,
+      "lastRelease": "2026-10-07T13:20:36.281Z",
+      "releases12m": 5,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/merge",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.12.3"
+      ],
+      "resolved": [
+        "6.12.3"
+      ],
+      "latest": "6.13.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 7,
+        "files": 7
+      },
+      "transitive": 11,
+      "lastRelease": "2026-11-25T10:09:41.905Z",
+      "releases12m": 5,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/search",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.7.3"
+      ],
+      "resolved": [
+        "6.7.3"
+      ],
+      "latest": "6.7.3",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 6,
+      "lastRelease": "2026-11-25T10:10:06.298Z",
+      "releases12m": 5,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/state",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.7.6"
+      ],
+      "resolved": [
+        "6.7.6"
+      ],
+      "latest": "6.7.6",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 4
+      },
+      "transitive": 1,
+      "lastRelease": "2026-09-22T07:21:29.712Z",
+      "releases12m": 9,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@codemirror/view",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^6.43.15"
+      ],
+      "resolved": [
+        "6.43.15"
+      ],
+      "latest": "6.44.4",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 16,
+        "files": 16
+      },
+      "transitive": 5,
+      "lastRelease": "2026-12-22T07:51:57.653Z",
+      "releases12m": 38,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@earendil-works/pi-coding-agent",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "images/sandbox/pi"
+      ],
+      "declared": [
+        "1.10.0"
+      ],
+      "resolved": [
+        "1.10.0"
+      ],
+      "latest": "1.11.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-21T22:22:18.640Z",
+      "releases12m": 72,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "earendil-works/pi",
+      "stars": 128478,
+      "lastCommit": "2026-12-22T18:53:43Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@eslint/js",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^10.0.1"
+      ],
+      "resolved": [
+        "10.0.1"
+      ],
+      "latest": "10.0.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 78,
+      "lastRelease": "2026-02-06T22:34:56.290Z",
+      "releases12m": 5,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "eslint/eslint",
+      "stars": 27762,
+      "lastCommit": "2026-12-22T16:04:07Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-g3hv-75wg-m249",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "via": "@eslint/js > eslint > minimatch"
+        },
+        {
+          "id": "GHSA-c859-jr93-m5j4",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "via": "@eslint/js > eslint > minimatch"
+        }
+      ]
+    },
+    {
+      "name": "@hono/node-server",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/mcp-proxy",
+        "services/server"
+      ],
+      "declared": [
+        "^2.1.11"
+      ],
+      "resolved": [
+        "2.1.11"
+      ],
+      "latest": "2.1.13",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 9,
+        "files": 9
+      },
+      "transitive": 1,
+      "lastRelease": "2026-12-15T09:50:44.606Z",
+      "releases12m": 40,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "honojs/node-server",
+      "stars": 698,
+      "lastCommit": "2026-12-15T10:04:29Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-fchq-xxfc-3c5m",
+          "module": "hono",
+          "severity": "low",
+          "title": "Hono: AWS Lambda adapters put the `Host` header into the request URL without a check, leading to path confusion behind an Application Load Balancer",
+          "via": "@hono/node-server > hono"
+        }
+      ]
+    },
+    {
+      "name": "@kubernetes/client-node",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^2.0.1"
+      ],
+      "resolved": [
+        "2.0.2"
+      ],
+      "latest": "2.0.3",
+      "gap": "patch",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 63,
+      "lastRelease": "2026-12-15T16:57:08.993Z",
+      "releases12m": 5,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "kubernetes-client/javascript",
+      "stars": 2268,
+      "lastCommit": "2026-12-22T05:30:05Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@levischuck/tiny-cbor",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^0.3.6"
+      ],
+      "resolved": [
+        "0.3.6"
+      ],
+      "latest": "0.4.2",
+      "gap": "major",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-27T15:29:00.626Z",
+      "releases12m": 6,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "LeviSchuck/tiny-cbor",
+      "stars": 10,
+      "lastCommit": "2026-11-30T02:51:20Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@modelcontextprotocol/client",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev, prod",
+      "where": [
+        "apps/web",
+        "services/mcp-proxy"
+      ],
+      "declared": [
+        "2.3.1",
+        "2.5.0"
+      ],
+      "resolved": [
+        "2.3.1",
+        "2.5.0"
+      ],
+      "latest": "2.6.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 4,
+        "files": 3
+      },
+      "transitive": 13,
+      "lastRelease": "2026-12-17T18:55:57.356Z",
+      "releases12m": 17,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "stars": 13959,
+      "lastCommit": "2026-12-22T20:07:25Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@modelcontextprotocol/core",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "2.5.0"
+      ],
+      "resolved": [
+        "2.5.0"
+      ],
+      "latest": "2.6.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 1,
+      "lastRelease": "2026-12-17T18:52:54.216Z",
+      "releases12m": 16,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "stars": 13959,
+      "lastCommit": "2026-12-22T20:07:25Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@modelcontextprotocol/ext-apps",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "2.0.4"
+      ],
+      "resolved": [
+        "2.0.4"
+      ],
+      "latest": "2.2.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 20,
+      "lastRelease": "2026-12-16T20:10:57.055Z",
+      "releases12m": 32,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "modelcontextprotocol/ext-apps",
+      "stars": 3278,
+      "lastCommit": "2026-12-20T02:14:38Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@modelcontextprotocol/server",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "services/mcp-proxy"
+      ],
+      "declared": [
+        "2.5.0"
+      ],
+      "resolved": [
+        "2.5.0"
+      ],
+      "latest": "2.6.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 3,
+        "files": 2
+      },
+      "transitive": 3,
+      "lastRelease": "2026-12-17T18:55:56.646Z",
+      "releases12m": 17,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "stars": 13959,
+      "lastCommit": "2026-12-22T20:07:25Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/api",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "~1.10.0"
+      ],
+      "resolved": [
+        "1.10.0"
+      ],
+      "latest": "1.10.0",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 14,
+        "files": 13
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-20T18:23:17.360Z",
+      "releases12m": 4,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/context-async-hooks",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "^3.1.1"
+      ],
+      "resolved": [
+        "3.1.1"
+      ],
+      "latest": "3.2.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 1,
+      "lastRelease": "2026-12-16T18:25:30.503Z",
+      "releases12m": 24,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/core",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "^3.1.1"
+      ],
+      "resolved": [
+        "3.1.1"
+      ],
+      "latest": "3.2.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 3,
+        "files": 3
+      },
+      "transitive": 2,
+      "lastRelease": "2026-12-16T18:19:04.503Z",
+      "releases12m": 24,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/exporter-prometheus",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "0.301.2"
+      ],
+      "resolved": [
+        "0.301.2"
+      ],
+      "latest": "0.303.0",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 5,
+      "lastRelease": "2026-12-16T18:19:15.524Z",
+      "releases12m": 28,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/exporter-trace-otlp-http",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "0.301.2"
+      ],
+      "resolved": [
+        "0.301.2"
+      ],
+      "latest": "0.303.0",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 9,
+      "lastRelease": "2026-12-16T18:24:06.957Z",
+      "releases12m": 28,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/resources",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "^3.1.1"
+      ],
+      "resolved": [
+        "3.1.1"
+      ],
+      "latest": "3.2.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 3,
+      "lastRelease": "2026-12-16T18:19:25.335Z",
+      "releases12m": 24,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/sdk-metrics",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "3.1.1"
+      ],
+      "resolved": [
+        "3.1.1"
+      ],
+      "latest": "3.2.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 4,
+      "lastRelease": "2026-12-16T18:20:33.475Z",
+      "releases12m": 24,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@opentelemetry/sdk-trace",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry"
+      ],
+      "declared": [
+        "^3.1.1"
+      ],
+      "resolved": [
+        "3.1.1"
+      ],
+      "latest": "3.2.0",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 11,
+        "files": 11
+      },
+      "transitive": 4,
+      "lastRelease": "2026-12-16T18:21:17.750Z",
+      "releases12m": 15,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "open-telemetry/opentelemetry-js",
+      "stars": 3564,
+      "lastCommit": "2026-12-22T18:56:49Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@playwright/test",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "e2e/browser"
+      ],
+      "declared": [
+        "1.55.1"
+      ],
+      "resolved": [
+        "1.55.1"
+      ],
+      "latest": "1.66.1",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 123,
+        "files": 122
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-17T23:42:38.333Z",
+      "releases12m": 570,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "microsoft/playwright",
+      "stars": 103155,
+      "lastCommit": "2026-12-22T19:25:08Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@simplewebauthn/server",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "~14.0.3"
+      ],
+      "resolved": [
+        "14.0.3"
+      ],
+      "latest": "14.2.1",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 24,
+      "lastRelease": "2026-12-15T16:56:34.193Z",
+      "releases12m": 12,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "MasterKale/SimpleWebAuthn",
+      "stars": 2424,
+      "lastCommit": "2026-12-16T00:24:17Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@tailwindcss/postcss",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "4.3.5"
+      ],
+      "resolved": [
+        "4.3.5"
+      ],
+      "latest": "4.3.5",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 43,
+      "lastRelease": "2026-11-06T15:17:07.736Z",
+      "releases12m": 314,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "tailwindlabs/tailwindcss",
+      "stars": 99277,
+      "lastCommit": "2026-12-09T17:44:28Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@tanstack/react-virtual",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^3.14.34"
+      ],
+      "resolved": [
+        "3.14.34"
+      ],
+      "latest": "3.15.4",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 4,
+      "lastRelease": "2026-12-18T17:11:03.955Z",
+      "releases12m": 53,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "TanStack/virtual",
+      "stars": 7261,
+      "lastCommit": "2026-12-18T17:09:30Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@testing-library/dom",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^10.4.2"
+      ],
+      "resolved": [
+        "10.4.2"
+      ],
+      "latest": "10.4.2",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 14,
+      "lastRelease": "2026-09-13T18:08:36.116Z",
+      "releases12m": 1,
+      "maintainers": 18,
+      "deprecated": null,
+      "repo": "testing-library/dom-testing-library",
+      "stars": 3350,
+      "lastCommit": "2026-09-15T18:20:12Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@testing-library/react",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^16.3.3"
+      ],
+      "resolved": [
+        "16.3.3"
+      ],
+      "latest": "16.3.3",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 379,
+        "files": 377
+      },
+      "transitive": 21,
+      "lastRelease": "2026-08-27T17:41:18.735Z",
+      "releases12m": 2,
+      "maintainers": 18,
+      "deprecated": null,
+      "repo": "testing-library/react-testing-library",
+      "stars": 19715,
+      "lastCommit": "2026-08-27T17:40:18Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@testing-library/user-event",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^14.6.13"
+      ],
+      "resolved": [
+        "14.6.13"
+      ],
+      "latest": "14.6.15",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 306,
+        "files": 306
+      },
+      "transitive": 15,
+      "lastRelease": "2026-12-10T09:42:18.274Z",
+      "releases12m": 13,
+      "maintainers": 18,
+      "deprecated": null,
+      "repo": "testing-library/user-event",
+      "stars": 2347,
+      "lastCommit": "2026-12-10T09:39:34Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/busboy",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^1.5.5"
+      ],
+      "resolved": [
+        "1.5.5"
+      ],
+      "latest": "1.5.5",
+      "gap": "same",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 2,
+      "lastRelease": "2026-10-09T18:45:06.240Z",
+      "releases12m": 1,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/node",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "e2e/browser",
+        "."
+      ],
+      "declared": [
+        "24.19.0",
+        "^24.19.2"
+      ],
+      "resolved": [
+        "24.19.0",
+        "24.19.2"
+      ],
+      "latest": "26.6.12",
+      "gap": "major",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 1,
+      "lastRelease": "2026-12-10T11:38:42.682Z",
+      "releases12m": 140,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/pg",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "packages/cli",
+        "packages/db",
+        "services/egress-proxy",
+        "services/model-gateway",
+        "services/server"
+      ],
+      "declared": [
+        "^8.23.1"
+      ],
+      "resolved": [
+        "8.23.1"
+      ],
+      "latest": "8.23.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 10,
+      "lastRelease": "2026-08-17T20:10:18.296Z",
+      "releases12m": 9,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/react",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^19.0.0"
+      ],
+      "resolved": [
+        "19.3.0"
+      ],
+      "latest": "19.3.4",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 1,
+      "lastRelease": "2026-12-14T16:42:26.724Z",
+      "releases12m": 34,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/react-dom",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^19.0.0"
+      ],
+      "resolved": [
+        "19.3.0"
+      ],
+      "latest": "19.3.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 2,
+      "lastRelease": "2026-09-09T18:07:51.886Z",
+      "releases12m": 5,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "@types/ws",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "services/sandbox-agent",
+        "services/server"
+      ],
+      "declared": [
+        "^8.18.2"
+      ],
+      "resolved": [
+        "8.18.2"
+      ],
+      "latest": "8.18.2",
+      "gap": "same",
+      "license": "MIT",
+      "usage": null,
+      "transitive": 2,
+      "lastRelease": "2026-09-29T08:07:45.655Z",
+      "releases12m": 1,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51534,
+      "lastCommit": "2026-12-22T14:46:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "axe-core",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^4.14.1"
+      ],
+      "resolved": [
+        "4.14.1"
+      ],
+      "latest": "4.14.1",
+      "gap": "same",
+      "license": "MPL-2.0",
+      "usage": {
+        "sites": 37,
+        "files": 37
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-16T11:56:28.504Z",
+      "releases12m": 223,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": "dequelabs/axe-core",
+      "stars": 8059,
+      "lastCommit": "2026-12-21T16:58:06Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "better-auth",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web",
+        "services/server"
+      ],
+      "declared": [
+        "1.7.14"
+      ],
+      "resolved": [
+        "1.7.14"
+      ],
+      "latest": "1.7.31",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 23,
+        "files": 11
+      },
+      "transitive": 44,
+      "lastRelease": "2026-12-18T19:08:40.397Z",
+      "releases12m": 152,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "better-auth/better-auth",
+      "stars": 31179,
+      "lastCommit": "2026-12-22T06:17:27Z",
+      "archived": false,
+      "advisories": [
+        {
+          "id": "GHSA-q747-mqgr-4gh7",
+          "summary": "better-auth: Phone numbers can be claimed before they are verified",
+          "severity": "HIGH",
+          "aliases": [
+            "CVE-2026-134322",
+            "CVE-2026-141323"
+          ]
+        }
+      ],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "busboy",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^1.6.0"
+      ],
+      "resolved": [
+        "1.6.0"
+      ],
+      "latest": "1.6.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 1,
+      "lastRelease": "2022-04-19T12:53:31.121Z",
+      "releases12m": 0,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "mscdex/busboy",
+      "stars": 3004,
+      "lastCommit": "2024-05-31T20:04:04Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "class-variance-authority",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^0.7.1"
+      ],
+      "resolved": [
+        "0.7.1"
+      ],
+      "latest": "0.7.1",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": 1,
+      "lastRelease": "2024-11-26T08:20:34.604Z",
+      "releases12m": 0,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "joe-bell/cva",
+      "stars": 6929,
+      "lastCommit": "2026-12-22T09:09:07Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "clsx",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^2.1.1"
+      ],
+      "resolved": [
+        "2.1.1"
+      ],
+      "latest": "2.1.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2024-04-23T05:26:04.645Z",
+      "releases12m": 0,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "lukeed/clsx",
+      "stars": 9853,
+      "lastCommit": "2026-12-03T07:14:43Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "diff",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "9.0.0"
+      ],
+      "resolved": [
+        "9.0.0"
+      ],
+      "latest": "9.0.0",
+      "gap": "same",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-04-13T12:39:24.498Z",
+      "releases12m": 8,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "kpdecker/jsdiff",
+      "stars": 9237,
+      "lastCommit": "2026-12-22T14:21:52Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "drizzle-kit",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "packages/db"
+      ],
+      "declared": [
+        "^0.31.11"
+      ],
+      "resolved": [
+        "0.31.11"
+      ],
+      "latest": "0.31.11",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 87,
+      "lastRelease": "2026-09-21T10:06:58.727Z",
+      "releases12m": 213,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": "drizzle-team/drizzle-orm",
+      "stars": 36676,
+      "lastCommit": "2026-12-22T19:32:16Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-67mh-4wv8-2f99",
+          "module": "esbuild",
+          "severity": "moderate",
+          "title": "esbuild enables any website to send any requests to the development server and read the response",
+          "via": "drizzle-kit > @esbuild-kit/esm-loader > @esbuild-kit/core-utils > esbuild"
+        }
+      ]
+    },
+    {
+      "name": "drizzle-orm",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/db"
+      ],
+      "declared": [
+        "^0.45.3"
+      ],
+      "resolved": [
+        "0.45.3"
+      ],
+      "latest": "0.45.4",
+      "gap": "patch",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 303,
+        "files": 204
+      },
+      "transitive": 19,
+      "lastRelease": "2026-10-08T10:50:41.953Z",
+      "releases12m": 215,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": "drizzle-team/drizzle-orm",
+      "stars": 36676,
+      "lastCommit": "2026-12-22T19:32:16Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "eslint",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^10.13.0"
+      ],
+      "resolved": [
+        "10.14.0"
+      ],
+      "latest": "10.17.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 77,
+      "lastRelease": "2026-12-11T19:40:36.107Z",
+      "releases12m": 31,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "eslint/eslint",
+      "stars": 27762,
+      "lastCommit": "2026-12-22T16:04:07Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-g3hv-75wg-m249",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "via": "eslint > minimatch"
+        },
+        {
+          "id": "GHSA-c859-jr93-m5j4",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "via": "eslint > minimatch"
+        }
+      ]
+    },
+    {
+      "name": "eslint-config-prettier",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^10.1.8"
+      ],
+      "resolved": [
+        "10.1.8"
+      ],
+      "latest": "10.2.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 78,
+      "lastRelease": "2026-12-08T10:43:39.609Z",
+      "releases12m": 2,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-g3hv-75wg-m249",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "via": "eslint-config-prettier > eslint > minimatch"
+        },
+        {
+          "id": "GHSA-c859-jr93-m5j4",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "via": "eslint-config-prettier > eslint > minimatch"
+        }
+      ]
+    },
+    {
+      "name": "fflate",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web",
+        "services/server"
+      ],
+      "declared": [
+        "^0.8.3"
+      ],
+      "resolved": [
+        "0.8.3"
+      ],
+      "latest": "0.8.4",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 75,
+        "files": 74
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-07T05:46:00.168Z",
+      "releases12m": 6,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "101arrowz/fflate",
+      "stars": 3146,
+      "lastCommit": "2026-12-07T06:58:21Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "get-nonce",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "1.0.1"
+      ],
+      "resolved": [
+        "1.0.1"
+      ],
+      "latest": "1.0.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2020-04-17T05:10:02.775Z",
+      "releases12m": 0,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "theKashey/get-nonce",
+      "stars": 1,
+      "lastCommit": "2026-12-10T02:39:17Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "globals",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^17.15.0"
+      ],
+      "resolved": [
+        "17.15.0"
+      ],
+      "latest": "17.15.1",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-21T19:29:27.263Z",
+      "releases12m": 17,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": "sindresorhus/globals",
+      "stars": 629,
+      "lastCommit": "2026-12-21T19:27:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "happy-dom",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^21.0.4"
+      ],
+      "resolved": [
+        "21.0.4"
+      ],
+      "latest": "21.0.4",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 9,
+      "lastRelease": "2026-10-20T18:05:53.295Z",
+      "releases12m": 81,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "capricorn86/happy-dom",
+      "stars": 4811,
+      "lastCommit": "2026-12-16T00:23:29Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "hono",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/telemetry",
+        "services/mcp-proxy",
+        "services/server"
+      ],
+      "declared": [
+        "^4.13.16"
+      ],
+      "resolved": [
+        "4.13.19"
+      ],
+      "latest": "5.0.5",
+      "gap": "major",
+      "license": "MIT",
+      "usage": {
+        "sites": 311,
+        "files": 259
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-22T09:18:13.040Z",
+      "releases12m": 80,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "honojs/hono",
+      "stars": 33574,
+      "lastCommit": "2026-12-22T09:30:30Z",
+      "archived": false,
+      "advisories": [
+        {
+          "id": "GHSA-fchq-xxfc-3c5m",
+          "summary": "Hono: AWS Lambda adapters put the `Host` header into the request URL without a check, leading to path confusion behind an Application Load Balancer",
+          "severity": "LOW",
+          "aliases": [
+            "CVE-2026-154431"
+          ]
+        }
+      ],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "isomorphic-git",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "1.44.2"
+      ],
+      "resolved": [
+        "1.44.2"
+      ],
+      "latest": "1.45.16",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 14,
+        "files": 14
+      },
+      "transitive": 54,
+      "lastRelease": "2026-12-21T17:24:42.905Z",
+      "releases12m": 94,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "isomorphic-git/isomorphic-git",
+      "stars": 8414,
+      "lastCommit": "2026-12-21T17:21:09Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "jose",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "6.2.18"
+      ],
+      "resolved": [
+        "6.2.18"
+      ],
+      "latest": "6.3.1",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 3,
+        "files": 3
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-08T12:27:44.909Z",
+      "releases12m": 22,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "panva/jose",
+      "stars": 7936,
+      "lastCommit": "2026-12-12T08:11:34Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "jsdom",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^31.0.1"
+      ],
+      "resolved": [
+        "31.0.1"
+      ],
+      "latest": "31.3.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 28,
+      "lastRelease": "2026-12-13T09:27:39.740Z",
+      "releases12m": 19,
+      "maintainers": 6,
+      "deprecated": null,
+      "repo": "jsdom/jsdom",
+      "stars": 21784,
+      "lastCommit": "2026-12-13T09:32:56Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "lucide-react",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^1.77.0"
+      ],
+      "resolved": [
+        "1.77.0"
+      ],
+      "latest": "1.95.0",
+      "gap": "minor",
+      "license": "ISC",
+      "usage": {
+        "sites": 132,
+        "files": 132
+      },
+      "transitive": 3,
+      "lastRelease": "2026-12-22T06:12:02.856Z",
+      "releases12m": 114,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "lucide-icons/lucide",
+      "stars": 26681,
+      "lastCommit": "2026-12-22T16:08:41Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "mermaid",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^12.4.0"
+      ],
+      "resolved": [
+        "12.4.0"
+      ],
+      "latest": "13.0.0",
+      "gap": "major",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 114,
+      "lastRelease": "2026-12-16T20:52:04.687Z",
+      "releases12m": 27,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "mermaid-js/mermaid",
+      "stars": 91621,
+      "lastCommit": "2026-12-22T15:03:44Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-mc5p-3gj7-h877",
+          "module": "es-toolkit",
+          "severity": "high",
+          "title": "es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)",
+          "via": "mermaid > es-toolkit"
+        }
+      ]
+    },
+    {
+      "name": "next",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^16.4.5"
+      ],
+      "resolved": [
+        "16.4.6"
+      ],
+      "latest": "16.5.3",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 111,
+        "files": 102
+      },
+      "transitive": 23,
+      "lastRelease": "2026-12-17T05:48:56.883Z",
+      "releases12m": 564,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "nodemailer",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "^10.5.0"
+      ],
+      "resolved": [
+        "10.6.0"
+      ],
+      "latest": "11.1.0",
+      "gap": "major",
+      "license": "MIT-0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-22T13:33:41.097Z",
+      "releases12m": 70,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "nodemailer/nodemailer",
+      "stars": 17724,
+      "lastCommit": "2026-12-22T13:31:31Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "openid-client",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/server"
+      ],
+      "declared": [
+        "6.9.1"
+      ],
+      "resolved": [
+        "6.9.1"
+      ],
+      "latest": "6.9.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 3,
+        "files": 3
+      },
+      "transitive": 2,
+      "lastRelease": "2026-11-20T12:26:33.695Z",
+      "releases12m": 10,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "panva/openid-client",
+      "stars": 2460,
+      "lastCommit": "2026-12-07T09:43:47Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pdfjs-dist",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "6.5.438"
+      ],
+      "resolved": [
+        "6.5.438"
+      ],
+      "latest": "6.5.438",
+      "gap": "same",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 5,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-01T18:22:21.690Z",
+      "releases12m": 11,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "mozilla/pdf.js",
+      "stars": 54313,
+      "lastCommit": "2026-12-22T12:12:10Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pg",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/cli",
+        "packages/db",
+        "services/egress-proxy",
+        "services/model-gateway",
+        "services/server"
+      ],
+      "declared": [
+        "^8.23.1"
+      ],
+      "resolved": [
+        "8.23.1"
+      ],
+      "latest": "8.23.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 225,
+        "files": 225
+      },
+      "transitive": 13,
+      "lastRelease": "2026-09-30T15:39:58.489Z",
+      "releases12m": 10,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "brianc/node-postgres",
+      "stars": 13262,
+      "lastCommit": "2026-10-23T00:25:48Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pino",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/db",
+        "services/egress-proxy",
+        "services/mcp-proxy",
+        "services/model-gateway",
+        "services/sandbox-agent",
+        "services/server"
+      ],
+      "declared": [
+        "^10.4.0"
+      ],
+      "resolved": [
+        "10.4.0"
+      ],
+      "latest": "10.4.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 201,
+        "files": 201
+      },
+      "transitive": 12,
+      "lastRelease": "2026-10-02T18:18:54.863Z",
+      "releases12m": 6,
+      "maintainers": 4,
+      "deprecated": null,
+      "repo": "pinojs/pino",
+      "stars": 18346,
+      "lastCommit": "2026-12-21T20:19:51Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pnpm",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "packageManager",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "12.8.1"
+      ],
+      "resolved": [
+        "12.8.1"
+      ],
+      "latest": "12.30.1",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 14,
+      "lastRelease": "2026-12-17T08:34:04.570Z",
+      "releases12m": 215,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "pnpm/pnpm",
+      "stars": 37329,
+      "lastCommit": "2026-12-22T20:42:57Z",
+      "archived": false,
+      "advisories": [
+        {
+          "id": "GHSA-jg5c-8mvg-5wph",
+          "summary": "pnpm v12 global-virtual-store escape: dependency manifest version path traversal writes files outside the store",
+          "severity": "CRITICAL",
+          "aliases": [
+            "CVE-2026-145650"
+          ]
+        }
+      ],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "postcss",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^8.5.32"
+      ],
+      "resolved": [
+        "8.5.32"
+      ],
+      "latest": "8.5.35",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 3,
+      "lastRelease": "2026-12-11T16:43:24.584Z",
+      "releases12m": 29,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "postcss/postcss",
+      "stars": 29010,
+      "lastCommit": "2026-12-22T10:59:23Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "prettier",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^3.9.9"
+      ],
+      "resolved": [
+        "3.9.9"
+      ],
+      "latest": "3.10.3",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-14T03:00:08.820Z",
+      "releases12m": 21,
+      "maintainers": 11,
+      "deprecated": null,
+      "repo": "prettier/prettier",
+      "stars": 52850,
+      "lastCommit": "2026-12-22T11:38:00Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "radix-ui",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^1.8.1"
+      ],
+      "resolved": [
+        "1.8.1"
+      ],
+      "latest": "1.9.1",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 42,
+        "files": 42
+      },
+      "transitive": 79,
+      "lastRelease": "2026-12-17T23:31:01.826Z",
+      "releases12m": 99,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "radix-ui/primitives",
+      "stars": 19854,
+      "lastCommit": "2026-12-22T18:10:06Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "react",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^19.3.1"
+      ],
+      "resolved": [
+        "19.3.1"
+      ],
+      "latest": "19.3.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 680,
+        "files": 679
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-14T16:47:15.290Z",
+      "releases12m": 396,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "react/react",
+      "stars": 251590,
+      "lastCommit": "2026-12-22T20:13:42Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "react-dom",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^19.3.1"
+      ],
+      "resolved": [
+        "19.3.1"
+      ],
+      "latest": "19.3.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 4
+      },
+      "transitive": 2,
+      "lastRelease": "2026-10-14T16:49:10.081Z",
+      "releases12m": 396,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "react/react",
+      "stars": 251590,
+      "lastCommit": "2026-12-22T20:13:42Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "react-markdown",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "10.1.0"
+      ],
+      "resolved": [
+        "10.1.0"
+      ],
+      "latest": "10.1.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 85,
+      "lastRelease": "2025-03-07T10:32:53.222Z",
+      "releases12m": 0,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "remarkjs/react-markdown",
+      "stars": 15955,
+      "lastCommit": "2026-10-03T15:08:56Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "remark-gfm",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "4.0.1"
+      ],
+      "resolved": [
+        "4.0.1"
+      ],
+      "latest": "4.0.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 68,
+      "lastRelease": "2025-02-10T12:43:10.735Z",
+      "releases12m": 0,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "remarkjs/remark-gfm",
+      "stars": 1269,
+      "lastCommit": "2025-02-10T12:43:08Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "tailwind-merge",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^3.7.2"
+      ],
+      "resolved": [
+        "3.7.3"
+      ],
+      "latest": "3.7.3",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-01T22:37:40.578Z",
+      "releases12m": 169,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "dcastil/tailwind-merge",
+      "stars": 5708,
+      "lastCommit": "2026-12-21T23:54:23Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "tailwindcss",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "4.3.5"
+      ],
+      "resolved": [
+        "4.3.5"
+      ],
+      "latest": "4.3.5",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 2,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-06T15:16:02.164Z",
+      "releases12m": 316,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "tailwindlabs/tailwindcss",
+      "stars": 99277,
+      "lastCommit": "2026-12-09T17:44:28Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "tldts",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "packages/db"
+      ],
+      "declared": [
+        "^7.4.18"
+      ],
+      "resolved": [
+        "7.4.19"
+      ],
+      "latest": "7.6.10",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 1,
+      "lastRelease": "2026-12-19T22:11:32.457Z",
+      "releases12m": 65,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "remusao/tldts",
+      "stars": 790,
+      "lastCommit": "2026-12-22T04:02:27Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "turbo",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^2.11.13"
+      ],
+      "resolved": [
+        "2.11.17"
+      ],
+      "latest": "2.11.17",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": 6,
+      "lastRelease": "2026-12-17T03:45:48.940Z",
+      "releases12m": 480,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "vercel/turborepo",
+      "stars": 31525,
+      "lastCommit": "2026-12-22T14:09:38Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "tw-animate-css",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web"
+      ],
+      "declared": [
+        "^1.4.0"
+      ],
+      "resolved": [
+        "1.4.0"
+      ],
+      "latest": "1.5.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-15T08:07:42.322Z",
+      "releases12m": 25,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "Wombosvideo/tw-animate-css",
+      "stars": 828,
+      "lastCommit": "2026-12-15T08:05:06Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "typescript",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "e2e/browser",
+        "."
+      ],
+      "declared": [
+        "6.0.3",
+        "~6.0.3"
+      ],
+      "resolved": [
+        "6.0.3"
+      ],
+      "latest": "7.1.2",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-17T21:07:07.951Z",
+      "releases12m": 256,
+      "maintainers": 7,
+      "deprecated": null,
+      "repo": "microsoft/TypeScript",
+      "stars": 112171,
+      "lastCommit": "2026-12-22T20:40:35Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "typescript-eslint",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^8.73.0"
+      ],
+      "resolved": [
+        "8.73.0"
+      ],
+      "latest": "8.77.0",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": 97,
+      "lastRelease": "2026-12-21T17:06:20.969Z",
+      "releases12m": 600,
+      "maintainers": 2,
+      "deprecated": null,
+      "repo": "typescript-eslint/typescript-eslint",
+      "stars": 16507,
+      "lastCommit": "2026-12-22T14:12:42Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": [
+        {
+          "id": "GHSA-g3hv-75wg-m249",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "via": "typescript-eslint > @typescript-eslint/parser > eslint > minimatch"
+        },
+        {
+          "id": "GHSA-c859-jr93-m5j4",
+          "module": "minimatch",
+          "severity": "moderate",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "via": "typescript-eslint > @typescript-eslint/parser > eslint > minimatch"
+        },
+        {
+          "id": "GHSA-3924-r96c-gp9w",
+          "module": "minimatch",
+          "severity": "low",
+          "title": "minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache",
+          "via": "typescript-eslint > @typescript-eslint/parser > @typescript-eslint/typescript-estree > minimatch"
+        },
+        {
+          "id": "GHSA-rfgr-cjwv-66j6",
+          "module": "semver",
+          "severity": "moderate",
+          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
+          "via": "typescript-eslint > @typescript-eslint/parser > @typescript-eslint/typescript-estree > semver"
+        }
+      ]
+    },
+    {
+      "name": "undici",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/mcp-proxy"
+      ],
+      "declared": [
+        "^8.12.2"
+      ],
+      "resolved": [
+        "8.12.4"
+      ],
+      "latest": "8.14.1",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 3,
+        "files": 3
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-04T12:42:33.868Z",
+      "releases12m": 74,
+      "maintainers": 3,
+      "deprecated": null,
+      "repo": "nodejs/undici",
+      "stars": 7850,
+      "lastCommit": "2026-12-22T16:25:00Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "vitest",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "dev",
+      "where": [
+        "."
+      ],
+      "declared": [
+        "^5.0.3"
+      ],
+      "resolved": [
+        "5.0.3"
+      ],
+      "latest": "5.1.2",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 2214,
+        "files": 2213
+      },
+      "transitive": 136,
+      "lastRelease": "2026-11-25T11:52:10.118Z",
+      "releases12m": 48,
+      "maintainers": 5,
+      "deprecated": null,
+      "repo": "vitest-dev/vitest",
+      "stars": 17674,
+      "lastCommit": "2026-12-22T20:04:47Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "ws",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "services/sandbox-agent",
+        "services/server"
+      ],
+      "declared": [
+        "^8.23.0"
+      ],
+      "resolved": [
+        "8.23.1"
+      ],
+      "latest": "8.23.4",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 9,
+        "files": 8
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-18T17:26:21.695Z",
+      "releases12m": 33,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "websockets/ws",
+      "stars": 22861,
+      "lastCommit": "2026-12-22T13:57:42Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "yaml",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod, dev",
+      "where": [
+        "apps/web",
+        "charts/kaiju",
+        "packages/agent-file",
+        "packages/guide",
+        "packages/protocol",
+        "services/server",
+        "tools/license-check"
+      ],
+      "declared": [
+        "^2.9.1"
+      ],
+      "resolved": [
+        "2.9.1"
+      ],
+      "latest": "2.9.1",
+      "gap": "same",
+      "license": "ISC",
+      "usage": {
+        "sites": 53,
+        "files": 53
+      },
+      "transitive": null,
+      "lastRelease": "2026-09-11T20:30:10.905Z",
+      "releases12m": 8,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "eemeli/yaml",
+      "stars": 1723,
+      "lastCommit": "2026-09-23T03:13:23Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "zod",
+      "title": null,
+      "ecosystem": "npm",
+      "kind": "prod",
+      "where": [
+        "apps/web",
+        "packages/agent-file",
+        "packages/cli",
+        "packages/db",
+        "packages/guide",
+        "packages/protocol",
+        "packages/telemetry",
+        "services/egress-proxy",
+        "services/mcp-proxy",
+        "services/model-gateway",
+        "services/sandbox-agent",
+        "services/server"
+      ],
+      "declared": [
+        "^4.6.7"
+      ],
+      "resolved": [
+        "4.6.7"
+      ],
+      "latest": "4.6.7",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 490,
+        "files": 490
+      },
+      "transitive": null,
+      "lastRelease": "2026-10-12T16:29:37.778Z",
+      "releases12m": 198,
+      "maintainers": 1,
+      "deprecated": null,
+      "repo": "colinhacks/zod",
+      "stars": 44652,
+      "lastCommit": "2026-12-22T20:47:58Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "cisco-ai-skill-scanner",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/skill-scan"
+      ],
+      "declared": [
+        "==2.2.1"
+      ],
+      "resolved": [
+        "2.2.1"
+      ],
+      "latest": "2.3.4",
+      "gap": "minor",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-21T07:49:55.685213Z",
+      "releases12m": 27,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "cisco-ai-defense/skill-scanner",
+      "stars": 2879,
+      "lastCommit": "2026-12-21T11:51:10Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "duckdb",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==2.0.1",
+        "(locked)"
+      ],
+      "resolved": [
+        "2.0.1"
+      ],
+      "latest": "2.0.1",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-20T13:35:14.673887Z",
+      "releases12m": 117,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "duckdb/duckdb-python",
+      "stars": 214,
+      "lastCommit": "2026-12-22T02:55:56Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "inspect-ai",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/orbit-eval, ci/orbit"
+      ],
+      "declared": [
+        "(locked)"
+      ],
+      "resolved": [
+        "0.3.263"
+      ],
+      "latest": "0.3.298",
+      "gap": "patch",
+      "license": "MIT",
+      "usage": {
+        "sites": 16,
+        "files": 6
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-16T15:46:19.358750Z",
+      "releases12m": 120,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "stars": 3608,
+      "lastCommit": "2026-12-22T20:39:14Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "ipykernel",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==7.4.0",
+        "(locked)"
+      ],
+      "resolved": [
+        "7.4.0"
+      ],
+      "latest": "7.4.0",
+      "gap": "same",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 3,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-09-29T16:33:09.612386Z",
+      "releases12m": 5,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "ipython/ipykernel",
+      "stars": 740,
+      "lastCommit": "2026-12-21T19:48:05Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "ipython",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "(locked)"
+      ],
+      "resolved": [
+        "9.17.1"
+      ],
+      "latest": "9.19.1",
+      "gap": "minor",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-23T09:06:28.274375Z",
+      "releases12m": 18,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "ipython/ipython",
+      "stars": 16829,
+      "lastCommit": "2026-12-17T11:53:04Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "jupyter-client",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==8.10.0",
+        "(locked)"
+      ],
+      "resolved": [
+        "8.10.0"
+      ],
+      "latest": "8.10.0",
+      "gap": "same",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 1,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-08-28T12:17:09.028002Z",
+      "releases12m": 4,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "jupyter/jupyter_client",
+      "stars": 485,
+      "lastCommit": "2026-12-11T14:16:52Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "matplotlib",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==3.11.2",
+        "(locked)"
+      ],
+      "resolved": [
+        "3.11.2"
+      ],
+      "latest": "3.11.2",
+      "gap": "same",
+      "license": "Python-2.0 (exception)",
+      "usage": {
+        "sites": 2,
+        "files": 1
+      },
+      "transitive": null,
+      "lastRelease": "2026-09-11T19:02:59.277416Z",
+      "releases12m": 6,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "matplotlib/matplotlib",
+      "stars": 23615,
+      "lastCommit": "2026-12-22T17:09:14Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "nbformat",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==5.11.1"
+      ],
+      "resolved": [
+        "5.11.1"
+      ],
+      "latest": "5.11.1",
+      "gap": "same",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-08-17T08:10:50.180784Z",
+      "releases12m": 2,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "jupyter/nbformat",
+      "stars": 319,
+      "lastCommit": "2026-12-07T23:42:33Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "numpy",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox",
+        "images/orbit-eval, ci/orbit",
+        "images/skill-scan"
+      ],
+      "declared": [
+        "==2.5.5",
+        "(locked)"
+      ],
+      "resolved": [
+        "2.5.5",
+        "2.5.1",
+        "2.4.4"
+      ],
+      "latest": "2.5.5",
+      "gap": "same",
+      "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "usage": {
+        "sites": 2,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-15T21:30:10.113098Z",
+      "releases12m": 14,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "numpy/numpy",
+      "stars": 33758,
+      "lastCommit": "2026-12-22T20:18:44Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "openpyxl",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==3.1.5",
+        "(locked)"
+      ],
+      "resolved": [
+        "3.1.5"
+      ],
+      "latest": "3.1.5",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2024-06-28T14:03:41.161372Z",
+      "releases12m": 0,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "orbit",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/orbit-eval, ci/orbit"
+      ],
+      "declared": [
+        "1.0.3 (wheel URL)"
+      ],
+      "resolved": [
+        "1.0.3"
+      ],
+      "latest": "v2.2.0",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 9,
+        "files": 5
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-20T19:58:57Z",
+      "releases12m": null,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "wlanderson0/orbit",
+      "stars": 62,
+      "lastCommit": "2026-11-20T19:58:26Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pandas",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==3.1.2",
+        "(locked)"
+      ],
+      "resolved": [
+        "3.1.2"
+      ],
+      "latest": "3.1.2",
+      "gap": "same",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 6,
+        "files": 6
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-30T17:12:33.275630Z",
+      "releases12m": 12,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "pandas-dev/pandas",
+      "stars": 50941,
+      "lastCommit": "2026-12-22T20:06:15Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pyarrow",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==26.0.1"
+      ],
+      "resolved": [
+        "26.0.1"
+      ],
+      "latest": "27.0.0",
+      "gap": "major",
+      "license": "Apache-2.0",
+      "usage": {
+        "sites": 0,
+        "files": 0
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-21T09:57:24.377179Z",
+      "releases12m": 8,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "apache/arrow",
+      "stars": 17469,
+      "lastCommit": "2026-12-22T16:33:37Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pydantic",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/orbit-eval, ci/orbit",
+        "images/skill-scan"
+      ],
+      "declared": [
+        "(locked)"
+      ],
+      "resolved": [
+        "2.13.4",
+        "2.12.5"
+      ],
+      "latest": "2.14.4",
+      "gap": "minor",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 4
+      },
+      "transitive": null,
+      "lastRelease": "2026-11-19T12:57:37.688752Z",
+      "releases12m": 18,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "pydantic/pydantic",
+      "stars": 30060,
+      "lastCommit": "2026-12-22T17:16:43Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "pypdf",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==7.4.0",
+        "(locked)"
+      ],
+      "resolved": [
+        "7.4.0"
+      ],
+      "latest": "7.4.2",
+      "gap": "patch",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 4,
+        "files": 3
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-19T09:25:08.781512Z",
+      "releases12m": 52,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "py-pdf/pypdf",
+      "stars": 10338,
+      "lastCommit": "2026-12-22T20:37:04Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "python-docx",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==1.2.0",
+        "(locked)"
+      ],
+      "resolved": [
+        "1.2.0"
+      ],
+      "latest": "1.2.0",
+      "gap": "same",
+      "license": "MIT",
+      "usage": {
+        "sites": 4,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2025-06-16T20:46:22.506016Z",
+      "releases12m": 0,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": "python-openxml/python-docx",
+      "stars": 5796,
+      "lastCommit": "2026-08-01T14:59:42Z",
+      "archived": false,
+      "advisories": [],
+      "transitiveAdvisories": []
+    },
+    {
+      "name": "reportlab",
+      "title": null,
+      "ecosystem": "PyPI",
+      "kind": "image",
+      "where": [
+        "images/sandbox"
+      ],
+      "declared": [
+        "==5.1.3",
+        "(locked)"
+      ],
+      "resolved": [
+        "5.1.3"
+      ],
+      "latest": "5.2.0",
+      "gap": "minor",
+      "license": "BSD-3-Clause",
+      "usage": {
+        "sites": 8,
+        "files": 2
+      },
+      "transitive": null,
+      "lastRelease": "2026-12-22T12:24:46.576912Z",
+      "releases12m": 11,
+      "maintainers": null,
+      "deprecated": null,
+      "repo": null,
+      "stars": null,
+      "lastCommit": null,
+      "archived": null,
+      "advisories": [],
+      "transitiveAdvisories": []
+    }
+  ]
+}
