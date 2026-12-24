@@ -7,7 +7,7 @@ import { z } from "zod";
  * real loader (`ci/orbit/check-fixtures.py`); this schema is the fast unit-test twin of that check.
  * Bump `ORBIT_PIN` together with `ci/orbit/` and re-check this file against the new release.
  */
-export const ORBIT_PIN = { version: "1.0.3", commit: "588b3035f92450ec4f0496bb8b629daa205e84c7" };
+export const ORBIT_PIN = { version: "2.2.0", commit: "6713ff3a311768be61af247606d694488f067369" };
 
 /** `orbit/tools.py` `_TOOL_NAME`: tool binding names. */
 export const ORBIT_TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;

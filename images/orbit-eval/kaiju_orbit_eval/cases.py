@@ -23,11 +23,11 @@ from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import store_as
 from orbit import SchedulerConfig, SetupConfig, multi_agent_task
-from orbit.configs import AgentSpec, ExecutionConfig
+from orbit.configs import AgentSpec
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .scenarios import PackError
-from .task import MAX_TURNS, TIME_LIMIT_SECONDS, TOKEN_LIMIT, eval_agent
+from .task import EXECUTION, MAX_TURNS, TIME_LIMIT_SECONDS, TOKEN_LIMIT, eval_agent
 from .tools import EvalState, build_bindings
 
 SCHEMA_VERSION = 1
@@ -295,7 +295,7 @@ def build_case_task(
         name=f"kaiju-orbit-{suite}",
         setup=SetupConfig(agents=[eval_agent(agent, aliases)]),
         dataset=samples,
-        execution=ExecutionConfig(executor="scheduled", quantum="legacy"),
+        execution=EXECUTION,
         scheduler=SchedulerConfig(
             max_turns=MAX_TURNS,
             max_time_seconds=TIME_LIMIT_SECONDS,

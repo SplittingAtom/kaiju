@@ -14,13 +14,18 @@ from .tools import build_bindings
 MAX_TURNS = 1
 TIME_LIMIT_SECONDS = 120
 TOKEN_LIMIT = 40_000
+# Orbit 2's native runtime (KOBE-1065): Inspect's react() loop held by swarm between activations.
+# The completion quantum with submit off returns control once the agent's tool use reaches a plain
+# reply, which is what Orbit 1's scheduled executor did under the legacy quantum; with max_turns=1
+# the agent is not activated again (each extra activation would be another real model call).
+EXECUTION = ExecutionConfig(executor="swarm", quantum="completion")
 
 
 def eval_agent(agent: AgentSpec, aliases: dict[str, str]) -> AgentSpec:
     """The exported agent, run through the gateway model with simulated tools.
 
     model is cleared so Orbit uses the task model (the gateway); submit is off (no terminal tool to rely on; one
-    activation runs the agent's tool loop until its first tool-free reply, see build_task); tools are renamed only where Orbit reserves the name.
+    activation runs the agent's tool loop until its first tool-free reply, see EXECUTION); tools are renamed only where Orbit reserves the name.
     """
     return agent.model_copy(
         update={
@@ -46,10 +51,8 @@ def build_task(pack: Pack, agent: AgentSpec, aliases: dict[str, str], epochs: in
         name=f"kaiju-orbit-{pack.id}",
         setup=SetupConfig(agents=[eval_agent(agent, aliases)]),
         dataset=samples,
-        # One agent, one activation: under the legacy quantum an activation runs the agent's tool
-        # loop to its first tool-free reply, and max_turns=1 stops it being re-activated (each
-        # extra activation would be another real model call). Per-run bounds: token_limit below.
-        execution=ExecutionConfig(executor="scheduled", quantum="legacy"),
+        # One agent, one activation (EXECUTION). Per-run bounds: token_limit below.
+        execution=EXECUTION,
         scheduler=SchedulerConfig(
             max_turns=MAX_TURNS,
             max_time_seconds=TIME_LIMIT_SECONDS,

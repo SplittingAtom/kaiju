@@ -13,16 +13,6 @@
   ],
   "Apache-2.0": [
     {
-      "name": "aioboto3",
-      "versions": [
-        "15.5.0"
-      ],
-      "ecosystem": "pypi",
-      "locations": [
-        "python"
-      ]
-    },
-    {
       "name": "aiobotocore",
       "versions": [
         "2.25.1"
@@ -31,17 +21,6 @@
       "locations": [
         "python"
       ]
-    },
-    {
-      "name": "aiofiles",
-      "versions": [
-        "25.1.0"
-      ],
-      "ecosystem": "pypi",
-      "locations": [
-        "python"
-      ],
-      "notice": "Asyncio support for files\nCopyright 2016 Tin Tvrtkovic"
     },
     {
       "name": "aiosignal",
@@ -108,7 +87,7 @@
     {
       "name": "orbit",
       "versions": [
-        "1.0.3"
+        "2.2.0"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -335,7 +314,7 @@
     {
       "name": "nest-asyncio2",
       "versions": [
-        "1.7.2"
+        "1.7.4"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -571,7 +550,17 @@
     {
       "name": "inspect_ai",
       "versions": [
-        "0.3.263"
+        "0.3.298"
+      ],
+      "ecosystem": "pypi",
+      "locations": [
+        "python"
+      ]
+    },
+    {
+      "name": "inspect_swarm",
+      "versions": [
+        "0.4.1"
       ],
       "ecosystem": "pypi",
       "locations": [

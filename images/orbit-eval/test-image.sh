@@ -52,8 +52,15 @@ expect "no secrets baked into the image environment" '^none$' \
 raw() { docker run --rm "${HARDENED[@]}" --entrypoint "$1" "$IMAGE" "${@:2}"; }
 expect "runs as uid 1000" '^1000$' "$(raw id -u)"
 expect "python 3.12" '^Python 3\.12\.' "$(raw python --version)"
-expect "orbit 1.0.3 and inspect-ai importable" '^1\.0\.3 0\.3\.' "$(raw python -c \
-  'import importlib.metadata as m, orbit, inspect_ai; print(m.version("orbit"), m.version("inspect-ai"))')"
+expect "orbit 2.2.0, inspect-ai 0.3.298 and inspect-swarm 0.4.1 importable" '^2\.2\.0 0\.3\.298 0\.4\.1$' "$(raw python -c \
+  'import importlib.metadata as m, orbit, inspect_ai, inspect_swarm; print(*(m.version(p) for p in ("orbit", "inspect-ai", "inspect-swarm")))')"
+expect "tasks use Orbit 2's native runtime (swarm executor, completion quantum: one activation runs to a plain reply)" '^swarm completion$' "$(raw python -c '
+from kaiju_orbit_eval.task import EXECUTION
+print(EXECUTION.executor, EXECUTION.quantum)')"
+expect "inspect-swarm's MemberResult gets the empty left_out Orbit 2.2.0 reads (once, only when missing)" '^True False \(\) \(\)$' "$(raw python -c '
+from inspect_swarm import MemberResult
+from kaiju_orbit_eval.compat import ensure_member_result_left_out as ensure
+print(ensure(), ensure(), MemberResult.model_construct(name="m").left_out, MemberResult.model_fields.get("left_out", ()))')"
 expect "no setuid or setgid files" '^none$' "$(raw sh -c 'find / -xdev -perm /6000 -type f 2>/dev/null | head -3 | grep . || echo none')"
 expect "pip is not shipped" '^absent$' "$(raw sh -c 'python -c "import pip" 2>/dev/null && echo present || echo absent')"
 expect "apt and dpkg are not shipped" '^absent$' "$(raw sh -c \
