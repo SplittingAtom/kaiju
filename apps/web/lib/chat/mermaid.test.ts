@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// jsdom, not happy-dom (KOBE-1063): the real mermaid render needs SVG text measuring that
+// happy-dom lacks ("svg element not in render tree"; the output has no <svg> root).
 import { createRequire } from "node:module";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MERMAID_CONFIG, MERMAID_SECURE_KEYS, renderMermaid, svgDataUrl } from "./mermaid";
