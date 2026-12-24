@@ -15,6 +15,8 @@ const TOKEN_BUCKETS = [100, 1_000, 4_000, 16_000, 64_000, 256_000, 1_000_000];
 const LONG_SECONDS = [1, 5, 15, 30, 60, 120, 300, 600, 1_800, 3_600, 7_200];
 /** Sandbox wakes: fine around the 20 s cold-start budget (KOBE-525), where the test install's wakes land. */
 const WAKE_SECONDS = [0.5, 1, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20, 25, 30, 45, 60, 120, 300];
+/** LISTEN lag (KOBE-1072): milliseconds when healthy, up to the 10 s probe timeout. */
+const LISTEN_SECONDS = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 
 export const kaijuMetrics = {
   // ---- every service --------------------------------------------------------------------------
@@ -38,6 +40,12 @@ export const kaijuMetrics = {
     name: "kaiju_listen_reconnects_total",
     help: "Postgres LISTEN connections re-established after a loss, by listener.",
     labels: ["listener"],
+  }),
+  listenLag: metrics.histogram({
+    name: "kaiju_listen_lag_seconds",
+    help: "Time from a NOTIFY the LISTEN connection sends itself (its 30 s ping) until it is heard, by listener.",
+    labels: ["listener"],
+    buckets: LISTEN_SECONDS,
   }),
   jobRuns: metrics.counter({
     name: "kaiju_job_runs_total",
