@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
 import { createApp } from "../app.js";
 import { sweepBreakGlass } from "./sweeper.js";
@@ -115,10 +116,9 @@ async function auditFor(
 
 /** Waits for fire-and-forget notifications (they query the database before sending). */
 async function mailTo(who: Person, count: number) {
-  const deadline = Date.now() + 5_000;
-  while (mailer.to(email(who)).length < count && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 20));
-  }
+  await waitFor(() => mailer.to(email(who)).length >= count, {
+    description: `${count} mails to ${who}`,
+  }).catch(() => undefined);
   return mailer.to(email(who));
 }
 
@@ -128,16 +128,12 @@ async function mailTo(who: Person, count: number) {
  * after the approve response) can still be on its way when `from` is counted.
  */
 async function mailWithSubject(who: Person, from: number, text: string) {
-  const deadline = Date.now() + 5_000;
   const find = () =>
     mailer
       .to(email(who))
       .slice(from)
       .find((m) => m.subject.includes(text));
-  while (find() === undefined && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  return find();
+  return waitFor(find, { description: `a mail to ${who} about "${text}"` }).catch(() => undefined);
 }
 
 async function settled(): Promise<void> {
@@ -215,16 +211,16 @@ async function waitForAppSessionsToClose(): Promise<void> {
   const server = new pg.Client({ connectionString: testServerUrl() });
   await server.connect();
   try {
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-      const { rows } = await server.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = $1`,
-        [database.appRole],
-      );
-      if (rows[0]?.n === 0) return;
-      if (Date.now() > deadline) throw new Error("app-role sessions still open after 10 s");
-      await new Promise((r) => setTimeout(r, 50));
-    }
+    await waitFor(
+      async () => {
+        const { rows } = await server.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = $1`,
+          [database.appRole],
+        );
+        return rows[0]?.n === 0;
+      },
+      { timeout: 10_000, interval: 50, description: "app-role sessions to close" },
+    );
   } finally {
     await server.end();
   }
