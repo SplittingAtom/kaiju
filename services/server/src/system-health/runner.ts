@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { sql, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -214,7 +215,10 @@ export class SystemHealthRunner {
     const run = () => {
       if (this.current) return;
       this.current = this.tick()
-        .catch((err: unknown) => this.o.log.warn({ err }, "system health pass failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("system-health");
+          this.o.log.warn({ err }, "system health pass failed");
+        })
         .finally(() => {
           this.current = undefined;
         });

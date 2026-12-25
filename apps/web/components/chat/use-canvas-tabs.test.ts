@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { useArtifactTabs } from "./use-artifact-tabs";
+import { useCanvasTabs } from "./use-canvas-tabs";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 afterEach(() => localStorage.clear());
 
-describe("useArtifactTabs (KOBE-200)", () => {
+describe("useCanvasTabs (KOBE-200)", () => {
   it("applies every update queued in one tick: an auto-open and a close", () => {
-    const { result } = renderHook(() => useArtifactTabs("kaiju.artifactTabs:t:x"));
+    const { result } = renderHook(() => useCanvasTabs("kaiju.artifactTabs:t:x"));
     act(() => {
       result.current.openArtifact(id(1));
       result.current.openArtifact(id(2));
@@ -23,7 +23,7 @@ describe("useArtifactTabs (KOBE-200)", () => {
   });
 
   it("swaps the set with the key and remembers each", () => {
-    const { result, rerender } = renderHook(({ key }) => useArtifactTabs(key), {
+    const { result, rerender } = renderHook(({ key }) => useCanvasTabs(key), {
       initialProps: { key: "k:a" as string | null },
     });
     act(() => result.current.autoOpen(id(1)));

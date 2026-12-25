@@ -2,7 +2,7 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { requestOpenSkill, skillTabId } from "../../lib/skills/skill-tabs";
 import { must } from "../../lib/testing/must";
@@ -10,7 +10,7 @@ import { composer, openApp, streaming } from "./testing";
 
 /**
  * KOBE-963 (skill builder SB-2, SB-D1; KOBE-962 ac-3): the builder of a draft the agent creates
- * opens by itself in the artifact column of that conversation, focus staying in the composer; a
+ * opens by itself in the canvas of that conversation, focus staying in the composer; a
  * Skills page's "Open beside chat" opens one in the conversation on screen; both are remembered
  * with the conversation.
  */

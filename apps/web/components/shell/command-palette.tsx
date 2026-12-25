@@ -18,7 +18,7 @@ import {
 import { isMacPlatform, matchesShortcut, shortcutOf } from "../../lib/shell/shortcuts";
 import { cn } from "../../lib/utils";
 import { useOpenConsoles } from "../admin/console-links";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession } from "../chat/kaiju-runtime";
 import { useThreadReadOnly } from "../chat/use-thread-read-only";
 import { chatPortalContainer } from "../ui/chat-portal";
@@ -133,7 +133,7 @@ function useRows(
   const navigate = useNavigate();
   const consoles = useOpenConsoles();
   const readOnly = useThreadReadOnly();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const rail = useRail();
   const session = useChatSession();
   const search = usePaletteSearch(session, step.kind === "root" ? query : "");
@@ -316,7 +316,7 @@ function PaletteBody(props: BodyProps) {
  * searches the registry's actions, thread titles, workspace file names and memory note paths
  * (KOBE-1059) in one grouped list. Enter runs an action through its live binding (the button's own
  * handler; one that can't run is listed with its reason and does nothing), opens a thread, or
- * opens a file or a note in the artifact column. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
+ * opens a file or a note in the canvas. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
  * the focus and gives it back on close, before the picked action runs, so an action that moves the
  * focus (a dialog, the edit box) keeps it.
  */

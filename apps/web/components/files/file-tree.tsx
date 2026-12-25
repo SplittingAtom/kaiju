@@ -43,7 +43,7 @@ export interface Dragging {
 }
 
 export interface TreeActions {
-  /** A file row was activated (click, Enter): it opens in the artifact column (KOBE-268). */
+  /** A file row was activated (click, Enter): it opens in the canvas (KOBE-268). */
   readonly onOpenFile: ((entry: FileEntry) => void) | undefined;
   /** The row's ⋯ menu (KOBE-292). */
   bindings(entry: FileEntry): MenuBindings;

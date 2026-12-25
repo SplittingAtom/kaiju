@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   and,
   eq,
@@ -148,6 +149,7 @@ export class ModelGatewaySync {
       while (this.dirty && this.leader && !this.closed) {
         this.dirty = false;
         const result = await this.runOnce().catch((err: unknown) => {
+          countBackgroundFailure("model-gateway-sync");
           this.options.logger.error({ err }, "model gateway sync pass failed");
           return undefined;
         });

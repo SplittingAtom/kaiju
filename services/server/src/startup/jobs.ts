@@ -58,7 +58,7 @@ import { startKaijuSeed } from "../skills/kaiju-seed.js";
 import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
 import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapshot.js";
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
-import { timeJob } from "@kaiju/telemetry";
+import { countBackgroundFailure, timeJob } from "@kaiju/telemetry";
 import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
 import { SMART_STARTERS_LOCK, SmartStartersJob } from "../smart-starters/job.js";
 import { kubernetesStep } from "../workspace-deletion/kubernetes.js";
@@ -424,9 +424,10 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
       "elicitations",
       () => {
         const timer = setInterval(() => {
-          sweepStrandedElicitations(deps.database.db).catch((err: unknown) =>
-            o.logger.error({ err }, "connector input request sweep failed"),
-          );
+          sweepStrandedElicitations(deps.database.db).catch((err: unknown) => {
+            countBackgroundFailure("elicitations");
+            o.logger.error({ err }, "connector input request sweep failed");
+          });
         }, ELICITATION_SWEEP_MS);
         timer.unref();
         return () => clearInterval(timer);
@@ -645,7 +646,10 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
         .then((n) => {
           if (n > 0) o.logger.info({ domains: n }, "egress header values re-sealed");
         })
-        .catch((err: unknown) => o.logger.error({ err }, "egress header re-seal failed"));
+        .catch((err: unknown) => {
+          countBackgroundFailure("egress-header-reseal");
+          o.logger.error({ err }, "egress header re-seal failed");
+        });
     jobs.push(
       job(
         "egress-header-reseal",
@@ -725,9 +729,10 @@ function skillJobs(o: ServerJobsOptions): ServerJob[] {
       () => {
         let current: Promise<unknown> = Promise.resolve();
         const sweep = () => {
-          current = expireSetupMode(deps.database.db).catch((err: unknown) =>
-            log.warn({ err }, "skills setup mode expiry failed"),
-          );
+          current = expireSetupMode(deps.database.db).catch((err: unknown) => {
+            countBackgroundFailure("skills-setup-mode-expiry");
+            log.warn({ err }, "skills setup mode expiry failed");
+          });
         };
         sweep();
         const timer = setInterval(sweep, SETUP_MODE_SWEEP_MS);

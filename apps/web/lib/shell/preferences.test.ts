@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  applyArtifactWidth,
+  applyCanvasWidth,
   createPreferencesSaver,
   loadPreferences,
   loadStoredPreferences,
@@ -16,12 +16,12 @@ import { SEEN_NOTES_MAX } from "@kaiju/guide/whats-new";
 /** KOBE-202 (CE8): layout preferences, applied when they still fit and saved debounced. */
 describe("apply (ac-3)", () => {
   it("applies a width that fits beside the conversation's floor, else the default", () => {
-    expect(applyArtifactWidth(600, 1000)).toBe(600); // 600 + 400 = 1000
-    expect(applyArtifactWidth(601, 1000)).toBeNull(); // wider than the space now holds
-    expect(applyArtifactWidth(359, 2000)).toBeNull(); // under the column's floor
-    expect(applyArtifactWidth(360, 700)).toBeNull(); // both floors don't fit
-    expect(applyArtifactWidth(null, 1000)).toBeNull();
-    expect(applyArtifactWidth(undefined, 1000)).toBeNull();
+    expect(applyCanvasWidth(600, 1000)).toBe(600); // 600 + 400 = 1000
+    expect(applyCanvasWidth(601, 1000)).toBeNull(); // wider than the space now holds
+    expect(applyCanvasWidth(359, 2000)).toBeNull(); // under the column's floor
+    expect(applyCanvasWidth(360, 700)).toBeNull(); // both floors don't fit
+    expect(applyCanvasWidth(null, 1000)).toBeNull();
+    expect(applyCanvasWidth(undefined, 1000)).toBeNull();
   });
 });
 
@@ -32,9 +32,9 @@ describe("wire", () => {
         preferences: { railCollapsed: true, threadsShare: 0.4, artifactWidth: 720 },
       }),
       // The Threads share (KOBE-198) is no longer read since KOBE-453.
-    ).toEqual({ railCollapsed: true, artifactWidth: 720 });
+    ).toEqual({ railCollapsed: true, canvasWidth: 720 });
     expect(readPreferences({ preferences: { artifactWidth: null } })).toEqual({
-      artifactWidth: null,
+      canvasWidth: null,
     });
     expect(
       readPreferences({
@@ -152,7 +152,7 @@ describe("wire", () => {
 
   it("writes only the keys that changed, in wire casing", () => {
     expect(toWire({ railCollapsed: false })).toEqual({ rail_collapsed: false });
-    expect(toWire({ railWidth: 360, artifactWidth: null })).toEqual({
+    expect(toWire({ railWidth: 360, canvasWidth: null })).toEqual({
       rail_width: 360,
       artifact_width: null,
     });
@@ -165,6 +165,21 @@ describe("wire", () => {
     expect(toWire({ railPicker: null })).toEqual({ rail_picker: null });
     expect(toWire({ autoOpenEdits: false })).toEqual({ auto_open_edits: false });
     expect(toWire({})).toEqual({});
+  });
+});
+
+/** KOBE-1131: the canvas was "the canvas"; its stored preferences keep their old names. */
+describe("the canvas's stored preferences under their pre-rename names", () => {
+  it("restores a width and a collapsed canvas stored as the canvas's", () => {
+    expect(
+      readPreferences({
+        preferences: { artifactWidth: 640, collapsedColumns: { wide: { artifact: true } } },
+      }),
+    ).toEqual({ canvasWidth: 640, collapsedColumns: { wide: { artifact: true } } });
+  });
+
+  it("saves the canvas's width under the old wire key", () => {
+    expect(toWire({ canvasWidth: 640 })).toEqual({ artifact_width: 640 });
   });
 });
 
@@ -221,7 +236,7 @@ describe("save", () => {
     const saver = createPreferencesSaver({ fetchFn, delayMs: 500 });
     saver.flush();
     expect(fetchFn).not.toHaveBeenCalled();
-    saver.save({ artifactWidth: 640 });
+    saver.save({ canvasWidth: 640 });
     saver.flush();
     expect(bodies(fetchFn)).toEqual([
       { path: PREFERENCES_PATH, method: "PUT", body: { artifact_width: 640 } },
@@ -283,7 +298,7 @@ describe("spaceRightOfRail", () => {
     return el;
   };
 
-  it("is the artifact column and the conversation together, as laid out", () => {
+  it("is the canvas and the conversation together, as laid out", () => {
     expect(spaceRightOfRail(grid(0, 1000))).toBe(1000);
     expect(spaceRightOfRail(grid(400, 600))).toBe(1000);
   });

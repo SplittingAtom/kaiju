@@ -7,7 +7,7 @@ import type { ThreadFileMapValue } from "./thread-file-row";
 
 /**
  * The thread–file map's shared state (KOBE-612): the pinned lines and what a row or a file does
- * (a file opens in the artifact column, then the panel closes).
+ * (a file opens in the canvas, then the panel closes).
  */
 export function useThreadFileMapValue(
   threeRails: boolean,

@@ -1,6 +1,11 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { AddressPolicy, type AddressChecker } from "@kaiju/address-policy";
+import {
+  AddressPolicy,
+  absoluteResolver,
+  type AddressChecker,
+  type DnsQueries,
+} from "@kaiju/address-policy";
 
 /**
  * Where a registered connector may point (spec D27, D28; KOBE-100). The registry checks what the
@@ -41,6 +46,19 @@ export const RESOLVE_TIMEOUT_MS = 10_000;
 
 export const DEFAULT_ALLOWED_PORTS: readonly number[] = [443];
 
+/**
+ * How a connector's host is resolved (KOBE-1100): as an absolute name through c-ares, the way the
+ * MCP proxy resolves it, so the pod's search domains never complete a short name into a cluster
+ * service (`https://kaiju-postgres-rw`). `queries` is a stub in tests.
+ */
+export function connectorResolver(queries?: DnsQueries): (host: string) => Promise<string[]> {
+  return absoluteResolver({ timeoutMs: RESOLVE_TIMEOUT_MS / 2, ...(queries ? { queries } : {}) });
+}
+
+/** The connector URL check's resolver (registry, refresh); see {@link connectorResolver}. */
+export const resolveConnectorHost = connectorResolver();
+
+/** System-resolver lookup (getaddrinfo), for targets other than connectors (SSO, tracing). */
 export async function resolveAll(host: string): Promise<string[]> {
   const found = await lookup(host, { all: true, verbatim: true });
   return found.map((a) => a.address);

@@ -20,7 +20,7 @@ export interface RailApp {
   readonly placement?: AppPlacement;
 }
 
-/** Where an MCP App opens: the card, the artifact column (the card a stub), or also the rail. */
+/** Where an MCP App opens: the card, the canvas (the card a stub), or also the rail. */
 export type AppPlacement = "chat" | "artifacts" | "rail";
 
 export interface MissingKeyApp {

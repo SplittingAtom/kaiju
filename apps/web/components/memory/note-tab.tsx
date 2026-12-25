@@ -1,5 +1,5 @@
 /**
- * A memory note in the artifact column (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1):
+ * A memory note in the canvas (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1):
  * the tab of kind `note` (`lib/memory/note-tabs.ts`), opened from the Files panel's Memory
  * section or a chat link, a sheet on phones like every tab, named by its file. KOBE-1055 (MN-3):
  * the body is the file editor over the memory API (`note-editor.tsx`): members who may change the
@@ -44,7 +44,7 @@ export function NoteTabContent({
   readonly onTitle: (title: string) => void;
   readonly api?: MemoryApi | undefined;
   readonly filesApi?: FilesApi | undefined;
-  /** Opens a file of My files in the artifact column (the copy's Open). Absent: no Open. */
+  /** Opens a file of My files in the canvas (the copy's Open). Absent: no Open. */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
   /**
    * Where the unsaved draft lives: the session's file draft store in the app (its guards ask

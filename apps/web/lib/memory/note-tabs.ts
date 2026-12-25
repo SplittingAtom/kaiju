@@ -1,11 +1,11 @@
 /**
- * A memory note's tab in the artifact column (KOBE-1053, spec docs/specs/memory-notes-view.md
+ * A memory note's tab in the canvas (KOBE-1053, spec docs/specs/memory-notes-view.md
  * MN-1): a tab of kind `note`, `note:<docId>`, showing one note (a `memory_docs` row, personal or
  * the project's) read through `/v1/memory/:id`, so access and switches are the server's. Like file
  * tabs it is remembered with the thread it was opened from and never collides with an artifact id
  * or another tab kind.
  *
- * Anything outside the artifact column's provider (the chat's Note saved chip, KOBE-1054; the
+ * Anything outside the canvas's provider (the chat's Note saved chip, KOBE-1054; the
  * Context viewer, KOBE-1057; the command palette, KOBE-1059) opens one with
  * {@link requestOpenNote}; the column listens.
  */

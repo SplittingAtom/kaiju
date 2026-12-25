@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { unzipSync } from "fflate";
 import {
   eq,
@@ -286,7 +287,10 @@ export function startSkillHashRecompute(deps: {
     if (running) return;
     running = true;
     current = recomputeOnce(deps)
-      .catch((err: unknown) => deps.log.error({ err }, "skills: stored hash recompute failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("skill-hash-recompute");
+        deps.log.error({ err }, "skills: stored hash recompute failed");
+      })
       .finally(() => {
         running = false;
       });

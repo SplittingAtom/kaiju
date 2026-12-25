@@ -1,12 +1,12 @@
 /**
- * The artifact column with split conversations (KOBE-947), the pure half. Each pane's thread keeps
- * its own open tabs (`artifact-tabs.ts`); the column lists those of the panes on screen: both
+ * The canvas with split conversations (KOBE-947), the pure half. Each pane's thread keeps
+ * its own open tabs (`canvas-tabs.ts`); the column lists those of the panes on screen: both
  * panes, the union (the first pane's tabs first); one collapsed (KOBE-918) or hidden by the
  * switcher below 820 px, only the other's. Both collapsed (the column takes the width) or the
  * conversation column collapsed (KOBE-913) count as both on screen, so the column is never
  * emptied by its own width.
  */
-import { NO_TABS, type ArtifactTabs } from "./artifact-tabs";
+import { NO_TABS, type CanvasTabs } from "./canvas-tabs";
 import type { PaneThreads, PaneVisibility } from "./split-screen";
 
 export type PaneId = "primary" | "secondary";
@@ -14,7 +14,7 @@ export type PaneId = "primary" | "secondary";
 export const PANE_IDS: readonly PaneId[] = ["primary", "secondary"];
 
 /** The panes whose tabs the column lists. */
-export function artifactPanes(on: PaneThreads, how: PaneVisibility): readonly PaneId[] {
+export function canvasPanes(on: PaneThreads, how: PaneVisibility): readonly PaneId[] {
   if (on.second === undefined) return ["primary"];
   if (how.switcher) return [how.focused];
   if (how.conversationCollapsed) return PANE_IDS;
@@ -22,13 +22,13 @@ export function artifactPanes(on: PaneThreads, how: PaneVisibility): readonly Pa
   return open.length === 0 ? PANE_IDS : open;
 }
 
-export type PaneTabs = Readonly<Record<PaneId, ArtifactTabs>>;
+export type PaneTabs = Readonly<Record<PaneId, CanvasTabs>>;
 
 /**
  * The column's tabs: the union of `shown` panes' open tabs in pane order, and the active one of
  * the pane the member (or the agent) last moved in, else the other shown pane's.
  */
-export function columnTabs(sets: PaneTabs, shown: readonly PaneId[], last: PaneId): ArtifactTabs {
+export function columnTabs(sets: PaneTabs, shown: readonly PaneId[], last: PaneId): CanvasTabs {
   const open = [...new Set(shown.flatMap((p) => sets[p].open))];
   if (open.length === 0) return NO_TABS;
   const order = shown.includes(last) ? [last, ...shown.filter((p) => p !== last)] : shown;

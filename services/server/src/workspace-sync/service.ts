@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import type { KaijuDb, KaijuTx } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { SandboxAuthenticator } from "./auth.js";
@@ -164,7 +165,10 @@ export function createWorkspaceSync(options: WorkspaceSyncOptions): WorkspaceSyn
         timer = setTimeout(
           () => {
             current = collect()
-              .catch((err: unknown) => log.error({ err }, "workspace collection failed"))
+              .catch((err: unknown) => {
+                countBackgroundFailure("workspace-collector");
+                log.error({ err }, "workspace collection failed");
+              })
               .finally(schedule);
           },
           everyMs * (0.5 + Math.random()),

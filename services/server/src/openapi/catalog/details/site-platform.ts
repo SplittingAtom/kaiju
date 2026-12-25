@@ -30,6 +30,10 @@ import { elicitationSwitchSchema } from "../../../connectors/elicitation-switch.
 import { toolExposureSettingSchema } from "../../../connectors/tool-exposure-setting.js";
 import { approveTemplatesSchema } from "../../../connectors/template-review.js";
 import { reviewSchema as promptReviewSchema } from "../../../routes/site-connectors/prompts.js";
+import {
+  resourcesSwitchSchema,
+  templateReviewSchema,
+} from "../../../routes/site-connectors/resources.js";
 import { addCeilingBodySchema, ceilingMembershipBodySchema } from "../../../egress/schemas.js";
 import {
   addCatalogSchema,
@@ -264,6 +268,43 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
       obj({ name: str, state: oneOfStrings("proposed", "approved", "drifted", "rejected") }),
     ),
     errors: ["404", "409"],
+  },
+  "get /v1/site/connectors/{id}/resources": {
+    response: untyped(
+      "SiteConnectorResources",
+      obj({
+        enabled: bool,
+        listed: nullable(int),
+        skipped: nullable(str),
+        templates: arr(
+          obj({
+            id: uuid,
+            uri_template: str,
+            state: oneOfStrings("pending", "approved", "disabled"),
+            definition: nullable(obj({})),
+            definition_text: nullable(str),
+            hash: str,
+            proposed: nullable(obj({ definition: obj({}), definition_text: str, hash: str })),
+            approved_at: nullable(dateTime),
+            listed_at: dateTime,
+          }),
+        ),
+      }),
+    ),
+    errors: ["404"],
+  },
+  "put /v1/site/connectors/{id}/resources": {
+    body: named("SiteConnectorResourcesBody", resourcesSwitchSchema),
+    response: untyped("SiteConnectorResourcesSet", obj({ enabled: bool })),
+    errors: ["400", "404"],
+  },
+  "post /v1/site/connectors/{id}/resource-templates/review": {
+    body: named("ReviewSiteConnectorResourceTemplateBody", templateReviewSchema),
+    response: untyped(
+      "SiteConnectorResourceTemplateReviewed",
+      obj({ template_id: uuid, state: oneOfStrings("pending", "approved", "disabled") }),
+    ),
+    errors: ["400", "404", "409"],
   },
   "get /v1/site/connectors/{id}/templates": {
     response: untyped("SiteConnectorTemplateReviews", obj({ templates: arr(templateReview) })),

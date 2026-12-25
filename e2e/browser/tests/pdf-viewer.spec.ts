@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, filesSection, test } from "./support/chat.js";
 
 /**
- * KOBE-801: a PDF opens in the artifact column's PDF viewer (pdf.js on a canvas, its worker from
+ * KOBE-801: a PDF opens in the canvas's PDF viewer (pdf.js on a canvas, its worker from
  * the app's own origin, the page CSP unchanged). Uploads a three-page PDF built here (and a
  * broken one) into `kobe-801-*\/`, opens it from Files, pages, zooms, finds text, selects it,
  * and deletes the folder at the end. No model turn.

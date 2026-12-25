@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { scanTeams, sql, WORKING_TEAM_STATES } from "@kaiju/db";
@@ -85,7 +86,10 @@ export class GitConversionSweep {
         .then((ran) => {
           if (ran > 0) this.deps.log.info({ ran }, "git conversions resumed");
         })
-        .catch((err: unknown) => this.deps.log.error({ err }, "git conversion sweep failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("git-conversion-resume");
+          this.deps.log.error({ err }, "git conversion sweep failed");
+        })
         .finally(() => {
           this.running = false;
         });

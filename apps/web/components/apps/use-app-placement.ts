@@ -2,13 +2,13 @@
 
 import { useEffect } from "react";
 import type { AppTabSpec } from "../../lib/apps/app-tabs";
-import { artifactAsSheet } from "../../lib/shell/layout";
-import type { ArtifactPanelApi } from "../chat/artifact-state";
+import { canvasAsSheet } from "../../lib/shell/layout";
+import type { CanvasApi } from "../chat/canvas-state";
 import { useShellBand } from "../shell/shell-band";
 import type { ThreadApps } from "./thread-apps";
 
 /**
- * An app a site admin placed in the artifact column (KOBE-531, spec MA3 as amended 2026-10-31):
+ * An app a site admin placed in the canvas (KOBE-531, spec MA3 as amended 2026-10-31):
  * once its stored result is read, its tab opens by itself and the card is one line that brings it
  * forward (KOBE-976), for cards arriving live and in a reopened thread alike. One tab per card, once per
  * thread on screen (a closed tab returns the frame to the card and stays closed); the newest
@@ -27,14 +27,14 @@ export function useAutoOpenApp({
   expanded,
 }: {
   readonly apps: ThreadApps;
-  readonly panel: ArtifactPanelApi | null;
+  readonly panel: CanvasApi | null;
   readonly cardKey: string;
   readonly placement: string | undefined;
   /** The tab's spec once the stored result is read; null before. */
   readonly spec: AppTabSpec | null;
   readonly expanded: boolean;
 }): boolean {
-  const sheet = artifactAsSheet(useShellBand());
+  const sheet = canvasAsSheet(useShellBand());
   const { placed, take, markAutoOpened } = apps;
   const due =
     !sheet &&

@@ -13,11 +13,11 @@ export const artifactTabId = (id: string) => `kaiju-artifact-tab-${tabDomId(id)}
 export const artifactTabpanelId = (id: string) => `kaiju-artifact-tabpanel-${tabDomId(id)}`;
 
 /**
- * The artifact column's tabs (CE6, KOBE-200): WAI-ARIA tabs with automatic activation. Arrow
+ * The canvas's tabs (CE6, KOBE-200): WAI-ARIA tabs with automatic activation. Arrow
  * keys, Home and End move between tabs; Delete closes the focused one. Each tab has a close icon
  * beside it (out of the tab order, so the strip is one stop).
  */
-export function ArtifactTabStrip({
+export function CanvasTabStrip({
   tabs,
   active,
   onSelect,

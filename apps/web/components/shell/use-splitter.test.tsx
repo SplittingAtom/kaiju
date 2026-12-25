@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { snapStep, useSplitter, type SplitterOptions, type SplitterRange } from "./use-splitter";
 
 /**
- * KOBE-305 review: the splitter hook's lifecycle on its own (the rail and the artifact column
+ * KOBE-305 review: the splitter hook's lifecycle on its own (the rail and the canvas
  * use it): pointer cancel, unmount mid-drag, window resize, listeners after unmount, keys with
  * modifiers, Enter and the default stop. The layout is a plain object the test moves.
  */
@@ -86,7 +86,7 @@ describe("measuring", () => {
     const remove = vi.spyOn(window, "removeEventListener");
     const { handle, view } = harness();
     expect(handle().getAttribute("aria-valuemax")).toBe("560");
-    layout = { value: 280, min: 200, max: 340 }; // narrower, with the artifact column open
+    layout = { value: 280, min: 200, max: 340 }; // narrower, with the canvas open
     act(() => void window.dispatchEvent(new Event("resize")));
     expect(handle().getAttribute("aria-valuemax")).toBe("340");
     view.unmount();

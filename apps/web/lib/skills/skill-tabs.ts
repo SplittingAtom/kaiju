@@ -1,12 +1,12 @@
 /**
- * The skill builder's tab in the artifact column (KOBE-963, spec docs/specs/skill-builder.md
+ * The skill builder's tab in the canvas (KOBE-963, spec docs/specs/skill-builder.md
  * §6.3, SB-12): a tab of kind `skill`, `skill:<draftId>`, showing one Workbench draft beside the
  * chat. Like file tabs it is remembered with the thread it was opened from (SB-D1: it belongs to
  * that conversation and shows while it is on screen, KOBE-947) and never collides with an artifact
  * id or a file tab.
  *
  * A page outside the workspace's providers (a Skills page in the panel over the chat) asks for one
- * with {@link requestOpenSkill}; the artifact column's provider listens.
+ * with {@link requestOpenSkill}; the canvas's provider listens.
  */
 const PREFIX = "skill:";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -203,7 +203,7 @@ export function useKaijuThreadRuntime(
     const contexts = appContextBody(session.appContexts.forDraft(draft));
     // A skill picked from the + menu (KOBE-451): the server checks it is one a run here loads.
     const skill = session.skillPicks.get(draft);
-    // The file open in the artifact column, unless its chip was removed (KOBE-463, FE7); only
+    // The file open in the canvas, unless its chip was removed (KOBE-463, FE7); only
     // when this pane's conversation holds its tab (KOBE-947: never the other pane's).
     const viewing = session.viewing.body(draft);
     // Items an app put in the composer as chips (KOBE-490): the ones shown, as references.
@@ -370,7 +370,7 @@ const ISOLATED = AuiConfig({});
 
 /**
  * A chat that runs on its own runtime inside another conversation (KOBE-982): a skill's or an
- * agent's test chat in the artifact column, which sits inside the conversation's runtime. Its
+ * agent's test chat in the canvas, which sits inside the conversation's runtime. Its
  * `useKaijuRuntime` must be called below this scope: assistant-ui refuses a remote thread list
  * nested in another (and `allowNesting` would make the inner one a no-op), so the scope cuts the
  * outer client off. Where there is no outer runtime (the Workbench page) it changes nothing.

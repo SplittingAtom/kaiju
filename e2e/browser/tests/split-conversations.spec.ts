@@ -3,7 +3,7 @@ import { expect, filesSection, test } from "./support/chat.js";
 
 /**
  * KOBE-917 (split conversations SC-B): New conversation in split from the title line's Split menu
- * opens a second pane, side by side at 1,280 px with the artifact column closed and stacked below
+ * opens a second pane, side by side at 1,280 px with the canvas closed and stacked below
  * that; the member's switch is stored for the window band; below 820 px one pane is on screen with
  * a switch to the other; Close this pane leaves one. Screenshots of each layout land in
  * test-results/. It sends nothing (no model tokens) and puts the member's stored split back.
@@ -49,7 +49,7 @@ test("split conversations: open, arrangement, stored switch, narrow switcher, cl
     // The cursor goes to the new pane's message box.
     await expect(second.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
     await expect(second).toHaveAttribute("data-kaiju-pane-focused", "");
-    // 1,280 px with the artifact column closed: side by side.
+    // 1,280 px with the canvas closed: side by side.
     await expect(split).toHaveAttribute("data-kaiju-split", "side_by_side");
     const divider = page.getByRole("separator", { name: "Resize the two conversations" });
     await expect(divider).toHaveAttribute("aria-orientation", "vertical");
@@ -95,7 +95,7 @@ test("split conversations: open, arrangement, stored switch, narrow switcher, cl
 
 /**
  * KOBE-918 (SC-C): a pane collapses to a strip on the column's right edge and the other takes the
- * column; the strip opens it again. Both collapsed needs something in the artifact column, which
+ * column; the strip opens it again. Both collapsed needs something in the canvas, which
  * the unit tests cover (`split-collapse.test.tsx`). Sends nothing; puts the stored choices back.
  */
 test("split conversations: a pane collapses to a strip and opens again", async ({
@@ -215,13 +215,13 @@ async function workspaceFile(page: Page, method: "POST" | "DELETE", path: string
 }
 
 /**
- * KOBE-947: the artifact column lists the tabs of the conversations on screen. A file opened from
+ * KOBE-947: the canvas lists the tabs of the conversations on screen. A file opened from
  * the Files panel goes to the conversation last worked in; New conversation in split starts with
  * no tabs and no Viewing chip while the first one's file stays in the column; collapsing the first
  * leaves the column empty, opening it brings the tab back. Sends nothing (no model tokens);
  * deletes its file and puts the stored choices back.
  */
-test("split conversations: the artifact column follows the conversations on screen", async ({
+test("split conversations: the canvas follows the conversations on screen", async ({
   chat,
   page,
 }) => {

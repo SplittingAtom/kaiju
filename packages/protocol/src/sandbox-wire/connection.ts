@@ -67,8 +67,6 @@
  *   `notebook_complete` (`CAPABILITY_NOTEBOOK_COMPLETE`, notebook-completion.ts, KOBE-808):
  *   `notebook.inspect` with `op: "complete"` or `op: "doc"` (the code editor's kernel completion);
  *   never sent to agents without it.
- *   `web_search` (retired by KOBE-606, legacy-web-search-frames.ts): an agent from before KOBE-606
- *   may still send `web_search.query`; the server answers `web_search.result` unavailable.
  *   `mcp` ({@link CAPABILITY_MCP}, mcp-config.ts, KOBE-111): `run.start.mcp`, the run's effective
  *   connectors for Pi's per-session MCP config; dropped (not refused) for agents without it.
  *   `thread_compact` ({@link CAPABILITY_THREAD_COMPACT}, threads.ts, KOBE-212): the server may send

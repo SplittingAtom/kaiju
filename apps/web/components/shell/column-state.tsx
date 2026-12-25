@@ -24,7 +24,7 @@ import {
   type PanesCollapsed,
 } from "../../lib/shell/columns";
 import { useStoredPreference, type LayoutPreferences } from "../../lib/shell/preferences";
-import { ArtifactPanelRequest, useArtifactPanel } from "../chat/artifact-state";
+import { CanvasRequest, useCanvas } from "../chat/canvas-state";
 import { useFocusedPane, type PaneId } from "../chat/pane-context";
 import { useShellBand } from "./shell-band";
 
@@ -32,15 +32,15 @@ import { useShellBand } from "./shell-band";
  * The collapsed artifact and conversation columns (KOBE-913; the rules in `lib/shell/columns.ts`).
  * The member's choice is stored per window band in their layout preferences (CE8: loaded once,
  * saved debounced); the provider applies it once loaded unless the member already toggled on this
- * page. Opening something in the artifact column (a tab chosen, a file or artifact opened) expands
+ * page. Opening something in the canvas (a tab chosen, a file or artifact opened) expands
  * it on this page only, unsaved, like the rail's programmatic expansions.
  */
 export interface ColumnsApi {
-  /** The artifact column shows as its strip on its left edge. */
-  readonly artifactCollapsed: boolean;
+  /** The canvas shows as its strip on its left edge. */
+  readonly canvasCollapsed: boolean;
   /** The conversation shows as its strip on the window's right edge. */
   readonly conversationCollapsed: boolean;
-  /** Why neither can collapse here (no artifact column, a narrow window); null when they can. */
+  /** Why neither can collapse here (no canvas, a narrow window); null when they can. */
   readonly blocker: string | null;
   /** The member's toggle (button, strip, shortcut, palette): saved for this window band. */
   collapse(column: CollapsibleColumn, collapsed: boolean): void;
@@ -82,8 +82,8 @@ export function ColumnsProvider({
 }) {
   const band = useShellBand();
   const focused = useFocusedPane();
-  const panel = useArtifactPanel();
-  const artifactShown = panel !== null && panel.openId !== null && !panel.hidden;
+  const panel = useCanvas();
+  const canvasShown = panel !== null && panel.openId !== null && !panel.hidden;
   const stored = useStoredPreference<CollapsedColumns>({
     initial: {},
     ready: preferences !== null,
@@ -91,12 +91,12 @@ export function ColumnsProvider({
     save: onSave && ((collapsedColumns) => onSave({ collapsedColumns })),
   });
   const { commit, set, current } = stored;
-  const place = useMemo(() => ({ band, artifactShown }), [band, artifactShown]);
+  const place = useMemo(() => ({ band, canvasShown }), [band, canvasShown]);
   const shown = collapsedOnScreen(stored.value, place);
   const collapse = useCallback(
     (column: CollapsibleColumn, collapsed: boolean) => {
       const columnBand = columnBandOf(place.band);
-      if (columnBand === null || !place.artifactShown) return;
+      if (columnBand === null || !place.canvasShown) return;
       commit(withCollapsed(current(), columnBand, column, collapsed, split ? focused : undefined));
     },
     [place, commit, current, split, focused],
@@ -110,7 +110,7 @@ export function ColumnsProvider({
     (pane: PaneId, collapsed: boolean) => {
       const columnBand = columnBandOf(place.band);
       if (columnBand === null) return;
-      const next = withPaneCollapsed(current(), columnBand, pane, collapsed, place.artifactShown);
+      const next = withPaneCollapsed(current(), columnBand, pane, collapsed, place.canvasShown);
       if (next !== current()) commit(next);
     },
     [place, commit, current],
@@ -136,8 +136,8 @@ export function ColumnsProvider({
     (pane: PaneId) => paneCollapseBlocker(value, place, pane),
     [value, place],
   );
-  // Something opened in the collapsed artifact column: it expands, unsaved.
-  const request = useContext(ArtifactPanelRequest);
+  // Something opened in the collapsed canvas: it expands, unsaved.
+  const request = useContext(CanvasRequest);
   const seq = request?.seq;
   const seen = useRef(seq);
   useEffect(() => {
@@ -150,7 +150,7 @@ export function ColumnsProvider({
   }, [seq, band, current, set]);
   const api = useMemo<ColumnsApi>(
     () => ({
-      artifactCollapsed: shown.artifact,
+      canvasCollapsed: shown.artifact,
       conversationCollapsed: shown.conversation,
       blocker: collapseBlocker(place),
       collapse,

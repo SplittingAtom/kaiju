@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   APPROVAL_TTL_MS,
   type ActorContext,
@@ -152,7 +153,10 @@ export class ApprovalService {
       this.#timer = setTimeout(
         () => {
           this.#current = this.sweep()
-            .catch((err: unknown) => this.#ctx.log.error({ err }, "approval sweep failed"))
+            .catch((err: unknown) => {
+              countBackgroundFailure("approvals");
+              this.#ctx.log.error({ err }, "approval sweep failed");
+            })
             .finally(() => {
               if (this.#timer) tick();
             });
