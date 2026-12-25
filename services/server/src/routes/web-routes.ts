@@ -2,7 +2,7 @@
  * The web app's page routes (KOBE-1082): every `page.tsx` under `apps/web/app`, route groups
  * left out, in Next's `[param]` syntax. A web vital's `route` label is one of these (or
  * `other`), so its cardinality is bounded by the code, never by what a browser sends.
- * `web-routes.test.ts` fails when a page is added or removed without updating this list.
+ * `scripts/web-routes.test.mjs` fails when a page is added or removed without updating this list.
  */
 export const WEB_ROUTE_PATTERNS = [
   "/",
