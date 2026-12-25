@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import type { ServerDeps } from "../deps.js";
 import { logger } from "../logger.js";
 import { deliverBreakGlassNotifications } from "./outbox.js";
@@ -36,7 +37,10 @@ export class BreakGlassSweeper {
       if (this.running) return;
       this.running = true;
       this.current = sweepBreakGlass(this.deps)
-        .catch((err: unknown) => logger.error({ err }, "break-glass expiry sweep failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("break-glass");
+          logger.error({ err }, "break-glass expiry sweep failed");
+        })
         .finally(() => {
           this.running = false;
         });

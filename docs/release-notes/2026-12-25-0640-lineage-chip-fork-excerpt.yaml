@@ -1,0 +1,5 @@
+title: The fork chip shows where a thread forked
+summary: A forked conversation's chip now names the original thread and a short excerpt of the message it was forked at.
+guide: chat/sharing-and-branches.md
+audience: member
+icon: message

@@ -21,7 +21,7 @@ import type { AllowedArtifactCalls, AllowedVerdict } from "../artifacts/allowed.
  * still acts at most once (the next consume takes it; a repeat after that is "replayed").
  *
  * Tool frames are every sandbox frame that names a `tool_call_id`, except `policy.check` (the
- * decision itself) and the legacy `web_search.query` (answered unavailable, does nothing).
+ * decision itself).
  * {@link ToolFrameSpecs} needs a spec for each of them, so a new tool frame does not compile until
  * it has one, and the connection dispatches them only through {@link runToolFrame}.
  */
@@ -44,7 +44,7 @@ export class GatePassed {
 /** The frames a tool sends after its policy check, which the gate guards. */
 export type ToolFrame = Exclude<
   Extract<SandboxToServerFrame, { tool_call_id: string }>,
-  { type: "policy.check" | "web_search.query" }
+  { type: "policy.check" }
 >;
 export type ToolFrameType = ToolFrame["type"];
 export type ToolFrameOf<K extends ToolFrameType> = Extract<ToolFrame, { type: K }>;

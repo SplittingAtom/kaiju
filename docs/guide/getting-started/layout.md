@@ -102,7 +102,7 @@ beside the Workspace Rail while the canvas is closed. At the top are its title (
 a project, "Project / name"; click the name to rename it) and the **Conversation tree** button.
 The thread's other actions are in its row menu in the Threads panel, in the command palette and as
 slash commands. If the
-thread was forked from another one, a lineage strip above it links back to the original. The
+thread was forked from another one, a lineage chip above it names the original and the message it forked at, and opens the family. The
 message box sits at the bottom with its toolbar: the **+** menu, the agent, the model and the
 thinking level. Under it a context gauge shows how full the model's context is; click it to see
 what the model was sent (see [The Context panel](../chat/context-panel.md)). See

@@ -326,7 +326,10 @@ nothing to change; their audit log and records are kept).
   requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
   admins get an email when a deletion stops. A step that keeps failing is
   retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
-  stops and shows the last error. Fix the cause, then **Confirm deletion** again to go on.
+  stops and shows the last error. An error Kaiju did not expect shows its kind and code, for
+  example `unexpected error (Error: network, ECONNREFUSED)` or
+  `unexpected error (KubeApiError: kubernetes, HTTP 409)`, never its message (which can name
+  internal hosts); the server log has the whole error. Fix the cause, then **Confirm deletion** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
 - On versioned storage the deleted files become old versions, which the bucket's lifecycle rule

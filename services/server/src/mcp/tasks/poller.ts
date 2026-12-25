@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import type { ActorContext, ConnectorTaskFailure } from "@kaiju/protocol";
 import { teams, teamStateIn, withTeam, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
@@ -82,7 +83,10 @@ export class ConnectorTaskPoller {
       if (this.#running) return;
       this.#running = true;
       this.#current = this.tick()
-        .catch((err: unknown) => this.#o.log.error({ err }, "connector task tick failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("connector-tasks");
+          this.#o.log.error({ err }, "connector task tick failed");
+        })
         .finally(() => {
           this.#running = false;
         });

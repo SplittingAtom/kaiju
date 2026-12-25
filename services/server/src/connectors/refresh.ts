@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
@@ -734,7 +735,10 @@ export function startConnectorRefresh(options: ConnectorRefreshOptions): () => P
       .then((outcome) => {
         if (outcome.ran) options.logger.info(outcome.value, "connectors refreshed");
       })
-      .catch((err: unknown) => options.logger.warn({ err }, "connector refresh pass failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("connector-refresh");
+        options.logger.warn({ err }, "connector refresh pass failed");
+      })
       .finally(() => {
         running = false;
       });

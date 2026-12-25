@@ -167,7 +167,7 @@ spec:
 {{- $ns := .Release.Namespace -}}
 {{- $cnpg := eq .Values.postgres.mode "cnpg" -}}
 {{- $on := dict -}}
-{{- range $g := list "postgresCpuThrottling" "serviceDown" "modelGatewayErrors" "listenLag" "sandboxStarts" "postgresReplication" -}}
+{{- range $g := list "postgresCpuThrottling" "serviceDown" "modelGatewayErrors" "listenLag" "sandboxStarts" "postgresReplication" "backgroundFailures" -}}
 {{- $_ := set $on $g (ne (toString (index ($pr | default dict) $g | default dict).enabled) "false") -}}
 {{- end -}}
 {{- $t := $pr.postgresCpuThrottling | default dict -}}
@@ -176,12 +176,14 @@ spec:
 {{- $ll := $pr.listenLag | default dict -}}
 {{- $sb := $pr.sandboxStarts | default dict -}}
 {{- $rp := $pr.postgresReplication | default dict -}}
+{{- $bf := $pr.backgroundFailures | default dict -}}
 {{- /* Deployment pods are <fullname>-<component>-<hash>-<suffix>; CNPG instances <fullname>-pg-<n>. */ -}}
 {{- $podRe := printf "%s-%%s-[a-z0-9]+-[a-z0-9]+" $fullname -}}
 {{- $pgSel := printf "namespace=%q,pod=~%q" $ns (printf "%s-pg-[0-9]+" $fullname) -}}
 {{- $sel := printf "%s,container=\"postgres\"" $pgSel -}}
 {{- $gwSel := printf "namespace=%q,pod=~%q" $ns (printf $podRe "model-gateway") -}}
 {{- $serverSel := printf "namespace=%q,pod=~%q" $ns (printf $podRe "server") -}}
+{{- $jobSel := printf "namespace=%q,pod=~%q" $ns (printf $podRe "(server|scheduler)") -}}
 {{- $listenSel := printf "namespace=%q,pod=~%q,listener=\"server\"" $ns (printf $podRe "(server|scheduler)") -}}
 {{- $groups := 0 }}
 ---
@@ -333,6 +335,21 @@ spec:
           annotations:
             summary: Sandbox wakes take {{ "{{" }} $value | humanizeDuration {{ "}}" }} at p95, over the {{ $sb.wakeP95Seconds | default 20 }} s budget
             description: Members wait at the start of a run. Check node image caches (pinned sandbox image), volume attach times and node CPU (docs/metrics.md, Alerts).
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if $on.backgroundFailures }}
+    # Background jobs (sweeps, syncs, reapers, refreshes) and off-request tasks on the server and
+    # scheduler whose passes keep failing (kaiju_background_failures_total, KOBE-1107).
+    - name: kaiju-background
+      rules:
+        - alert: KaijuBackgroundJobFailing
+          expr: sum by (task) (increase(kaiju_background_failures_total{ {{- $jobSel -}} }[1h])) >= {{ $bf.failures | default 3 }}
+          for: {{ $bf.for | default "15m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "Kaiju background job {{ "{{" }} $labels.task {{ "}}" }} failed {{ "{{" }} $value | humanize {{ "}}" }} times in an hour"
+            description: The server log names the failure ("<job> failed" with the error); the Site console's System health page shows the job's last passes. task="background" is off-request work (emails, audit rows); docs/metrics.md, Alerts.
     {{- $groups = add1 $groups }}
     {{- end }}
     {{- if eq $groups 0 }}

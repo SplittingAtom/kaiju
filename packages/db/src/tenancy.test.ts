@@ -42,20 +42,24 @@ describe("tenancy registry", () => {
     }
   });
 
-  it("keeps Site member credentials a user table: RLS on the member, full DML (KOBE-934)", () => {
-    expect(USER_TABLES).toEqual(["member_connector_credentials"]);
-    expect(isTeamTable("member_connector_credentials")).toBe(false);
-    expect(appPrivilegesFor("member_connector_credentials")).toEqual([
-      "SELECT",
-      "INSERT",
-      "UPDATE",
-      "DELETE",
+  it("lists exactly the reviewed user tables (KOBE-934, KOBE-1097)", () => {
+    expect([...USER_TABLES].sort()).toEqual([
+      "agent_suggestion_state",
+      "member_connector_credentials",
     ]);
-    const table = schemaTables.find((t) => t.name === "member_connector_credentials");
-    const columns = table?.columns.map((c) => snake(c.name)) ?? [];
-    expect(columns).toContain("user_id");
-    expect(columns).not.toContain("team_id");
   });
+
+  it.each(["member_connector_credentials", "agent_suggestion_state"])(
+    "keeps %s a user table: RLS on the member, full DML, no team_id",
+    (name) => {
+      expect(isTeamTable(name)).toBe(false);
+      expect(appPrivilegesFor(name)).toEqual(["SELECT", "INSERT", "UPDATE", "DELETE"]);
+      const table = schemaTables.find((t) => t.name === name);
+      const columns = table?.columns.map((c) => snake(c.name)) ?? [];
+      expect(columns).toContain("user_id");
+      expect(columns).not.toContain("team_id");
+    },
+  );
 
   it("explicitly lists the spec's site-wide tables", () => {
     for (const t of ["users", "teams", "site_roles", "connectors", "audit_log"]) {

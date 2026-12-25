@@ -52,7 +52,7 @@ const SNAPSHOT: VariablesResult = {
       columnsTotal: 2,
     },
     { name: "API_TOKEN", type: "str", repr: "'sk-secret'", len: 11 },
-    { name: "slow", type: "Slow", module: "__main__", repr: "", reprError: "timeout" },
+    { name: "slow", type: "Slow", module: "__main__", repr: "", reprError: "not_read" },
   ],
   other: [{ name: "np", kind: "module" }],
 };
@@ -351,7 +351,7 @@ describe("Variables (ac-3, ac-4)", () => {
     expect(row("x").textContent).toContain("42");
     expect(row("df").textContent).toContain("pandas.DataFrame");
     expect(row("df").textContent).toContain("3 rows × 2 columns");
-    expect(row("slow").textContent).toContain("took too long");
+    expect(row("slow").textContent).toContain("value not shown for this type");
     // HTML in a repr is text, never markup.
     expect(row("html").textContent).toContain("<b>bold</b>");
     expect(row("html").querySelector("b, img")).toBeNull();

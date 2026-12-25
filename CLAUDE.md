@@ -141,7 +141,8 @@ this repository is public, so infrastructure details never go into tracked files
     at migration time (KOBE-42).
 - (KOBE-934, user-approved 2026-12-09; spec `docs/specs/site-member-credentials.md`) **User
   tables** are a second documented exception to the every-team-table rule: a member's own rows
-  (today only `member_connector_credentials`, their Site-level connector credentials), listed under
+  (today `member_connector_credentials`, their Site-level connector credentials, and
+  `agent_suggestion_state`, their agent-suggestion throttle and opt-out, KOBE-1097), listed under
   `user` in `packages/db/src/tenancy/<area>.ts`. Each has `user_id uuid NOT NULL`, `ENABLE` +
   `FORCE ROW LEVEL SECURITY` and exactly the policy `user_isolation` on
   `current_setting('kaiju.user_id')`, no break-glass policy, and a fixture in the cross-user

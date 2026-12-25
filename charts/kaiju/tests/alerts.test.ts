@@ -83,6 +83,7 @@ describe("optional alert rules (KOBE-1072)", () => {
       "kaiju-model-gateway",
       "kaiju-listen",
       "kaiju-sandboxes",
+      "kaiju-background",
     ]);
   });
 
@@ -160,6 +161,24 @@ describe("optional alert rules (KOBE-1072)", () => {
     expect(p95.expr).toContain("kaiju_sandbox_wake_duration_seconds_bucket");
   });
 
+  it("alerts per task on background job failures of the server and scheduler (KOBE-1107)", () => {
+    const a = alert(render(ALL), "KaijuBackgroundJobFailing");
+    expect(a.expr).toBe(
+      'sum by (task) (increase(kaiju_background_failures_total{namespace="kaiju",pod=~"kaiju-(server|scheduler)-[a-z0-9]+-[a-z0-9]+"}[1h])) >= 3',
+    );
+    expect(a.for).toBe("15m");
+    expect(a.labels?.severity).toBe("warning");
+    expect(a.annotations?.summary).toContain("{{ $labels.task }}");
+    const custom = renderYaml(
+      "metrics:\n  prometheusRule:\n    backgroundFailures: { failures: 10, for: 30m }\n",
+      ALL,
+    );
+    expect(alert(custom, "KaijuBackgroundJobFailing").expr).toMatch(/>= 10$/);
+    expect(alert(custom, "KaijuBackgroundJobFailing").for).toBe("30m");
+    const off = render({ ...ALL, "metrics.prometheusRule.backgroundFailures.enabled": "false" });
+    expect(groups(off).map((g) => g.name)).not.toContain("kaiju-background");
+  });
+
   it("alerts on replication lag and missing standbys from CloudNativePG's exporter", () => {
     const ms = render(ALL);
     expect(alert(ms, "KaijuPostgresReplicationLag").expr).toBe(
@@ -199,6 +218,7 @@ describe("optional alert rules (KOBE-1072)", () => {
       "sandboxStarts",
       "postgresCpuThrottling",
       "postgresReplication",
+      "backgroundFailures",
     ].reduce((acc, g) => ({ ...acc, ...off(g) }), {});
     expect(renderError({ ...ALL, ...allOff })).toMatch(/turns on no rule group/);
   });
