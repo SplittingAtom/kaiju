@@ -31,7 +31,7 @@ merging() { git rev-parse -q --verify MERGE_HEAD >/dev/null; }
 build_db() {
   local log
   log="$(mktemp)"
-  if ! "$PNPM" --filter @kaiju/db build >"$log" 2>&1; then
+  if ! "$PNPM" --filter "@kaiju/db..." build >"$log" 2>&1; then
     cat "$log" >&2
     rm -f "$log"
     merging && old_table_hint
