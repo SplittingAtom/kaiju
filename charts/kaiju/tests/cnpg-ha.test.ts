@@ -194,10 +194,19 @@ postgres:
     expect(initdb).toMatchObject({ localeCollate: "en_US.utf8", localeCType: "en_US.utf8" });
   });
 
-  it("gives kobe_app no role memberships: the migration Job refuses any (KOBE-967)", () => {
+  it("gives kobe_app only the QuickSetup role: the migration Job refuses any other (KOBE-967, KOBE-1092)", () => {
     const roleOf = (ms: Manifest[]) => clusterOf(ms)?.spec.managed.roles[0];
-    expect(roleOf(render()).inRoles).toBeUndefined();
-    expect(roleOf(render("postgres:\n  cnpg:\n    appRoleInRoles: []\n")).inRoles).toBeUndefined();
+    expect(roleOf(render()).inRoles).toEqual(["kobe_quick_setup"]);
+    expect(roleOf(render("postgres:\n  cnpg:\n    appRoleInRoles: []\n")).inRoles).toEqual([
+      "kobe_quick_setup",
+    ]);
+    expect(clusterOf(render())?.spec.managed.roles[1]).toMatchObject({
+      name: "kobe_quick_setup",
+      login: false,
+      superuser: false,
+      bypassrls: false,
+    });
+    expect(clusterOf(render())?.spec.managed.roles[1].passwordSecret).toBeUndefined();
     for (const role of ["pg_read_all_stats", "pg_monitor", "pg_read_all_settings"]) {
       expect(() => render(`postgres:\n  cnpg:\n    appRoleInRoles: [${role}]\n`), role).toThrow(
         /appRoleInRoles/,

@@ -3,6 +3,7 @@ import { request } from "node:http";
 import { RUN_TOKEN_HEADER, type RunTokenClaims } from "@kaiju/protocol";
 import { generateSessionKeyPair, signRunToken } from "@kaiju/session-token";
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { hmacEraToken } from "./testing/hmac-era.js";
 import {
   activeTokens,
@@ -246,24 +247,20 @@ describe("review hardening (KOBE-40)", () => {
     });
     slow.on("error", () => undefined);
     slow.write('{"model":"openai/m","pad":"');
-    await new Promise((r) => setTimeout(r, 100));
-    const second = await call("/v1/chat/completions", {
-      headers: bearer(),
-      body: { model: "openai/m", pad: "y".repeat(3000) },
-    });
-    expect(second.status).toBe(429);
+    const another = () =>
+      call("/v1/chat/completions", {
+        headers: bearer(),
+        body: { model: "openai/m", pad: "y".repeat(3000) },
+      });
+    // Once the gateway has counted the slow upload's bytes, the second body does not fit.
+    const second = await waitFor(async () => {
+      const res = await another();
+      return res.status === 429 ? res : undefined;
+    }, "the slow upload's bytes to be held");
     expect(JSON.parse(second.text).error.code).toBe("too_many_bytes_in_flight");
     slow.destroy();
-    await new Promise((r) => setTimeout(r, 100));
     // Released when the slow request ended: the same body fits again.
-    expect(
-      (
-        await call("/v1/chat/completions", {
-          headers: bearer(),
-          body: { model: "openai/m", pad: "y".repeat(3000) },
-        })
-      ).status,
-    ).toBe(200);
+    await waitFor(async () => (await another()).status === 200, "the bytes to be released");
   });
 
   it("charges chunked bodies twice their size (they are joined at the end)", async () => {

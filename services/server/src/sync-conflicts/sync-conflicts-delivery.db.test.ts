@@ -54,7 +54,11 @@ describe("run.start sync conflicts (KOBE-492)", () => {
         agent_sha256: SHA,
       },
     ]);
-    await new Promise((r) => setTimeout(r, 300));
+    // The server has handled everything the sandbox sent and finished its off-path work: a
+    // start marked told before it was accepted would show by now.
+    first.sb.send({ v: 1, type: "ping", nonce: "after-start" });
+    await first.sb.until(() => first.sb.frames("pong").some((p) => p.nonce === "after-start"));
+    await Promise.all(f.fx.replicas.map((r) => r.deps.background.idle()));
     expect(await told(w.team, threadId)).toEqual([false]);
     first.kill();
 

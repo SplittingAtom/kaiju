@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPABILITY_RUN_TOKEN, CAPABILITY_THREAD_COMPACT } from "@kaiju/protocol";
 import { generateSessionKeyPair } from "@kaiju/session-token";
 import { auditQuerySchema, listAuditEvents, listTeamAuditEvents, withTeam } from "@kaiju/db";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { must } from "../testing/event-stream-fixture.js";
 import { RunFixture, type FakeWorkspace, type RunWorld } from "../testing/run-fixture.js";
 import { TAMPER_AUDIT_ATTEMPTS, auditRuntimeTamperInTx } from "./runtime-tamper.js";
@@ -364,7 +365,9 @@ describe("sandbox.runtime_tampered (KOBE-271)", () => {
     const first = withTeam(db(), w.team, async (tx) => {
       const wrote = await auditRuntimeTamperInTx(tx, report);
       second = once();
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(f.fx.admin, {
+        description: "the second report to wait on the first",
+      });
       return wrote;
     });
     expect(await first).toBe(true);

@@ -19,6 +19,7 @@ function sender(options: { delayMs?: number; failures?: number } = {}) {
     inFlight += 1;
     maxInFlight = Math.max(maxInFlight, inFlight);
     try {
+      // eslint-disable-next-line kaiju/no-test-sleep -- a slow NOTIFY (simulated latency)
       if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
       if (failures > 0) {
         failures -= 1;

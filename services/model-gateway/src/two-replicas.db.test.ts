@@ -31,6 +31,7 @@ import { BudgetGate } from "./budget-gate.js";
 import { createModelGateway } from "./gateway.js";
 import { ByteBudget, CallLimiter, RequestRate } from "./limits.js";
 import { ModelsListener } from "./listener.js";
+import { waitForModelsListeners } from "./testing/listeners.js";
 import { PrincipalCache } from "./principals.js";
 import { DbReservations } from "./reservations-db.js";
 import { noRunTokens } from "./testing/run-tokens.js";
@@ -235,7 +236,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => bifrost.listen(0, "127.0.0.1", r));
   replicas = [await startReplica(), await startReplica()];
   // Both listeners are connected before the test relies on hints.
-  await new Promise((r) => setTimeout(r, 500));
+  await waitForModelsListeners(inject("appUrl"), 2);
 });
 afterAll(async () => {
   await Promise.all(replicas.map((r) => r.close()));

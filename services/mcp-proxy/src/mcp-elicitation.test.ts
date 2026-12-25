@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { withTestLoopback } from "@kaiju/address-policy/testing";
+import { waitFor } from "@kaiju/protocol/testing";
 import { canonicalJson } from "@kaiju/protocol";
 import { generateSessionKeyPair, signSessionToken } from "@kaiju/session-token";
 import { createApp } from "./app.js";
@@ -263,11 +264,10 @@ describe("a connector asks the member for input", () => {
         signal: gone.signal,
       }),
     );
-    await new Promise((r) => setTimeout(r, 150));
+    await waitFor(() => cancels.length > 0, "the proxy to poll the card");
     gone.abort();
     await Promise.resolve(pending).catch(() => undefined);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(cancels.at(-1)).toBe(true);
+    await waitFor(() => cancels.at(-1) === true, "the cancelling poll");
   });
 
   it("declines when the server cannot take the request", async () => {

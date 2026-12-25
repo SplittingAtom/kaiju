@@ -146,6 +146,7 @@ describe("dial-out connection", () => {
     h.server.close(code);
     await until(() => h.exits.length > 0);
     expect(h.exits).toEqual([exit]);
+    // eslint-disable-next-line kaiju/no-test-sleep -- proves no reconnect after a final close; the agent is gone, so no sentinel can answer
     await new Promise((r) => setTimeout(r, 200));
     expect(h.server.connections).toBe(1);
   });
@@ -210,7 +211,7 @@ describe("delivery and resume", () => {
     h.server.send({ v: 1, type: "resend", run_id: RUN, from_seq: 4 });
     h.server.send({ v: 1, type: "ack", run_id: RUN, seq: 6 });
     await until(() => h.server.frames("pi.event").length >= before + 3);
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(
       h.server
         .frames("pi.event")
@@ -231,7 +232,7 @@ describe("delivery and resume", () => {
       mode: "after_step",
       reason: "budget_exhausted",
     });
-    await new Promise((r) => setTimeout(r, 50));
+    await h.server.roundTrip();
     h.server.terminate();
     await until(helloOn(2));
     const stop = await h.server.command({
@@ -242,7 +243,7 @@ describe("delivery and resume", () => {
       reason: "user_cancelled",
     });
     expect(stop).toMatchObject({ ok: true });
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(h.server.frames("command.result").map((f) => f.command_id)).not.toContain("old-conn");
   });
 
@@ -286,6 +287,7 @@ describe("delivery and resume", () => {
     h.server.terminate();
     await until(helloOn(2));
     await until(async () => (await h.commandsLog()).some((c) => c.type === "abort"));
+    // eslint-disable-next-line kaiju/no-test-sleep -- Pi's setStatus and settle are dropped for an unlisted run, so nothing observable marks them
     await new Promise((r) => setTimeout(r, 300)); // Pi's setStatus and settle have come and gone
     const late = h.server.received.filter(
       (r) => r.connection >= 2 && "run_id" in r.frame && r.frame.run_id === RUN,

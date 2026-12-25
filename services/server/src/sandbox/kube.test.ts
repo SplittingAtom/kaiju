@@ -4,6 +4,7 @@ import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { KUBE_API_TIMEOUT_MS, createKubeClient, statusMessage } from "./kube.js";
 
 describe("statusMessage", () => {
@@ -153,7 +154,10 @@ describe("createKubeClient delete options (KOBE-795 review M3)", () => {
 describe("createKubeClient list options (KOBE-950 ac-3)", () => {
   async function withApi(
     handle: (url: URL, res: ServerResponse) => void,
-    run: (kube: ReturnType<typeof createKubeClient>) => Promise<void>,
+    run: (
+      kube: ReturnType<typeof createKubeClient>,
+      seen: { closed: () => number },
+    ) => Promise<void>,
   ): Promise<{ urls: URL[]; closed: number }> {
     const urls: URL[] = [];
     let closed = 0;
@@ -194,7 +198,7 @@ describe("createKubeClient list options (KOBE-950 ac-3)", () => {
     );
     vi.stubEnv("KUBECONFIG", file);
     try {
-      await run(createKubeClient("kaiju-server", 5_000));
+      await run(createKubeClient("kaiju-server", 5_000), { closed: () => closed });
     } finally {
       vi.unstubAllEnvs();
       server.closeAllConnections();
@@ -209,14 +213,13 @@ describe("createKubeClient list options (KOBE-950 ac-3)", () => {
   it("aborts the request itself when the signal fires", async () => {
     const { closed } = await withApi(
       () => undefined, // never answers
-      async (kube) => {
+      async (kube, seen) => {
         const started = Date.now();
         await expect(
           kube.list("v1", "Pod", "n", undefined, { signal: AbortSignal.timeout(100) }),
         ).rejects.toThrow();
         expect(Date.now() - started).toBeLessThan(2_000);
-        // Let the server see the connection go.
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await waitFor(() => seen.closed() > 0, "the server to see the connection go");
       },
     );
     expect(closed).toBe(1);

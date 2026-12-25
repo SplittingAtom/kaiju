@@ -1575,7 +1575,7 @@
             "appRoleInRoles": {
               "type": "array",
               "maxItems": 0,
-              "description": "postgres.cnpg.appRoleInRoles must be empty: the migration Job refuses an app role with any role membership"
+              "description": "postgres.cnpg.appRoleInRoles must be empty: the migration Job refuses an app role with any role membership but kobe_quick_setup"
             },
             "locale": {
               "type": "object",

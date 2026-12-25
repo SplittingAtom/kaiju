@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import pino from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { memoryBlobKey } from "./keys.js";
 import { purgeDeparted } from "../offboarding/purge.js";
 import { runRetentionPass, type BlobStore } from "../retention/index.js";
@@ -277,7 +278,7 @@ describe("the retention pass (option b)", () => {
     const gone = await doc({ owner: ids.alice, path: "g.md", versions: [100], deletedDaysAgo: 90 });
     const client = await approver();
     const sweep = pass();
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(client, { description: "the sweep to wait on the legal-hold lock" });
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO legal_holds (team_id, user_id, reason, placed_by) VALUES ($1, $2, 'mid-sweep', $3)
        RETURNING id`,
@@ -323,7 +324,7 @@ describe("the retention pass (option b)", () => {
     const lock = client
       .query("SELECT pg_advisory_xact_lock(hashtextextended('kobe.legal_hold', 0))")
       .then(() => (locked = true));
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(h.admin, { description: "the approval to wait on the batch's lock" });
     expect(locked).toBe(false);
     release();
     // The approval gets the lock once the batch is done; commit it so the pass can go on.

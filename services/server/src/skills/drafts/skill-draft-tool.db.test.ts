@@ -405,6 +405,43 @@ describe("save_skill_draft: review fixes (KOBE-442 review)", () => {
     expect(md2.text).not.toContain("Other.");
   });
 
+  it("KOBE-1094: an answered call stays used after the connection's cache is gone", async () => {
+    const w = await world();
+    const first = await started(w);
+    const md = await push(w.team, w.owner.id, "skills/durable/SKILL.md", skillMd("durable"));
+    expect((await allowedSave(first, w, "call-d", "durable", [md])).ok).toBe(true);
+    // A new connection starts with an empty allowance cache (as after eviction).
+    first.close();
+    const sb = await FakeSandbox.connect(listener.url, w.token);
+    if (!isFake(sb)) throw new Error(`upgrade refused: ${sb.status}`);
+    sandboxes.push(sb);
+    sb.hello(w.sandboxId, [{ run_id: w.runId, thread_id: w.threadId, last_seq: 0 }], undefined, [
+      CAPABILITY_SKILL_DRAFTS,
+    ]);
+    await sb.ready();
+    const other = await push(
+      w.team,
+      w.owner.id,
+      "skills/durable/SKILL.md",
+      skillMd("durable", "Again."),
+    );
+    expect(errorCode(await allowedSave(sb, w, "call-d", "durable", [other]))).toBe("not_allowed");
+    expect(await refusals(w.team)).toEqual(["replayed"]);
+    // A replay with other input is still bound to the input first allowed.
+    expect((await check(sb, w, "call-d", { folder: "elsewhere" })).decision).toBe("allow");
+    expect(errorCode(await save(sb, w, "call-d", "elsewhere", [other]))).toBe("not_allowed");
+    expect(await refusals(w.team)).toEqual(["replayed", "input_mismatch"]);
+    // Another tool call id still works.
+    expect((await allowedSave(sb, w, "call-e", "durable", [other])).ok).toBe(true);
+    const [draft] = await draftsOf(w);
+    expect(draft).toBeDefined();
+    const answered = await rows<{ tool_call_id: string }>(
+      `SELECT tool_call_id FROM policy_answered_calls WHERE team_id = $1 AND run_id = $2 ORDER BY tool_call_id`,
+      [w.team, w.runId],
+    );
+    expect(answered.map((r) => r.tool_call_id)).toEqual(["call-d", "call-e"]);
+  });
+
   it("KOBE-961: sharing or a member's edit never sends the agent to a second draft", async () => {
     const w = await world();
     const sb = await started(w);

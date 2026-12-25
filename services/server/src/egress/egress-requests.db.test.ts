@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import {
   EGRESS_CHANGES_CHANNEL,
   headerBox,
@@ -195,7 +196,7 @@ describe("request access", () => {
     const res = await as.alice.post(`${TEAM_REQUESTS}/${id}`, { decision: "approve" });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(res.json).toMatchObject({ settled: 2, enabled: true, request: { status: "approved" } });
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(() => hints.includes(finance), "the egress change hint");
     await listener.end();
     expect(hints).toContain(finance);
     const team = await as.bob.get("/v1/team/egress");

@@ -147,6 +147,9 @@ describe("source and origin (spec T4, ac-2)", () => {
       }),
     );
     bridge.notify("ui/notifications/tool-result", {});
+    // Once frame() names another window the bridge answers no one, so no later reply can mark
+    // the end: one event-loop turn lets an (async) answer to window2 surface if there were one.
+    // eslint-disable-next-line kaiju/no-test-sleep -- no sentinel exists (see above)
     await new Promise((r) => setTimeout(r, 0));
     expect(window2.postMessage).not.toHaveBeenCalled();
   });

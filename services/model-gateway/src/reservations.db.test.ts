@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createDb, sql, teams, withTeam, type BudgetLine, type KaijuDatabase } from "@kaiju/db";
 import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { BudgetGate } from "./budget-gate.js";
 import { DbReservations } from "./reservations-db.js";
 import type { CallContext } from "./seams.js";
@@ -136,8 +137,11 @@ describe("DbReservations through BudgetGate (KOBE-120)", () => {
     // The "replica" never releases. A healthy one is refused until the expiry, then admitted.
     const { gate: healthy } = gateOn(60_000);
     expect(await healthy.admit(call(user))).toMatchObject({ ok: false });
-    await new Promise((r) => setTimeout(r, 450));
-    expect((await healthy.admit(call(user))).ok).toBe(true);
+    expect(
+      await waitFor(async () => (await healthy.admit(call(user))).ok, {
+        description: "the crashed replica's hold to expire",
+      }),
+    ).toBe(true);
   });
 
   it("holds a Smart Starters call on the Workspace, never on its carrier admin (KOBE-906 ac-2)", async () => {
