@@ -36,9 +36,12 @@ import {
 import type { ApiError } from "../../lib/api/client";
 import { NEW_DRAFT } from "../../lib/chat/attachments";
 import { headOf, isBrowsing } from "../../lib/chat/head";
+import type { ThreadMarkers } from "../../lib/chat/markers";
+import { withRunEndings } from "../../lib/chat/run-endings";
 import type { ChatSession } from "../../lib/chat/session";
 import type { ThreadController } from "../../lib/chat/thread-controller";
 import type { ViewingChoice } from "../../lib/chat/viewing";
+import { useThreadMarkers } from "./use-thread-markers";
 import {
   initialThreadState,
   isThreadRunning,
@@ -48,6 +51,7 @@ import {
 import {
   branchPoint,
   projectThread,
+  retryPoint,
   type Projection,
   type ProjectedItem,
 } from "../../lib/chat/tree";
@@ -65,6 +69,10 @@ export interface KaijuThreadExtras {
   readonly controller: ThreadController | null;
   readonly state: ThreadState;
   readonly projection: Projection;
+  /** The thread's markers (KOBE-209), read by the runtime since KOBE-1117; null until read. */
+  readonly markers?: ThreadMarkers | null | undefined;
+  /** Runs whose ending shows on their answer (KOBE-1117): no marker row, no notice for them. */
+  readonly endedRuns?: ReadonlySet<string> | undefined;
 }
 
 /** The thread's extras from assistant-ui state: the one selector for every `useAuiState` reader. */
@@ -164,7 +172,7 @@ export function useKaijuThreadRuntime(
   // browsed branch shows without it.
   const head = headOf(state);
   const overlay = isBrowsing(state) ? undefined : liveOverlay(state);
-  const projection = useMemo(
+  const tree = useMemo(
     () => projectThread(state.entries, head, state.summary?.leafEntryId ?? null, overlay),
     // `overlay` is rebuilt from these on every render; depend on its sources.
     [
@@ -177,6 +185,14 @@ export function useKaijuThreadRuntime(
       state.runs,
     ],
   );
+  // KOBE-1117: each ended run's error (or Stop receipt) on its answer, as the message status.
+  const markers = useThreadMarkers(controller, state);
+  const ended = useMemo(
+    () => withRunEndings(tree, markers?.runs, state.live),
+    [tree, markers, state.live],
+  );
+  const projection = ended.projection;
+  const endedRuns = ended.shown;
   const repository = useMessageRepository(projection);
   const projectionRef = useRef(projection);
   projectionRef.current = projection;
@@ -291,8 +307,8 @@ export function useKaijuThreadRuntime(
 
   const inTrash = state.summary?.deletedAt != null;
   const extras: KaijuThreadExtras = useMemo(
-    () => ({ controller, state, projection }),
-    [controller, state, projection],
+    () => ({ controller, state, projection, markers, endedRuns }),
+    [controller, state, projection, markers, endedRuns],
   );
 
   return useExternalStoreRuntime<ThreadMessage>({
@@ -317,6 +333,13 @@ export function useKaijuThreadRuntime(
     },
     // A regenerate sends the same text with the same skill.
     onReload: async (parentId) => {
+      // KOBE-1117 (ES-3): Retry on a run that failed before Pi saved its prompt sends it again.
+      const retry = retryPoint(projectionRef.current, parentId);
+      if (retry?.unsaved === true) {
+        // Only the prompt's text: never what sits in the composer now.
+        await controller?.send(retry.text, retry.parentEntryId ?? undefined);
+        return;
+      }
       const point = branchPoint(projectionRef.current, parentId);
       await branchAndSend(point?.text ?? "", parentId, point?.skill, true, point?.references);
     },

@@ -65,3 +65,26 @@ export function branchPointOfMeta(
     ...(meta.references === undefined ? {} : { references: meta.references }),
   };
 }
+
+/**
+ * What Retry on a failed answer re-sends (KOBE-1117, ES-3): the prompt's branch point, or, for a
+ * prompt Pi never saved (the run failed or stopped before its first turn), the prompt as sent,
+ * from where it was sent (`parentEntryId` null: from the conversation's leaf). Undefined while
+ * that prompt's run still holds the thread.
+ */
+export function retryPoint(
+  projection: Projection,
+  messageId: string | null | undefined,
+):
+  | (BranchPoint & { readonly unsaved?: undefined })
+  | { readonly unsaved: true; readonly parentEntryId: string | null; readonly text: string }
+  | undefined {
+  const point = branchPoint(projection, messageId);
+  if (point) return point;
+  if (!messageId) return undefined;
+  const item = projection.items.find((i) => i.message.id === messageId);
+  const meta = item ? messageMeta(item.message) : undefined;
+  if (meta?.kind !== "user" || !meta.pending || meta.waiting === true) return undefined;
+  if (meta.parentEntryId !== null && !projection.loaded.has(meta.parentEntryId)) return undefined;
+  return { unsaved: true, parentEntryId: meta.parentEntryId, text: meta.text };
+}

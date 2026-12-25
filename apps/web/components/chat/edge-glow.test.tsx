@@ -9,8 +9,8 @@ import { composer, openApp, streaming } from "./testing";
 
 /**
  * KOBE-840 ac-3: the chat window's edge glows gold while the run waits for the member (a pending
- * approval, an interrupted run) and red after a failed run, until the next message or the notice
- * is closed; the words on screen stay. happy-dom has no cascade: this pins the thread root's
+ * approval, an interrupted run) and red after a failed run, until the next message or Retry
+ * (KOBE-1117; the notice it could be closed by moved onto the answer); the words on screen stay. happy-dom has no cascade: this pins the thread root's
  * `data-kaiju-edge-glow`; app/edge-glow.test.ts pins the CSS and tokens.
  */
 let fake: FakeKaiju;
@@ -80,12 +80,15 @@ describe("the chat window's edge glow (KOBE-840)", { timeout: 20_000 }, () => {
     expect(document.querySelector("header [data-status-badge]")?.textContent).toBe("Interrupted");
   });
 
-  it("red after a failed run, with the notice; gone once the notice is closed", async () => {
+  it("red after a failed run, with the error on its answer; gone once Retry is pressed", async () => {
     const { runId, user } = await running();
     fake.agent.fail(runId, "start_failed", "No sandbox.");
     expect(await screen.findByText(/The run failed: No sandbox./)).toBeTruthy();
     await waitFor(() => expect(glow()).toBe("error"));
-    await user.click(screen.getByRole("button", { name: "Close notice about the failed run" }));
+    // KOBE-1117: the error sits on the answer, not in a closable notice; Retry runs it again.
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await waitFor(() => expect(retry.hasAttribute("disabled")).toBe(false));
+    await user.click(retry);
     await waitFor(() => expect(glow()).toBeNull());
   });
 
