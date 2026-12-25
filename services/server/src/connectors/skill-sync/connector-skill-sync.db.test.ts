@@ -380,7 +380,7 @@ describe("a batch of several Workspaces and skills (KOBE-1106)", () => {
     const id = await connector(host, ["alpha", "beta"]);
     const t = [await addTeam("sync-two1"), await addTeam("sync-two2"), await addTeam("sync-two3")];
     for (const team of t) await enable(team, id);
-    const [t1, t2, t3] = t.map(must);
+    const [t1, t2, t3] = t as [string, string, string];
     // t3 has its own skill named like beta; t2 turns alpha off before beta arrives.
     await h.admin.query(
       `INSERT INTO team_skills (team_id, owner_user_id, slug, description, latest_version)
@@ -389,7 +389,7 @@ describe("a batch of several Workspaces and skills (KOBE-1106)", () => {
     );
     const alpha = await approve(id, "alpha");
     await sync();
-    const b2 = await inTeam(must(t2));
+    const b2 = await inTeam(t2);
     expect((await b2.post(`/v1/team/skills/connector-skills/${alpha}/turn-off`, {})).status).toBe(
       200,
     );
@@ -397,7 +397,7 @@ describe("a batch of several Workspaces and skills (KOBE-1106)", () => {
     await sync();
 
     for (const team of [t1, t3]) expect((await placementOf(team, alpha))?.origin).toBe("connector");
-    expect(await placementOf(must(t2), alpha)).toBeUndefined();
+    expect(await placementOf(t2, alpha)).toBeUndefined();
     for (const team of [t1, t2]) expect((await placementOf(team, beta))?.origin).toBe("connector");
     expect(await placementOf(t3, beta)).toBeUndefined();
     expect(await teamEvents("skill.connector.name_conflict", t3, beta)).toHaveLength(1);
