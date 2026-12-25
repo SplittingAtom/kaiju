@@ -5,28 +5,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getLearnState, learnBlocker, startLearn, type LearnState } from "../../lib/chat/learn-api";
 import { LEARN_TIMEOUT_MESSAGE, learnStep, type LearnWatch } from "../../lib/chat/learn-watch";
 import { onReviewChanged } from "../../lib/chat/memory-toast";
+import { toast, type ToastKind } from "../../lib/ui/toast";
 import { announcePassCompleted } from "../memory/review/arrival";
 import { useChatSession } from "./kaiju-runtime";
 
 /** How often a running pass is checked on. */
 export const LEARN_POLL_MS = 2_000;
-/** How long a Learn notice stays on screen. */
-export const LEARN_NOTICE_MS = 6_000;
-
-export interface LearnNotice {
-  readonly text: string;
-  /** Bumped per notice, so a repeated sentence is a change screen readers announce. */
-  readonly n: number;
-}
+/** Learn's notices are one toast (KOBE-1115): a newer one replaces the last. */
+export const LEARN_TOAST_ID = "kaiju-learn";
 
 export interface Learn {
   /** The thread's Learn state; null before it is read (and for a conversation not started). */
   readonly state: LearnState | null;
-  readonly notice: LearnNotice;
   start(mode: LearnMode): Promise<void>;
   /** Reads the state again; with `estimate` also the token estimates (the menu opening). */
   refresh(estimate?: boolean): Promise<void>;
-  clearNotice(): void;
+}
+
+/** Learn's toast: started, refused with the reason, finished, or failed (until closed). */
+function say(text: string, kind: ToastKind = "info"): void {
+  toast[kind](text, { id: LEARN_TOAST_ID, testId: LEARN_TOAST_ID });
 }
 
 const found = (n: number) =>
@@ -37,16 +35,14 @@ const found = (n: number) =>
 /**
  * Learn from this chat (KOBE-395) for the thread on screen: its state (read when the thread
  * opens and each time a run on it ends, every {@link LEARN_POLL_MS} while a pass runs, and again
- * when the tab comes back or the network returns), starting a pass, and a notice for what happened
- * (started, refused with the server's reason, finished). The state is Postgres's, so it is the same
+ * when the tab comes back or the network returns), starting a pass, and a toast for what happened
+ * (started, refused with the server's reason, finished; a failed pass waits to be closed). The state is Postgres's, so it is the same
  * whichever replica answers (KOBE-661); a pass that seems to run too long stops the spinner with
  * Try again ({@link learnStep}).
  */
 export function useLearn(threadId: string | null, threadRunning: boolean): Learn {
   const session = useChatSession();
   const [state, setState] = useState<LearnState | null>(null);
-  const [notice, setNotice] = useState<LearnNotice>({ text: "", n: 0 });
-  const say = useCallback((text: string) => setNotice((s) => ({ text, n: s.n + 1 })), []);
   const current = useRef<string | null>(threadId);
   current.current = threadId;
   const watched = useRef<LearnWatch | null>(null);
@@ -68,7 +64,8 @@ export function useLearn(threadId: string | null, threadRunning: boolean): Learn
       watched.current = step.kind === "running" ? step.watch : null;
       if (step.kind === "ended") {
         // A pass this tab watched has ended: say how it went.
-        say(step.failure ?? found(step.state.candidates));
+        if (step.failure !== null) say(step.failure, "error");
+        else say(found(step.state.candidates), "success");
         // KOBE-396: To review opens by itself when this thread is on screen and no panel is open.
         if (step.failure === null)
           announcePassCompleted({
@@ -80,11 +77,11 @@ export function useLearn(threadId: string | null, threadRunning: boolean): Learn
         if (later !== null) watched.current = { passId: later.passId, since: Date.now() };
       } else if (step.kind === "timeout") {
         abandoned.current.add(step.passId);
-        say(LEARN_TIMEOUT_MESSAGE);
+        say(LEARN_TIMEOUT_MESSAGE, "error");
       }
       setState(step.state);
     },
-    [session.teamId, threadId, say],
+    [session.teamId, threadId],
   );
 
   useEffect(() => {
@@ -122,22 +119,16 @@ export function useLearn(threadId: string | null, threadRunning: boolean): Learn
     };
   }, [runningId, refresh]);
 
-  useEffect(() => {
-    if (notice.text === "") return undefined;
-    const timer = setTimeout(() => setNotice((s) => ({ ...s, text: "" })), LEARN_NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
   const start = useCallback(
     async (mode: LearnMode) => {
       const blocked = learnBlocker(state, mode);
       if (threadId === null || blocked !== null) {
-        say(blocked ?? "Send a message first.");
+        say(blocked ?? "Send a message first.", "warning");
         return;
       }
       const res = await startLearn(session.teamId, threadId, mode);
       if (!res.ok) {
-        say(res.error.message);
+        say(res.error.message, "warning");
         void refresh();
         return;
       }
@@ -154,9 +145,8 @@ export function useLearn(threadId: string | null, threadRunning: boolean): Learn
           : "Kaiju is learning from this chat.",
       );
     },
-    [state, threadId, session.teamId, say, refresh],
+    [state, threadId, session.teamId, refresh],
   );
 
-  const clearNotice = useCallback(() => setNotice((s) => ({ ...s, text: "" })), []);
-  return { state, notice, start, refresh, clearNotice };
+  return { state, start, refresh };
 }

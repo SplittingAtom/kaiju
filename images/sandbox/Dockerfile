@@ -20,6 +20,8 @@ ARG PNPM_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+# pnpm patches (patchedDependencies in pnpm-workspace.yaml, KOBE-1115).
+COPY patches ./patches
 RUN pnpm fetch
 COPY . .
 RUN pnpm install --offline --frozen-lockfile \

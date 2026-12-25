@@ -266,9 +266,10 @@ test("the Learn nudge: switch shown, pulse after 10 messages and after a thumbs 
   // A hint only: the dot stays, no pass started.
   await expect(dot).toBeVisible();
   await expect(plus).not.toHaveAttribute("data-kaiju-learn-state", "spinner");
-  await expect(page.locator("[data-kaiju-learn-notice]")).not.toContainText(
-    "Kaiju is learning from this chat",
-  );
+  // Learn's notices are toasts (KOBE-1115): none says a pass started.
+  await expect(
+    page.getByTestId("kaiju-learn").filter({ hasText: "Kaiju is learning from this chat" }),
+  ).toHaveCount(0);
 
   // A correction: thumbs down on the last answer; the next read (here a reload) pulses again.
   const down = await chat.messageAction(chat.answers.last(), "Bad answer");

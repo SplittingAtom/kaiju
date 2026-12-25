@@ -17,7 +17,7 @@ import { ForkDialog } from "./fork-dialog";
 import { SessionCommands } from "./session-info";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { RailAnnounce } from "./use-organize-menu";
-import { useThreadMenuBindings, type Notice } from "./use-thread-menu";
+import { toastNotice, useThreadMenuBindings, type Notice } from "./use-thread-menu";
 
 const NO_FORK = "There is no answer to fork yet.";
 const NO_MESSAGE = "You haven't sent a message here yet.";
@@ -151,8 +151,9 @@ function Bindings({
 /**
  * The open thread's actions for the command listings (KOBE-224): its menu's bindings (the rail
  * row's `useThreadMenuBindings`: Copy, Regenerate (with), Pin, Move, Archive, Share), Stop (the
- * steering panel's), and Fork at the last answer (the answer's own Fork dialog). Results are
- * spoken in a polite status line, as the rail row speaks them. A draft binds them blocked.
+ * steering panel's), and Fork at the last answer (the answer's own Fork dialog). An action's
+ * outcome is a toast, as from the rail row (KOBE-1115); the rail's own announcements (moved,
+ * shared, filed) are spoken in a polite status line. A draft binds them blocked.
  */
 /** A draft: the thread's actions are known, and say why they wait. */
 const DRAFT_IDS = [
@@ -185,12 +186,7 @@ export function ThreadCommands({ extras }: { readonly extras: KaijuThreadExtras 
   if (threadId === null) return <DraftBindings />;
   return (
     <RailAnnounce.Provider value={setSaid}>
-      <Bindings
-        key={threadId}
-        extras={extras}
-        threadId={threadId}
-        notify={(n) => setSaid(n.full)}
-      />
+      <Bindings key={threadId} extras={extras} threadId={threadId} notify={toastNotice} />
       <span role="status" className="sr-only" data-kaiju-thread-commands>
         {said}
       </span>

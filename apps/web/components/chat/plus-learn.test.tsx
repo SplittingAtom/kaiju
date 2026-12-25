@@ -88,8 +88,9 @@ const mark = (button: HTMLElement) =>
 const pulse = (button: HTMLElement) =>
   button.querySelector("[data-kaiju-learn-nudge]")?.getAttribute("data-kaiju-learn-nudge") ?? null;
 const starts = () => fake.learnStarts.map((s) => s.mode);
+/** Learn's toast (KOBE-1115): its title. */
 const notice = () =>
-  (document.querySelector("[data-kaiju-learn-notice]")?.textContent ?? "").replace(/\u00a0/g, "");
+  document.querySelector('[data-testid="kaiju-learn"] [data-kaiju-toast] p')?.textContent ?? "";
 
 async function openMemory() {
   const user = userEvent.setup();

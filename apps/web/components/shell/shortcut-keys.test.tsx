@@ -105,10 +105,8 @@ async function openShared(t: string) {
 }
 
 const status = () =>
-  (document.querySelector("[data-kaiju-shortcut-status]")?.textContent ?? "").replace(
-    /\u00a0/g,
-    "",
-  );
+  // The refused shortcut's toast (KOBE-1115).
+  document.querySelector('[data-testid="kaiju-shortcut"] [data-kaiju-toast] p')?.textContent ?? "";
 // By selector: an open dialog hides the rest from the accessibility tree.
 const rail = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
 const threadParam = () => new URL(window.location.href).searchParams.get("thread");

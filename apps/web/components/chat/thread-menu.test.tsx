@@ -166,6 +166,10 @@ describe("thread row menu (KOBE-292)", () => {
     await waitFor(() => expect(fake.threads.get(t)?.deleted_at).not.toBeNull());
     expect(confirm).not.toHaveBeenCalled();
     expect(chatRequests(fake, "DELETE").at(-1)?.path).toBe(`/v1/threads/${t}`);
+    // KOBE-1115 TS-5: a toast offers Trash's own restore for 8 s.
+    expect(await screen.findByText("Moved “Budget” to Trash.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(fake.threads.get(t)?.deleted_at).toBeNull());
   });
 
   it("Delete is unavailable on a conversation shared with you read-only, with the reason", async () => {
@@ -211,7 +215,7 @@ describe("thread row menu (KOBE-292)", () => {
     await user.click(
       within(await openRowMenu("Actions for Long")).getByRole("menuitem", { name: "Copy" }),
     );
-    expect(await screen.findByText("Copied (partial)")).toBeTruthy();
+    expect(await screen.findByText(/^Copied “Long” as Markdown, in part:/u)).toBeTruthy();
     expect(await navigator.clipboard.readText()).toBe(
       "# Long\n\n## You\n\nwrite it all\n\n## Assistant\n\n[long answer not included]\n",
     );

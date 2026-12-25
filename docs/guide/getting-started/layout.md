@@ -246,6 +246,29 @@ collapsed on any device you sign in on, separately for wide windows (1100 pixels
 medium ones (820 to 1100 pixels). Below 820 pixels nothing collapses: the canvas is a
 sheet over the conversation there.
 
+## Notifications
+
+Short confirmations and background events show as notifications (toasts): **Copied**, a thread
+moved to Trash, a deleted note, what **Learn from this chat** found, a keyboard shortcut that
+can't run right now. They appear at the bottom centre of the conversation column, just above the
+message box, never over the canvas or the rail; on a phone they appear at the top of the screen,
+clear of the keyboard. Each has a small icon and coloured edge for its kind (done, information,
+warning, error).
+
+- A confirmation goes after about 4 seconds, one with a button (**Undo**, **Review now**) after 8
+  seconds, and an error stays until you close it. **Undo** is offered where the change can be
+  undone anyway (a thread moved to Trash, a deleted note).
+- Pointing at a notification or moving the keyboard focus into it holds it; it then gets its full
+  time again. **Alt+T** moves the focus to the notifications, Tab moves between their buttons,
+  **Escape** closes the one you are in and puts the focus back where it was, and **Close** closes
+  it too.
+- At most three show at a time, stacked; point at the stack to spread it out. A newer notification
+  of the same kind replaces the older one instead of piling up.
+- Screen readers announce each notification once, politely.
+
+Messages about the conversation itself (a failed run, tools left out, an approval) and a form's
+own errors and confirmations stay where they happen.
+
 ## On a phone
 
 Below 768 pixels wide the rail becomes a drawer. The bar shows a button with the workspace's name

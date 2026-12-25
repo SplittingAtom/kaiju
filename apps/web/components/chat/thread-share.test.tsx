@@ -136,7 +136,9 @@ describe("share from the thread menu (ac-1)", () => {
     const sub = await submenu("Actions for Budget", "Share");
     within(sub).getByRole("menuitem", { name: "Everyone in the team" }).focus();
     await userEvent.setup().keyboard("{Enter}");
-    await waitFor(() => expect(status()).toBe("The thread is busy."));
+    // KOBE-1115: a toast says it, once (not also in the rail's status line).
+    expect(await screen.findByText("The thread is busy.")).toBeTruthy();
+    expect(status()).toBe("");
     expect(fake.threads.get(t)?.visibility).toBeUndefined();
   });
 

@@ -97,7 +97,7 @@ async function learnCandidate(page: Page, threadId: string, word: string): Promi
   }
   await learn.click();
   const plus = page.getByRole("button", { name: "Add to your message", exact: true });
-  const notice = page.locator("[data-kaiju-learn-notice]");
+  const notice = page.getByTestId("kaiju-learn"); // a sonner toast (KOBE-1115)
   const panel = panelOf(page);
   // The pass starts (the + shows the spinner, or To review is already open), then ends:
   // candidates open To review by itself (KOBE-396, KOBE-661); otherwise the + settles.

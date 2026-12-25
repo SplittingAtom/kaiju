@@ -1,0 +1,38 @@
+/* The toaster (KOBE-1115). Sonner's own layout and stacking rules, served as a stylesheet: its
+   runtime <style> is patched out (patches/sonner@2.0.8.patch) because the nonce CSP would drop
+   it. Its styled look is never used (every toast is unstyled, lib/ui/toast-card.tsx paints it from
+   the theme tokens); only the rules below are Kaiju's. */
+@import "sonner/dist/styles.css";
+
+/* The memory toast's fade (TS-3): fully visible, then fading out over its last seconds. Holding it
+   (hover, focus) re-renders it without the fade; under reduced motion sonner's own rule drops
+   every animation and lib/ui/toast.ts gives it no fade time. */
+@keyframes kaiju-toast-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.kaiju-toast[data-kaiju-toast-fading] {
+  animation: kaiju-toast-fade var(--kaiju-toast-fade) linear var(--kaiju-toast-visible) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kaiju-toast[data-kaiju-toast-fading] {
+    animation: none;
+  }
+}
+
+/* Sonner's front-toast focus ring is part of its styled look: give the item the theme's ring. */
+.kaiju-toaster [data-sonner-toast]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--kaiju-radius-lg);
+}
+
+/* Forced colours: the accent stripe and the surface take system colours. */
+@media (forced-colors: active) {
+  .kaiju-toast {
+    border-color: CanvasText;
+  }
+}
