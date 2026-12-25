@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -159,7 +160,10 @@ export class GitMirrorJob {
       if (this.running) return;
       this.running = true;
       this.current = this.runOnce()
-        .catch((err: unknown) => this.deps.log.error({ err }, "git mirror pass failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("git-mirror");
+          this.deps.log.error({ err }, "git mirror pass failed");
+        })
         .finally(() => {
           this.running = false;
         });

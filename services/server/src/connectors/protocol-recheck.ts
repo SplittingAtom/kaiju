@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { and, connectors, eq, isNotNull, isNull, sql, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { ConnectorProbe } from "./probe.js";
@@ -111,7 +112,10 @@ export function startProtocolRecheck(job: ProtocolRecheckJob): () => Promise<unk
       .then(async (ran) => {
         if (ran > 0) await job.afterTick?.();
       })
-      .catch((err: unknown) => job.logger.warn({ err }, "connector protocol re-probe failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("connector-protocol-recheck");
+        job.logger.warn({ err }, "connector protocol re-probe failed");
+      })
       .finally(() => {
         running = false;
       });
