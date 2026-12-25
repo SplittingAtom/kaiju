@@ -14,9 +14,9 @@ import {
   type UsageWithHour,
   type Windowed,
 } from "./queries.js";
+import { roundUsd } from "@kaiju/protocol";
 import {
   approvalTrend,
-  roundUsd,
   runTrends,
   sumTrends,
   usageTrends,
