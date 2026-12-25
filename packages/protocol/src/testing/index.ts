@@ -9,3 +9,9 @@ export { EVENT_PAYLOAD_EXAMPLES } from "./event-examples.js";
 export { EXAMPLE_IDS } from "./ids.js";
 export * from "./skill-hash-vectors.js";
 export { toLegacyEnv } from "./legacy-env.js";
+export {
+  waitFor,
+  WaitForTimeoutError,
+  type WaitForCondition,
+  type WaitForOptions,
+} from "./wait-for.js";

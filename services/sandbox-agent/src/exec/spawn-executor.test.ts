@@ -2,6 +2,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { PiIdentities, type HelperRunner } from "../pi/identities.js";
 import { executorEnv, startExecutor } from "./spawn-executor.js";
 
@@ -127,7 +128,7 @@ exec "$@"
     expect(Buffer.concat(out).toString()).toBe("hi\n");
     expect((await readFile(path.join(dir, "helper-args"), "utf8")).startsWith("3001 ")).toBe(true);
     // Killing goes through the helper as well (the agent cannot signal another uid).
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => calls.length >= 2, "the kill to go through the helper");
     expect(calls).toEqual([
       ["3001", "--kill-all"],
       ["3001", "--kill-all"],

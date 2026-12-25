@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { runRootSpanId, runTraceId } from "@kaiju/protocol";
 import { mapSandboxSpanId } from "@kaiju/protocol/node";
+import { waitFor } from "@kaiju/protocol/testing";
 import { initTelemetry, InMemorySpanExporter, type Telemetry } from "@kaiju/telemetry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -49,8 +50,10 @@ describe("tracing (KOBE-10)", () => {
     const exporter = trace(false);
     const t = token();
     expect((await send(t)).status).toBe(200);
-    await new Promise((r) => setTimeout(r, 20));
-    const span = exporter.getFinishedSpans().find((s) => s.name === "model_gateway.request");
+    const span = await waitFor(
+      () => exporter.getFinishedSpans().find((s) => s.name === "model_gateway.request"),
+      "the gateway span",
+    );
     expect(span?.attributes).toMatchObject({
       "kaiju.team_id": team,
       "kaiju.user_id": user,
@@ -87,8 +90,7 @@ describe("tracing (KOBE-10)", () => {
     await call("/v1/chat/completions", {
       headers: { ...bearer(), "x-kaiju-run-id": RUN, traceparent: tp(RUN) },
     });
-    await new Promise((r) => setTimeout(r, 20));
-    const span = gatewaySpan(exporter);
+    const span = await waitFor(() => gatewaySpan(exporter), "the gateway span");
     expect(span?.spanContext().traceId).toBe(runTraceId(RUN));
     expect(span?.parentSpanContext?.spanId).toBe(
       mapSandboxSpanId(SPAN_KEY, RUN, "b7ad6b7169203331"),
@@ -116,8 +118,7 @@ describe("tracing (KOBE-10)", () => {
   it("adds the prompt only with content capture on", async () => {
     const exporter = trace(true);
     await send(token());
-    await new Promise((r) => setTimeout(r, 20));
-    const span = exporter.getFinishedSpans()[0];
+    const span = await waitFor(() => exporter.getFinishedSpans()[0], "the gateway span");
     expect(String(span?.attributes["gen_ai.prompt"])).toContain(PROMPT);
   });
 });

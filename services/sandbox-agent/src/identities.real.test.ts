@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { openAgentTemp, writeFileAtomic } from "./atomic-file.js";
 import { writeAgentFile } from "./mcp/pi-mcp-config.js";
 import { PI_PRIVATE_PREFIX, preparePiPrivateDirs } from "./threads/exec-wiring.js";
@@ -687,13 +688,18 @@ describe.runIf(HELPER !== undefined)("Pi identities with the real helper (KOBE-7
     );
     // Same pool, but its reclaim retries fast (the real delays would outlast the test's teardown).
     class QuickRetry extends PiIdentities {
+      reclaimsEnded = 0;
       override reclaimFiles(
         identity: Parameters<PiIdentities["reclaimFiles"]>[0],
         gid: number,
         dirs: readonly string[],
         options: Parameters<PiIdentities["reclaimFiles"]>[3] = {},
       ): Promise<void> {
-        return super.reclaimFiles(identity, gid, dirs, { ...options, delaysMs: [10, 10] });
+        return super
+          .reclaimFiles(identity, gid, dirs, { ...options, delaysMs: [10, 10] })
+          .finally(() => {
+            this.reclaimsEnded += 1;
+          });
       }
     }
     const retiring = new QuickRetry(
@@ -716,7 +722,11 @@ describe.runIf(HELPER !== undefined)("Pi identities with the real helper (KOBE-7
     ok(await h.server.command(runStart("say:a", { config: { model: MODEL } })));
     await h.server.waitFor((f) => f.type === "pi.event");
     expect(retiring.available).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    // Pi goes idle (200 ms), its reclaim fails every retry: the identity is retired, not freed.
+    await waitFor(() => retiring.reclaimsEnded > 0 && retiring.cleanupFailed, {
+      timeout: 20_000,
+      description: "the failed reclaim of the idle Pi's identity",
+    });
     expect(retiring.available).toBe(1);
   }, 60_000);
 });

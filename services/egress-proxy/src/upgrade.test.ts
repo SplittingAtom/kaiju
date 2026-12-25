@@ -698,8 +698,10 @@ describe("upgrade back-pressure (KOBE-763 review M2, pre-existing on main)", () 
       );
       socket.pause();
     });
+    // eslint-disable-next-line kaiju/no-test-sleep -- the test is that the relay stops growing over time
     await new Promise((r) => setTimeout(r, 2_500));
     const first = streamedBytes;
+    // eslint-disable-next-line kaiju/no-test-sleep -- a second window, to compare growth
     await new Promise((r) => setTimeout(r, 2_000));
     const second = streamedBytes;
     expect(audit).toEqual([]);

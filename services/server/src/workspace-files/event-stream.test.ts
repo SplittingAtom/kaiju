@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import type { WorkspaceEvent } from "@kaiju/protocol";
 import type { RunEventHub, WorkspaceHubSubscriber } from "../event-stream/hub.js";
 import { SseReader } from "../testing/sse.js";
@@ -48,8 +49,6 @@ async function nextData(reader: SseReader) {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 describe("workspace event stream (KOBE-599)", () => {
   it("sends the state first, then changed only when a version moved", async () => {
     const hub = new FakeHub();
@@ -61,11 +60,13 @@ describe("workspace event stream (KOBE-599)", () => {
     });
     expect([...hub.subs.values()]).toEqual([USER]);
     // A hint that changed nothing for this workspace (another team's, a forged one): no event.
+    const readsBefore = state.reads;
+    const next = nextData(reader); // a pending read lets the stream pull
     hub.changed();
-    await sleep(80);
+    await waitFor(() => state.reads > readsBefore, "the stream to read the state for the hint");
     state.v = { files_rev: 4, projects_rev: "a" };
     hub.changed();
-    expect(await nextData(reader)).toEqual({
+    expect(await next).toEqual({
       event: "workspace.changed",
       data: { files_rev: 4, projects_rev: "a" },
     });

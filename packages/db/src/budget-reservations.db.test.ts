@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createDb, type KaijuDatabase } from "./client.js";
 import { teams } from "./schema/index.js";
 import { withTeam } from "./with-team.js";
@@ -282,8 +283,15 @@ describe("kobe_settle_budget", () => {
     expect(await count(teamB)).toBe(before - 1);
     // Shortened: kept for 50 ms, then no longer counted.
     expect(await settle(teamB, [b], 50)).toBe(1);
-    await new Promise((r) => setTimeout(r, 150));
     const tight = [line("user", "tokens", 10)];
-    expect(await reserve(teamB, who, randomUUID(), 10, tight)).toBe("ok");
+    expect(
+      await waitFor(
+        async () => {
+          const got = await reserve(teamB, who, randomUUID(), 10, tight);
+          return got === "ok" ? got : undefined;
+        },
+        { description: "the shortened reservation to stop counting" },
+      ),
+    ).toBe("ok");
   });
 });

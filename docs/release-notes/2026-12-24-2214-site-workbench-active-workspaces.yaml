@@ -1,0 +1,5 @@
+title: Site Workbench previews active workspaces only
+summary: The Site console's Workbench no longer previews a workspace that is scheduled for deletion or being deleted; it says why instead.
+guide: admin/site-admin.md#governance
+audience: admin
+icon: brain

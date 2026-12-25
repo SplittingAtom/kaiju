@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { SessionClient } from "./exchange.js";
 import { sessionTokenKeeper } from "./keepers.js";
 
@@ -49,7 +50,7 @@ describe("sessionTokenKeeper (index.ts wiring, KOBE-522)", () => {
     expect(s.trades()).toBe(1);
     expect(s.client.rejected("kobe.sandbox-wire", "wire upgrade refused: HTTP 401")).toBe(true);
     await s.client.wireToken();
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => s.trades() >= 2, "the second token trade");
     expect(s.trades()).toBe(2);
     expect(await mcp.current()).toBe(tok("mcp", 2));
     expect(await egress.current()).toBe(tok("egress", 2));

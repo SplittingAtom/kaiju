@@ -58,6 +58,10 @@ packages/db/src/write-tracking.ts /(?<=\(\?:)kobe(?=\|kaiju\)_)/
 == permanent (KOBE-792): `kobe_team_deleting(team)`, the deleting-state check the delete-workspace spec names (§5.7, D9): a new Postgres function, named like the guard functions it gates (kobe_run_usage_append_only, kobe_spend_guard), so the database's functions keep one prefix
 ** /\bkobe_team_deleting\b/
 
+== permanent (KOBE-1092): `kobe_quick_setup`, the Skills QuickSetup role, named after the `kobe_app` role it is granted to (the chart's CloudNativePG roles, the migration runner's name rule), so the database's roles keep one prefix
+** /\bkobe_quick_setup\b/
+packages/db/src/roles.ts /(?<=\^\(kaiju\|)kobe(?=\)_app)/
+
 == permanent: Signed and persisted identifiers: approval domain, schema ids, key-derivation labels, session-token audiences and issuer, the projected-token audience, the trace-span key label, SSO cookie encryption labels, signed tool names, issued SCIM token prefix, backup format (spec §1 "signed strings", §3 stays 3 and 5)
 ** /\bkobe\.approval\.v1\b/
 ** /\bkobe\\?\.dev\\?\/[\w./-]*/

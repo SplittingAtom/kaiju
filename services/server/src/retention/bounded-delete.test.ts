@@ -47,6 +47,7 @@ describe("deleteBounded", () => {
     expect(e.deleted).toEqual(["a"]);
     expect(e.aborted).toEqual(["b", "c"]);
     const before = state.deleted.length;
+    // eslint-disable-next-line kaiju/no-test-sleep -- a window in which nothing may delete; no event marks its end
     await new Promise((r) => setTimeout(r, 60));
     expect(state.deleted.length).toBe(before);
   });

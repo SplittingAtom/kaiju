@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { KaijuDb } from "@kaiju/db";
 import type { BlobStore } from "../retention/blobs.js";
 import { startKaijuSeed, type KaijuSeedResult } from "./kaiju-seed.js";
@@ -21,13 +21,18 @@ describe("startKaijuSeed (review-317 S3)", () => {
       calls += 1;
       return calls === 2 ? Promise.reject(new Error("s3 down")) : Promise.resolve(next);
     };
-    const runner = startKaijuSeed(deps, { retry: { firstMs: 5, maxMs: 20 } }, seed);
-    await runner.first;
-    expect(calls).toBe(1);
-    await runner.settled;
-    expect(calls).toBe(3);
-    await new Promise((r) => setTimeout(r, 60));
-    expect(calls).toBe(3);
+    vi.useFakeTimers();
+    try {
+      const runner = startKaijuSeed(deps, { retry: { firstMs: 5, maxMs: 20 } }, seed);
+      await runner.first;
+      expect(calls).toBe(1);
+      await vi.runAllTimersAsync(); // the retries, until none is scheduled
+      await runner.settled;
+      expect(calls).toBe(3);
+      expect(vi.getTimerCount()).toBe(0); // stopped: no further retry pending
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("treats a refusal as final and stop() ends the retries", async () => {
@@ -39,13 +44,20 @@ describe("startKaijuSeed (review-317 S3)", () => {
     await refused.settled;
     expect(calls).toBe(1);
     let failing = 0;
-    const stopped = startKaijuSeed(deps, { retry: { firstMs: 5, maxMs: 5 } }, () => {
-      failing += 1;
-      return Promise.resolve(result("failed"));
-    });
-    await stopped.first;
-    stopped.stop();
-    await new Promise((r) => setTimeout(r, 40));
-    expect(failing).toBe(1);
+    vi.useFakeTimers();
+    try {
+      const stopped = startKaijuSeed(deps, { retry: { firstMs: 5, maxMs: 5 } }, () => {
+        failing += 1;
+        return Promise.resolve(result("failed"));
+      });
+      await stopped.first;
+      expect(vi.getTimerCount()).toBe(1); // a retry is scheduled...
+      stopped.stop();
+      expect(vi.getTimerCount()).toBe(0); // ...and stop() cancelled it
+      await vi.runAllTimersAsync();
+      expect(failing).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -33,7 +33,7 @@ describe("run spans over the wire (KOBE-274)", () => {
     h = await startHarness();
     expect(await h.server.command(runStart("say:Hello"))).toMatchObject({ ok: true });
     await h.server.waitFor(settled);
-    await new Promise((r) => setTimeout(r, 300));
+    await h.server.roundTrip();
     expect(h.server.frames("trace.spans")).toEqual([]);
   });
 

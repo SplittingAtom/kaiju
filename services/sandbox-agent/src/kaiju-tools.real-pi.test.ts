@@ -103,6 +103,7 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-tools in real Pi, through kaiju-sandbox-ag
       input: NOTES,
     });
     // Nothing reaches the server as an artifact until the policy allowed the call.
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(puts(t)).toEqual([]);
     allow(t, checks(t)[0] as CheckFrame);

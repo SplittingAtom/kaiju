@@ -254,8 +254,7 @@ describe("append (ac-1)", () => {
         await tx.execute(sql`SELECT pg_sleep(0.05)`);
         tx.rollback();
       }).catch(() => undefined);
-      await new Promise((r) => setTimeout(r, 100));
-      expect(heard).toEqual([]);
+      // No wait here: the committed append below is the sentinel.
       await appendRunEvents(fx.db, finance, run, [delta("a"), delta("b")]);
       // Notifications arrive in commit order, so once the committed one is here, the rolled-back
       // one would have arrived before it: exactly one means it never did.
