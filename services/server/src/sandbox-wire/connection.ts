@@ -42,7 +42,7 @@ import { failOversizedRun, interruptRun } from "./frames/run-end.js";
 import { newRunIngest } from "./frames/ingest.js";
 import { onNotebookOutput } from "./frames/notebook-output.js";
 import { onUiRequest } from "./frames/ui-request.js";
-import { onLegacyWebSearch, WorkspaceSyncAsks } from "./frames/workspace-sync.js";
+import { WorkspaceSyncAsks } from "./frames/workspace-sync.js";
 import { toolFrameSpecs } from "./frames/tool-frames.js";
 import { onTraceSpans } from "./frames/trace-spans.js";
 import {
@@ -513,9 +513,6 @@ export class SandboxConnection implements RegisteredConnection {
           frame,
           bytes,
         );
-        return;
-      case "web_search.query":
-        onLegacyWebSearch(this.#port, frame);
         return;
       case "trace.spans":
         onTraceSpans(
