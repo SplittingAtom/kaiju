@@ -2283,20 +2283,6 @@
       "when": 1798132573525,
       "tag": "0325_provider_prompt_cache",
       "breakpoints": true
-    },
-    {
-      "idx": 326,
-      "version": "7",
-      "when": 1798157309753,
-      "tag": "0326_transcription_models",
-      "breakpoints": true
-    },
-    {
-      "idx": 327,
-      "version": "7",
-      "when": 1798157323384,
-      "tag": "0327_run_usage_dictation",
-      "breakpoints": true
     }
   ]
 }
