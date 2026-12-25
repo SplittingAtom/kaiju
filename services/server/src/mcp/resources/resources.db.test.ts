@@ -2,6 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { fx, post, auth, useMcpWorld, world, type Body, type World } from "../mcp.test-helpers.js";
 
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("missing");
+  return value;
+}
+
 /**
  * KOBE-1119 (RS-1): the server's decision before each upstream resources/* request of the MCP
  * proxy. Off by default (CR-1), on in Workspaces with the connector unless their admin turns it
@@ -50,8 +55,8 @@ describe("resource decisions (KOBE-1119)", () => {
     });
     const audits = await resourceAudits(w.team);
     expect(audits).toHaveLength(1);
-    expect(audits[0]!.action).toBe("mcp.resource_read");
-    expect(audits[0]!.target).toMatchObject({
+    expect(must(audits[0]).action).toBe("mcp.resource_read");
+    expect(must(audits[0]).target).toMatchObject({
       decision: "allowed",
       scheme: "postgres",
       uriSha256: createHash("sha256").update(URI).digest("hex"),
@@ -64,7 +69,7 @@ describe("resource decisions (KOBE-1119)", () => {
     for (const w of [await resourceWorld({ site: false }), await resourceWorld({ team: false })]) {
       const res = await ask(w, { op: "resource_list" });
       expect(res.json).toMatchObject({ decision: "deny", code: "not_available" });
-      expect((await resourceAudits(w.team))[0]!.target).toMatchObject({
+      expect(must((await resourceAudits(w.team))[0]).target).toMatchObject({
         decision: "denied",
         kind: "resources",
       });

@@ -6,6 +6,11 @@ import {
   type StoredTemplate,
 } from "./resource-templates.js";
 
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("missing");
+  return value;
+}
+
 const tpl = (uriTemplate: string, description = "d") => ({
   uriTemplate,
   name: uriTemplate.split("/").pop() ?? "x",
@@ -19,7 +24,7 @@ function stored(
   state: StoredTemplate["state"],
   extra: Partial<StoredTemplate> = {},
 ): StoredTemplate {
-  const t = l.templates[i]!;
+  const t = must(l.templates[i]);
   return {
     id: `id-${i}`,
     uriTemplate: t.definition.uriTemplate,
@@ -60,7 +65,7 @@ describe("applyTemplateDrift", () => {
     expect(d.writes[0]).toMatchObject({
       kind: "update",
       state: "disabled",
-      proposed: { hash: v2.templates[0]!.hash },
+      proposed: { hash: must(v2.templates[0]).hash },
     });
     expect(d.changed).toBe(1);
   });
@@ -68,7 +73,7 @@ describe("applyTemplateDrift", () => {
   it("a drifted template that goes back to its approval is approved again, no event", () => {
     const row = stored(v1, 0, "disabled", {
       approvedAt: new Date(),
-      proposed: { definition: v2.templates[0]!.definition, hash: v2.templates[0]!.hash },
+      proposed: { definition: must(v2.templates[0]).definition, hash: must(v2.templates[0]).hash },
     });
     const d = applyTemplateDrift([row], v1);
     expect(d.writes[0]).toMatchObject({ kind: "update", state: "approved", proposed: null });

@@ -3,7 +3,14 @@ import { honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { CONNECTOR_RESOURCE_OPS, and, connectorProtocolOf, connectors, eq, isNull } from "@kaiju/db";
+import {
+  CONNECTOR_RESOURCE_OPS,
+  and,
+  connectorProtocolOf,
+  connectors,
+  eq,
+  isNull,
+} from "@kaiju/db";
 import { requestProtocolRecheck } from "../connectors/protocol-recheck.js";
 import { idSchema, PRE_RENAME_SEGMENT, uuidSchema } from "@kaiju/protocol";
 import { logger } from "../logger.js";

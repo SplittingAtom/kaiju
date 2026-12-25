@@ -90,7 +90,7 @@ export function resourceUriFault(
   if (CONTROL.test(uri)) return "control";
   const scheme = SCHEME.exec(uri);
   if (scheme === null) return "no_scheme";
-  if (scheme[1]!.toLowerCase() === "ui") return "ui";
+  if (scheme[1]?.toLowerCase() === "ui") return "ui";
   if (options.headerSafe === true && !HEADER_SAFE.test(uri)) return "not_header_safe";
   return undefined;
 }

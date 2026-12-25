@@ -122,8 +122,7 @@ export type PromptAnswer =
  * entries, `_meta` and icons dropped, `ui://` left out by the proxy and refused again here).
  */
 export type ResourceProbeCall =
-  | { readonly method: "resources/list" }
-  | { readonly method: "resources/templates/list" };
+  { readonly method: "resources/list" } | { readonly method: "resources/templates/list" };
 
 /** The proxy's answer to a {@link ResourceProbeCall}, checked for shape only. */
 export type ResourceProbeAnswer =
@@ -475,7 +474,11 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
         if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
         const a = parsed.data;
         if (!a.ok) {
-          return { ok: false, failure: a.failure, ...(a.code === undefined ? {} : { code: a.code }) };
+          return {
+            ok: false,
+            failure: a.failure,
+            ...(a.code === undefined ? {} : { code: a.code }),
+          };
         }
         return {
           ok: true,

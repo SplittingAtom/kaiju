@@ -80,12 +80,12 @@ describe("checkConnectorResourceTemplate (CR-2)", () => {
   });
 
   it("hashes the definition, so any change is a new pin", () => {
-    const a = checkConnectorResourceTemplate(entry)!;
-    const b = checkConnectorResourceTemplate({ ...entry, description: "changed" })!;
+    const a = checkConnectorResourceTemplate(entry);
+    const b = checkConnectorResourceTemplate({ ...entry, description: "changed" });
+    const c = checkConnectorResourceTemplate({ ...entry, icons: [] });
+    if (a === null || b === null || c === null) throw new Error("not pinnable");
     expect(connectorResourceTemplateHash(a)).not.toBe(connectorResourceTemplateHash(b));
-    expect(connectorResourceTemplateHash(a)).toBe(
-      connectorResourceTemplateHash(checkConnectorResourceTemplate({ ...entry, icons: [] })!),
-    );
+    expect(connectorResourceTemplateHash(a)).toBe(connectorResourceTemplateHash(c));
     expect(resourceTemplateDefinitionText(b)).toContain("description:\nchanged");
   });
 });

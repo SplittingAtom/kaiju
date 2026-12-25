@@ -6,6 +6,11 @@ import { enableConnector, registerConnector } from "../testing/mcp-fixtures.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("missing");
+  return value;
+}
+
 /**
  * KOBE-1119 (RS-1): connector resource templates are listed and pinned by the refresh, disabled on
  * drift until approved again, approved or disabled by hash by a Site admin; the Site switch is off
@@ -27,7 +32,7 @@ let other: TestBrowser;
 const up: {
   templates: Record<string, unknown>[];
   count: number;
-  templatesAnswer?: ResourceProbeAnswer;
+  templatesAnswer?: ResourceProbeAnswer | undefined;
   calls: ResourceProbeCall[];
 } = { templates: [], count: 0, calls: [] };
 
@@ -130,7 +135,7 @@ interface ReviewBody {
 const review = async (id: string) => (await root.get(`${SITE}/${id}/resources`)).json as ReviewBody;
 
 async function approve(id: string) {
-  const t = (await review(id)).templates[0]!;
+  const t = must((await review(id)).templates[0]);
   return root.post(`${SITE}/${id}/resource-templates/review`, {
     template_id: t.id,
     hash: t.proposed?.hash ?? t.hash,
@@ -149,7 +154,7 @@ describe("pin, review and drift (KOBE-1119)", () => {
     expect(r.templates).toMatchObject([
       { state: "pending", definition: { uriTemplate: "db://tables/{table}", name: "table" } },
     ]);
-    expect(r.templates[0]!.definition_text).toContain("uriTemplate: db://tables/{table}");
+    expect(r.templates[0]?.definition_text).toContain("uriTemplate: db://tables/{table}");
     expect(await audits("mcp.connector.resource_templates_pinned", id)).toMatchObject([
       { target: { listed: 1, invalid: 0, truncated: false }, team_id: null },
     ]);
@@ -158,7 +163,7 @@ describe("pin, review and drift (KOBE-1119)", () => {
   it("approves by hash, refuses a stale hash; members never review", async () => {
     const id = await connector();
     await refresh(id);
-    const t = (await review(id)).templates[0]!;
+    const t = must((await review(id)).templates[0]);
     const stale = await root.post(`${SITE}/${id}/resource-templates/review`, {
       template_id: t.id,
       hash: "b".repeat(64),
