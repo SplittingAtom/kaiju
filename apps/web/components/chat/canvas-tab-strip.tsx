@@ -223,6 +223,7 @@ export function CanvasTabStrip({
                         role="tab"
                         id={artifactTabId(tab.id)}
                         aria-selected={selected}
+                        aria-label={tab.dirty ? `${tab.title}, unsaved` : undefined}
                         aria-controls={artifactTabpanelId(tab.id)}
                         aria-keyshortcuts="Delete Shift+F10"
                         tabIndex={selected ? 0 : -1}
@@ -232,7 +233,6 @@ export function CanvasTabStrip({
                       >
                         <Icon aria-hidden className={styles.icon} data-tab-kind={kind} />
                         <span className={styles.title}>{tab.title}</span>
-                        {tab.dirty && <span className="sr-only">, unsaved</span>}
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom">{tab.tooltip ?? tab.title}</TooltipContent>

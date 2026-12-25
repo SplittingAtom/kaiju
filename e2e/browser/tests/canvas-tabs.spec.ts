@@ -111,7 +111,7 @@ test("canvas tabs: cards, close, unsaved dot, tab menu, overflow and screenshots
     page.once("dialog", (dialog) => void dialog.dismiss());
     await strip.getByRole("tab", { name: "gamma.csv" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Close others" }).click();
-    await expect(tabs).toHaveText(["alpha.md, unsaved", "gamma.csv"]);
+    await expect(tabs).toHaveText(["alpha.md", "gamma.csv"]);
     page.once("dialog", (dialog) => void dialog.accept());
     await closeOf("alpha.md").click();
     await expect(tabs).toHaveText(["gamma.csv"]);
