@@ -11,7 +11,7 @@ import { composer, openApp, streaming } from "../chat/testing";
  * KOBE-438 (MA-9) ac-2, ac-3, ac-5: an MCP tool card renders its app from the stored result (a
  * reload reads Postgres, never the upstream), the text card says why when the viewer gets text,
  * at most 3 frames are live per thread ("Show app" retires the least recent), and Expand moves
- * the app into the artifact column, where the tool call is then one line that brings its tab
+ * the app into the canvas, where the tool call is then one line that brings its tab
  * forward (KOBE-976).
  */
 let fake: FakeKaiju;
@@ -178,7 +178,7 @@ describe("apps in tool cards (KOBE-438)", () => {
     expect(screen.getByRole("button", { name: "Show app" })).toBeTruthy();
   });
 
-  it("expands into the artifact column; the tool call is then one line (KOBE-976)", async () => {
+  it("expands into the canvas; the tool call is then one line (KOBE-976)", async () => {
     const { t, prompt } = thread(["tc1"]);
     fake.appResults.set(t, [view(prompt, "tc1")]);
     fake.appResultBodies.set("ref-tc1", { id: "tc1" });
@@ -239,7 +239,7 @@ describe("apps in tool cards (KOBE-438)", () => {
     expect(body.hidden).toBe(true);
   });
 
-  it("opens a tool card's app in the artifact column when a site admin placed it there (KOBE-531)", async () => {
+  it("opens a tool card's app in the canvas when a site admin placed it there (KOBE-531)", async () => {
     const { t, prompt } = thread(["tc1"]);
     fake.appResults.set(t, [
       view(prompt, "tc1", { app: { title: "Lakehouse Explorer", placement: "artifacts" } }),

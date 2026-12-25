@@ -88,7 +88,8 @@ describe("kaiju-policy extension load", () => {
       },
     };
     await expect(registerKaijuPolicy(pi, t.checker)).rejects.toThrow("registration failed");
-    await new Promise((r) => setTimeout(r, 50));
+    // An in-memory pipe: a ready line would be delivered within this turn of the event loop.
+    await new Promise((r) => setImmediate(r));
     expect(t.agent.lines).toEqual([]);
   });
 
@@ -179,6 +180,7 @@ describe("kaiju-policy configuration", () => {
     await registerKaijuPolicy(pi, t.checker);
     let settled = false;
     void (handlers[0] as Handler)(call, {}).then(() => (settled = true));
+    // eslint-disable-next-line kaiju/no-test-sleep -- the window is the test: well past the ignored 50 ms environment timeout
     await new Promise((r) => setTimeout(r, 300));
     expect(settled).toBe(false);
   });

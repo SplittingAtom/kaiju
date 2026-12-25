@@ -252,6 +252,42 @@ export const MCP_EVENTS = {
   }),
 
   /**
+   * KOBE-1119 (RS-1, CR-9): the server decided a connector resource read for the MCP proxy. Only
+   * the URI's SHA-256 and scheme, never the URI (it can name customers or documents) or content.
+   */
+  "mcp.resource_read": event("team", {
+    sandboxId: id,
+    userId: id,
+    connectorId: id,
+    runId: id.optional(),
+    threadId: id.optional(),
+    toolCallId: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:/-]{1,128}$/)
+      .optional(),
+    uriSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    scheme: z.string().regex(/^[a-z][a-z0-9+.-]{0,31}$|^none$/),
+    decision: z.enum(["allowed", "denied"]),
+    reason: reasonCode,
+    approvalId: id.optional(),
+    approvalFailure: z.enum(MCP_APPROVAL_FAILURES).optional(),
+    /** Allowed reads: the cap the proxy enforces on the decoded content (CR-6). */
+    maxBytes: z.number().int().positive().optional(),
+    credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
+  }),
+  /** KOBE-1119: the server decided a resource or template listing for the MCP proxy (no entries). */
+  "mcp.resource_list": event("team", {
+    sandboxId: id,
+    userId: id,
+    connectorId: id,
+    runId: id.optional(),
+    threadId: id.optional(),
+    kind: z.enum(["resources", "templates"]),
+    decision: z.enum(["allowed", "denied"]),
+    reason: reasonCode,
+    credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
+  }),
+  /**
    * The MCP proxy asked for the tools of a connector the team has not enabled (KOBE-106); nothing
    * is listed. Throttled per sandbox like denied calls.
    */

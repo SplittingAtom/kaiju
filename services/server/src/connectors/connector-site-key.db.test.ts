@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadEnvelope } from "@kaiju/db";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import type { ProbeResult } from "./probe.js";
 import { refreshConnector } from "./refresh.js";
 import { logger } from "../logger.js";
@@ -609,7 +610,7 @@ describe("removal races and team scoping (KOBE-454 review)", () => {
       const put = alice.put(`/v1/connector-grants/${id}`, { api_key: MEMBER_KEY }).finally(() => {
         settled = true;
       });
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(h.admin, { description: "the save to wait on the removal" });
       expect(settled).toBe(false);
       await remover.query("COMMIT");
       const res = await put;
@@ -640,7 +641,6 @@ describe("removal races and team scoping (KOBE-454 review)", () => {
     );
     const blocker = new pg.Client({ connectionString: h.adminUrl });
     await blocker.connect();
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
       // Stall the removal inside its grant cleanup (on carol's row), with its row lock held.
       await blocker.query("BEGIN");
@@ -652,11 +652,14 @@ describe("removal races and team scoping (KOBE-454 review)", () => {
       const removal = root.delete(`${BASE}/${id}`).finally(() => {
         settled.removal = true;
       });
-      await wait(300);
+      await waitForLockWaiters(h.admin, { description: "the removal to stall on carol's grant" });
       const put = alice.put(`/v1/connector-grants/${id}`, { api_key: MEMBER_KEY }).finally(() => {
         settled.put = true;
       });
-      await wait(300);
+      await waitForLockWaiters(h.admin, {
+        count: 2,
+        description: "the save to queue behind the removal",
+      });
       expect(settled).toEqual({ removal: false, put: false });
       await blocker.query("COMMIT");
       expect((await removal).status).toBe(200);

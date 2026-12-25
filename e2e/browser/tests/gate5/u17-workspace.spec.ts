@@ -100,9 +100,9 @@ test("U17: rail state (width, tab, section) and artifact width persist across tw
     await openArtifact(chat, title);
     await expect(artifact.getByRole("tab").first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
 
-    // The artifact column: Home is its 360 px floor.
+    // The canvas: Home is its 360 px floor.
     const columnHandle = page.getByRole("separator", {
-      name: "Resize the artifact column and the conversation",
+      name: "Resize the canvas and the conversation",
     });
     await columnHandle.focus();
     await page.keyboard.press("Home");

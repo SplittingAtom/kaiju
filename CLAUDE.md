@@ -115,7 +115,11 @@ this repository is public, so infrastructure details never go into tracked files
     Extended by Chris 2026-12-12: it may also read team_members (read-only, user ids and roles
     only, to apply install answers) and read and change member_skill_enablements,
     team_skill_requests, team_skill_optouts and team_skill_blocks (skill install state only).
-    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guards are
+    Enforced in Postgres (KOBE-1092, Chris 2026-12-24): each visit runs under `SET LOCAL ROLE` to
+    a NOLOGIN QuickSetup role granted only these tables (and the site-wide skill tables and audit
+    insert the visit uses), RLS still applying; the guards are the second check.
+    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the role's grants in
+    `packages/db/src/tenancy/quick-setup-role.ts`; the guards are
     `packages/db/src/quick-setup-callers.test.ts` and the statement log in
     `services/server/src/skills/quick-setup/quick-setup-tables.db.test.ts`.)
   - (KOBE-1020/1027, user-approved 2026-12-20) Connector skill opt-out summary: the connector skill

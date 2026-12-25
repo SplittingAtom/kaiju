@@ -171,7 +171,7 @@ test("in the conversation: the app renders, calls once, gives a chip, inserts wi
   await page.waitForTimeout(2_000);
   expect(seen.calls()).toBe(beforeReload);
 
-  // Expand moves the frame into the artifact column, and closing the tab brings it back.
+  // Expand moves the frame into the canvas, and closing the tab brings it back.
   await page.getByRole("button", { name: "Expand", exact: true }).first().click();
   // The tool call is then one line (KOBE-976): no placeholder under it, and a click on it brings
   // the tab forward.

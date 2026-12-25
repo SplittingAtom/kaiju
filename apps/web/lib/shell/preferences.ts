@@ -1,8 +1,8 @@
 /**
  * Layout preferences per user (CE8, KOBE-202): the rail's collapsed state, width (KOBE-305) and
- * panels (KOBE-419), the Threads/Files divider and the artifact column's width follow the member
+ * panels (KOBE-419), the Threads/Files divider and the canvas's width follow the member
  * across devices. The shell loads them once at start (`GET /v1/me/preferences`) and applies them
- * to the rail and the artifact column; changes are debounced into one `PUT` of the keys that
+ * to the rail and the canvas; changes are debounced into one `PUT` of the keys that
  * changed (callers commit on release or toggle, never per pointer move), and what is still queued
  * goes out when the page is hidden or left. A failure is logged and never blocks the UI: the shell
  * keeps its defaults and whatever the member does on screen.
@@ -35,7 +35,7 @@ import {
   type UiPreferences,
 } from "@kaiju/protocol";
 import { apiRequest } from "../api/client";
-import { ARTIFACT_FLOOR_PX, CONVERSATION_FLOOR_PX } from "../chat/artifact-tabs";
+import { CANVAS_FLOOR_PX, CONVERSATION_FLOOR_PX } from "../chat/canvas-tabs";
 
 export const PREFERENCES_PATH = "/v1/me/preferences";
 /** Changes within this window go out as one PUT. */
@@ -44,7 +44,7 @@ export const SAVE_DELAY_MS = 600;
 export interface LayoutPreferences {
   readonly railCollapsed?: boolean;
   /** null: the default, half the space right of the rail. */
-  readonly artifactWidth?: number | null;
+  readonly canvasWidth?: number | null;
   /** The Detail toggle (KOBE-208): every reasoning block and tool card open. */
   readonly detailExpanded?: boolean;
   /** The expanded rail's dragged width (KOBE-305); null: the default, 280 px. */
@@ -88,7 +88,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const fromWire = (p: UiPreferences): LayoutPreferences => ({
   ...(p.rail_collapsed !== undefined ? { railCollapsed: p.rail_collapsed } : {}),
-  ...(p.artifact_width !== undefined ? { artifactWidth: p.artifact_width } : {}),
+  ...(p.artifact_width !== undefined ? { canvasWidth: p.artifact_width } : {}),
   ...(p.detail_expanded !== undefined ? { detailExpanded: p.detail_expanded } : {}),
   ...(p.rail_width !== undefined ? { railWidth: p.rail_width } : {}),
   ...(p.rail_panels !== undefined ? { railPanels: p.rail_panels } : {}),
@@ -118,7 +118,7 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
 export function toWire(change: LayoutPreferences): UiPreferences {
   return {
     ...(change.railCollapsed !== undefined ? { rail_collapsed: change.railCollapsed } : {}),
-    ...(change.artifactWidth !== undefined ? { artifact_width: change.artifactWidth } : {}),
+    ...(change.canvasWidth !== undefined ? { artifact_width: change.canvasWidth } : {}),
     ...(change.detailExpanded !== undefined ? { detail_expanded: change.detailExpanded } : {}),
     ...(change.railWidth !== undefined ? { rail_width: change.railWidth } : {}),
     ...(change.railPanels !== undefined ? { rail_panels: change.railPanels } : {}),
@@ -161,6 +161,7 @@ export function readPreferences(data: unknown): LayoutPreferences {
   const stored = fromWire(
     readUiPreferences({
       rail_collapsed: raw.railCollapsed,
+      // Persisted name (KOBE-1131): the canvas's width keeps its pre-rename key on the wire.
       artifact_width: raw.artifactWidth,
       detail_expanded: raw.detailExpanded,
       rail_width: raw.railWidth,
@@ -189,22 +190,22 @@ export function readPreferences(data: unknown): LayoutPreferences {
  * conversation's 400 px floor and is at least the column's 360 px floor, else null (the default,
  * half the space).
  */
-export function applyArtifactWidth(
+export function applyCanvasWidth(
   stored: number | null | undefined,
   available: number,
 ): number | null {
   if (stored === null || stored === undefined || !Number.isFinite(stored)) return null;
-  if (stored < ARTIFACT_FLOOR_PX) return null;
+  if (stored < CANVAS_FLOOR_PX) return null;
   return stored + CONVERSATION_FLOOR_PX <= available ? stored : null;
 }
 
 /** Whether `available` px holds both floors (else the column is squeezed: CE7, A5's overlay). */
 export function holdsBothFloors(available: number): boolean {
-  return available >= ARTIFACT_FLOOR_PX + CONVERSATION_FLOOR_PX;
+  return available >= CANVAS_FLOOR_PX + CONVERSATION_FLOOR_PX;
 }
 
 /**
- * The space right of the rail in the shell grid as laid out now: the artifact column and the
+ * The space right of the rail in the shell grid as laid out now: the canvas and the
  * conversation together (the column is 0 px while empty). null when the grid isn't laid out.
  */
 export function spaceRightOfRail(grid: ParentNode | null | undefined): number | null {
@@ -217,7 +218,7 @@ export function spaceRightOfRail(grid: ParentNode | null | undefined): number | 
   return width > 0 ? width : null;
 }
 
-/** The shell grid on this page (the artifact column's parent), if there is one. */
+/** The shell grid on this page (the canvas's parent), if there is one. */
 export function shellGrid(): HTMLElement | null {
   if (typeof document === "undefined") return null;
   return (

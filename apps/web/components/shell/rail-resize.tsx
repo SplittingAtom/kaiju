@@ -18,7 +18,7 @@ function regions(handle: HTMLElement | null) {
 
 /**
  * The rail's width and its bounds: the conversation keeps its 400 px floor beside it, and the
- * artifact column its 360 px one while it is a column (it takes no width while empty or hidden).
+ * canvas its 360 px one while it is a column (it takes no width while empty or hidden).
  */
 function measure(handle: HTMLElement | null): SplitterRange | null {
   const { rail, grid, artifact } = regions(handle);
@@ -31,7 +31,7 @@ function measure(handle: HTMLElement | null): SplitterRange | null {
   return { value: width, min: RAIL_PX.min, max: maxRailWidth(width + right, column) };
 }
 
-/** The artifact column too: opening or closing it moves the maximum without resizing the rail. */
+/** The canvas too: opening or closing it moves the maximum without resizing the rail. */
 function observe(handle: HTMLElement | null): readonly Element[] {
   const { rail, grid, artifact } = regions(handle);
   return rail && grid ? [rail, grid, ...(artifact ? [artifact] : [])] : [];
@@ -47,9 +47,9 @@ function preview(width: number, handle: HTMLElement): void {
 }
 
 /**
- * The drag handle on the expanded rail's right edge (KOBE-305): the artifact column's splitter
+ * The drag handle on the expanded rail's right edge (KOBE-305): the canvas's splitter
  * (`use-splitter.ts`) with the rail's bounds, from 200 px (names still readable) to 560 px or
- * less, so the conversation (and an open artifact column) keep their floors. Arrow keys step
+ * less, so the conversation (and an open canvas) keep their floors. Arrow keys step
  * 24 px, Page Up/Down four steps (stopping on 280 px on the way past), Home/End jump to the
  * bounds; Enter or a double-click goes back to 280 px.
  * Rendered on wide windows only, while the rail is expanded: collapsed (Mod+B), narrower bands

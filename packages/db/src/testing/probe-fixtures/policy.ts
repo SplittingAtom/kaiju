@@ -4,6 +4,7 @@ import {
   egressDomains,
   egressRequestNotifications,
   egressRequests,
+  policyAnsweredCalls,
   runs,
   teamEgress,
   teamMembers,
@@ -96,5 +97,28 @@ export const policyFixtures: Record<(typeof policy.team)[number], ProbeFixture> 
       event: "requested",
       recipientId: userId,
     });
+  },
+  policy_answered_calls: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const [thread] = await tx
+      .insert(threads)
+      .values({ teamId, ownerUserId: userId, title: "Probe" })
+      .returning({ id: threads.id });
+    if (!thread) throw new Error("probe: thread insert returned nothing");
+    const [run] = await tx
+      .insert(runs)
+      .values({
+        teamId,
+        threadId: thread.id,
+        trigger: "user",
+        status: "running",
+        startedAt: new Date(),
+      })
+      .returning({ id: runs.id });
+    if (!run) throw new Error("probe: run insert returned nothing");
+    await tx
+      .insert(policyAnsweredCalls)
+      .values({ teamId, runId: run.id, toolCallId: "probe-call" });
   },
 };

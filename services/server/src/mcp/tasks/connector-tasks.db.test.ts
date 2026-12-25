@@ -2,6 +2,7 @@ import { pino } from "pino";
 import { createDb } from "@kaiju/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { splitConnectorTaskResult } from "@kaiju/protocol";
+import { waitFor } from "@kaiju/protocol/testing";
 import { piName } from "../../testing/mcp-fixtures.js";
 import {
   auth,
@@ -49,6 +50,19 @@ class FakeTasks implements TaskCaller {
 }
 
 const fake = new FakeTasks();
+
+/**
+ * Both replicas have ticked over the held task: one holds its tasks/get (at the fake's gate),
+ * the other has finished its pass without it (the lease keeps it out).
+ */
+async function racedWhileHeld(ticks: Promise<unknown>[], before: number, connectorId: string) {
+  let settled = 0;
+  for (const t of ticks) void t.then(() => (settled += 1));
+  await waitFor(
+    () => fake.requests.slice(before).some((r) => r.connectorId === connectorId) && settled >= 1,
+    "one replica holding the task's tasks/get and the other done with its pass",
+  );
+}
 let app: ReturnType<typeof internalApp>;
 let clock = new Date();
 
@@ -272,7 +286,7 @@ describe("the poller", () => {
     ];
     later(3);
     const ticks = [poller(0).tick(), poller(1).tick()];
-    await new Promise((r) => setTimeout(r, 200));
+    await racedWhileHeld(ticks, before, w.connector.id);
     release();
     await Promise.all(ticks);
     fake.gate = undefined;
@@ -528,9 +542,10 @@ describe("telling the member a task ended badly (KOBE-1024, TK-2)", () => {
         task: { status: "failed", status_message: "Quota hit", error: { code: 1, message: "x" } },
       },
     ];
+    const before = fake.requests.length;
     later(3);
     const ticks = [poller(0).tick(), poller(1).tick()];
-    await new Promise((r) => setTimeout(r, 200));
+    await racedWhileHeld(ticks, before, w.connector.id);
     release();
     await Promise.all(ticks);
     fake.gate = undefined;

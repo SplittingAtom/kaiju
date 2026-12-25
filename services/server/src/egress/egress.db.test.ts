@@ -1,7 +1,9 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { randomUUID } from "node:crypto";
 import {
+  EGRESS_BLOCKED_CHANNEL,
   EGRESS_BLOCKED_EVENT_KIND,
   EGRESS_CHANGES_CHANNEL,
   events,
@@ -13,6 +15,7 @@ import {
   withTeam,
 } from "@kaiju/db";
 import { runWithAuditContext } from "../audit/context.js";
+import { createListenClient } from "../pg-listen.js";
 import { EgressBlockedRelay, relayBlockedEvents } from "./blocked-relay.js";
 import { createTeamWithAdmin, removeMember } from "../teams/members.js";
 import { deactivateUser } from "../users/deactivation.js";
@@ -240,7 +243,8 @@ describe("team egress", () => {
     await listener.query(`LISTEN ${EGRESS_CHANGES_CHANNEL}`);
     await as.alice.put("/v1/team/egress/domains/registry.npmjs.org");
     await as.siteAdmin.put(`${CEILING}/deb.debian.org`, { in_ceiling: false });
-    await new Promise((r) => setTimeout(r, 200));
+    // Hints arrive in commit order: once the last is here, any extra one would be too.
+    await waitFor(() => heard.includes("ceiling"), "the ceiling change hint");
     await listener.end();
     expect(heard).toEqual([finance, "ceiling"]);
     const rows = await auditActions("egress.domain.");
@@ -408,13 +412,21 @@ describe("egress.blocked relay", () => {
   });
 
   it("reacts to the proxy's NOTIFY", async () => {
-    const relay = new EgressBlockedRelay({
-      db: h.deps.database.db,
+    // The relay's LISTEN connection, shared with a probe subscriber that sees LISTEN in force.
+    const listen = createListenClient({
       connectionString: h.deps.database.pool.options.connectionString ?? "",
-      sweepMs: 3_600_000,
+      applicationName: "kaiju-egress-relay",
     });
+    let unprobe = () => {};
+    const listening = new Promise<void>((r) => {
+      unprobe = listen.subscribe(EGRESS_BLOCKED_CHANNEL, {
+        notification: () => undefined,
+        listening: () => r(),
+      });
+    });
+    const relay = new EgressBlockedRelay({ db: h.deps.database.db, listen, sweepMs: 3_600_000 });
     relay.start();
-    await new Promise((r) => setTimeout(r, 300));
+    await listening;
     const { runId } = await runFor(marketing, ids.dave);
     await withTeam(h.deps.database.db, marketing, async (tx) => {
       const [row] = await tx
@@ -439,6 +451,8 @@ describe("egress.blocked relay", () => {
       await new Promise((r) => setTimeout(r, 50));
     }
     await relay.close();
+    unprobe();
+    await listen.close();
     expect(await blockedRunEvents(marketing, runId)).toEqual([
       { domain: "gitlab.com", request_access: false },
     ]);
@@ -459,7 +473,7 @@ describe("user hints", () => {
       ok: true,
     });
     await asSystem(ids.siteAdmin, () => deactivateUser(db, ids.dave));
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(() => heard.includes(`user:${ids.dave}`), "the deactivation hint");
     await listener.end();
     expect(heard).toEqual([`user:${ids.bob}`, `user:${ids.dave}`]);
   });

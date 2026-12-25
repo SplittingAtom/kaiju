@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { pino } from "pino";
 import { signingKeyEnvName } from "@kaiju/session-token";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
+import { waitFor } from "@kaiju/protocol/testing";
 import { loadConfig, type Config } from "../config.js";
 import type { RuntimeClassLike } from "../isolation/runtime-class.js";
 import { SchedulerRunner } from "../scheduler/runner.js";
@@ -276,14 +277,24 @@ describe("startServer (KOBE-709)", () => {
     const listed = new Promise<RuntimeClassLike[]>((resolve) => {
       answer = resolve;
     });
+    let asked = 0;
     const env = sandboxEnv();
     const server = await startServer(
       { ...serverConfig(env), process: "scheduler" },
-      { env, log: silent, listRuntimeClasses: () => listed, sandboxListenPort: 0 },
+      {
+        env,
+        log: silent,
+        listRuntimeClasses: () => {
+          asked += 1;
+          return listed;
+        },
+        sandboxListenPort: 0,
+      },
     );
     try {
       expect(server.jobs).toContain("scheduler");
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      // The isolation check is waiting on its answer: the runner must not have started.
+      await waitFor(() => asked > 0, "the isolation check to ask for the RuntimeClasses");
       expect(tick).not.toHaveBeenCalled();
       answer(GVISOR);
       await expect.poll(() => tick.mock.calls.length).toBeGreaterThan(0);

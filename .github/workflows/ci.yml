@@ -99,6 +99,8 @@ jobs:
         run: node --test scripts/affected/plan.test.mjs
       - name: The dependency inventory's parsers (KOBE-1050)
         run: node --test scripts/deps/parse.test.mjs
+      - name: The test-sleep lint rule (KOBE-1104)
+        run: node --test scripts/eslint/no-test-sleep.test.mjs
       - run: pnpm format:check
       - run: pnpm build
       # Saved right after the build, so the entry holds build output only (typecheck and lint

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   listMemberships,
   quickSetupTeams,
+  QuickSetupRoleError,
   QuickSetupTeamError,
   SetupModeOffError,
 } from "@kaiju/db";
@@ -10,6 +11,7 @@ import type { AuthVariables } from "../auth/session.js";
 import { requireSitePermission } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { readJson } from "../http/request.js";
+import { logger } from "../logger.js";
 import { applyBatch } from "../skills/quick-setup/apply.js";
 import { catalogTiles, mineTiles, teamTiles } from "../skills/quick-setup/columns.js";
 import { previewBatch, type QuickSetupDeps } from "../skills/quick-setup/evaluate.js";
@@ -49,6 +51,10 @@ export function siteSkillQuickSetupRoutes(deps: ServerDeps): Hono<{ Variables: A
     if (err instanceof SetupModeOffError) return c.json(SETUP_MODE_OFF, 409);
     if (err instanceof QuickSetupTeamError)
       return c.json({ code: "team_not_found", message: "No such Workspace." }, 404);
+    if (err instanceof QuickSetupRoleError) {
+      logger.error({ err }, "skills quick setup: the database role is missing or not granted");
+      return c.json({ code: err.code, message: err.message }, 503);
+    }
     throw err;
   }
 

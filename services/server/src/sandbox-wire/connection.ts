@@ -30,6 +30,7 @@ import type { LeaseViolation, SandboxLimit, WireContext } from "./context.js";
 import { CommandDelivery, type IssuedCommand } from "./delivery.js";
 import { helloRuns, logStateFolder, reconcileOrphans, recordHelloTiming } from "./frames/hello.js";
 import { onPolicyCheck, type PolicyCheckPort } from "./frames/policy.js";
+import { claimAnsweredCall } from "./answered-calls.js";
 import type { ConnectionPort } from "./frames/port.js";
 import {
   onBranchSummaryResult,
@@ -170,9 +171,6 @@ export class SandboxConnection implements RegisteredConnection {
       : undefined;
     this.#port = this.#newPort();
     this.#syncAsks = new WorkspaceSyncAsks(this.#port);
-    this.#repoStatus = new RepoStatusIntake(this.#port, () =>
-      this.hasCapability(REPO_STATUS_CAPABILITY),
-    );
     this.#checks = new RunChecks({
       leases: this.#leases.runs,
       threads: this.#leases.threads,
@@ -183,6 +181,15 @@ export class SandboxConnection implements RegisteredConnection {
       sendError: (code, message, ref) => this.sendError(code, message, ref),
       violate: (violation, frameType) => this.#violate(violation, frameType),
     });
+    this.#repoStatus = new RepoStatusIntake(
+      this.#port,
+      () => this.hasCapability(REPO_STATUS_CAPABILITY),
+      {
+        leasedHere: (runId, threadId, frameType) =>
+          this.#checks.leasedHere(runId, threadId, frameType),
+        sendError: (code, message, ref) => this.sendError(code, message, ref),
+      },
+    );
     this.#gate = this.#newGate();
     this.#policy = this.#policyPort();
     this.#toolFrames = this.#newToolFrames();
@@ -606,6 +613,8 @@ export class SandboxConnection implements RegisteredConnection {
       checkToolRun: (runId, threadId, type) => this.#checks.toolRun(runId, threadId, type),
       leaseEnded: (runId) => this.#leases.runs.get(runId)?.ended,
       takeDeniedToken: (runId) => this.#deniedBuckets.take(runId),
+      claimAnswered: (runId, toolCallId) =>
+        claimAnsweredCall(this.#ctx.db, this.target.teamId, runId, toolCallId),
       send: (frame) => this.send(frame),
     };
   }

@@ -16,13 +16,13 @@ import { AgentTestPane } from "./test-pane";
 
 /**
  * The agent builder's Test chat beside the conversation (KOBE-1037 browser spec): the builder sits
- * in the artifact column, inside the conversation's assistant-ui runtime. The test chat's own
+ * in the canvas, inside the conversation's assistant-ui runtime. The test chat's own
  * runtime must not be nested in it (assistant-ui refused, and the whole page crashed on Test
  * chat), and its element ids must not repeat the conversation's.
  */
 const AGENT = "11111111-1111-4111-8111-111111111111";
 
-/** The conversation's runtime around `children`, as the chat page wraps the artifact column. */
+/** The conversation's runtime around `children`, as the chat page wraps the canvas. */
 function OuterChat({ fake, children }: { readonly fake: FakeKaiju; readonly children: ReactNode }) {
   const session = useMemo(
     () =>

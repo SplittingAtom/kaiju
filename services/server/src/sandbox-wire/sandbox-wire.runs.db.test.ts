@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SANDBOX_CLOSE_CODES, SANDBOX_MAX_FRAME_BYTES } from "@kaiju/protocol/sandbox-wire";
 import { sql, withTeam } from "@kaiju/db";
+import { waitFor } from "@kaiju/protocol/testing";
 import { FakeSandbox, isFake } from "../testing/fake-sandbox.js";
 import {
   fx,
@@ -19,11 +20,24 @@ import {
   assistantStart,
   settled,
   auditActions,
-  sleep,
   useSandboxWireWorld,
 } from "./sandbox-wire.test-helpers.js";
 
 useSandboxWireWorld();
+
+/** Frames are handled in order: a pong for a ping sent last means every earlier frame was. */
+async function answered(sb: FakeSandbox, nonce: string): Promise<void> {
+  sb.send({ v: 1, type: "ping", nonce });
+  await sb.until(() => sb.frames("pong").some((f) => f.nonce === nonce));
+}
+
+async function openConnections(teamId: string): Promise<number> {
+  const { rows } = await fx.admin.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM sandbox_connections WHERE team_id = $1 AND closed_at IS NULL`,
+    [teamId],
+  );
+  return rows[0]?.n ?? 0;
+}
 
 describe("interrupted runs (D14)", () => {
   it("interrupts runs the reconnected sandbox no longer lists", async () => {
@@ -92,7 +106,10 @@ describe("interrupted runs (D14)", () => {
     const w = await world();
     const { start } = await resumedWhileStarting(w);
     expect(start).toMatchObject({ ok: true });
-    await sleep(300);
+    // The first connection's close is written and both replicas' off-path work is done: anything
+    // that would interrupt the run has had its turn.
+    await expect.poll(() => openConnections(w.team)).toBe(1);
+    await settled();
     expect((await runRow(w.team, w.runId)).status).toBe("running");
     expect((await events(w.team, w.runId)).map((e) => e.type)).not.toContain("run.interrupted");
   });
@@ -197,7 +214,7 @@ describe("late frames after Stop or a reconnect (KOBE-483)", () => {
     await sb.until(() => sb.frames("error").find((e) => e.code === "run_not_active"));
     sb.send(uiRequest(w.runId, w.threadId, "ui-late"));
     await sb.until(() => sb.frames("error").filter((e) => e.code === "run_not_active").length >= 2);
-    await sleep(100);
+    await answered(sb, "after-late-ui");
     expect(sb.closed).toBeUndefined();
     expect(sb.frames("pi.ui_response")).toEqual([]);
   });
@@ -211,7 +228,7 @@ describe("late frames after Stop or a reconnect (KOBE-483)", () => {
     await expect.poll(async () => (await runRow(w.team, w.runId)).status).toBe("interrupted");
     sb.send(uiRequest(w.runId, w.threadId, "ui-after-reconnect"));
     await sb.until(() => sb.frames("error").find((e) => e.code === "run_not_active"));
-    await sleep(100);
+    await answered(sb, "after-reconnect-ui");
     expect(sb.closed).toBeUndefined();
     // The grace covers only that run on that thread: anything else is still a lease violation.
     const other = await newRun(w);
@@ -350,14 +367,18 @@ describe("leasing and the compromised-sandbox suite", () => {
         },
       )
       .toBe(1);
-    await sleep(300);
+    // The losers are closed, the winner still answers, and the replicas' off-path work is done.
+    await waitFor(() => [a, b, c].filter((sb) => sb.closed === undefined).length === 1, {
+      description: "the two losing connections to close",
+    });
     const alive = [a, b, c].filter((sb) => sb.closed === undefined);
     expect(alive).toHaveLength(1);
-    const { rows } = await fx.admin.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM sandbox_connections WHERE team_id = $1 AND closed_at IS NULL`,
-      [w.team],
-    );
-    expect(rows[0]?.n).toBe(1);
+    const [winner] = alive;
+    if (!winner) throw new Error("no winner");
+    await answered(winner, "winner");
+    await settled();
+    expect([a, b, c].filter((sb) => sb.closed === undefined)).toHaveLength(1);
+    expect(await openConnections(w.team)).toBe(1);
   });
 
   it("closes every connection of a deactivated user on every replica", async () => {

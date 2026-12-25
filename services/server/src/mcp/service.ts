@@ -1,3 +1,8 @@
+import {
+  decideResourceOp,
+  type ResourceDecision,
+  type ResourceRequest,
+} from "./resources/decide.js";
 import { type CallCancelRegistry, type CallRef } from "./call-cancel.js";
 import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
 import {
@@ -39,6 +44,11 @@ export interface McpService {
     connectorId: string,
   ): Promise<{ connector: { id: string; name: string }; tools: PinnedTool[] } | undefined>;
   decide(principal: McpPrincipal, request: McpCallRequest): Promise<McpCallDecision>;
+  /**
+   * KOBE-1119 (RS-1): a decision before an upstream `resources/list`, `resources/templates/list`
+   * or `resources/read` (mcp/resources/decide.ts); RS-2's proxy asks it.
+   */
+  decideResource(principal: McpPrincipal, request: ResourceRequest): Promise<ResourceDecision>;
   /**
    * The principal's own decrypted credential (API key, or OAuth access token) for an enabled
    * `api_key` / `oauth` connector (KOBE-108, KOBE-109). The user
@@ -133,6 +143,8 @@ export interface McpServiceOptions {
    * task route is configured); needs `progressKey`.
    */
   readonly parkTasks?: boolean;
+  /** KOBE-1119 (CR-6): the chart's ceiling on one connector resource read, MiB (default 16). */
+  readonly resourceReadCeilingMib?: number;
 }
 
 /** A `tools/list` for a connector the team has not enabled: audited, throttled like denied calls. */
@@ -230,6 +242,12 @@ export function createMcpService(options: McpServiceOptions): McpService {
       };
     },
     decide: (principal, request) => decideMcpCall(deps, principal, request),
+    decideResource: (principal, request) =>
+      decideResourceOp(
+        { ...deps, resourceReadCeilingMib: options.resourceReadCeilingMib ?? 16 },
+        principal,
+        request,
+      ),
     async revealCredential(principal, connectorId, revealOptions) {
       if (!options.envelope) return { ok: false, failure: "unavailable" };
       if (!(await inSomeRun(principal, connectorId))) {

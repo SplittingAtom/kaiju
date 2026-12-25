@@ -206,6 +206,16 @@ describe("isolation preflight (ac-2)", () => {
     expect(c.env).toContainEqual({ name: "KAIJU_RUNTIME_CLASS", value: "gvisor" });
   });
 
+  it("gives a cold node time to start the check, and still fails on the first refusal", () => {
+    // KOBE-1105: the deadline counts from the Job's start, so it also covers scheduling, the
+    // server image's pull and Node's start on a cold node; 120 s ran out once on a loaded CI
+    // runner during a clean install. A refused class still fails at once (no retries), and the
+    // install's own `helm --timeout` (10m in CI) stays the outer bound.
+    const job = find(ms, "Job", "kaiju-isolation-preflight");
+    expect(job?.spec.activeDeadlineSeconds).toBe(300);
+    expect(job?.spec.backoffLimit).toBe(0);
+  });
+
   it("creates its least-privilege RBAC before the Job", () => {
     const job = must(find(ms, "Job", "kaiju-isolation-preflight"), "Job/kaiju-isolation-preflight");
     const role = must(hooked("ClusterRole")[0], "hooked ClusterRole");
@@ -331,7 +341,10 @@ describe("Postgres modes (ac-1)", () => {
         createdb: false,
         createrole: false,
         passwordSecret: { name: "kaiju-db-app" },
+        inRoles: ["kobe_quick_setup"],
       }),
+      // Skills QuickSetup's role (KOBE-1092): no login, no password.
+      expect.objectContaining({ name: "kobe_quick_setup", login: false, bypassrls: false }),
     ]);
     expect(cluster?.spec.imagePullSecrets).toEqual([{ name: "ghcr-pull" }]);
     const env = find(ms, "Deployment", "kaiju-server")?.spec.template.spec.containers[0].env;

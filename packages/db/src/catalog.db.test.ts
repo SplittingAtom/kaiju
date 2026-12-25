@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { BREAK_GLASS_READABLE_TABLES } from "./break-glass/tables.js";
+import { quickSetupRoleFor } from "./roles.js";
 import {
   SITE_WIDE_COLUMN_GRANTS,
   SITE_WIDE_TABLES,
@@ -389,7 +390,8 @@ describe("app role privileges", () => {
        WHERE g.rolname <> $1 AND pg_has_role($1, g.oid, 'MEMBER')`,
       [appRole],
     );
-    expect(memberships).toEqual([]);
+    // Only the QuickSetup role (KOBE-1092), whose grants are a subset of its own.
+    expect(memberships).toEqual([{ role: quickSetupRoleFor(appRole) }]);
   });
 
   it("cannot create objects in the database or the public schema", async () => {

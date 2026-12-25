@@ -5,7 +5,7 @@ import { expect, test, filesSection } from "./support/chat.js";
  * KOBE-305: the resizable rail. Drags the handle on the rail's right edge, checks the width
  * survives a reload, the keyboard (Home/End) and its bounds, Mod+B collapse and expand (the width
  * comes back), double-click back to 280 px, no handle at 960 and 390 px, and the bounds beside an
- * open file tab (the artifact column): the conversation keeps 400 px and the column 360 px.
+ * open file tab (the canvas): the conversation keeps 400 px and the column 360 px.
  * Screenshots of the widened rail with the Files tree in light and dark land in test-results/.
  * The width is a per-user preference on the server (CE8): the spec puts back the member's
  * width as it found it. Uploads one small file and deletes it at the end. No model tokens.
@@ -198,7 +198,7 @@ test("rail resize: drag, reload, keys, Mod+B, reset, narrow widths, beside a fil
       .click();
     await expect(column).toBeVisible();
     await expect(
-      page.getByRole("separator", { name: "Resize the artifact column and the conversation" }),
+      page.getByRole("separator", { name: "Resize the canvas and the conversation" }),
     ).toBeVisible();
     await handle.focus();
     await page.keyboard.press("End");

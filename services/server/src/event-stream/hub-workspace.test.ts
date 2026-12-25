@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createRunEventHub, type RunEventHub } from "./hub.js";
 import { decodeWorkspaceAccessHint, encodeWorkspaceAccessHint } from "./notify.js";
 
@@ -52,11 +53,12 @@ describe("run event hub: workspace change streams (KOBE-496 review)", () => {
       revalidate: () => (workspaceRechecks += 1),
       close: () => {},
     });
-    await new Promise((r) => setTimeout(r, 900));
-    expect(runResyncs).toBeGreaterThan(15);
+    const t0 = Date.now();
+    await waitFor(() => workspaceResyncs > 0, "a workspace resync");
+    await waitFor(() => runResyncs > 15, "the run stream's degraded polls");
+    const elapsed = Date.now() - t0;
     // The first tick, the lost connection's resync, then one per 400 ms at most.
-    expect(workspaceResyncs).toBeLessThanOrEqual(5);
-    expect(workspaceResyncs).toBeGreaterThan(0);
+    expect(workspaceResyncs).toBeLessThanOrEqual(2 + Math.ceil(elapsed / 400));
     // A missed removal hint is covered: every workspace resync rechecks the viewer too.
     expect(workspaceRechecks).toBe(workspaceResyncs);
   });

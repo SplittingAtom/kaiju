@@ -28,7 +28,7 @@ vi.mock("../../lib/agents/scenarios-api", async (load) => ({
   estimateScenarios: api.estimateScenarios,
   startScenarioRun: api.startScenarioRun,
 }));
-vi.mock("./artifact-state", () => ({ useArtifactPanel: () => ({ openAgent: api.openAgent }) }));
+vi.mock("./canvas-state", () => ({ useCanvas: () => ({ openAgent: api.openAgent }) }));
 vi.mock("./use-thread-read-only", () => ({ useThreadReadOnly: () => api.readOnly }));
 
 const AGENT = "0b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";

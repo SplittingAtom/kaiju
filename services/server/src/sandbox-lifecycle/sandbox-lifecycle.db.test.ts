@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SANDBOX_CLOSE_CODES } from "@kaiju/protocol/sandbox-wire";
 import { SYSTEM_ACTOR, runs, threads, withTeam } from "@kaiju/db";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { metrics } from "@kaiju/telemetry";
 import { recordAuditAfter } from "../audit/record.js";
 import { IsolationRuntimeMissingError } from "../isolation/gate.js";
@@ -469,7 +470,9 @@ describe("wake (router → waker → provider)", () => {
     await expect.poll(() => provider.calls).toContain(`hibernate:${w.owner.id}`);
     // The hibernator holds the row lock inside its Kubernetes call: this command's touch waits.
     const command = getState(w);
-    await new Promise((r) => setTimeout(r, 200));
+    await waitForLockWaiters(fx.admin, {
+      description: "the command's touch to wait on the row lock",
+    });
     expect(provider.calls).toEqual([`hibernate:${w.owner.id}`]);
     release();
     await expect(hibernating).resolves.toBe(true);

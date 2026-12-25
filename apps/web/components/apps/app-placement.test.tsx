@@ -10,7 +10,7 @@ import { BRIDGE_ATTACHED_ATTR } from "./app-frame";
 
 /**
  * KOBE-531 (spec MA3 as amended 2026-10-31): a site admin places an app. `chat` is the card as
- * before; `artifacts` opens the card's app in the artifact column by itself (the card shows the
+ * before; `artifacts` opens the card's app in the canvas by itself (the card shows the
  * one line that brings its tab forward, KOBE-976), live and on a reopened thread, one tab per card with the newest active, within the
  * thread's 3 live frames; closing the tab returns the frame to the card; under 820 px nothing
  * opens by itself. An app's `ui/request-display-mode` never moves a frame (ac-7).

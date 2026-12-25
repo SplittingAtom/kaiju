@@ -72,13 +72,13 @@ export function TemplatePreview({ src, uri }: { readonly src: string; readonly u
 
 const PLACEMENTS: readonly { value: AppPlacement; label: string }[] = [
   { value: "chat", label: "Chat card" },
-  { value: "artifacts", label: "Artifact column" },
+  { value: "artifacts", label: "Canvas" },
   { value: "rail", label: "Rail" },
 ];
 
 /**
  * Where the template's app opens (KOBE-531, MA3 as amended 2026-10-31), saved on change: the card
- * in the conversation, the artifact column (the card shows a stub), or also the rail's Pickers.
+ * in the conversation, the canvas (the card shows a stub), or also the rail's Pickers.
  * Not part of the pin, so approving a new version keeps it.
  */
 function PlacementSelect({

@@ -18,7 +18,7 @@ import {
 } from "../../lib/files/sync-conflicts";
 import type { FilesApi } from "../../lib/files/api";
 import type { FileReviewStore } from "../../lib/files/editor-state";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import { useSyncConflicts } from "../chat/use-sync-conflicts";
 
@@ -55,7 +55,7 @@ export function SyncConflictNotices() {
 /**
  * One notice. Used above the composer (a thread's conflicts) and in the Files rail (conflicts no
  * thread wrote, `workspace-conflict-notices.tsx`). Without a review store there is no Compare;
- * without an artifact column, no Open both.
+ * without a canvas, no Open both.
  */
 export function ConflictNotice({
   conflict,
@@ -70,7 +70,7 @@ export function ConflictNotice({
   readonly files: FilesApi;
   readonly reviews?: FileReviewStore | undefined;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

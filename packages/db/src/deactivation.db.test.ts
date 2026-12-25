@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { waitForLockWaiters } from "./test-support/database.js";
 
 /**
  * KOBE-13: the sessions trigger refuses sessions for deactivated users, and its row lock makes a
@@ -8,11 +9,15 @@ import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
  */
 const a = new pg.Client({ connectionString: inject("appUrl") });
 const b = new pg.Client({ connectionString: inject("appUrl") });
+// Watches for lock waits while a and b are inside their transactions.
+const watcher = new pg.Client({ connectionString: inject("appUrl") });
 await a.connect();
 await b.connect();
+await watcher.connect();
 afterAll(async () => {
   await a.end();
   await b.end();
+  await watcher.end();
 });
 
 let userId = "";
@@ -70,7 +75,7 @@ describe("sessions_refuse_deactivated trigger", () => {
       await a.query(deleteSessions, [userId]);
       await a.query("COMMIT");
     })();
-    await new Promise((r) => setTimeout(r, 200));
+    await waitForLockWaiters(watcher, { description: "the deactivation to wait on the sign-in" });
     await b.query("COMMIT");
     await deactivation;
     expect(await sessionCount()).toBe(0);

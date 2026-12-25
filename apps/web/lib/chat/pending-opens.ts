@@ -1,5 +1,5 @@
 /**
- * Opens aimed at a pane whose share of the artifact column is not there yet (KOBE-947 review: just
+ * Opens aimed at a pane whose share of the canvas is not there yet (KOBE-947 review: just
  * after a reload with `thread2`, the second pane registers a render after the first): held, then
  * applied once it is, in the order they came. Nothing is dropped silently.
  */

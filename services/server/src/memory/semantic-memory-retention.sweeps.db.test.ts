@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import {
   h,
   ids,
@@ -96,7 +97,7 @@ describe("Workspace sweep (ac-1)", () => {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('kobe.legal_hold', 0))");
     const sweep = pass();
-    await new Promise((r) => setTimeout(r, 300));
+    await waitForLockWaiters(client, { description: "the sweep to wait on the legal-hold lock" });
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO legal_holds (team_id, user_id, reason, placed_by) VALUES ($1, $2, 'mid-sweep', $3)
        RETURNING id`,

@@ -226,6 +226,7 @@ describe("notebook.inspect on the manager (KOBE-803)", () => {
     control.inspectMode = "stuck";
     await manager.inspect(T1, 50);
     const waiting = exec(manager, frame("print:b"));
+    // eslint-disable-next-line kaiju/no-test-sleep -- a queued cell has no observable state before it runs; this lets execute() queue it
     await new Promise((r) => setTimeout(r, 20));
     manager.interrupt(T1);
     expect(data(await waiting).status).toBe("interrupted");
