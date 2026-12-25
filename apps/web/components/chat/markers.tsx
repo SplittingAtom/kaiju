@@ -36,7 +36,6 @@ import {
   type RunMarker,
   type SkillMarker,
   type SkillUpdateMarker,
-  type ThreadMarkers,
 } from "../../lib/chat/markers";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
