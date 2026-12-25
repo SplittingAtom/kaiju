@@ -175,6 +175,14 @@ const configSchema = z
         return url.username === "" && url.password === "" && url.search === "" && url.hash === "";
       }, "KAIJU_MODEL_GATEWAY_URL must be a plain origin without credentials")
       .optional(),
+    // KOBE-1119 (CR-6): the chart's hard ceiling on one connector resource read, in MiB; the Site
+    // setting (default 4) can be raised to it, never past it. mcp-proxy buffers reads up to it.
+    KAIJU_MCP_RESOURCE_READ_CEILING_MIB: z.coerce
+      .number({ error: "KAIJU_MCP_RESOURCE_READ_CEILING_MIB must be a number" })
+      .int("KAIJU_MCP_RESOURCE_READ_CEILING_MIB must be an integer")
+      .min(1, "KAIJU_MCP_RESOURCE_READ_CEILING_MIB must be between 1 and 64")
+      .max(64, "KAIJU_MCP_RESOURCE_READ_CEILING_MIB must be between 1 and 64")
+      .default(16),
     // UTC hour the nightly retention pass runs in (KOBE-18, D18).
     KAIJU_RETENTION_HOUR_UTC: z.coerce
       .number({ error: "KAIJU_RETENTION_HOUR_UTC must be a number" })
@@ -461,6 +469,8 @@ export interface Config {
   readonly mcpProxyUrl: string | undefined;
   /** The model gateway's origin for the server's own calls (KOBE-219); unset: none. */
   readonly modelGatewayUrl: string | undefined;
+  /** KOBE-1119 (CR-6): the hard ceiling on one connector resource read, in MiB (default 16). */
+  readonly mcpResourceReadCeilingMib: number;
   /** UTC hour of the nightly retention pass (KOBE-18). */
   readonly retentionHourUtc: number;
   /** The nightly retention pass is paused (KOBE-243). */
@@ -555,6 +565,7 @@ export function loadConfig(
     mcpProxyRoutesKey:
       base.data.KAIJU_MCP_PROXY_ROUTES_KEY ?? base.data.KAIJU_MCP_PROXY_INTERNAL_KEY,
     mcpProxyUrl: base.data.KAIJU_MCP_PROXY_URL,
+    mcpResourceReadCeilingMib: base.data.KAIJU_MCP_RESOURCE_READ_CEILING_MIB,
     modelGatewayUrl:
       base.data.KAIJU_MODEL_GATEWAY_URL === undefined
         ? undefined

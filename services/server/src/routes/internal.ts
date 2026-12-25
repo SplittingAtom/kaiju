@@ -3,7 +3,7 @@ import { honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { and, connectorProtocolOf, connectors, eq, isNull } from "@kaiju/db";
+import { CONNECTOR_RESOURCE_OPS, and, connectorProtocolOf, connectors, eq, isNull } from "@kaiju/db";
 import { requestProtocolRecheck } from "../connectors/protocol-recheck.js";
 import { idSchema, PRE_RENAME_SEGMENT, uuidSchema } from "@kaiju/protocol";
 import { logger } from "../logger.js";
@@ -57,6 +57,10 @@ import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./int
  *      `run_not_active` (cancel the task upstream); 403 `ticket_invalid`; 404 when not parked
  * POST /internal/v1/mcp/connectors/{id}/results `{ticket, input, result}` (KOBE-438) → 201
  *      `{storage}`; 403 `ticket_invalid`, 409 `run_not_active`, 429 `too_many_unclaimed` (the allow's `app_capture.ticket`, MCP Apps)
+ * POST /internal/v1/mcp/connectors/{id}/resources `{op: "resource_list" | "resource_templates" |
+ *      "resource_read", uri?, thread_id?, tool_call_id?}` (KOBE-1119) → 200 `{decision: "allow", op,
+ *      connector, tool: {pi_name}, input_sha256, reason, approval_id?, max_bytes? (reads),
+ *      templates? (approved, template listings)}` | 200 `{decision: "deny", code, message}`
  * POST /internal/v1/mcp/git/list, /git/calls → the same for the built-in git connector (KOBE-762).
  * POST /internal/v1/mcp/kaiju/list → 200 `{connector, tools}` (KOBE-619: the built-in Kaiju connector's
  *      tools for this person now) | 404 `connector_not_available`
@@ -108,6 +112,14 @@ export interface InternalAppDeps {
 const callBodySchema = z.strictObject({
   tool: z.string().min(1).max(128),
   arguments: z.unknown().optional(),
+  thread_id: uuidSchema.optional(),
+  tool_call_id: idSchema.optional(),
+});
+
+/** A resource request (KOBE-1119): the URI is checked again by the decision (CR-5). */
+const resourceBodySchema = z.strictObject({
+  op: z.enum(CONNECTOR_RESOURCE_OPS),
+  uri: z.string().max(8192).optional(),
   thread_id: uuidSchema.optional(),
   tool_call_id: idSchema.optional(),
 });
@@ -305,6 +317,30 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
       return c.json(answer);
     }
     return c.json(decision);
+  });
+
+  // KOBE-1119 (RS-1): a decision before each upstream resources/* request (RS-2's proxy asks).
+  mcp.post("/connectors/:id/resources", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    const body = resourceBodySchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid resource request.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = decideLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many calls." }, 429);
+    }
+    return c.json(
+      await deps.mcp.decideResource(auth.principal, {
+        connectorId: id.data,
+        op: body.data.op,
+        ...(body.data.uri === undefined ? {} : { uri: body.data.uri }),
+        ...(body.data.thread_id === undefined ? {} : { threadId: body.data.thread_id }),
+        ...(body.data.tool_call_id === undefined ? {} : { toolCallId: body.data.tool_call_id }),
+      }),
+    );
   });
 
   // The built-in Kaiju connector (KOBE-619): listed and decided-and-executed by the server itself.

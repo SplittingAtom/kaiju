@@ -116,3 +116,5 @@ export {
   type ConnectorPromptState,
   type ProposedConnectorPrompt,
 } from "./prompts.js";
+// Connector resources for agents (KOBE-1119, RS-1): template pins, URI checks, Pi tool names.
+export * from "./resources.js";

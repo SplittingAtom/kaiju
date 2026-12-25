@@ -153,6 +153,18 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/connector-resources",
+        "List the team's connectors with their resource switches (Site and Workspace)",
+        "Team members (`team.read`). KOBE-1119.",
+      ],
+      [
+        "put",
+        "/v1/connector-resources/{connectorId}",
+        "Turn a connector's resources off, or on again, for the team",
+        "Team admins (`team.connectors.manage`). On by default once a Site admin turned them on (KOBE-1119).",
+      ],
+      [
+        "get",
         "/v1/team/connectors",
         "List registered connectors and what the team enabled",
         "Team members (`team.read`).",

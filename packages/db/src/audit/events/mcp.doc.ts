@@ -50,6 +50,16 @@ export const MCP_EVENT_DOCS = {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",
     when: "The MCP proxy asked to list the tools of a connector the team has not enabled; nothing is offered (KOBE-106), throttled per sandbox",
   },
+  "mcp.resource_list": {
+    fields:
+      "`sandboxId`, `userId`, `connectorId`, `runId?`, `threadId?`, `kind` (resources, templates), `decision` (allowed, denied), `reason`, `credential?`",
+    when: "The server decided a connector resource or resource template listing for the MCP proxy (KOBE-1119); counts and entries are never recorded here. Denials throttled per sandbox",
+  },
+  "mcp.resource_read": {
+    fields:
+      "`sandboxId`, `userId`, `connectorId`, `runId?`, `threadId?`, `toolCallId?`, `uriSha256`, `scheme`, `decision` (allowed, denied), `reason`, `approvalId?`, `approvalFailure?`, `maxBytes?`, `credential?`",
+    when: "The server decided an agent's read of a connector resource for the MCP proxy (KOBE-1119, CR-9): the URI's SHA-256 and scheme only, never the URI or the content; every allowed read before it is forwarded, denials throttled per sandbox",
+  },
   "mcp.task.cancelled": {
     fields:
       "`taskRef`, `connectorId`, `userId`, `tool`, `threadId?`, `cause` (stopped, member, thread_deleted)",
