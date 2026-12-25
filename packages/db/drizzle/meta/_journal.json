@@ -2297,6 +2297,13 @@
       "when": 1798148337325,
       "tag": "0327_policy_answered_calls_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1798175880531,
+      "tag": "0328_connector_resources",
+      "breakpoints": true
     }
   ]
 }
