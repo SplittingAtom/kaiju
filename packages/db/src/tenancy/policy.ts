@@ -10,6 +10,8 @@ export const policy = defineDomain({
     "approvals",
     "egress_requests",
     "egress_request_notifications",
+    // Answered single-use tool calls (KOBE-1094).
+    "policy_answered_calls",
   ],
   siteWide: ["egress_domains", "site_tool_rules"],
   grants: {

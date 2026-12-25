@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requestNamesTeam, requireTeam, type TeamVariables } from "../authz/middleware.js";
 import { teamMemoryAllows, teamRoleAllows } from "../authz/permissions.js";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { ServerDeps } from "../deps.js";
 import { invalidRequest, readJson } from "../http/request.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
@@ -66,6 +67,11 @@ async function answer(c: Ctx, run: () => Promise<PreviewResult>): Promise<Respon
     return c.json(await run());
   } catch (err) {
     if (!(err instanceof PreviewError)) throw err;
+    if (err.code === "workspace_pending_deletion")
+      return c.json(
+        workspaceNotActiveBody(err.workspaceState ?? null),
+        WORKSPACE_PENDING_DELETION.status,
+      );
     if (err.retryAfterSeconds !== undefined) c.header("Retry-After", String(err.retryAfterSeconds));
     return c.json({ code: err.code, message: err.message }, PREVIEW_ERROR_STATUS[err.code]);
   }

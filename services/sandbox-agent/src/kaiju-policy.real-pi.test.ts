@@ -118,6 +118,7 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-policy in real Pi, through kaiju-sandbox-a
       input: { command: "echo allowed > allowed.txt" },
     });
     // Nothing runs while the decision is outstanding.
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(existsSync(path.join(t.workspace, "allowed.txt"))).toBe(false);
     answer(t, check, "allow");
@@ -151,6 +152,7 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-policy in real Pi, through kaiju-sandbox-a
       approval_id: "0f1e2d3c-4b5a-4968-8776-655443322110",
       expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
     } as never);
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 500));
     expect(piEvents(t).some((e) => e.type === "tool_execution_end")).toBe(false);
     answer(t, check, "allow");
@@ -200,6 +202,7 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-policy in real Pi, through kaiju-sandbox-a
     expect(existsSync(path.join(t.workspace, "stopped.txt"))).toBe(false);
     // A late allow for the stopped call changes nothing.
     answer(t, check, "allow");
+    // eslint-disable-next-line kaiju/no-test-sleep -- a late allow must change nothing; no event marks a run that did not happen
     await new Promise((r) => setTimeout(r, 300));
     expect(existsSync(path.join(t.workspace, "stopped.txt"))).toBe(false);
   }, 60_000);

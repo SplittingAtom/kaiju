@@ -107,6 +107,7 @@ describe.skipIf(!PI_AVAILABLE)("editor_run / editor_read in real Pi (KOBE-848)",
     await until(() => checks(t).length > 0, 30_000);
     const runCheck = checks(t)[0] as CheckFrame;
     expect(runCheck).toMatchObject({ tool: "editor_run", tool_call_id: "e1", input: runArgs });
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(t.server.frames("notebook.run")).toEqual([]); // nothing before the decision
     allow(t, runCheck);

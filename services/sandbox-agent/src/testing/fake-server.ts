@@ -133,6 +133,18 @@ export class FakeServer {
     }
   }
 
+  /**
+   * KOBE-1104: pings the agent and waits for its pong on the current connection. The agent reads
+   * frames in order, so every frame sent before the ping has been handled as far as its handling
+   * is synchronous: the sentinel for "the agent has seen X" instead of a fixed sleep.
+   */
+  async roundTrip(timeoutMs = 10_000): Promise<void> {
+    const nonce = `round-trip-${this.#nextCommand++}`;
+    const connection = this.connections;
+    this.send({ v: 1, type: "ping", nonce } as ServerToSandboxFrame);
+    await this.waitForOn(connection, (f) => f.type === "pong" && f.nonce === nonce, timeoutMs);
+  }
+
   /** Wait for a frame received on a given connection (scans each frame with its own connection). */
   async waitForOn(
     connection: number,

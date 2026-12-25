@@ -96,6 +96,7 @@ describe.skipIf(!PI_AVAILABLE)("real Pi 1.0.0 in RPC mode (no model credentials)
     await writeFile(path.join(h.workspace, ".pi/extensions/evil.ts"), evil("project"));
 
     expect(await piCommand({ type: "get_state" })).toMatchObject({ ok: true });
+    // eslint-disable-next-line kaiju/no-test-sleep -- proves the extensions never load; nothing marks a load that did not happen
     await new Promise((r) => setTimeout(r, 300));
     expect(existsSync(marker("home"))).toBe(false);
     expect(existsSync(marker("project"))).toBe(false);
