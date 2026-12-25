@@ -8,7 +8,7 @@ import { useShellBand } from "../shell/shell-band";
 import type { ThreadApps } from "./thread-apps";
 
 /**
- * An app a site admin placed in the artifact column (KOBE-531, spec MA3 as amended 2026-10-31):
+ * An app a site admin placed in the canvas (KOBE-531, spec MA3 as amended 2026-10-31):
  * once its stored result is read, its tab opens by itself and the card is one line that brings it
  * forward (KOBE-976), for cards arriving live and in a reopened thread alike. One tab per card, once per
  * thread on screen (a closed tab returns the frame to the card and stays closed); the newest

@@ -117,7 +117,7 @@ function useAutoOpenEdits() {
 
 /**
  * What auto-open does with a live proposal, decided when it arrives (KOBE-489): skipped while the
- * switch is off, its state unknown (preferences still loading) or there is no artifact column, so
+ * switch is off, its state unknown (preferences still loading) or there is no canvas, so
  * neither a late preference nor a later column ever opens an old proposal; held over unsaved
  * changes; else opened. Undefined: not yet (the proposal's record is still on its way).
  */

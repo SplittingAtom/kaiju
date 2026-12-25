@@ -55,7 +55,7 @@ export function SyncConflictNotices() {
 /**
  * One notice. Used above the composer (a thread's conflicts) and in the Files rail (conflicts no
  * thread wrote, `workspace-conflict-notices.tsx`). Without a review store there is no Compare;
- * without an artifact column, no Open both.
+ * without a canvas, no Open both.
  */
 export function ConflictNotice({
   conflict,

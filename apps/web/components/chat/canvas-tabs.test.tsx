@@ -7,7 +7,7 @@ import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { composer, openApp, streaming } from "./testing";
 
-/** KOBE-200 (CE6, CE7): the artifact column's tabs, auto-open, resize and per-thread memory. */
+/** KOBE-200 (CE6, CE7): the canvas's tabs, auto-open, resize and per-thread memory. */
 let fake: FakeKaiju;
 
 beforeEach(() => {
@@ -155,7 +155,7 @@ describe("resize (ac-2)", () => {
     vi.spyOn(region("artifact"), "getBoundingClientRect").mockReturnValue(box(280, 500));
     vi.spyOn(region("conversation"), "getBoundingClientRect").mockReturnValue(box(780, 500));
     const handle = screen.getByRole("separator", {
-      name: "Resize the artifact column and the conversation",
+      name: "Resize the canvas and the conversation",
     });
     const grid = must(region("artifact").parentElement);
     return { handle, width: () => grid.style.getPropertyValue("--kaiju-canvas-width") };
@@ -379,7 +379,7 @@ describe("review round 1", () => {
     column.mockReturnValue(box(280, 500));
     vi.spyOn(region("conversation"), "getBoundingClientRect").mockReturnValue(box(780, 500));
     const handle = screen.getByRole("separator", {
-      name: "Resize the artifact column and the conversation",
+      name: "Resize the canvas and the conversation",
     });
     const grid = must(region("artifact").parentElement);
     fireEvent.pointerDown(handle, { clientX: 780, button: 0, pointerId: 1 });

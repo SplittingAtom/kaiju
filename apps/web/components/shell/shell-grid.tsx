@@ -4,17 +4,17 @@ import { RAIL_WIDTH_VAR } from "../../lib/shell/rail-width";
 import styles from "./shell.module.css";
 
 /**
- * The workspace grid under the bar (CE5–CE7, KOBE-197): rail, artifact column, conversation. The
- * artifact column takes no space while empty, so the conversation fills what the rail leaves.
+ * The workspace grid under the bar (CE5–CE7, KOBE-197): rail, canvas, conversation. The
+ * canvas takes no space while empty, so the conversation fills what the rail leaves.
  *
  * Slots for the Phase A tickets that plug in here:
  * - rail: the workspace rail (A2, KOBE-198), 280 px or 48 px collapsed; `railWidth` is its
  *   dragged width on wide windows (KOBE-305; null: 280 px), within the columns' floors (CSS);
  * - artifact: the artifact tabs (A4, KOBE-200), drag-resizable against the conversation;
  *   `canvasWidth` is the dragged width in px (null: half the space right of the rail);
- * - breakpoints (CE7, CE8, KOBE-201, `lib/shell/layout.ts`): under 820 px the artifact column is a
+ * - breakpoints (CE7, CE8, KOBE-201, `lib/shell/layout.ts`): under 820 px the canvas is a
  *   sheet, shown while `canvasSheet` (the member opened an artifact); under 768 px one column;
- * - collapsed columns (KOBE-913, `lib/shell/columns.ts`): from 820 px the artifact column or the
+ * - collapsed columns (KOBE-913, `lib/shell/columns.ts`): from 820 px the canvas or the
  *   conversation may be a 48 px strip (`canvasCollapsed`, `conversationCollapsed`).
  *
  * Each region is a floating card (KOBE-554, after Catalyst's query tool) with `kaiju-panel`, so it
@@ -39,7 +39,7 @@ export function ShellGrid({
   readonly canvasSheet?: boolean;
   /** The member hid the column (CE23, KOBE-225): no space, its tabs and previews stay mounted. */
   readonly canvasHidden?: boolean;
-  /** KOBE-913: the artifact column shows as a strip on its left edge (applied from 820 px). */
+  /** KOBE-913: the canvas shows as a strip on its left edge (applied from 820 px). */
   readonly canvasCollapsed?: boolean;
   /** KOBE-913: the conversation shows as a strip on the right edge; the column takes its width. */
   readonly conversationCollapsed?: boolean;

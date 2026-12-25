@@ -168,9 +168,9 @@ describe("wire", () => {
   });
 });
 
-/** KOBE-1131: the canvas was "the artifact column"; its stored preferences keep their old names. */
+/** KOBE-1131: the canvas was "the canvas"; its stored preferences keep their old names. */
 describe("the canvas's stored preferences under their pre-rename names", () => {
-  it("restores a width and a collapsed canvas stored as the artifact column's", () => {
+  it("restores a width and a collapsed canvas stored as the canvas's", () => {
     expect(
       readPreferences({
         preferences: { artifactWidth: 640, collapsedColumns: { wide: { artifact: true } } },
@@ -298,7 +298,7 @@ describe("spaceRightOfRail", () => {
     return el;
   };
 
-  it("is the artifact column and the conversation together, as laid out", () => {
+  it("is the canvas and the conversation together, as laid out", () => {
     expect(spaceRightOfRail(grid(0, 1000))).toBe(1000);
     expect(spaceRightOfRail(grid(400, 600))).toBe(1000);
   });

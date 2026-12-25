@@ -378,7 +378,7 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
     case "context.omitted":
       return event.payload.items.some((i) => i.repeated !== true) ? notice(next, event) : next;
     // KOBE-442: the save_skill_draft card reads the server's record of saves, not the stream.
-    // KOBE-963: a draft the run created opens its builder in the artifact column.
+    // KOBE-963: a draft the run created opens its builder in the canvas.
     case "skill.draft_saved": {
       const id = event.payload.draft_id;
       const known = next.skillDraftsCreated ?? [];

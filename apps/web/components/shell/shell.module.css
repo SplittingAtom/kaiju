@@ -1,4 +1,4 @@
-/* The v1.1 shell (KOBE-197): one-row utility bar (KOBE-418) over rail · artifact column ·
+/* The v1.1 shell (KOBE-197): one-row utility bar (KOBE-418) over rail · canvas ·
    conversation.
    Colours come from the chat's tokens (`--admin-*` on .app, chat.module.css). */
 
@@ -237,13 +237,13 @@
 
 /* --- grid (CE5–CE8) ------------------------------------------------------------------------
    The CE7 table (KOBE-201; the same numbers as lib/shell/layout.ts):
-   ≥ 1100 px  rail 280 or 48 (the member's choice) · artifact column · conversation;
-   820–1100   rail 48 (expanding it opens a drawer) · artifact column toward 360 · conversation;
-   768–820    rail 48 · conversation, with the artifact column as a sheet over it;
+   ≥ 1100 px  rail 280 or 48 (the member's choice) · canvas · conversation;
+   820–1100   rail 48 (expanding it opens a drawer) · canvas toward 360 · conversation;
+   768–820    rail 48 · conversation, with the canvas as a sheet over it;
    < 768      the conversation alone; the rail is a drawer, artifacts a full-screen sheet.
-   Beside the artifact column the conversation never gets under 400 px, the column never under
+   Beside the canvas the conversation never gets under 400 px, the column never under
    360 px. Each column scrolls on its own and the page never does (KOBE-205): the grid fills the
-   height under the bar, the rail and the artifact column scroll, and the conversation leaves
+   height under the bar, the rail and the canvas scroll, and the conversation leaves
    scrolling to its message list so the composer stays put.
    The columns are floating cards (KOBE-554, after Catalyst's query tool): a 16 px page gutter
    around the grid and a 16 px gap between the cards, with the page (and a preset's ambient wash,
@@ -252,7 +252,7 @@
 .grid {
   --kaiju-shell-gutter: 16px;
   --kaiju-shell-gap: 16px;
-  /* The drag handles' visible line (the rail's, the artifact column's). */
+  /* The drag handles' visible line (the rail's, the canvas's). */
   --kaiju-handle-width: 6px;
   display: grid;
   flex: 1;
@@ -265,8 +265,8 @@
 
 /* The workspace rail is 280 px, 48 px while collapsed (CE5); on wide windows a dragged width
    (inline `--kaiju-rail-expanded-width`, KOBE-305) replaces the 280, within the room the columns
-   right of it need: the conversation's 400 px, plus the artifact column's 360 px while it is a
-   column (below), and the gaps beside them. The artifact column defaults to half the space right
+   right of it need: the conversation's 400 px, plus the canvas's 360 px while it is a
+   column (below), and the gaps beside them. The canvas defaults to half the space right
    of the rail (CE6); a dragged width (inline, KOBE-200) replaces it. `100%` is the grid's content
    box, inside the gutters. */
 .grid {
@@ -336,7 +336,7 @@
   border-top: 1px solid var(--admin-border);
 }
 
-/* One column (CE8): the rail and the artifact column leave the grid. The rail's drawer and the
+/* One column (CE8): the rail and the canvas leave the grid. The rail's drawer and the
    artifact sheet lie over the whole chat (`.app` is their containing block). */
 @media (width < 768px) {
   .rail,
@@ -369,7 +369,7 @@
   }
 }
 
-/* 768–820: the artifact column is a sheet over the conversation, which keeps the width. The sheet
+/* 768–820: the canvas is a sheet over the conversation, which keeps the width. The sheet
    ends above the composer box, so Stop and Send stay reachable while it is open (KOBE-269): anchor
    positioning on `[data-kaiju-composer-box]` (chat-global.css). With no composer on screen the
    fallback keeps it full height; where unsupported, the declaration drops, with the same result.
@@ -412,12 +412,12 @@
   }
 }
 
-/* The drag handle on the artifact column's edge (CE6, KOBE-200): only where it is a column. */
+/* The drag handle on the canvas's edge (CE6, KOBE-200): only where it is a column. */
 .resizeHandle {
   display: none;
 }
 
-/* From 820 px the artifact column sits beside the conversation, within both floors (CE7): the
+/* From 820 px the canvas sits beside the conversation, within both floors (CE7): the
    column ≥ 360 px, the conversation ≥ 400 px. A dragged width holds while it fits and comes back
    when the window widens again. */
 @media (width >= 820px) {
@@ -464,7 +464,7 @@
    scrolls with the rail; it sits in the middle of the gap between the rail card and the next one
    (KOBE-554), as tall as the cards. Positioned, its `100%` is the grid's padding box, not the
    content box the columns' `--kaiju-rail-width` resolves against: it repeats that clamp less the
-   two gutters, so a clamped rail (dragged wide, artifact column open) keeps the handle in the gap. */
+   two gutters, so a clamped rail (dragged wide, canvas open) keeps the handle in the gap. */
 .railHandle {
   display: none;
 }
@@ -512,10 +512,10 @@
 }
 
 /* --- collapsed columns (KOBE-913) ----------------------------------------------------------
-   From 820 px, with something open in the artifact column, either column may fold to a 48 px
+   From 820 px, with something open in the canvas, either column may fold to a 48 px
    strip (the collapsed rail's width; `COLLAPSED_COLUMN_PX` in lib/shell/columns.ts): the artifact
    column on its left edge, beside the rail, or the conversation on the window's right edge, where
-   the artifact column then takes the width (all of it beside a collapsed rail). Never both (the
+   the canvas then takes the width (all of it beside a collapsed rail). Never both (the
    component sees to it). The rail's room shrinks with the strip (`maxRailWidth`). Below 820 px
    nothing changes: the component sends no collapsed state there, and the rules below need the
    column band anyway. */

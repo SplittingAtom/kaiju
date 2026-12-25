@@ -51,7 +51,7 @@ function preview(width: number, handle: HTMLElement): void {
 }
 
 /**
- * The drag handle between the artifact column and the conversation (CE6, CE7): a focusable
+ * The drag handle between the canvas and the conversation (CE6, CE7): a focusable
  * window splitter (WAI-ARIA `separator`, `use-splitter.ts`) whose value is the column's width in
  * px. Drag it, or use the arrow keys, Page Up/Down, Home (the 360 px floor) and End (the
  * conversation's 400 px floor). A drag moves the grid's column directly and commits once, on
@@ -79,7 +79,7 @@ export function CanvasResizeHandle({
   return (
     <div
       {...splitter}
-      aria-label="Resize the artifact column and the conversation"
+      aria-label="Resize the canvas and the conversation"
       aria-controls="kaiju-canvas"
       className={styles.resizeHandle}
     />

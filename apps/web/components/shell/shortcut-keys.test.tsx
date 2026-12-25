@@ -165,7 +165,7 @@ describe.each<Place>(["page", "composer"])(
       );
     });
 
-    it("Mod+Shift+A hides and shows the artifact column, and opens the newest when none is", async () => {
+    it("Mod+Shift+A hides and shows the canvas, and opens the newest when none is", async () => {
       const t = conversation("Report");
       fake.addArtifact(t, { kind: "markdown", title: "Plan", versions: ["Plan body"] });
       await opened(t);
@@ -187,7 +187,7 @@ describe.each<Place>(["page", "composer"])(
       await opened(conversation("Report"));
       hit("A", { shiftKey: true });
       await waitFor(() =>
-        expect(status()).toBe("Show the artifact column: This conversation has no artifacts yet."),
+        expect(status()).toBe("Show the canvas: This conversation has no artifacts yet."),
       );
     });
 
@@ -319,7 +319,7 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
       "New conversation",
       "Collapse or expand the rail",
       "Show the files",
-      "Show or hide the artifact column",
+      "Show or hide the canvas",
       "Show or hide all details",
       "Stop",
       "Steer now",
@@ -348,7 +348,7 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     expect(apps.querySelector("kbd")?.textContent).toBe(mac ? "⌘⇧X" : "Ctrl+Shift+X");
     // KOBE-913: collapsing the columns in its own Columns section.
     const columns = within(sheet).getByRole("list", { name: "Column shortcuts" });
-    expect(columns.textContent).toContain("Collapse or expand the artifact column");
+    expect(columns.textContent).toContain("Collapse or expand the canvas");
     expect(columns.textContent).toContain("Collapse or expand the conversation");
     expect([...columns.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(
       mac ? ["⌘⇧,", "⌘⇧."] : ["Ctrl+Shift+,", "Ctrl+Shift+."],

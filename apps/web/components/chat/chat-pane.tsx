@@ -246,7 +246,7 @@ function SecondPaneBody({
   return (
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
       <ConversationProviders threadId={threadId} opening={opening}>
-        {/* This pane's tabs, artifacts and live run, for the artifact column (KOBE-947). */}
+        {/* This pane's tabs, artifacts and live run, for the canvas (KOBE-947). */}
         <SecondPaneArtifacts teamId={session.teamId} threadId={threadId ?? undefined} />
         <PaneScope pane="secondary" focused={focused}>
           <PaneFrame pane="secondary" focused={focused} split onFocus={onFocus}>

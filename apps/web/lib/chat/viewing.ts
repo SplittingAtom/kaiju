@@ -1,6 +1,6 @@
 /**
  * The workspace file the member is looking at (KOBE-463, spec FE7): the active file tab of the
- * artifact column. The composer shows it as a removable "Viewing <file>" chip and each message
+ * canvas. The composer shows it as a removable "Viewing <file>" chip and each message
  * sends it as `viewing: {path}`; the server adds a bounded copy to that run's context. Removing
  * the chip holds for that file until another one is viewed.
  *

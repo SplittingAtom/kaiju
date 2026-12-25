@@ -64,7 +64,7 @@ import { TreeHost, type TreeRoute } from "./tree-host";
 import styles from "./chat.module.css";
 
 /**
- * The shell grid with the rail's and the artifact column's dragged widths (CE6), sheet (CE7) and
+ * The shell grid with the rail's and the canvas's dragged widths (CE6), sheet (CE7) and
  * collapsed columns (KOBE-913).
  */
 function WorkspaceGrid(
@@ -368,7 +368,7 @@ export function ChatWorkspace({
                               second={second}
                               focused={focused}
                             />
-                            {/* The artifact column lists the visible panes' tabs (KOBE-947). */}
+                            {/* The canvas lists the visible panes' tabs (KOBE-947). */}
                             <CanvasPanes first={threadId} second={second} focused={focused} />
                             {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
                             <ThreadActivityWatch pollMs={activityPollMs} />

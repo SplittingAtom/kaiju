@@ -125,7 +125,7 @@ async function sweep(page: Page, only?: string): Promise<void> {
   }
 }
 
-/** The builder of the agent `name` beside the chat (the artifact column's tab). */
+/** The builder of the agent `name` beside the chat (its tab in the canvas). */
 function builderOf(page: Page, name: string): Locator {
   return page
     .locator("[data-agent-builder]")

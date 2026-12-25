@@ -124,7 +124,7 @@ are not looked at, so a file the agent only touched through `bash` has no link.
 
 - **Three rails.** On windows 1,100 pixels and wider the panel shows folders, threads and a
   workspace rail with your file tree. The workspace rail is read-only here: open folders, and click
-  a file to open it in the artifact column.
+  a file to open it in the canvas.
 - **Resize.** Drag the line between the threads and the workspace rail, or focus it and use the
   arrow keys (Left widens the rail), Page Up/Down and Home/End; Enter or a double-click goes back
   to the default. Your width is remembered on every device you sign in on.

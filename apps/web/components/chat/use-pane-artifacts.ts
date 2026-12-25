@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One conversation pane's share of the artifact column (KOBE-947): its thread's open tabs
+ * One conversation pane's share of the canvas (KOBE-947): its thread's open tabs
  * (remembered per thread, `use-canvas-tabs.ts`), the artifacts the agent creates on its live run
  * (opened by themselves), its thread's artifacts and the files the agent wrote there. Read inside
  * the pane's own runtime, so a second pane sees its own run, not the first pane's.

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The artifact column's file toolbar (KOBE-970): one row of fixed height under the tab strip,
+ * The canvas's file toolbar (KOBE-970): one row of fixed height under the tab strip,
  * never wrapping, with the tools of the open file's kind in groups (file, view, the viewer's
  * own), status chips on the right and a More (⋯) menu. A ResizeObserver measures the row; when
  * the tools do not fit, the lowest-ranked ones fold into More one by one (`foldTools`), so Save,

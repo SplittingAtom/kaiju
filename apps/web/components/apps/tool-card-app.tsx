@@ -21,7 +21,7 @@ import { lookupAppResult, useAppWhere } from "./use-app-answer";
  *   `ui/resource-teardown`) beyond three; a torn-down card keeps its last height.
  * - At most 3 live per thread; further cards say "Show app", and a click retires the frame least
  *   recently in view.
- * - Expand moves the app into the artifact column (one live frame per card): until the tab
+ * - Expand moves the app into the canvas (one live frame per card): until the tab
  *   closes the card shows nothing and its host's header is one line that brings the tab forward
  *   (KOBE-976, `onSide`, `app-side-line.tsx`). An app a site admin placed there opens so by
  *   itself (KOBE-531, `use-app-placement.ts`). An expanded app keeps its card's slot

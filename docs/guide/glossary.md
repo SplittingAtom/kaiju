@@ -16,7 +16,7 @@ group a team role in one team. See [Single sign-on](admin/single-sign-on.md#acce
 **Agent.** A configured assistant: system prompt, model, skills, connectors, tool rules and
 approval mode. Personal, team or site-wide. See [Agents](agents/agents.md).
 
-**App.** An interactive card a connector tool returns, shown in an answer, the artifact column or
+**App.** An interactive card a connector tool returns, shown in an answer, the canvas or
 the rail. See [Connectors and apps](connectors-and-apps.md).
 
 **Approval.** Your yes or no before a tool call runs. A **remembered approval** lets the same tool
@@ -26,15 +26,15 @@ run without asking for a while. See [Approvals](internet-and-approvals/approvals
 only) Dangerous.
 
 **Artifact.** Something the agent made for you to keep (a document, a chart, code), shown in a tab
-of the artifact column. **Edit as file** copies a text artifact into My files. HTML and SVG
+of the canvas. **Edit as file** copies a text artifact into My files. HTML and SVG
 artifacts run in a locked-down frame with no network access, shown only inside Kaiju; download one
 to keep a copy.
 
-**Artifact column.** The centre column, between the rail and the conversation, with tabs for
-files, artifacts and apps. It shows when something is open in it.
-
 **Branch.** One line of a conversation after an edit or regenerate. See
 [Sharing, forks and the conversation tree](chat/sharing-and-branches.md).
+
+**Canvas.** The centre column, between the rail and the conversation, with tabs for
+files, artifacts and apps. It shows when something is open in it.
 
 **Checkout.** Your writable copy of a project, from **Check out to edit** until you commit or
 discard.

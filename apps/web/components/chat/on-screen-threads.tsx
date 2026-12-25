@@ -48,7 +48,7 @@ export function OnScreenThreads({
 }
 
 /**
- * The panes whose open tabs the artifact column lists (KOBE-947, `canvasPanes`): both on screen,
+ * The panes whose open tabs the canvas lists (KOBE-947, `canvasPanes`): both on screen,
  * one collapsed or hidden by the switcher below 820 px, the other only.
  */
 export function CanvasPanes({

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A workspace file as a tab of the artifact column (KOBE-268), from the synced
+ * A workspace file as a tab of the canvas (KOBE-268), from the synced
  * workspace (so it works while the sandbox hibernates and shows the last-synced version). The read
  * itself tells whether the file still exists (404: `onGone`, its tab closes; `content_missing`:
  * the file is there but its saved copy is not, so the tab stays and says so, KOBE-475) and its size

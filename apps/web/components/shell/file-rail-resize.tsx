@@ -7,7 +7,7 @@ import { useSplitter, type SplitterRange } from "./use-splitter";
 
 /**
  * The Threads panel's workspace rail width (KOBE-614): folders | threads | workspace, with the
- * shell's window splitter (`use-splitter.ts`, as the workspace rail, the artifact column and the
+ * shell's window splitter (`use-splitter.ts`, as the workspace rail, the canvas and the
  * Workbench editor) on the line between the threads and the workspace rail. Drag it, or
  * Left/Right (the rail is after the handle, so Left widens it), Page Up/Down, Home/End; Enter or a
  * double-click goes back to the default. The width is saved per member with the other layout

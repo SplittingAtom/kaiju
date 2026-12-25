@@ -9,7 +9,7 @@ import { openApp, streaming } from "./testing";
 import { resetComposerFocusForTests } from "./use-composer-focus";
 
 /**
- * KOBE-947: the artifact column lists the open artifacts of the conversations on screen (both
+ * KOBE-947: the canvas lists the open artifacts of the conversations on screen (both
  * panes: the union; one collapsed or closed: the other's), a new conversation in either pane
  * starts with none and never takes the other pane's (no remembered tabs, no `viewing` on its
  * first message), and opening or closing a tab tags or untags only the pane's own thread.

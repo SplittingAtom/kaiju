@@ -3,7 +3,7 @@
 /**
  * The thread's artifacts and agent-written files as badges under its title (KOBE-130, KOBE-488):
  * how an old thread's work is reopened. The artifacts (`GET /v1/artifacts?thread_id=`) and files
- * (`GET /v1/threads/{id}/files`, the owner only) are read by the artifact column's state
+ * (`GET /v1/threads/{id}/files`, the owner only) are read by the canvas's state
  * (`canvas-state.tsx`), again when the live run reports an artifact or a write. An artifact opens
  * its artifact tab, a file its file tab (text in the editor, other types in their viewers).
  */

@@ -51,7 +51,7 @@ export interface ChatAppProps {
 
 /**
  * The chat app (KOBE-32; v1.1 shell KOBE-197): the two-row utility bar on top, then the rail,
- * artifact column and conversation. Everything goes through the server's APIs with the session
+ * canvas and conversation. Everything goes through the server's APIs with the session
  * cookie from this browser; nothing is fetched or cached on the Next.js server.
  */
 export function ChatApp({

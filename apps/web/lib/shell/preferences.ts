@@ -1,8 +1,8 @@
 /**
  * Layout preferences per user (CE8, KOBE-202): the rail's collapsed state, width (KOBE-305) and
- * panels (KOBE-419), the Threads/Files divider and the artifact column's width follow the member
+ * panels (KOBE-419), the Threads/Files divider and the canvas's width follow the member
  * across devices. The shell loads them once at start (`GET /v1/me/preferences`) and applies them
- * to the rail and the artifact column; changes are debounced into one `PUT` of the keys that
+ * to the rail and the canvas; changes are debounced into one `PUT` of the keys that
  * changed (callers commit on release or toggle, never per pointer move), and what is still queued
  * goes out when the page is hidden or left. A failure is logged and never blocks the UI: the shell
  * keeps its defaults and whatever the member does on screen.
@@ -205,7 +205,7 @@ export function holdsBothFloors(available: number): boolean {
 }
 
 /**
- * The space right of the rail in the shell grid as laid out now: the artifact column and the
+ * The space right of the rail in the shell grid as laid out now: the canvas and the
  * conversation together (the column is 0 px while empty). null when the grid isn't laid out.
  */
 export function spaceRightOfRail(grid: ParentNode | null | undefined): number | null {
@@ -218,7 +218,7 @@ export function spaceRightOfRail(grid: ParentNode | null | undefined): number | 
   return width > 0 ? width : null;
 }
 
-/** The shell grid on this page (the artifact column's parent), if there is one. */
+/** The shell grid on this page (the canvas's parent), if there is one. */
 export function shellGrid(): HTMLElement | null {
   if (typeof document === "undefined") return null;
   return (

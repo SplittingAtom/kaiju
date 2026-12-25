@@ -169,7 +169,7 @@ describe("utility bar", () => {
 });
 
 describe("grid", () => {
-  it("lays out rail, artifact column and conversation, the artifact column empty until used", async () => {
+  it("lays out rail, canvas and conversation, the canvas empty until used", async () => {
     openApp(fake);
     await composer();
     const regions = [...document.querySelectorAll("[data-shell-region]")].map((el) =>

@@ -19,7 +19,7 @@ const place = (over: Partial<SplitPlace> = {}): SplitPlace => ({
 });
 
 describe("splitViewAt (SC-2, SC-3, SC-6)", () => {
-  it("is stacked while the artifact column is open, with no switch", () => {
+  it("is stacked while the canvas is open, with no switch", () => {
     expect(splitViewAt({}, place({ canvasShown: true }))).toEqual({
       kind: "split",
       band: "wide",

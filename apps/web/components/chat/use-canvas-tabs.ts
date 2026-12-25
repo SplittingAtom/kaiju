@@ -48,7 +48,7 @@ export interface CanvasTabsApi {
   retargetFiles(from: string, to: string): void;
 }
 
-/** The shell's artifact column (`components/shell/shell-grid.tsx`). */
+/** The shell's canvas (`components/shell/shell-grid.tsx`). */
 const CANVAS_ID = "kaiju-canvas";
 
 /** Where focus goes when the last tab closes and nothing that opened the column is left. */

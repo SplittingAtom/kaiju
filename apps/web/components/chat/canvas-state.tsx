@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The artifact column's state (CE6, KOBE-200; the panel itself is KOBE-130): the tabs open in the
+ * The canvas's state (CE6, KOBE-200; the panel itself is KOBE-130): the tabs open in the
  * thread on screen, which one is active, the thread's artifacts and the column's width.
  *
  * - Tabs are in order of opening; artifacts the agent creates during a run open by themselves and
@@ -139,7 +139,7 @@ export interface CanvasApi {
    */
   openApp(spec: AppTabSpec): void;
   /**
-   * An app a site admin placed in the artifact column (KOBE-531): its tab opens by itself, focus
+   * An app a site admin placed in the canvas (KOBE-531): its tab opens by itself, focus
    * stays where it is; `activate` false leaves the active tab (a newer app's) as it is. Not used
    * under 820 px, where the card keeps its Expand button.
    */

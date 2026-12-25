@@ -1,5 +1,5 @@
 /**
- * The artifact column with split conversations (KOBE-947), the pure half. Each pane's thread keeps
+ * The canvas with split conversations (KOBE-947), the pure half. Each pane's thread keeps
  * its own open tabs (`canvas-tabs.ts`); the column lists those of the panes on screen: both
  * panes, the union (the first pane's tabs first); one collapsed (KOBE-918) or hidden by the
  * switcher below 820 px, only the other's. Both collapsed (the column takes the width) or the

@@ -327,7 +327,7 @@ function RailFiles({
     rail.requestFiles();
   };
   const panel = useCanvas();
-  // A file opens in the artifact column (KOBE-268); the drawer (under 1100 px) makes way for it.
+  // A file opens in the canvas (KOBE-268); the drawer (under 1100 px) makes way for it.
   const openFile = panel
     ? (entry: FileEntry) => {
         if (rail.drawer) rail.closeDrawer();

@@ -32,15 +32,15 @@ import { useShellBand } from "./shell-band";
  * The collapsed artifact and conversation columns (KOBE-913; the rules in `lib/shell/columns.ts`).
  * The member's choice is stored per window band in their layout preferences (CE8: loaded once,
  * saved debounced); the provider applies it once loaded unless the member already toggled on this
- * page. Opening something in the artifact column (a tab chosen, a file or artifact opened) expands
+ * page. Opening something in the canvas (a tab chosen, a file or artifact opened) expands
  * it on this page only, unsaved, like the rail's programmatic expansions.
  */
 export interface ColumnsApi {
-  /** The artifact column shows as its strip on its left edge. */
+  /** The canvas shows as its strip on its left edge. */
   readonly canvasCollapsed: boolean;
   /** The conversation shows as its strip on the window's right edge. */
   readonly conversationCollapsed: boolean;
-  /** Why neither can collapse here (no artifact column, a narrow window); null when they can. */
+  /** Why neither can collapse here (no canvas, a narrow window); null when they can. */
   readonly blocker: string | null;
   /** The member's toggle (button, strip, shortcut, palette): saved for this window band. */
   collapse(column: CollapsibleColumn, collapsed: boolean): void;
@@ -136,7 +136,7 @@ export function ColumnsProvider({
     (pane: PaneId) => paneCollapseBlocker(value, place, pane),
     [value, place],
   );
-  // Something opened in the collapsed artifact column: it expands, unsaved.
+  // Something opened in the collapsed canvas: it expands, unsaved.
   const request = useContext(CanvasRequest);
   const seq = request?.seq;
   const seen = useRef(seq);

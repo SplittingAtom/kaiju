@@ -82,7 +82,7 @@ describe("CSS contract", () => {
     expect(viewport.interactiveWidget).toBe("resizes-content");
   });
 
-  it("the rail and the artifact column scroll on their own; the conversation leaves it to its list", () => {
+  it("the rail and the canvas scroll on their own; the conversation leaves it to its list", () => {
     expect(declares(SHELL, ".rail", "overflow-y: auto;")).toBe(true);
     expect(declares(SHELL, ".canvas", "overflow-y: auto;")).toBe(true);
     expect(declares(SHELL, ".rail", "overscroll-behavior: contain;")).toBe(true);
@@ -91,7 +91,7 @@ describe("CSS contract", () => {
 
   it("the grid's row is bounded at every width, so no column can push the page taller", () => {
     const grid = rules(SHELL, ".grid");
-    // One row at every width: under 768 px the rail and the artifact column leave the grid
+    // One row at every width: under 768 px the rail and the canvas leave the grid
     // (drawer, sheet; KOBE-201), so the conversation is all of it.
     expect(grid.some((b) => b.includes("grid-template-rows: minmax(0, 1fr);"))).toBe(true);
     expect(
@@ -100,7 +100,7 @@ describe("CSS contract", () => {
     expect(grid.some((b) => b.includes("min-height: 0;"))).toBe(true);
   });
 
-  it("the artifact column: half by default, a dragged width within both floors, none when empty (KOBE-200)", () => {
+  it("the canvas: half by default, a dragged width within both floors, none when empty (KOBE-200)", () => {
     const flat = (bodies: string[]) => bodies.map(flatCss);
     expect(
       declares(
@@ -138,7 +138,7 @@ describe("floating cards (KOBE-554)", () => {
     ).toBe(true);
   });
 
-  it("rail, artifact column and conversation are cards: card colour, border, panel radius", () => {
+  it("rail, canvas and conversation are cards: card colour, border, panel radius", () => {
     for (const region of [".rail", ".canvas", ".conversation"]) {
       expect(declares(SHELL, region, "background: var(--card);"), region).toBe(true);
       expect(declares(SHELL, region, "border: 1px solid var(--border);"), region).toBe(true);
@@ -161,7 +161,7 @@ describe("floating cards (KOBE-554)", () => {
       "--kaiju-shell-gutter": value(SHELL, ".grid", "--kaiju-shell-gutter"),
       "--kaiju-shell-gap": value(SHELL, ".grid", "--kaiju-shell-gap"),
       "--kaiju-handle-width": value(SHELL, ".grid", "--kaiju-handle-width"),
-      // The artifact column is open: both floors and both gaps are the rail's room.
+      // The canvas is open: both floors and both gaps are the rail's room.
       "--kaiju-rail-room": value(
         column,
         ".grid:has(> .canvas:not(:empty):not([data-hidden]))",
@@ -262,7 +262,7 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
     expect(drawer).toContain("width: min(280px, 85vw);");
   });
 
-  it("from 820 px the artifact column sits beside the conversation, within both floors", () => {
+  it("from 820 px the canvas sits beside the conversation, within both floors", () => {
     const column = flatCss(media(SHELL, from(BREAKPOINTS.medium)));
     expect(column).toContain(
       "minmax(min(360px, var(--kaiju-canvas-room)), min(var(--kaiju-canvas-width), var(--kaiju-canvas-room))) minmax(400px, 1fr);",
@@ -273,7 +273,7 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
     expect(declares(column, ".resizeHandle", "display: block;")).toBe(true);
   });
 
-  it("768–820: the artifact column is a sheet over the conversation, shown only while open", () => {
+  it("768–820: the canvas is a sheet over the conversation, shown only while open", () => {
     const overlay = media(SHELL, between(BREAKPOINTS.overlay, BREAKPOINTS.medium));
     expect(declares(overlay, ".canvas", "position: absolute;")).toBe(true);
     expect(
@@ -335,7 +335,7 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
   });
 
   it("the rail's dragged width yields to the columns' floors; its handle is wide-only (KOBE-305)", () => {
-    // 280 px unless dragged, never leaving the conversation (and an open artifact column) less
+    // 280 px unless dragged, never leaving the conversation (and an open canvas) less
     // than its floor.
     expect(
       declares(SHELL, ".grid", "--kaiju-rail-room: calc(400px + var(--kaiju-shell-gap));"),

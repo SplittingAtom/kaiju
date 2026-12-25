@@ -135,7 +135,7 @@ function useTreeModel() {
  * header or a folder; a row with links has its line pin and "Files (N)…" in its ⋯ menu (KOBE-614).
  * At three rails the thread column is as wide as its titles, the workspace rail takes the rest
  * (or its dragged width) and each column scrolls on its own. Choosing a thread (its title) calls
- * `onChosen`: the panel closes onto it; a file opens in the artifact column and `onClose` closes
+ * `onChosen`: the panel closes onto it; a file opens in the canvas and `onClose` closes
  * the panel.
  */
 export function ThreadsPanelContent({
@@ -150,7 +150,7 @@ export function ThreadsPanelContent({
   /** The workspace's files: the third rail at wide widths. Absent: two rails at most. */
   readonly filesApi?: FilesApi | undefined;
   readonly workspaceName?: string | undefined;
-  /** Closes the panel (after a file opened in the artifact column). */
+  /** Closes the panel (after a file opened in the canvas). */
   readonly onClose?: (() => void) | undefined;
 }) {
   const session = useChatSession();

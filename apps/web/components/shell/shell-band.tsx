@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { BAND_QUERIES, bandFromMatches, type ShellBand } from "../../lib/shell/layout";
 
 /**
- * The window's CE7 band (KOBE-201), shared by the bar, the rail and the artifact column so they
+ * The window's CE7 band (KOBE-201), shared by the bar, the rail and the canvas so they
  * switch together. `wide` on the server and on the first client render (the markup matches), then
  * read from `matchMedia` and followed as the window resizes. Outside a provider (the agent
  * builder's test pane, components rendered alone) it is always `wide`.

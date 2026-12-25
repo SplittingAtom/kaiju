@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The artifact column (KOBE-130, D-6/D-7 of docs/ledger/KOBE-55.md; tabs KOBE-200, CE6),
+ * The canvas (KOBE-130, D-6/D-7 of docs/ledger/KOBE-55.md; tabs KOBE-200, CE6),
  * assistant-ui's with-artifacts pattern: a tab per artifact opened in the thread, opened from the
  * run notice, the tool card or the thread's artifact list, or by the agent creating one. The
  * column is a labelled region; Escape closes the active tab, and with no tabs it is gone. Artifacts
@@ -559,7 +559,7 @@ function TabIcon({ id }: { readonly id: string }) {
 }
 
 /**
- * The artifact column collapsed (KOBE-913): a slim strip on its left edge, beside the rail. Expand
+ * The canvas collapsed (KOBE-913): a slim strip on its left edge, beside the rail. Expand
  * at the top (where the expanded column's Collapse sits), then one icon per open tab, its title as
  * the tooltip and the accessible name; choosing one expands the column on that tab.
  */
@@ -606,7 +606,7 @@ function CollapsedTabs({
   );
 }
 
-/** The artifact column's content: tabs, the open artifacts and the resize handle. */
+/** The canvas's content: tabs, the open artifacts and the resize handle. */
 export function CanvasPanel({
   className,
   filesApi,

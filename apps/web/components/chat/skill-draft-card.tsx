@@ -33,7 +33,7 @@ function useRecordedSave(toolCallId: string, done: boolean): SavedSkillDraft | u
 /**
  * The card under a `save_skill_draft` call (KOBE-442): the member's private draft, with a link to
  * it in the Workbench, where they test it, run its evals and save a version, and (KOBE-963) Open
- * beside chat, its builder in the artifact column. Built only from the server's own record of the
+ * beside chat, its builder in the canvas. Built only from the server's own record of the
  * save, so it shows on a recorded thread as well as live.
  */
 export function SkillDraftCard({

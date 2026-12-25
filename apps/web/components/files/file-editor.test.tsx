@@ -13,7 +13,7 @@ import { SAVE_CONFLICT_NOTICE } from "./outside-change-notice";
 import { EXPIRED_NOTE } from "./file-edit-card";
 
 /**
- * KOBE-463: workspace text files in the artifact column get Rendered and Raw modes with Save
+ * KOBE-463: workspace text files in the canvas get Rendered and Raw modes with Save
  * (ac-1), the composer's Viewing chip (ac-2) and the inline review of a proposal (ac-3).
  */
 let fake: FakeKaiju;
@@ -39,7 +39,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A thread whose artifact column has `path` open (the tabs this browser remembers). */
+/** A thread whose canvas has `path` open (the tabs this browser remembers). */
 function threadWithFile(path: string, content: string, entries?: (thread: string) => void) {
   fake.workspaceFiles.set(path, enc(content));
   const thread = fake.addThread("Notes");

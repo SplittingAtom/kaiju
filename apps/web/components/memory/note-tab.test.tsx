@@ -9,7 +9,7 @@ import { NoteTabContent as Tab } from "./note-tab";
 
 /**
  * KOBE-1053 (MN-1): a note opened from the Files panel's Memory section, read-only in the
- * artifact column: its Markdown rendered without raw HTML, named by its file, with the way to
+ * canvas: its Markdown rendered without raw HTML, named by its file, with the way to
  * edit it in My memory.
  */
 const NoteTabContent = (props: Parameters<typeof Tab>[0]): ReactElement => (

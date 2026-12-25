@@ -316,7 +316,7 @@ function PaletteBody(props: BodyProps) {
  * searches the registry's actions, thread titles, workspace file names and memory note paths
  * (KOBE-1059) in one grouped list. Enter runs an action through its live binding (the button's own
  * handler; one that can't run is listed with its reason and does nothing), opens a thread, or
- * opens a file or a note in the artifact column. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
+ * opens a file or a note in the canvas. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
  * the focus and gives it back on close, before the picked action runs, so an action that moves the
  * focus (a dialog, the edit box) keeps it.
  */

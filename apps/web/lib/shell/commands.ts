@@ -709,7 +709,7 @@ const LIST = [
   },
   { id: "move-queued", name: "Move queued message", icon: GripVerticalIcon, scope: "composer" },
   { id: "delete-queued", name: "Delete queued message", icon: XIcon, scope: "composer" },
-  // Artifact column.
+  // Canvas.
   {
     id: "artifact-previous",
     name: "Previous version",
@@ -740,18 +740,18 @@ const LIST = [
   // Hides the column (its tabs stay) or shows it again; opens the newest artifact when none is.
   {
     id: "toggle-artifacts",
-    name: "Show or hide the artifact column",
+    name: "Show or hide the canvas",
     icon: PanelRightIcon,
     scope: "artifact",
     shortcut: "Mod+Shift+A",
     readOnlySafe: true,
   },
-  // KOBE-913: the artifact column folds to a strip on its left edge, the conversation to one on
-  // the window's right edge (820 px and up, with something open in the artifact column). Each
+  // KOBE-913: the canvas folds to a strip on its left edge, the conversation to one on
+  // the window's right edge (820 px and up, with something open in the canvas). Each
   // command is one toggle (its binding names the state); the expand icons sit on the strips.
   {
     id: "collapse-artifacts",
-    name: "Collapse the artifact column",
+    name: "Collapse the canvas",
     icon: PanelLeftCloseIcon,
     scope: "artifact",
     shortcut: "Mod+Shift+,",
@@ -759,7 +759,7 @@ const LIST = [
   },
   {
     id: "expand-artifacts",
-    name: "Expand the artifact column",
+    name: "Expand the canvas",
     icon: PanelLeftOpenIcon,
     scope: "artifact",
     readOnlySafe: true,

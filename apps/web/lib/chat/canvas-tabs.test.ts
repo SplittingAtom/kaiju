@@ -85,7 +85,7 @@ describe("moved files (KOBE-304)", () => {
 describe("storage", () => {
   const key = tabsKey("team", "thread");
 
-  it("restores tabs stored under the artifact column's key (KOBE-1131)", () => {
+  it("restores tabs stored under the canvas's key (KOBE-1131)", () => {
     expect(TABS_KEY_PREFIX).toBe("kaiju.artifactTabs:");
     localStorage.setItem(
       "kaiju.artifactTabs:team:old",

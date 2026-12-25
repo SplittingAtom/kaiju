@@ -1,5 +1,5 @@
 /**
- * The artifact column's tabs and width (CE6, CE7, KOBE-200), kept free of React. The open set and
+ * The canvas's tabs and width (CE6, CE7, KOBE-200), kept free of React. The open set and
  * the active tab are remembered per thread in this browser (localStorage, CE6: transient state);
  * missing, blocked or garbled storage reads as no tabs. Every function returns a new value.
  */
@@ -40,7 +40,7 @@ export function openTab(tabs: CanvasTabs, id: string): CanvasTabs {
 
 /**
  * Opens `id` beside the others without taking the active place (KOBE-531: an older app placed in
- * the artifact column); it becomes active only when nothing is.
+ * the canvas); it becomes active only when nothing is.
  */
 export function addTab(tabs: CanvasTabs, id: string): CanvasTabs {
   if (tabs.open.includes(id)) return tabs;
@@ -107,7 +107,7 @@ function normalise(open: readonly string[], active: unknown): CanvasTabs {
 }
 
 /**
- * Persisted name (KOBE-1131): the canvas was "the artifact column" when this key was chosen, and
+ * Persisted name (KOBE-1131): the canvas was "the canvas" when this key was chosen, and
  * browsers keep tabs under it, so it keeps the old name (renaming it would lose every member's
  * open tabs).
  */
@@ -155,14 +155,14 @@ export function writeTabs(key: string, tabs: CanvasTabs): void {
   }
 }
 
-/** CE7: the artifact column never under 360 px, the conversation never under 400 px. */
+/** CE7: the canvas never under 360 px, the conversation never under 400 px. */
 export const CANVAS_FLOOR_PX = 360;
 export const CONVERSATION_FLOOR_PX = 400;
 
 /** The shell grid's custom property for a dragged width (`components/shell/shell.module.css`). */
 export const CANVAS_WIDTH_VAR = "--kaiju-canvas-width";
 
-/** The widest the artifact column may be when the two columns share `available` px. */
+/** The widest the canvas may be when the two columns share `available` px. */
 export function maxCanvasWidth(available: number): number {
   return Math.max(CANVAS_FLOOR_PX, Math.round(available) - CONVERSATION_FLOOR_PX);
 }

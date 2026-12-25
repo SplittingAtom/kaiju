@@ -64,7 +64,7 @@ const toolbar = () =>
 const menuPanel = () => must(document.querySelector<HTMLElement>("#kaiju-bar-menu"));
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const handle = () =>
-  screen.queryByRole("separator", { name: "Resize the artifact column and the conversation" });
+  screen.queryByRole("separator", { name: "Resize the canvas and the conversation" });
 
 /** Opens a thread with one artifact and opens it from the thread's list (the member's open). */
 async function openArtifact() {
@@ -83,7 +83,7 @@ async function openArtifact() {
 }
 
 describe("the CE7 table, per band (ac-1)", () => {
-  it("1280: the member's rail, the artifact column and its resize handle; one bar row", async () => {
+  it("1280: the member's rail, the canvas and its resize handle; one bar row", async () => {
     await openArtifact();
     expect(aside().hasAttribute("data-collapsed")).toBe(false);
     expect(handle()).not.toBeNull();
@@ -92,7 +92,7 @@ describe("the CE7 table, per band (ac-1)", () => {
     expect(screen.queryByRole("button", { name: "Back to the conversation" })).toBeNull();
   });
 
-  it("960: the rail collapses to 48 px while the artifact column stays, resizable", async () => {
+  it("960: the rail collapses to 48 px while the canvas stays, resizable", async () => {
     resizeWindow(960);
     await openArtifact();
     await waitFor(() => expect(aside().hasAttribute("data-collapsed")).toBe(true));
@@ -119,7 +119,7 @@ describe("the CE7 table, per band (ac-1)", () => {
     expect(puts()).toHaveLength(0);
   });
 
-  it("800: the artifact column is a sheet over the conversation, with Back", async () => {
+  it("800: the canvas is a sheet over the conversation, with Back", async () => {
     resizeWindow(800);
     const opener = await openArtifact();
     await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true));

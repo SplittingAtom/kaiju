@@ -36,7 +36,7 @@ const literal = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[
 /** How long the agent's bash holds its turn open after its edit, for the held edit. */
 const HOLD_S = 90;
 
-/** The builder of this spec's draft in the artifact column. */
+/** The builder of this spec's draft in the canvas. */
 function builderOf(page: Page): Locator {
   return page
     .locator("[data-skill-builder]")

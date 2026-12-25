@@ -10,7 +10,7 @@ import { must } from "../../lib/testing/must";
 import { composer, openApp, streaming } from "../chat/testing";
 
 /**
- * KOBE-913: the artifact column collapses to a strip on its left edge and the conversation to a
+ * KOBE-913: the canvas collapses to a strip on its left edge and the conversation to a
  * strip on the right edge (Mod+Shift+, and Mod+Shift+., the palette, their buttons), stored per
  * member and window band; the collapsed conversation's strip shows the run's state. happy-dom has
  * no cascade: this pins the grid's and the strip's attributes; app/edge-glow.test.ts pins the CSS.
@@ -73,7 +73,7 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
     expect(header.firstElementChild).toBe(button);
   });
 
-  it("folds to a strip on the right, the artifact column takes the width; expands; saved", async () => {
+  it("folds to a strip on the right, the canvas takes the width; expands; saved", async () => {
     await openArtifact();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Collapse the conversation" }));
@@ -82,7 +82,7 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
     const button = must(strip());
     expect(button.getAttribute("aria-label")).toBe("Conversation collapsed");
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    // The artifact column stays a column, with its tabs and no strip of its own.
+    // The canvas stays a column, with its tabs and no strip of its own.
     expect(canvasCollapsed()).toBe(false);
     expect(screen.getByRole("tab", { name: "Plan" })).toBeTruthy();
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
@@ -108,7 +108,7 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
     expect(conversationCollapsed()).toBe(false);
   });
 
-  it("can't collapse with nothing in the artifact column: it would leave nothing to read", async () => {
+  it("can't collapse with nothing in the canvas: it would leave nothing to read", async () => {
     fake.preferences = {
       collapsed_columns: { wide: { conversation: true }, medium: { conversation: true } },
     };
@@ -121,7 +121,7 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
     expect(main().hidden).toBe(false);
   });
 
-  it("closing the artifact column's last tab brings the conversation back", async () => {
+  it("closing the canvas's last tab brings the conversation back", async () => {
     await openArtifact();
     pressModShiftPunct(">");
     expect(conversationCollapsed()).toBe(true);
@@ -137,10 +137,10 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
   });
 });
 
-describe("collapsing the artifact column (ac-1)", { timeout: 20_000 }, () => {
+describe("collapsing the canvas (ac-1)", { timeout: 20_000 }, () => {
   it("has its collapse button at the right end of its header row (KOBE-921)", async () => {
     await openArtifact();
-    const button = screen.getByRole("button", { name: "Collapse the artifact column" });
+    const button = screen.getByRole("button", { name: "Collapse the canvas" });
     const row = must(button.parentElement);
     expect(row.lastElementChild).toBe(button);
     expect(row.contains(screen.getByRole("tab", { name: "Plan" }))).toBe(true);
@@ -149,11 +149,11 @@ describe("collapsing the artifact column (ac-1)", { timeout: 20_000 }, () => {
   it("folds to a strip on its left edge with its tabs as icons; a tab expands it", async () => {
     await openArtifact();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Collapse the artifact column" }));
+    await user.click(screen.getByRole("button", { name: "Collapse the canvas" }));
     expect(canvasCollapsed()).toBe(true);
     const column = must(document.getElementById("kaiju-canvas"));
     const stripEl = must(column.querySelector<HTMLElement>("[data-canvas-strip]"));
-    const expand = within(stripEl).getByRole("button", { name: "Expand the artifact column" });
+    const expand = within(stripEl).getByRole("button", { name: "Expand the canvas" });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
     const tab = within(stripEl).getByRole("button", { name: "Plan" });
     expect(tab.getAttribute("aria-current")).toBe("true");

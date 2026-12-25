@@ -1,23 +1,23 @@
 /**
  * The collapsed artifact and conversation columns (KOBE-913, Chris 2026-12-06): either may fold to
- * a slim strip, the artifact column on its left edge (beside the rail), the conversation on the
+ * a slim strip, the canvas on its left edge (beside the rail), the conversation on the
  * window's right edge, so the other takes the width. Pure; `components/shell/column-state.tsx`
  * holds the state and `shell.module.css` lays the strips out.
  *
  * - Per member and per window band (`collapsed_columns` in the layout preferences): the wide band
  *   (1100 px and up) and the medium band (820 to 1100 px) each keep their own choice. Below 820 px
- *   the artifact column is a sheet over the conversation, and below 768 px everything is one
+ *   the canvas is a sheet over the conversation, and below 768 px everything is one
  *   column (the drawer layout): nothing collapses there and the stored choice is left alone.
  * - At most one is collapsed: collapsing one expands the other, so there is always a column to
  *   read.
- * - Only with an artifact column on screen (something open in it and not hidden): without it the
+ * - Only with a canvas on screen (something open in it and not hidden): without it the
  *   conversation is all there is beside the rail and stays expanded (the stored choice comes back
- *   when something opens), and the artifact column has nothing to collapse.
+ *   when something opens), and the canvas has nothing to collapse.
  * - With two conversation panes (split conversations SC-C, KOBE-918) each collapses to a strip on
  *   the column's right edge: one collapsed (`pane`) leaves the other the whole column, with or
- *   without an artifact column (SC-4); both collapsed is the column collapsed (`conversation`),
- *   two strips stacked on the window's right edge, and needs an artifact column (SC-5).
- *   Collapsing the artifact column while both are collapsed opens the focused pane.
+ *   without a canvas (SC-4); both collapsed is the column collapsed (`conversation`),
+ *   two strips stacked on the window's right edge, and needs a canvas (SC-5).
+ *   Collapsing the canvas while both are collapsed opens the focused pane.
  */
 import {
   COLUMN_BANDS,
@@ -44,7 +44,7 @@ export const COLLAPSED_COLUMN_PX = RAIL_PX.collapsed;
 
 export interface ColumnsPlace {
   readonly band: ShellBand;
-  /** Something is open in the artifact column and the member has not hidden it. */
+  /** Something is open in the canvas and the member has not hidden it. */
   readonly canvasShown: boolean;
 }
 
@@ -76,7 +76,7 @@ function withoutPaneKey(band: BandColumns): BandColumns {
 
 /**
  * The stored value with `column` collapsed (or expanded) in `band`; collapsing expands the other.
- * `focused`, with two panes (KOBE-918): collapsing the artifact column while both panes are
+ * `focused`, with two panes (KOBE-918): collapsing the canvas while both panes are
  * collapsed opens the focused one; expanding the conversation opens both.
  */
 export function withCollapsed(
@@ -117,7 +117,7 @@ export function panesCollapsed(stored: CollapsedColumns, place: ColumnsPlace): P
 }
 
 export const ONE_PANE_OPEN =
-  "Open something in the artifact column first: one conversation stays open otherwise.";
+  "Open something in the canvas first: one conversation stays open otherwise.";
 
 /** Why `pane` can't collapse at `place` (KOBE-918), or null when it can. */
 export function paneCollapseBlocker(
@@ -132,7 +132,7 @@ export function paneCollapseBlocker(
 
 /**
  * The stored value with one split pane collapsed (or expanded) in `band` (KOBE-918). The second
- * pane to collapse collapses the column (refused without an artifact column); expanding one of
+ * pane to collapse collapses the column (refused without a canvas); expanding one of
  * two collapsed panes leaves the other collapsed.
  */
 export function withPaneCollapsed(
@@ -183,7 +183,7 @@ export function withoutPane(stored: CollapsedColumns, band: ColumnBand): Collaps
   return { ...stored, [band]: withoutPaneKey(current) };
 }
 
-export const NO_COLUMN = "Open something in the artifact column first.";
+export const NO_COLUMN = "Open something in the canvas first.";
 export const TOO_NARROW = "Columns collapse in windows 820 pixels wide and wider.";
 
 /** Why neither column can collapse at `place`, or null when they can. */

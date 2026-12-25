@@ -32,7 +32,7 @@ function railBinding(rail: RailApi): MenuBinding {
 function artifactsBinding(panel: CanvasApi): MenuBinding {
   const showing = panel.openId !== null && !panel.hidden;
   return {
-    label: showing ? "Hide the artifact column" : "Show the artifact column",
+    label: showing ? "Hide the canvas" : "Show the canvas",
     onSelect: () => {
       const column = document.getElementById("kaiju-canvas");
       const inside = column?.contains(document.activeElement) === true;
@@ -44,15 +44,13 @@ function artifactsBinding(panel: CanvasApi): MenuBinding {
 
 /**
  * Collapse or expand a column (KOBE-913: Mod+Shift+, and Mod+Shift+.), as its button and strip do
- * (saved per window band). Unavailable, with the reason, without an artifact column on screen or
+ * (saved per window band). Unavailable, with the reason, without a canvas on screen or
  * below 820 px.
  */
 function columnsBindings(columns: ColumnsApi): MenuBindings {
   return {
     "collapse-artifacts": {
-      label: columns.canvasCollapsed
-        ? "Expand the artifact column"
-        : "Collapse the artifact column",
+      label: columns.canvasCollapsed ? "Expand the canvas" : "Collapse the canvas",
       onSelect: () => columns.collapse("artifact", !columns.canvasCollapsed),
       blocker: columns.blocker,
     },
@@ -69,8 +67,8 @@ function columnsBindings(columns: ColumnsApi): MenuBindings {
 /**
  * The workspace's own actions for the command listings and the shortcuts (KOBE-224, KOBE-225),
  * bound once for the chat whatever the layout shows (collapsed rail, drawer, one column): Files
- * (Mod+Shift+F, `/files`), the rail's toggle, the artifact column, Detail, the theme, and
- * collapsing the artifact column or the conversation (KOBE-913). New conversation and
+ * (Mod+Shift+F, `/files`), the rail's toggle, the canvas, Detail, the theme, and
+ * collapsing the canvas or the conversation (KOBE-913). New conversation and
  * previous/next conversation act on a pane: `PaneCommands`.
  */
 export function AppCommands() {

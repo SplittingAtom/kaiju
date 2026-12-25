@@ -15,7 +15,7 @@ import { browserSpaced, composer, crushedIconButtons, openRowMenu } from "../cha
 /** KOBE-801: pdf.js is replaced at its module boundary (its own tests: pdf-viewer, pdfjs). */
 vi.mock("../../lib/files/pdfjs", () => ({ openPdf: vi.fn(), createTextLayer: vi.fn() }));
 
-/** KOBE-268: workspace files open as tabs of the artifact column. */
+/** KOBE-268: workspace files open as tabs of the canvas. */
 let fake: FakeKaiju;
 /** The synced workspace: path -> content. */
 let files: Map<string, Uint8Array>;
