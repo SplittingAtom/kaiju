@@ -460,6 +460,7 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
     expect(labels.slice(labels.indexOf("Team console") + 1)).toEqual([
       "Show Projects",
       "Show My Files",
+      "Show Memory",
     ]);
     await userEvent.setup().hover(link);
     expect(
@@ -482,6 +483,7 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
       "Show threads",
       "Show Projects",
       "Show My Files",
+      "Show Memory",
     ]);
   });
 });

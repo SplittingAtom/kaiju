@@ -319,8 +319,8 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     ).toEqual([
       "Search actions, threads and files",
       "New conversation",
-      "Collapse or expand the rail",
-      "Show the files",
+      "Collapse or expand the Workspace Rail",
+      "Open My Files in the Workspace Rail",
       "Show or hide the canvas",
       "Show or hide all details",
       "Stop",

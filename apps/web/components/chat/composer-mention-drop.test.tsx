@@ -100,7 +100,7 @@ function mount(threadId: string) {
 async function openFiles(threadId: string) {
   const user = userEvent.setup();
   mount(threadId);
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
   await within(files).findByText("report.csv");
   return { user, files };
 }

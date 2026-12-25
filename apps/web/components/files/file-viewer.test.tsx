@@ -125,7 +125,7 @@ function mount(threadId?: string) {
 
 /** The rail's Files section, listed once on screen (KOBE-461). */
 async function openFiles() {
-  const section = await screen.findByRole("region", { name: "Files" });
+  const section = await screen.findByRole("group", { name: "Workspace Rail sections" });
   return section;
 }
 
@@ -450,9 +450,11 @@ describe("narrow screens (KOBE-201)", () => {
     files.set("a.md", enc("# On a phone"));
     mount(thread("Work"));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Show the workspace" }));
+    await user.click(await screen.findByRole("button", { name: "Show the Workspace Rail" }));
     const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
-    const section = within(drawer).getByRole("region", { name: "Files" });
+    const section = within(drawer).getByRole("group", { name: "Workspace Rail sections" });
+    // One section at a time on a phone (KOBE-1129, WR-10): open My Files.
+    await user.click(await within(section).findByRole("button", { name: /^My Files/ }));
     await user.click(await within(section).findByRole("treeitem", { name: "a.md" }));
     const sheet = await screen.findByRole("dialog", { name: "a.md" });
     expect(sheet.getAttribute("aria-modal")).toBe("true");

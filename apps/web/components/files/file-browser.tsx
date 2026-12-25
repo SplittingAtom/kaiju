@@ -14,6 +14,7 @@ import {
   NoProjects,
   ProjectsFilter,
   ProjectsHeader,
+  RefreshFiles,
   ShowAllProjects,
   useProjectsInTree,
   WorkspaceHeader,
@@ -345,9 +346,13 @@ export function FileBrowser({
         <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
       )}
       {sections?.myFilesActions != null &&
-        takesUploads(focus.folder, checkedOut) &&
         createPortal(
-          <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />,
+          <>
+            {takesUploads(focus.folder, checkedOut) && (
+              <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />
+            )}
+            {onRefresh && <RefreshFiles onRefresh={onRefresh} syncing={syncing} />}
+          </>,
           sections.myFilesActions,
         )}
       {work.failed && (

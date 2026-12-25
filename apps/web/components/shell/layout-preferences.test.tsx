@@ -48,10 +48,8 @@ const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" })
 /** The rail as a drawer is a dialog (KOBE-201). */
 const railAside = () =>
   must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
-/** The Files toggle on the rail's top line, shown or not (the threads are a panel, KOBE-453). */
-const filesToggle = () =>
-  must(document.querySelector<HTMLElement>('[data-rail-header] [data-command="rail-files"]'));
-const filesShown = () => filesToggle().getAttribute("aria-pressed");
+/** The Workspace Rail's My Files section header (KOBE-1129). */
+const myFiles = () => must(document.getElementById("kaiju-rail-section-my-files-header"));
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const loads = () => fake.requests.filter((r) => r.method === "GET" && r.path === PREFERENCES_PATH);
 const gridWidth = () =>
@@ -143,11 +141,13 @@ describe("saving", () => {
 
   it("sends a queued change at once when the page is left", async () => {
     await openShell();
-    await userEvent.setup().click(filesToggle());
+    await userEvent
+      .setup()
+      .click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
     expect(puts()).toHaveLength(0); // still in the debounce
     window.dispatchEvent(new Event("pagehide"));
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 300 });
-    expect(puts()[0]?.body).toEqual({ rail_panels: "threads" });
+    expect(puts()[0]?.body).toEqual({ rail_collapsed: true });
   });
 
   it("saves the rail's own toggles, but not an expansion Show the files asked for", async () => {
@@ -215,7 +215,7 @@ describe("values that no longer fit (ac-3)", () => {
     );
     await openShell();
     await waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(filesShown()).toBe("true");
+    expect(myFiles().getAttribute("aria-expanded")).toBe("true");
     expect(rail().hasAttribute("data-collapsed")).toBe(false);
   });
 });

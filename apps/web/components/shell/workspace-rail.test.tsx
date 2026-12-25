@@ -82,6 +82,7 @@ describe("rail (ac-1)", () => {
       "Show threads",
       "Show Projects",
       "Show My Files",
+      "Show Memory",
     ]);
     await user.click(within(rail()).getByRole("button", { name: "New conversation" }));
     expect(rail().hasAttribute("data-collapsed")).toBe(true);

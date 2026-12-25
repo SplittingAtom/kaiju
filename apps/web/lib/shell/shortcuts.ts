@@ -55,7 +55,7 @@ export const SHEET_NOTES: Partial<Readonly<Record<CommandId, string>>> = {
   "new-thread": "Mod+N works in an installed app only: browsers keep it for a new window.",
 };
 
-/** The sheet's words where a command's name is one state of a toggle ("Collapse the rail"). */
+/** The sheet's words where a command's name is one state of a toggle ("Collapse the Workspace Rail"). */
 export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
   "toggle-rail": "Collapse or expand the Workspace Rail",
   files: "Open My Files in the Workspace Rail",

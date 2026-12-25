@@ -403,12 +403,12 @@ describe("accessibility", () => {
     );
     openApp(fake);
     const rail = await screen.findByRole("complementary", { name: "Workspace Rail" });
-    expect(within(rail).queryByRole("heading", { name: "Files" })).toBeNull();
+    expect(within(rail).queryByRole("button", { name: /^Projects/ })).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
     // The drawer is a modal dialog (KOBE-201).
     const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
-    // Since KOBE-453 it holds Files, and Threads opens the Threads panel.
-    expect(await within(drawer).findByRole("heading", { name: "Files" })).toBeTruthy();
+    // Since KOBE-453 it holds the files (KOBE-1129: its sections), and Threads opens the panel.
+    expect(await within(drawer).findByRole("button", { name: /^Projects/ })).toBeTruthy();
     expect(within(drawer).getByRole("button", { name: "Threads panel" })).toBeTruthy();
   });
 });

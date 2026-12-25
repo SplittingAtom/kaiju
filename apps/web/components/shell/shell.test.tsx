@@ -190,8 +190,11 @@ describe("grid", () => {
     // Files live in the rail (KOBE-198): Mod+Shift+F shows them there (the bar's button went in
     // KOBE-418).
     pressModShift("F");
-    const files = within(region("rail")).getByRole("group", { name: "Workspace Rail sections" });
-    await waitFor(() => expect(document.activeElement).toBe(files));
+    // KOBE-1129: it opens and focuses the Workspace Rail's My Files section.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
+    );
+    expect(region("rail").contains(document.activeElement)).toBe(true);
     expect(region("artifact").childElementCount).toBe(0);
   });
 });

@@ -154,9 +154,7 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     await waitFor(() => expect(wakes()).toBe(1));
     act(() => void pressModShift("F"));
     await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("group", { name: "Workspace Rail sections" }),
-      ),
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
     );
     await waitFor(() => expect(syncs()).toBe(1));
     await waitFor(() => expect(rootListings()).toBe(2));
@@ -236,14 +234,14 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     expect(rootListings()).toBe(1);
   });
 
-  it("puts Refresh files in the file browser's top row (the workspace's), not the section header (KOBE-461 ac-3, FP1)", async () => {
+  it("puts Upload and Refresh files in the My Files header, once each (KOBE-1129 WR-9)", async () => {
     const { user, panel } = await open();
     await waitFor(() => expect(wakes()).toBe(1));
     const upload = within(panel).getByLabelText("Upload a file to My files");
-    expect(upload.closest("[data-kaiju-drop-folder]")).not.toBeNull();
+    expect(upload.closest('[data-kaiju-section-header="my-files"]')).not.toBeNull();
     const refresh = within(panel).getByRole("button", { name: "Refresh files" });
     expect(within(panel).getAllByRole("button", { name: "Refresh files" })).toEqual([refresh]);
-    expect(must(refresh.closest("div")).textContent).toMatch(/^Workspace/);
+    expect(refresh.closest('[data-kaiju-section-header="my-files"]')).not.toBeNull();
     await user.click(refresh);
     await waitFor(() => expect(syncs()).toBe(1));
     await waitFor(() => expect(rootListings()).toBe(2));

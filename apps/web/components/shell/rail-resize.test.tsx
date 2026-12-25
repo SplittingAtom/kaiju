@@ -29,7 +29,7 @@ const railVar = () => grid().style.getPropertyValue(RAIL_WIDTH_VAR);
 const stored = () => fake.preferences["rail_width"];
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const SAVED = { timeout: 3000 };
-const handle = () => screen.queryByRole("separator", { name: "Resize the workspace rail" });
+const handle = () => screen.queryByRole("separator", { name: "Resize the Workspace Rail" });
 const mustHandle = () => must(handle());
 const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
 

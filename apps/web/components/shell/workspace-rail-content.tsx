@@ -353,18 +353,8 @@ export function useWorkspaceRailSections({
       keepMounted: true,
       // FileBrowser lives here and also fills Projects: mounted once listing starts.
       eager: true,
-      actions: (
-        <>
-          <span ref={actionsRef} className="contents" />
-          <IconAction
-            command="refresh-files"
-            size="sm"
-            side="bottom"
-            variant="ghost"
-            onClick={refresh}
-          />
-        </>
-      ),
+      // Upload and Refresh files come from the file browser (its folder and sync state).
+      actions: <span ref={actionsRef} className="contents" />,
       content:
         filesRequests > 0 ? (
           <FileBrowser
@@ -403,7 +393,8 @@ export function useWorkspaceRailSections({
             teamId={filesApi.teamId}
             activeProjectId={conversation.activeProjectId}
             projectName={projectName}
-            refreshKey={filesRequests}
+            // Read on mount; again on each later Refresh (not when the first listing starts).
+            refreshKey={Math.max(filesRequests - 1, 0)}
             openId={handlers.panel?.openId == null ? null : noteIdOfTab(handlers.panel.openId)}
             onOpenNote={handlers.openNote}
             onCopied={requestFiles}

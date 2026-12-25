@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
-import { PREFERENCES_PATH } from "../../lib/shell/preferences";
 import { RAIL_WIDTH_VAR } from "../../lib/shell/rail-width";
 import { must } from "../../lib/testing/must";
 import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
@@ -73,7 +72,6 @@ async function toggleApp(title: string): Promise<HTMLElement> {
 }
 const layoutPuts = () =>
   fake.requests.filter((r) => r.method === "PUT" && r.path === "/v1/team/workspace-rail");
-const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const appCalls = () =>
   fake.requests.filter((r) => r.method === "POST" && /^\/v1\/team\/apps\/.+\/calls$/.test(r.path));
 /** The picker's opening calls (its opening tool with `{}`), and the calls it makes itself. */
