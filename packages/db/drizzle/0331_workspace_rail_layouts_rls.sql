@@ -1,4 +1,4 @@
--- KOBE-1129 (Workspace Rail, WR-3): team isolation for workspace_rail_layouts of 0329. Custom, so
+-- KOBE-1129 (Workspace Rail, WR-3): team isolation for workspace_rail_layouts of 0330. Custom, so
 -- db:rebase keeps this SQL as written. ENABLE + FORCE RLS and the canonical policy on kobe.team_id
 -- (set by withTeam()). No break_glass_read policy: the rows hold a member's open section ids and
 -- their heights, never conversation or file content. The server reads and writes only the acting
