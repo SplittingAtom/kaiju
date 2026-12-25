@@ -1,5 +1,5 @@
 import type { CatalogArea } from "./build.js";
-import { memoryDetails, siteMemoryDetails } from "./details/memory.js";
+import { memoryDetails, siteMemoryDetails } from "./details/memory/index.js";
 
 /** OpenAPI catalog: memory, Workspace and Site side (KOBE-727; routes in `routes/memory*.ts`). */
 export const memoryAreas: readonly CatalogArea[] = [

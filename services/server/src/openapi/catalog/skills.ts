@@ -1,5 +1,5 @@
 import type { CatalogArea } from "./build.js";
-import { skillsDetails } from "./details/skills.js";
+import { skillsDetails } from "./details/skills/index.js";
 
 /** OpenAPI catalog: member skills, drafts, evals, catalog and promotions (KOBE-727; routes in `routes/skills.ts`, `skill-*.ts`, `me*.ts`). */
 export const skillsAreas: readonly CatalogArea[] = [
