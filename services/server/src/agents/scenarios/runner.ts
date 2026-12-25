@@ -55,6 +55,9 @@ export interface ScenarioRunnerTuning {
   readonly maxTurns: number;
 }
 
+/** The timer sweep's pass lease (KOBE-1089): one replica walks the Workspaces per interval. */
+export const AGENT_SCENARIO_SWEEP_LEASE_KEY = "agent_scenario.sweep.last_pass_at";
+
 export const SCENARIO_RUNNER_TUNING: ScenarioRunnerTuning = {
   podWaitMs: 3 * 60_000,
   connectWaitMs: 3 * 60_000,
@@ -118,6 +121,11 @@ export class AgentScenarioRunner {
 
   get active(): number {
     return this.#running.size;
+  }
+
+  /** This replica could start an execution now (the timer's leased sweep, KOBE-1089). */
+  get canStart(): boolean {
+    return !this.#closed && this.#running.size < this.#t.maxActive;
   }
 
   sweep(): Promise<number> {

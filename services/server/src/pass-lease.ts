@@ -64,3 +64,27 @@ export function withPassLease(lock: ReconcileLock, options: PassLeaseOptions): R
     },
   };
 }
+
+/** A periodic sweep that claims work for this replica (the skill eval and scenario runners). */
+export interface LeasedSweeper {
+  /** This replica could start something now (not closed, below its own cap). */
+  readonly canStart: boolean;
+  sweep(): Promise<number>;
+}
+
+/**
+ * The timer's sweep with the pass lease (KOBE-1089, perf P10): one replica walks the Workspaces
+ * per interval instead of every replica. A replica with no room does not take the interval, so
+ * one that has room sweeps on its next tick. Kicks (a new run, a settings change) sweep directly,
+ * without the lease. Resolves with how many started, or undefined when this tick did not sweep.
+ */
+export async function sweepOnLease(
+  pool: QueryPool,
+  key: string,
+  intervalMs: number,
+  sweeper: LeasedSweeper,
+): Promise<number | undefined> {
+  if (!sweeper.canStart) return undefined;
+  if (!(await claimPassLease(pool, key, intervalMs))) return undefined;
+  return sweeper.sweep();
+}

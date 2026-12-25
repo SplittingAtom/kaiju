@@ -146,9 +146,10 @@ export const runUsage = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.id] }),
-    // Dashboards and budget periods: the team's calls by time, and per user.
+    // Dashboards and estimates: the team's calls by time. No per-user index (KOBE-1091): it had
+    // no scan in 14 days on the test install; the only per-user reads (a member's own eval and
+    // scenario estimates) are bounded by team and time and use this one.
     index("run_usage_team_at_idx").on(t.teamId, t.at),
-    index("run_usage_user_at_idx").on(t.teamId, t.userId, t.at),
     index("run_usage_run_idx")
       .on(t.teamId, t.runId)
       .where(sql`${t.runId} IS NOT NULL`),
