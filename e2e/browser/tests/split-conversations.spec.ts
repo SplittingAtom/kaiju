@@ -255,6 +255,10 @@ test("split conversations: the canvas follows the conversations on screen", asyn
     await expect(second).toBeVisible();
     // The first conversation's file stays in the column; the new one does not view it.
     await expect(tabs).toHaveText(["split.md"]);
+    // KOBE-1132: still one card, selected (in front) with its close icon.
+    await expect(
+      page.locator("[data-kaiju-tab-card][data-selected]").filter({ hasText: "split.md" }),
+    ).toHaveCount(1);
     await expect(viewing(first)).toBeVisible();
     await expect(viewing(second)).toHaveCount(0);
 
