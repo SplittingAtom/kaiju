@@ -19,17 +19,29 @@ export interface ConnectorPolicyState {
 
 /**
  * Pi's MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`,
- * `read_mcp_resource`) read connector data without naming a connector, so exposure and
- * enablement can't be checked per call. D27 lists MCP resources as "Later": denied in v1.
+ * `read_mcp_resource`) name a connector only in their input (`server`), so they are not MCP
+ * tools to the engine. KOBE-1119 (connector resources, CR-4): with a resource gate
+ * (`resourceGate`, mcp/resources/gate.ts: the connector `server` names has resources on in the
+ * team, and a read's URI passes CR-5) its reasons decide; without one they are not available.
  */
-const UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set([
+export const RESOURCE_TOOLS: ReadonlySet<string> = new Set([
   "list_mcp_resources",
   "list_mcp_resource_templates",
   "read_mcp_resource",
 ]);
 
-export function checkAvailable(tool: ToolDescriptor): PolicyReason[] {
-  if (tool.source === "mcp" || !UNAVAILABLE_TOOLS.has(tool.name)) return [];
+/** One of Pi's resource tools, by the server's own descriptor (never by its name alone). */
+export function isResourceTool(tool: Pick<ToolDescriptor, "source" | "name">): boolean {
+  return tool.source === "pi" && RESOURCE_TOOLS.has(tool.name);
+}
+
+export function checkAvailable(
+  tool: ToolDescriptor,
+  /** The resource gate's reasons for a resource tool (KOBE-1119); undefined: no gate. */
+  resourceGate?: readonly PolicyReason[],
+): PolicyReason[] {
+  if (!isResourceTool(tool)) return [];
+  if (resourceGate !== undefined) return [...resourceGate];
   return [
     {
       code: "not_available",

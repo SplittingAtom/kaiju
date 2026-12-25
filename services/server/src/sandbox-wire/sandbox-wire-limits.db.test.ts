@@ -15,6 +15,12 @@ let listener: Awaited<ReturnType<typeof sandboxListener>>;
 const sandboxes: FakeSandbox[] = [];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Frames are handled in order: a pong for a ping sent last means every earlier frame was. */
+async function answered(sb: FakeSandbox, nonce: string): Promise<void> {
+  sb.send({ v: 1, type: "ping", nonce });
+  await sb.until(() => sb.frames("pong").some((f) => f.nonce === nonce));
+}
+
 beforeAll(async () => {
   await fx.setup([{}], () => ({
     sandboxWire: {
@@ -124,6 +130,7 @@ describe("heartbeats and revalidation", () => {
       700,
     );
     try {
+      // eslint-disable-next-line kaiju/no-test-sleep -- the time is the test: past two token expiries
       await sleep(4_500);
       expect(sb.closed).toBeUndefined();
     } finally {
@@ -143,7 +150,7 @@ describe("heartbeats and revalidation", () => {
     const { sb, claims } = await shortLived();
     sb.send({ v: 1, type: "ping", nonce: "k" });
     sb.send({ v: 1, type: "session.renew", token: "tok-not-issued-by-the-server-0000" });
-    await sleep(300);
+    await answered(sb, "after-invalid"); // the renewal was handled, and the connection stayed
     expect(sb.closed).toBeUndefined();
     const other = auth.issue({ ...claims, sandboxId: randomUUID() }, 900);
     sb.send({ v: 1, type: "session.renew", token: other });
@@ -155,7 +162,7 @@ describe("heartbeats and revalidation", () => {
     sb.send({ v: 1, type: "ping", nonce: "k" });
     for (let i = 0; i < 2; i++)
       sb.send({ v: 1, type: "session.renew", token: `tok-not-issued-by-the-server-000${i}` });
-    await sleep(200);
+    await answered(sb, "after-two-invalid");
     expect(sb.closed).toBeUndefined();
     sb.send({ v: 1, type: "session.renew", token: "tok-not-issued-by-the-server-0002" });
     expect((await sb.waitClosed(1_000)).code).toBe(SANDBOX_CLOSE_CODES.unauthorized);

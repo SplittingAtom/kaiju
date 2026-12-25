@@ -78,16 +78,16 @@ type FileBrowserProps = {
    * answer is why it could not, or undefined once it did. Absent: no such item.
    */
   readonly onMention?: ((entry: FileEntry) => string | undefined) | undefined;
-  /** A file opens in the artifact column (KOBE-268). */
+  /** A file opens in the canvas (KOBE-268). */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
   /**
-   * A memory note opens in the artifact column (KOBE-1053, MN-1): the Memory section below My
+   * A memory note opens in the canvas (KOBE-1053, MN-1): the Memory section below My
    * files (My notes, the conversation's project notes). Absent: no Memory section.
    */
   readonly onOpenNote?: ((docId: string) => void) | undefined;
   /** The note of the active `note` tab, marked in the Memory section. */
   readonly openNoteId?: string | null | undefined;
-  /** A text file opens in the artifact column with its History (KOBE-877). */
+  /** A text file opens in the canvas with its History (KOBE-877). */
   readonly onHistory?: ((entry: FileEntry) => void) | undefined;
   /** A file or folder moved: open tabs of it follow (KOBE-304, ac-9). */
   readonly onMoved?: ((from: string, to: string) => void) | undefined;
@@ -100,7 +100,7 @@ type FileBrowserProps = {
 
 /**
  * The workspace rail's Files (KOBE-148, KOBE-304): a compact tree of the caller's synced
- * workspace with file-type icons. Files open in the artifact column (KOBE-268); each row has the
+ * workspace with file-type icons. Files open in the canvas (KOBE-268); each row has the
  * ⋯ menu (KOBE-292); files and folders move by drag and drop or Move to…, and rename with F2 or
  * the menu, through the server's move API, which decides; files dropped from the computer onto a
  * folder upload there (anywhere else on the rail they go to uploads/, KOBE-199).

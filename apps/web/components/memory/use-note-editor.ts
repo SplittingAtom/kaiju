@@ -39,7 +39,7 @@ export const targetOf = (note: MemoryDocDetail): MemoryTarget =>
 
 /**
  * The note's draft in the session's file draft store, under the note's tab id (KOBE-1055): the
- * artifact column then asks before the tab closes or the page unloads, as for a file, and the
+ * canvas then asks before the tab closes or the page unloads, as for a file, and the
  * draft outlives a remount of the tab. The store's `baseSha256` holds the version as text.
  */
 function useStoredDraft(drafts: EditDraftStore, docId: string) {

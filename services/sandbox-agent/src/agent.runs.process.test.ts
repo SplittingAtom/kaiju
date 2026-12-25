@@ -48,7 +48,7 @@ describe("Pi process lifecycle", () => {
       command: { id: "x", type: "get_session_stats" },
     });
     expect(result).toMatchObject({ ok: false, error: { code: "pi_unavailable" } });
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(h.server.frames("pi.exited")).toEqual([]);
   });
 

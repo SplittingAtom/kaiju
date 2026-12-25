@@ -20,7 +20,7 @@ right now say why.
 Under **Notes** the palette lists your own memory notes in this workspace and the notes of this
 workspace's projects you can read, matched by their path (not by what they say). Each shows its
 file name and where it lives (**My notes** or the project's name, then its folder); choosing one
-opens it as a tab in the artifact column. Other members' personal notes never appear. While memory
+opens it as a tab in the canvas. Other members' personal notes never appear. While memory
 is turned off for the workspace there is no **Notes** group. The file and note searches share
 one limit: if you search very fast for a while, the palette pauses searching for a few seconds.
 
@@ -38,8 +38,8 @@ sheet.
 | Mod+Shift+O                        | New conversation (Mod+N also works when Kaiju is installed as an app) |
 | Mod+B                              | Collapse or expand the rail                                           |
 | Mod+Shift+F                        | Show the files                                                        |
-| Mod+Shift+A                        | Show or hide the artifact column                                      |
-| Mod+Shift+,                        | Collapse or expand the artifact column                                |
+| Mod+Shift+A                        | Show or hide the canvas                                               |
+| Mod+Shift+,                        | Collapse or expand the canvas                                         |
 | Mod+Shift+.                        | Collapse or expand the conversation                                   |
 | Mod+Shift+D                        | Show or hide all details in the answers                               |
 | Mod+[ and Mod+]                    | Previous and next conversation                                        |

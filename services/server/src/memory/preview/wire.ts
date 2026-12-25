@@ -73,14 +73,16 @@ export function previewInputOf(
 }
 
 /** The HTTP status of each engine refusal. */
-export const PREVIEW_ERROR_STATUS: Readonly<Record<PreviewErrorCode, 400 | 403 | 404 | 429>> = {
-  invalid_prompt: 400,
-  invalid_budget: 400,
-  not_a_member: 403,
-  not_allowed: 403,
-  rate_limited: 429,
-  agent_not_found: 404,
-  member_not_found: 404,
-  project_not_found: 404,
-  message_not_found: 404,
-};
+export const PREVIEW_ERROR_STATUS: Readonly<Record<PreviewErrorCode, 400 | 403 | 404 | 409 | 429>> =
+  {
+    invalid_prompt: 400,
+    invalid_budget: 400,
+    not_a_member: 403,
+    not_allowed: 403,
+    rate_limited: 429,
+    agent_not_found: 404,
+    member_not_found: 404,
+    project_not_found: 404,
+    message_not_found: 404,
+    workspace_pending_deletion: 409,
+  };

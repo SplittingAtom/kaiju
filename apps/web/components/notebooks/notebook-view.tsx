@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A Jupyter notebook in the artifact column (KOBE-465, docs/specs/notebooks.md), loaded lazily by
+ * A Jupyter notebook in the canvas (KOBE-465, docs/specs/notebooks.md), loaded lazily by
  * the file tab. Code and Markdown cells, Run cell (Shift+Enter), Run all, Interrupt, Restart,
  * kernel state, add/move/delete cells and execution counts. Edits are the file editor's drafts
  * (the notebook serialized), saved through its save path at the version read (conflicts as there).

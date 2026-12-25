@@ -485,7 +485,15 @@ describe("project.commit on a Repo (KOBE-767 review M2)", () => {
     expect(String(remembered.json.message)).toMatch(/approved each time/);
     // Approved: the commit goes to the Repo's flow (which cannot reach this host), never Kaiju's.
     await decide(w.owner, w.team, must(approval, "approval").id, "allow");
-    await new Promise((r) => setTimeout(r, 500));
+    // Once the approved call is over, the project is free again: a fresh call asks anew (a second
+    // approval). Until then a call only answers pending_approval.
+    let n = 0;
+    await eventually(async () => {
+      const id = `r-next-${n++}`;
+      await check(sb, w, id);
+      await commit(sb, w, id);
+      return (await approvals(w.team)).length >= 2;
+    });
     expect(await commits(w.projectId)).toHaveLength(1);
     mode = "ask";
   });

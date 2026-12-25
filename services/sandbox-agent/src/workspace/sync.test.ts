@@ -396,7 +396,8 @@ describe("workspace sync (agent)", () => {
     expect(server.content("a.txt")).toBe("a");
     // While a push runs, a new request gets its own push, which starts after it.
     const running = sync.syncNow();
-    await new Promise((r) => setTimeout(r, 0));
+    // Let the push start (no time needs to pass).
+    await new Promise((r) => setImmediate(r));
     await put(root, "c.txt", "c");
     const after = sync.syncNow();
     expect(after).not.toBe(running);
@@ -431,6 +432,7 @@ describe("workspace sync (agent)", () => {
     await sync.push();
     const before = await stat(path.join(root, "data.txt"));
     // `cp -p` / `touch -r`: same size, mtime set back, different content.
+    // eslint-disable-next-line kaiju/no-test-sleep -- the rewrite must land in a later ctime tick than the push (ctime cannot be set back)
     await new Promise((r) => setTimeout(r, 20));
     await writeFile(path.join(root, "data.txt"), "bbbb");
     await utimes(path.join(root, "data.txt"), before.atime, before.mtime);
@@ -552,6 +554,7 @@ describe("workspace sync (agent)", () => {
     await put(root, "reports/q3.md", "kobe-27");
     // Older than the 2 s window when the flush scans: its change is then verifiable, and the
     // commit must still carry only protocol fields (the server's schema is strict).
+    // eslint-disable-next-line kaiju/no-test-sleep -- the file must really be older than the 2 s racy window (ctime cannot be set back)
     await new Promise((r) => setTimeout(r, 2_300));
     await sync.flush(10_000, PROOF);
     expect(server.content("reports/q3.md")).toBe("kobe-27");
@@ -680,12 +683,14 @@ describe("workspace sync (agent)", () => {
     await manifestAsked; // the restore is waiting on the server
     let flushed = false;
     const flush = sync.flush(5_000).then(() => (flushed = true));
+    // eslint-disable-next-line kaiju/no-test-sleep -- the flush must not return while the restore is held; nothing marks a return that did not happen
     await new Promise((r) => setTimeout(r, 50));
     expect(flushed).toBe(false);
     release();
     await flush;
     // The restore's last write (the saved revision, KOBE-304) happened before the flush returned.
     const after = await readdir(root, { recursive: true });
+    // eslint-disable-next-line kaiju/no-test-sleep -- nothing may write after the flush returned; no event marks a write that did not happen
     await new Promise((r) => setTimeout(r, 200));
     expect(await readdir(root, { recursive: true })).toEqual(after);
   });
@@ -895,6 +900,7 @@ describe("workspace sync (agent)", () => {
     const first = await started(root);
     await first.push();
     await first.pull();
+    // eslint-disable-next-line kaiju/no-test-sleep -- the server's write must carry a later mtime_ms (Date.now) than the pull
     await new Promise((r) => setTimeout(r, 5));
     server.serverWrite("reports/q3.md", "X, the member's upload");
     server.serverMove("reports", "archive/reports");

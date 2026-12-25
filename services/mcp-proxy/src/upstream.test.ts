@@ -95,8 +95,11 @@ describe("upstream MCP client (Streamable HTTP)", () => {
     });
     expect((await bounded.callTool({ ...base(), url: fake.url })).ok).toBe(true);
     expect(bounded.pendingDeletes).toBe(0);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(fake.deletes).toEqual([]);
+    // Sentinel: a call through an unbounded client, started after, sends its DELETE; the bounded
+    // client's (dropped) one would have been sent first.
+    expect((await client.callTool({ ...base(), url: fake.url })).ok).toBe(true);
+    await expect.poll(() => fake.deletes.length > 0 && client.pendingDeletes === 0).toBe(true);
+    expect(fake.deletes).toEqual(["sess-1"]);
     await bounded.close();
   });
 

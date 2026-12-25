@@ -26,6 +26,7 @@ import {
 } from "@kaiju/session-token";
 import pino from "pino";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createModelGateway } from "./gateway.js";
 import { ByteBudget, CallLimiter, RequestRate } from "./limits.js";
 import { PrincipalCache } from "./principals.js";
@@ -988,9 +989,14 @@ describe("server calls: their own limits (review L4)", () => {
   it("a team's busy sandboxes do not use up the server calls' concurrency, and vice versa", async () => {
     // The sandbox limiter is per sandbox (4 here); server calls have their own per-team limiter (2).
     // Two slow server calls hold both server slots; a third is refused, while a sandbox call passes.
+    // The first two admissions (the slow server calls) wait for `release`; later ones pass.
+    let admitted = 0;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
     gate = {
       admit: async () => {
-        await new Promise((r) => setTimeout(r, 300));
+        admitted += 1;
+        if (admitted <= 2) await held;
         return { ok: true };
       },
     };
@@ -998,7 +1004,7 @@ describe("server calls: their own limits (review L4)", () => {
       post("/v1/chat/completions", asServer()),
       post("/v1/chat/completions", asServer()),
     ];
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(() => admitted === 2, "both slow server calls to hold their slots");
     const third = await post("/v1/chat/completions", asServer());
     expect([third.status, third.code]).toEqual([429, "too_many_concurrent_calls"]);
     const sandboxCall = post(
@@ -1007,6 +1013,7 @@ describe("server calls: their own limits (review L4)", () => {
       { model: MODEL, messages: [] },
     );
     expect((await sandboxCall).status).toBe(200);
+    release();
     expect((await Promise.all(slow)).map((r) => r.status)).toEqual([200, 200]);
   });
 });

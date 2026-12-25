@@ -43,7 +43,7 @@ export interface ThreadApps {
   take(key: string, force: boolean): void;
   release(key: string): void;
   /**
-   * Cards whose app a site admin placed in the artifact column (KOBE-531): the newest
+   * Cards whose app a site admin placed in the canvas (KOBE-531): the newest
    * {@link MAX_LIVE_FRAMES} in the thread, oldest first. Each opens its tab once, the last active.
    */
   readonly placed: readonly string[];
@@ -216,7 +216,7 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
   return <ThreadAppsContext.Provider value={value}>{children}</ThreadAppsContext.Provider>;
 }
 
-/** The newest cards placed in the artifact column that render as apps (KOBE-531), oldest first. */
+/** The newest cards placed in the canvas that render as apps (KOBE-531), oldest first. */
 function placedCards(results: readonly AppResultView[] | null): readonly string[] {
   if (results === null) return [];
   const placed = results.filter(

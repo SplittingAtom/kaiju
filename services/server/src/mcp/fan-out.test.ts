@@ -42,6 +42,7 @@ describe("mapLimited", () => {
     const out = await mapLimited([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
       active++;
       peak = Math.max(peak, active);
+      // eslint-disable-next-line kaiju/no-test-sleep -- each call's work, so calls overlap (simulated latency)
       await new Promise((r) => setTimeout(r, 5));
       active--;
       return {

@@ -268,6 +268,19 @@ export const connectors = pgTable(
      * @kaiju/protocol `connector-tool-exposure.ts`), `direct` or `deferred`. Site admins; audited.
      */
     toolExposure: text().$type<ConnectorToolExposure>().notNull().default("auto"),
+    /**
+     * KOBE-1119 (RS-1, CR-1): "Let agents read this connector's resources". Off by default; a Site
+     * admin turns it on. Workspaces that enable the connector get resources unless their admin
+     * turns them off (`team_connectors.resources_enabled`, CR-3). Audited.
+     */
+    resourcesEnabled: boolean().notNull().default(false),
+    /**
+     * KOBE-1119: how many resources the last check listed (count only, at most 20 pages), or NULL
+     * before the first check; shown with the switch ("37 listed, 2 templates").
+     */
+    resourcesListed: integer(),
+    /** KOBE-1119: why the last check did not list the resource templates (the stored ones stay). */
+    resourcesSkipped: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -337,6 +350,14 @@ export const connectors = pgTable(
     ),
     check("connectors_tool_exposure", sql`${t.toolExposure} IN ('auto', 'direct', 'deferred')`),
     check(
+      "connectors_resources_listed",
+      sql`${t.resourcesListed} IS NULL OR ${t.resourcesListed} >= 0`,
+    ),
+    check(
+      "connectors_resources_skipped",
+      sql`${t.resourcesSkipped} IS NULL OR ${t.resourcesSkipped} ~ '^[a-z_]{1,32}$'`,
+    ),
+    check(
       "connectors_refresh_skipped",
       sql`${t.refreshSkipped} IS NULL OR ${t.refreshSkipped} ~ '^[a-z_]{1,32}$'`,
     ),
@@ -379,6 +400,11 @@ export const teamConnectors = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /**
+     * KOBE-1119 (RS-1, CR-3): whether agents in this team may list and read the connector's
+     * resources while its Site switch is on. On by default; a Workspace admin can turn it off.
+     */
+    resourcesEnabled: boolean().notNull().default(true),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.connectorId] }),

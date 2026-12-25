@@ -22,6 +22,7 @@ import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
 import { dropPrompts } from "./prompt-store.js";
+import { dropResourceTemplates } from "./resource-store.js";
 import { dropSkills } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { dropTemplates } from "./template-store.js";
@@ -296,6 +297,10 @@ export async function updateConnector(
       set.templatesSkipped = null;
       set.skillsSkipped = null;
       set.promptsSkipped = null;
+      // KOBE-1119: another server's resources were never looked at: off again, nothing pinned.
+      set.resourcesEnabled = false;
+      set.resourcesListed = null;
+      set.resourcesSkipped = null;
       // A different server may speak another protocol: the new pin records it (KOBE-1012).
       Object.assign(set, protocolColumns(undefined), { protocolRecheckAt: null });
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
@@ -316,6 +321,8 @@ export async function updateConnector(
       await queueConnectorSkillSync(tx, id, "connector_changed");
       // And its prompts (KOBE-988): another server's prompts are new prompts.
       await dropPrompts(tx, id);
+      // And its resource templates (KOBE-1119).
+      await dropResourceTemplates(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
     }
     if (input.iconUrl !== undefined && input.iconUrl !== current.iconUrl) {

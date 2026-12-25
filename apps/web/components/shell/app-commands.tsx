@@ -5,7 +5,7 @@ import { useContext, useEffect, useMemo } from "react";
 import { adjacentThread, threadOrder } from "../../lib/chat/thread-groups";
 import { onShowFilesRequest } from "../../lib/shell/files-request";
 import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
-import { useArtifactPanel, type ArtifactPanelApi } from "../chat/artifact-state";
+import { useCanvas, type CanvasApi } from "../chat/canvas-state";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
 import { useDetail } from "../chat/detail";
 import { useEndDraftProject } from "../chat/use-draft-project";
@@ -29,12 +29,12 @@ function railBinding(rail: RailApi): MenuBinding {
 }
 
 /** Hiding the column with the focus in it puts the focus back on the conversation. */
-function artifactsBinding(panel: ArtifactPanelApi): MenuBinding {
+function artifactsBinding(panel: CanvasApi): MenuBinding {
   const showing = panel.openId !== null && !panel.hidden;
   return {
-    label: showing ? "Hide the artifact column" : "Show the artifact column",
+    label: showing ? "Hide the canvas" : "Show the canvas",
     onSelect: () => {
-      const column = document.getElementById("kaiju-artifact-column");
+      const column = document.getElementById("kaiju-canvas");
       const inside = column?.contains(document.activeElement) === true;
       if (panel.toggleColumn() && inside) document.getElementById("kaiju-chat-main")?.focus();
     },
@@ -44,16 +44,14 @@ function artifactsBinding(panel: ArtifactPanelApi): MenuBinding {
 
 /**
  * Collapse or expand a column (KOBE-913: Mod+Shift+, and Mod+Shift+.), as its button and strip do
- * (saved per window band). Unavailable, with the reason, without an artifact column on screen or
+ * (saved per window band). Unavailable, with the reason, without a canvas on screen or
  * below 820 px.
  */
 function columnsBindings(columns: ColumnsApi): MenuBindings {
   return {
     "collapse-artifacts": {
-      label: columns.artifactCollapsed
-        ? "Expand the artifact column"
-        : "Collapse the artifact column",
-      onSelect: () => columns.collapse("artifact", !columns.artifactCollapsed),
+      label: columns.canvasCollapsed ? "Expand the canvas" : "Collapse the canvas",
+      onSelect: () => columns.collapse("artifact", !columns.canvasCollapsed),
       blocker: columns.blocker,
     },
     "collapse-conversation": {
@@ -69,13 +67,13 @@ function columnsBindings(columns: ColumnsApi): MenuBindings {
 /**
  * The workspace's own actions for the command listings and the shortcuts (KOBE-224, KOBE-225),
  * bound once for the chat whatever the layout shows (collapsed rail, drawer, one column): Files
- * (Mod+Shift+F, `/files`), the rail's toggle, the artifact column, Detail, the theme, and
- * collapsing the artifact column or the conversation (KOBE-913). New conversation and
+ * (Mod+Shift+F, `/files`), the rail's toggle, the canvas, Detail, the theme, and
+ * collapsing the canvas or the conversation (KOBE-913). New conversation and
  * previous/next conversation act on a pane: `PaneCommands`.
  */
 export function AppCommands() {
   const rail = useRail();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const columns = useColumns();
   const detail = useDetail();
   const theme = useTheme();

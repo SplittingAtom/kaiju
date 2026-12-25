@@ -16,7 +16,7 @@ import {
 } from "./audit/index.js";
 import { createDb, type KaijuDb } from "./client.js";
 import * as schema from "./schema/index.js";
-import { appendBackdatedAuditRow } from "./test-support/database.js";
+import { appendBackdatedAuditRow, waitForLockWaiters } from "./test-support/database.js";
 import { pgCodeOf } from "./pg-errors.js";
 
 /**
@@ -378,7 +378,7 @@ describe("eraseExpiredAuditPii (the sweep's step)", () => {
           approver,
         ])
         .then(() => (releasedAt = Date.now()));
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(admin, { description: "the release to queue behind the sweep" });
       expect(releasedAt).toBe(0);
       await sweeper.query(
         `INSERT INTO site_settings (key, value) VALUES ($1, '987654')

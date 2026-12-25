@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
 import { createApp } from "../app.js";
 import { sweepBreakGlass } from "./sweeper.js";
@@ -115,10 +116,9 @@ async function auditFor(
 
 /** Waits for fire-and-forget notifications (they query the database before sending). */
 async function mailTo(who: Person, count: number) {
-  const deadline = Date.now() + 5_000;
-  while (mailer.to(email(who)).length < count && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 20));
-  }
+  await waitFor(() => mailer.to(email(who)).length >= count, {
+    description: `${count} mails to ${who}`,
+  }).catch(() => undefined);
   return mailer.to(email(who));
 }
 
@@ -128,16 +128,12 @@ async function mailTo(who: Person, count: number) {
  * after the approve response) can still be on its way when `from` is counted.
  */
 async function mailWithSubject(who: Person, from: number, text: string) {
-  const deadline = Date.now() + 5_000;
   const find = () =>
     mailer
       .to(email(who))
       .slice(from)
       .find((m) => m.subject.includes(text));
-  while (find() === undefined && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  return find();
+  return waitFor(find, { description: `a mail to ${who} about "${text}"` }).catch(() => undefined);
 }
 
 async function settled(): Promise<void> {
@@ -215,16 +211,16 @@ async function waitForAppSessionsToClose(): Promise<void> {
   const server = new pg.Client({ connectionString: testServerUrl() });
   await server.connect();
   try {
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-      const { rows } = await server.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = $1`,
-        [database.appRole],
-      );
-      if (rows[0]?.n === 0) return;
-      if (Date.now() > deadline) throw new Error("app-role sessions still open after 10 s");
-      await new Promise((r) => setTimeout(r, 50));
-    }
+    await waitFor(
+      async () => {
+        const { rows } = await server.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = $1`,
+          [database.appRole],
+        );
+        return rows[0]?.n === 0;
+      },
+      { timeout: 10_000, interval: 50, description: "app-role sessions to close" },
+    );
   } finally {
     await server.end();
   }
@@ -612,6 +608,53 @@ describe("ending a grant", () => {
       },
     ]);
     expect(await mailWithSubject("alice", before, "ended")).toBeDefined();
+  });
+
+  it("expires several due grants in one pass and leaves the live one alone (KOBE-1106)", async () => {
+    // Two ended windows in two Workspaces, one lapsed undecided request and one live grant:
+    // one sweep records each ended one once, each under its own team, and nothing else.
+    const ended = [await activeGrant(), await activeGrant({ teamId: marketing })];
+    const lapsed = await requestGrant();
+    const live = await activeGrant();
+    await admin.query(`SET session_replication_role = replica`);
+    await admin.query(
+      `UPDATE break_glass_grants SET starts_at = now() - interval '2 hours',
+              expires_at = now() - interval '1 second' WHERE id = ANY($1)`,
+      [ended],
+    );
+    await admin.query(
+      `UPDATE break_glass_grants SET request_expires_at = now() - interval '1 second' WHERE id = $1`,
+      [lapsed],
+    );
+    await admin.query(`SET session_replication_role = origin`);
+
+    const [first, second] = await Promise.all([sweepBreakGlass(deps), sweepBreakGlass(deps)]);
+    expect((first ?? 0) + (second ?? 0)).toBe(3);
+
+    const teamOf = [finance, marketing, finance];
+    for (const [i, id] of [...ended, lapsed].entries()) {
+      const rows = (await auditFor(id)).filter(
+        (a) => a.action === "governance.break_glass.expired",
+      );
+      expect(rows, id).toHaveLength(1);
+      expect(rows[0]?.team_id).toBe(teamOf[i]);
+      expect(rows[0]?.target.wasActive).toBe(i < 2);
+      const { rows: st } = await admin.query(
+        `SELECT status FROM break_glass_grants WHERE id = $1`,
+        [id],
+      );
+      expect(st[0]?.status).toBe("expired");
+    }
+    const { rows: liveRow } = await admin.query(
+      `SELECT status FROM break_glass_grants WHERE id = $1`,
+      [live],
+    );
+    expect(liveRow[0]?.status).toBe("approved");
+    expect(
+      (await auditFor(live)).filter((a) => a.action === "governance.break_glass.expired"),
+    ).toHaveLength(0);
+    // A second pass finds nothing more.
+    expect(await sweepBreakGlass(deps)).toBe(0);
   });
 
   it("approve racing revoke always ends revoked, with a consistent audit trail", async () => {

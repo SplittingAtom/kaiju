@@ -3,18 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activateTab,
   addTab,
-  clampArtifactWidth,
+  clampCanvasWidth,
   closeTab,
   MAX_TABS,
-  maxArtifactWidth,
+  maxCanvasWidth,
   NO_TABS,
   openTab,
   readTabs,
   retainTabs,
   retargetFileTabs,
   tabsKey,
+  TABS_KEY_PREFIX,
   writeTabs,
-} from "./artifact-tabs";
+} from "./canvas-tabs";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [A, B, C] = [id(1), id(2), id(3)];
@@ -84,6 +85,15 @@ describe("moved files (KOBE-304)", () => {
 describe("storage", () => {
   const key = tabsKey("team", "thread");
 
+  it("restores tabs stored under the canvas's key (KOBE-1131)", () => {
+    expect(TABS_KEY_PREFIX).toBe("kaiju.artifactTabs:");
+    localStorage.setItem(
+      "kaiju.artifactTabs:team:old",
+      JSON.stringify({ open: [A, B], active: B }),
+    );
+    expect(readTabs(tabsKey("team", "old"))).toEqual({ open: [A, B], active: B });
+  });
+
   it("round-trips and forgets an empty set", () => {
     writeTabs(key, { open: [A, B], active: A });
     expect(readTabs(key)).toEqual({ open: [A, B], active: A });
@@ -127,15 +137,15 @@ describe("storage", () => {
 
 describe("width floors (CE7)", () => {
   it("holds the artifact floor (360) and the conversation floor (400)", () => {
-    expect(clampArtifactWidth(100, 1000)).toBe(360);
-    expect(clampArtifactWidth(900, 1000)).toBe(600);
-    expect(clampArtifactWidth(480.4, 1000)).toBe(480);
-    expect(maxArtifactWidth(1000)).toBe(600);
+    expect(clampCanvasWidth(100, 1000)).toBe(360);
+    expect(clampCanvasWidth(900, 1000)).toBe(600);
+    expect(clampCanvasWidth(480.4, 1000)).toBe(480);
+    expect(maxCanvasWidth(1000)).toBe(600);
   });
 
   it("keeps the artifact floor when both don't fit, and defaults to half for junk", () => {
-    expect(clampArtifactWidth(500, 700)).toBe(360);
-    expect(clampArtifactWidth(Number.NaN, 1000)).toBe(500);
+    expect(clampCanvasWidth(500, 700)).toBe(360);
+    expect(clampCanvasWidth(Number.NaN, 1000)).toBe(500);
   });
 });
 

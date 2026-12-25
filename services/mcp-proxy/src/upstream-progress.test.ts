@@ -83,8 +83,21 @@ describe("modern era", () => {
     expect(modern.slow.tokens[0]).toBeDefined();
     // The upstream's handler saw its request end; no cancellation message, no DELETE.
     await until(() => modern.slow.aborted === 1);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(modern.received.map((r) => r.method)).toEqual(["server/discover", "tools/call"]);
+    expect(modern.received.map((r) => r.method).slice(0, 2)).toEqual([
+      "server/discover",
+      "tools/call",
+    ]);
+    // Sentinel: a later call to the same upstream is answered; nothing else came in between.
+    const echo = await client.callTool({
+      url: modern.url,
+      headers: {},
+      tool: "echo",
+      arguments: {},
+      signal: AbortSignal.timeout(5_000),
+    });
+    expect(echo.ok).toBe(true);
+    expect(modern.received.filter((r) => r.method === "notifications/cancelled")).toEqual([]);
+    expect(modern.received.filter((r) => r.method === "tools/call")).toHaveLength(2);
     expect(modern.received.some((r) => r.httpMethod === "DELETE")).toBe(false);
   });
 

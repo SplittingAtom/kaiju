@@ -144,10 +144,11 @@ export {
   runMigrations,
   type MigrateOptions,
 } from "./migrate.js";
-export { quoteIdent } from "./roles.js";
+export { quickSetupRoleFor, quoteIdent } from "./roles.js";
 export { listTeamInvitationsFor, type PendingTeamInvitation } from "./team-invitations.js";
 export { scanTeams, type ScannedTeam } from "./team-scan.js";
 export {
+  QuickSetupRoleError,
   QuickSetupTeamError,
   SetupModeOffError,
   SKILLS_SETUP_MODE_DAYS,

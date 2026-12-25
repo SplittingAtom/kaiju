@@ -433,7 +433,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  artifact column or the rail). The list (**Registered connectors (4)**) shows each connector's
+  canvas or the rail). The list (**Registered connectors (4)**) shows each connector's
   **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
   **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
   The **+** beside the heading (**Register a connector**) opens the form in a panel at the side
@@ -742,7 +742,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   only** uses keyword search alone, because meaning search needs a workspace to pay for it. Agents,
   projects and **Whose view** › **A member** are offered for your active workspace only; for
   another workspace the preview shows all members' view without an agent or project. Personal
-  memories and notes are only counted, never shown, as in the Team console. **Change** on a row
+  memories and notes are only counted, never shown, as in the Team console. A workspace that is
+  scheduled for deletion or being deleted is not previewed: the Workbench says so instead.
+  **Change** on a row
   edits a Site memory in place and runs the preview again (only Site admins change Policy). Each
   preview counts against your limit of 20 a minute; a preview records nothing and changes nothing.
   The memory switches stay under **Settings**.

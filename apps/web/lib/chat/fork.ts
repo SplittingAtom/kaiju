@@ -4,7 +4,7 @@
  * while the viewer may open it (`forkedFromThreadId`), and its fork point is an entry of the fork
  * itself, so it is looked up in the fork's own projection, never in the source.
  */
-import type { KaijuMessageMeta } from "./tree";
+import type { KaijuMessageMeta, Projection } from "./tree";
 import type { ThreadSummary } from "./types";
 
 /** Neutral text for a fork whose source the viewer can't open (or that no longer exists). */
@@ -60,4 +60,40 @@ export function forkOrigin(summary: ThreadSummary | null | undefined): ForkOrigi
     };
   }
   return at === null ? null : { kind: "hidden", at };
+}
+
+/** Longest fork-point excerpt the lineage chip shows (TL3). */
+export const LINEAGE_EXCERPT_MAX = 48;
+
+/** Markdown syntax removed from an excerpt: what is left is plain words. */
+function plainText(markdown: string): string {
+  return markdown
+    .replace(/```[^\n]*\n?/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>\s][^>]*>/g, " ")
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
+    .replace(/[`*_~]+/g, "");
+}
+
+/**
+ * The text of the fork's own message holding entry `at` (TL3), as plain words cut to `max`
+ * characters; null when `at` is not loaded or the message has no text.
+ */
+export function forkPointExcerpt(
+  projection: Projection,
+  at: string | null | undefined,
+  max: number = LINEAGE_EXCERPT_MAX,
+): string | null {
+  if (at === null || at === undefined) return null;
+  const node = projection.nodeOfEntry.get(at);
+  const item = node === undefined ? undefined : projection.items.find((i) => i.message.id === node);
+  if (!item) return null;
+  const { content } = item.message;
+  const raw =
+    typeof content === "string"
+      ? content
+      : content.map((part) => (part.type === "text" ? part.text : "")).join(" ");
+  const text = plainText(raw).replace(/\s+/g, " ").trim();
+  if (text === "") return null;
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }

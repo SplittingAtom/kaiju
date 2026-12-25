@@ -30,6 +30,7 @@ import type { LeaseViolation, SandboxLimit, WireContext } from "./context.js";
 import { CommandDelivery, type IssuedCommand } from "./delivery.js";
 import { helloRuns, logStateFolder, reconcileOrphans, recordHelloTiming } from "./frames/hello.js";
 import { onPolicyCheck, type PolicyCheckPort } from "./frames/policy.js";
+import { claimAnsweredCall } from "./answered-calls.js";
 import type { ConnectionPort } from "./frames/port.js";
 import {
   onBranchSummaryResult,
@@ -41,7 +42,7 @@ import { failOversizedRun, interruptRun } from "./frames/run-end.js";
 import { newRunIngest } from "./frames/ingest.js";
 import { onNotebookOutput } from "./frames/notebook-output.js";
 import { onUiRequest } from "./frames/ui-request.js";
-import { onLegacyWebSearch, WorkspaceSyncAsks } from "./frames/workspace-sync.js";
+import { WorkspaceSyncAsks } from "./frames/workspace-sync.js";
 import { toolFrameSpecs } from "./frames/tool-frames.js";
 import { onTraceSpans } from "./frames/trace-spans.js";
 import {
@@ -513,9 +514,6 @@ export class SandboxConnection implements RegisteredConnection {
           bytes,
         );
         return;
-      case "web_search.query":
-        onLegacyWebSearch(this.#port, frame);
-        return;
       case "trace.spans":
         onTraceSpans(
           {
@@ -612,6 +610,8 @@ export class SandboxConnection implements RegisteredConnection {
       checkToolRun: (runId, threadId, type) => this.#checks.toolRun(runId, threadId, type),
       leaseEnded: (runId) => this.#leases.runs.get(runId)?.ended,
       takeDeniedToken: (runId) => this.#deniedBuckets.take(runId),
+      claimAnswered: (runId, toolCallId) =>
+        claimAnsweredCall(this.#ctx.db, this.target.teamId, runId, toolCallId),
       send: (frame) => this.send(frame),
     };
   }

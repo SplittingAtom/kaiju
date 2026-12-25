@@ -223,7 +223,7 @@ describe("the palette (ac-1)", { timeout: 30_000 }, () => {
     expect(threadParam()).toBe(budget);
   });
 
-  it("opens a workspace file in the artifact column", async () => {
+  it("opens a workspace file in the canvas", async () => {
     const { t } = conversation();
     openApp(fake, t);
     await ready();

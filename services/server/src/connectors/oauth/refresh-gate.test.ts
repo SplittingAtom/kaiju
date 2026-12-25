@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { RefreshGate } from "./refresh-gate.js";
 
 const deferred = () => {
@@ -28,18 +29,20 @@ describe("RefreshGate", () => {
     const gates = [deferred(), deferred(), deferred()];
     let active = 0;
     let peak = 0;
+    let started = 0;
     const flights = gates.map((d, i) =>
       gate.run(`k${i}`, async () => {
+        started += 1;
         active += 1;
         peak = Math.max(peak, active);
         await d.promise;
         active -= 1;
       }),
     );
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => started === 2, "two flights to start");
     expect(active).toBe(2);
     gates[0]?.resolve();
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => started === 3, "the queued flight to start");
     expect(active).toBe(2);
     gates.forEach((d) => d.resolve());
     await Promise.all(flights);

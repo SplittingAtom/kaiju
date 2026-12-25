@@ -28,7 +28,7 @@ export const MORE_SHORTCUTS = ["learn"] as const satisfies readonly CommandId[];
 
 /**
  * The sheet's Columns section (KOBE-913): Mod+Shift+, and Mod+Shift+. (the < and > keys on a US
- * layout: left for the artifact column, right for the conversation).
+ * layout: left for the canvas, right for the conversation).
  */
 export const COLUMN_SHORTCUTS = [
   "collapse-artifacts",
@@ -61,7 +61,7 @@ export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
   files: "Show the files",
   detail: "Show or hide all details",
   "command-palette": "Search actions, threads and files",
-  "collapse-artifacts": "Collapse or expand the artifact column",
+  "collapse-artifacts": "Collapse or expand the canvas",
   "collapse-conversation": "Collapse or expand the conversation",
   "open-in-split": "Open a conversation in split",
   "close-pane": "Close the focused pane",

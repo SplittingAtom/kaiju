@@ -1339,6 +1339,7 @@ kubectl -n kaiju create secret docker-registry ghcr-pull \
   --docker-server=ghcr.io --docker-username=<user> --docker-password=<read:packages token>
 
 # External Postgres: an app-role URL (non-owner, NOSUPERUSER NOBYPASSRLS) and an owner URL.
+# Also create the Skills QuickSetup role (see "Upgrade notes", KOBE-1092) unless the owner has CREATEROLE.
 kubectl -n kaiju create secret generic kaiju-db \
   --from-literal=app-url='postgres://kobe_app:...@db:5432/kobe' \
   --from-literal=migrate-url='postgres://kobe_owner:...@db:5432/kobe'
@@ -2338,6 +2339,33 @@ on by default), migrations `0216`–`0235` and the upgrade steps. The notes belo
 Migrations report what an upgrade changed in the migration Job's log (`"msg":"migration notice"`,
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
+
+- **Supported sandbox images (KOBE-1112).** A server supports only sandbox images whose Pi has
+  the server's pinned minor or one of the previous minors it still accepts (`PI_PREVIOUS_MINORS`
+  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.10 and 1.6). A sandbox on any
+  other image is refused at its hello (close `unsupported_version`) and moved to the current
+  image on its next wake (see "When a running sandbox's Pi is no longer accepted" above). The
+  server keeps no compatibility code for older images: this release removed the retired web
+  search frames (images from before KOBE-606), the app card fallbacks for images without
+  `app_cards` or from before the rename (KOBE-827) and the variables `timeout` reason (images
+  from before KOBE-816).
+
+- **Skills QuickSetup role (KOBE-1092).** Skills QuickSetup now runs each Workspace visit as its
+  own NOLOGIN Postgres role, granted only the tables QuickSetup may touch (skill metadata,
+  installs and install state; `team_members` user ids and roles read-only), so the database
+  refuses anything else. Its name follows the app role: `kobe_app` → `kobe_quick_setup` (any
+  other app role `<role>` → `<role>_quick_setup`). Bundled Postgres: the chart creates it. External
+  Postgres: the migration Job creates and grants it when the owner role has `CREATEROLE`;
+  otherwise create it once as a superuser before upgrading, and the Job grants its tables:
+
+  ```sql
+  CREATE ROLE kobe_quick_setup NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+  GRANT kobe_quick_setup TO kobe_app WITH INHERIT FALSE, SET TRUE;
+  ```
+
+  Without it the migration Job logs a notice and QuickSetup answers `quick_setup_unavailable`;
+  nothing else changes. The app role may be a member of this role only; the Job refuses the role
+  if it can log in, is a superuser, has BYPASSRLS, owns tables or is a member of another role.
 
 - **Bifrost v2.9.1 (KOBE-1047).** The chart's Bifrost moves from v2.6.0 to v2.9.1 (pinned by
   digest; Go `net/http`, `golang.org/x/net`, compression and DTLS security fixes). On its first
