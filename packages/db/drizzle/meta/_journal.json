@@ -2283,13 +2283,6 @@
       "when": 1798132573525,
       "tag": "0325_provider_prompt_cache",
       "breakpoints": true
-    },
-    {
-      "idx": 326,
-      "version": "7",
-      "when": 1798156975371,
-      "tag": "0326_connector_resources",
-      "breakpoints": true
     }
   ]
 }
