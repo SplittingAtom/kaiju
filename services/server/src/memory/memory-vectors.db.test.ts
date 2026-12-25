@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { sql, withTeam } from "@kaiju/db";
 import { SERVER_CALL_TOKEN_HEADER } from "@kaiju/protocol";
+import { waitFor } from "@kaiju/protocol/testing";
 import { generateSessionKeyPair, verifyServerCallToken } from "@kaiju/session-token";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { TestBrowser } from "../testing/browser.js";
@@ -328,8 +329,8 @@ describe("memory vectors (KOBE-409)", () => {
     const embeddings = fx.replica(0).deps.memoryEmbeddings;
     expect(await embeddings.runWantsVectors(base)).toBe(true);
     embeddings.prefetchQuery(base);
-    for (let i = 0; i < 100 && calls.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
-    await new Promise((r) => setTimeout(r, 20));
+    // The gateway has the early call (its answer is computed in the same turn).
+    await waitFor(() => calls.length > 0, "the prefetch's gateway call");
     expect((await embeddings.queryVector(base))?.model).toBe(MODEL);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.claims).toMatchObject({ user_id: member.id, run_id: runId });

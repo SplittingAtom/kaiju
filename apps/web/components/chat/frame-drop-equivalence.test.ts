@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { frameDragRelay } from "../../lib/apps/frame-drag";
 import {
   attachHostBridge,
@@ -79,7 +80,10 @@ describe("drag-end and ui/message are equivalent (KOBE-553 ac-5)", () => {
         method: "ui/message",
         params: { role: "user", content: lakehouseItemContent(JSON.stringify(TABLE)) },
       });
-      await new Promise((r) => setTimeout(r, 0));
+      await waitFor(
+        () => click.session.appItems.snapshot(NEW_DRAFT).items.length === 1,
+        "the ui/message chip",
+      );
 
       const notices: string[] = [];
       const drag = harness((session) => {

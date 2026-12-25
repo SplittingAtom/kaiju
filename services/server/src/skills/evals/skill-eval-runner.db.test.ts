@@ -9,6 +9,7 @@ import { skillEvalEventStream } from "./events.js";
 import { evalStreamAccess } from "./views.js";
 import { SkillEvalBench, skillMd, type FakeEvalProvider } from "../../testing/skill-eval-bench.js";
 import { must, type Person } from "../../testing/event-stream-fixture.js";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 
 /**
  * The skill eval runner (KOBE-325) end to end against Postgres, the real wire and a scripted eval
@@ -684,7 +685,9 @@ describe("skill eval runner (KOBE-325)", () => {
         [id],
       );
       const pending = f.on(0, w.owner).post(`/v1/skills/drafts/${id}/evals`, { mode: "with_only" });
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await waitForLockWaiters(writer, {
+        description: "the eval start to wait on the draft row lock",
+      });
       await writer.query(`UPDATE skill_drafts SET rev = rev + 1 WHERE id = $1`, [id]);
       await writer.query("COMMIT");
       const started = await pending;

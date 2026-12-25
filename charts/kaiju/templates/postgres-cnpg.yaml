@@ -154,7 +154,20 @@ spec:
         createdb: false
         createrole: false
         inherit: true
-        # No role memberships: the migration Job refuses any (KOBE-967).
+        # Only the QuickSetup role below (KOBE-1092): the migration Job refuses any other (KOBE-967).
+        inRoles:
+          - kobe_quick_setup
         passwordSecret:
           name: {{ $secretName }}
+      # Skills QuickSetup's role (KOBE-1092): no login; the migration Job grants it only the
+      # tables of the QuickSetup exception, and the server switches to it for each Workspace visit.
+      - name: kobe_quick_setup
+        ensure: present
+        login: false
+        superuser: false
+        bypassrls: false
+        createdb: false
+        createrole: false
+        inherit: false
+        comment: Kaiju Skills QuickSetup (granted by the migration Job)
 {{- end }}

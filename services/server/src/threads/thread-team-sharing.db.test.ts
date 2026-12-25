@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { RunFixture, type RunWorld } from "../testing/run-fixture.js";
 import { SseReader } from "../testing/sse.js";
 import type { Person } from "../testing/event-stream-fixture.js";
@@ -11,6 +12,20 @@ import type { Person } from "../testing/event-stream-fixture.js";
  * here, so only the access hint can end them in time).
  */
 const f = new RunFixture();
+
+/**
+ * Waits until every access hint sent so far has been heard: the replica's off-path work is done
+ * and a sentinel NOTIFY sent after it (delivered in commit order) has arrived. Returns the hints
+ * without the sentinel.
+ */
+async function hintsSettled(heard: string[]): Promise<string[]> {
+  await Promise.all(f.fx.replicas.map((r) => r.deps.background.idle()));
+  const sentinel = `access:${randomUUID()}`;
+  await f.fx.admin.query("SELECT pg_notify('kobe_run_events', $1)", [sentinel]);
+  await waitFor(() => heard.includes(sentinel), "the sentinel access hint");
+  heard.splice(heard.indexOf(sentinel), 1);
+  return heard;
+}
 
 beforeAll(async () => {
   await f.setup({ streamTimings: { keepaliveMs: 50, revalidateMs: 60_000 } });
@@ -333,7 +348,7 @@ describe("revocation reaches open streams at once", () => {
       const c = await world();
       heard.length = 0;
       await as(c.author).delete(`/v1/threads/${c.threadId}`);
-      await new Promise((r) => setTimeout(r, 200));
+      await hintsSettled(heard);
       expect(heard).not.toContain(`access:${c.runId}`);
     } finally {
       f.fx.admin.off("notification", listen);
@@ -480,8 +495,7 @@ describe("a member who leaves (S2)", () => {
     await f.fx.admin.query("LISTEN kobe_run_events");
     try {
       await fn();
-      await new Promise((r) => setTimeout(r, 300));
-      return heard;
+      return await hintsSettled(heard);
     } finally {
       f.fx.admin.off("notification", listen);
       await f.fx.admin.query("UNLISTEN kobe_run_events");

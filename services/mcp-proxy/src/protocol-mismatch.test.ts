@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import {
   MISMATCH_REPORT_INTERVAL_MS,
   createProtocolMismatchReporter,
@@ -52,7 +53,6 @@ describe("protocol mismatch reports (KOBE-1012)", () => {
       onError: (e) => errors.push(e),
     });
     expect(() => report(ID)).not.toThrow();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(errors).toHaveLength(1);
+    await waitFor(() => errors.length === 1, "the reported error");
   });
 });

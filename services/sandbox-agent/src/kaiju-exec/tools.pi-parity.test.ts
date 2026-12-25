@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { serveExecutor } from "../exec/executor/server.js";
 import { PI_AVAILABLE } from "../testing/real-pi.js";
 import { writeFakeSearchTools } from "../testing/fake-search-tools.js";
@@ -198,8 +201,15 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
 
     it("stops a running command when aborted", async () => {
       const controller = new AbortController();
-      const pending = run(routed, "bash", { command: "echo go; sleep 30" }, controller.signal);
-      await new Promise((r) => setTimeout(r, 300));
+      const marker = path.join(work, `.started-${randomUUID()}`);
+      const pending = run(
+        routed,
+        "bash",
+        { command: `echo go; touch ${marker}; sleep 30` },
+        controller.signal,
+      );
+      await waitFor(() => existsSync(marker), "the command to be running");
+      await rm(marker, { force: true });
       const started = Date.now();
       controller.abort();
       const result = (await pending) as { error?: string };

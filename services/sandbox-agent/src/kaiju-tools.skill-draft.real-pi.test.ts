@@ -109,6 +109,7 @@ describe.skipIf(!PI_AVAILABLE)("save_skill_draft in real Pi, through kaiju-sandb
     await until(() => checks(t).length > 0, 30_000);
     const check = checks(t)[0] as CheckFrame;
     expect(check).toMatchObject({ tool: "save_skill_draft", tool_call_id: "k1", input: args });
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(saves(t)).toEqual([]);
     expect(sync.livePaths()).toEqual([]);

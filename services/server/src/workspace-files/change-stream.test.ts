@@ -75,8 +75,6 @@ async function nextData(reader: SseReader) {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 describe("workspace change stream (KOBE-496)", () => {
   it("starts with one file.state per path, never-seen paths included", async () => {
     const hub = new FakeHub();
@@ -129,7 +127,7 @@ describe("workspace change stream (KOBE-496)", () => {
     const s = open(hub, m, ["a.md"]);
     await nextData(s.reader);
     m.allowed = false;
-    await sleep(120);
+    // The next periodic revalidation ends the stream: the read returns at its end.
     expect(await nextData(s.reader)).toBeUndefined();
     expect(s.ended()).toBe(1);
     expect(hub.subs.size).toBe(0);

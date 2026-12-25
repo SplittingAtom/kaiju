@@ -18,6 +18,7 @@ const toolCall: NewRunEvent = {
 function recorder(delayMs = 0) {
   const writes: NewRunEvent[][] = [];
   const write = async (events: NewRunEvent[]) => {
+    // eslint-disable-next-line kaiju/no-test-sleep -- a slow database write (simulated latency)
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     writes.push(events);
   };
