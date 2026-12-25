@@ -54,8 +54,10 @@ describe("rail (ac-1)", () => {
         { name: "Finance", level: 2 },
       ),
     ).toBeTruthy();
+    // The rail's own sections: Files holds sections of its own (Memory, once it has loaded).
     const sections = within(rail())
       .getAllByRole("region")
+      .filter((r) => r.parentElement?.closest("section") === null)
       .map((r) => r.getAttribute("id"));
     expect(sections).toEqual(["kaiju-rail-files"]);
     expect(within(rail()).queryByRole("region", { name: "Threads" })).toBeNull();
