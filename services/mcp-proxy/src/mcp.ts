@@ -28,6 +28,7 @@ import { CallDeadline } from "./call-deadline.js";
 import { elicitationRelay } from "./elicitation-relay.js";
 import { parkTask } from "./task-park.js";
 import { isTaskResult } from "./tasks.js";
+import { isResourceMethod, resourceMethod } from "./mcp-resources.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -36,9 +37,12 @@ import { isTaskResult } from "./tasks.js";
  * only. Pi's MCP client talks only to this endpoint; the proxy talks to the remote server.
  *
  * - `initialize`, `ping`, `tools/list` (the connector's **pinned** tools the team exposes, from the
- *   server — never the live upstream list), `tools/call`. Resources, prompts and completions are
- *   not offered to Pi (D27): method not found. Connector prompts reach members only through the
- *   server (`/internal/v1/prompts`, KOBE-988), as their own composer text.
+ *   server — never the live upstream list), `tools/call`. Prompts and completions are not offered
+ *   to Pi (D27): method not found. Connector prompts reach members only through the server
+ *   (`/internal/v1/prompts`, KOBE-988), as their own composer text.
+ * - KOBE-1120 (RS-2): `resources/list`, `resources/templates/list`, `resources/read` for a
+ *   connector whose resources the server says are on (then `initialize` declares
+ *   `resources: {}`), each decided by the server first (mcp-resources.ts).
  * - Every `tools/call` is decided by the server first (policy re-check, signed approval for calls
  *   that need one, audit). Only an `allow` for exactly this connector, tool and input is forwarded,
  *   and what is forwarded is `JSON.parse(canonicalJson(arguments))` — the bytes that were decided.
@@ -126,6 +130,9 @@ const UPSTREAM_MESSAGES: Readonly<Record<UpstreamFailure, string>> = {
     "The connector's server does not speak an MCP protocol version Kaiju supports.",
   unsupported_result:
     "The connector's server asked for more input than Kaiju can relay, or started a background task, which Kaiju does not support yet.",
+  // KOBE-1120: resource reads only (mcp-resources.ts); a tool call never sees it.
+  not_header_safe:
+    "This connector's protocol sends the URI as a header, and this URI cannot be sent that way.",
 };
 
 /** KOBE-985: the run was stopped (or Pi gave up) while the connector's server ran the call. */
@@ -291,6 +298,10 @@ async function handlePost(deps: McpRouteDeps, inFlight: InFlight, c: Context): P
     case "tools/call":
       return c.json(...(await callTool(ctx, message.id, message.params)));
     default:
+      // KOBE-1120: built-in connectors declare no resources.
+      if (isResourceMethod(message.method) && !isKaiju(ctx)) {
+        return c.json(...(await resourceMethod(ctx, message.method, message.id, message.params)));
+      }
       return c.json(
         rpcError(message.id, JSONRPC_ERRORS.methodNotFound, `${message.method} is not supported.`),
       );
@@ -353,10 +364,13 @@ async function initialize(ctx: CallContext, id: JsonRpcId, params: unknown): Pro
   // Only connectors the team enabled exist for this sandbox.
   const listed = await listFor(ctx);
   if (!listed.ok) return serverFailure(id, listed.failure);
+  // KOBE-1120 (CR-4): resources only when the server says they are on for this connector here
+  // (no `subscribe`, no `listChanged`: CR-10); never for a built-in connector.
+  const resources = listed.value.resources === true && !isKaiju(ctx);
   return [
     rpcResult(id, {
       protocolVersion: version,
-      capabilities: { tools: { listChanged: false } },
+      capabilities: { tools: { listChanged: false }, ...(resources ? { resources: {} } : {}) },
       serverInfo: SERVER_INFO,
     }),
   ];

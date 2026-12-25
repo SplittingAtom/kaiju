@@ -450,6 +450,10 @@ mcpProxy:
     # Requests per sandbox: a burst, then this many per second (per replica).
     requestBurst: 60
     requestsPerSecond: 10
+    # Hard ceiling on one connector resource read an agent makes (KOBE-1120), MiB, 1..64. The
+    # Site setting "resource read limit" (default 4) can only go up to this; reads are buffered
+    # in the proxy, so this also bounds its memory per read.
+    resourceReadCeilingMib: 16
   networkPolicy:
     # Restrict the proxy's own egress to DNS, the server's internal port and public addresses on
     # allowedPorts (plus allowedInternalCidrs).

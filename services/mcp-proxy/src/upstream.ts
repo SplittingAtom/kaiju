@@ -1,6 +1,7 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { AddressPolicy } from "./address-policy.js";
 import { listPrompts } from "./prompts.js";
+import { resourceUriFault, walkListing } from "./resources.js";
 import { listSkills, readSkillFiles, type SkillFilesOutcome } from "./skills.js";
 import { readUiResources } from "./ui-resources.js";
 import { createDispatcher } from "./upstream-connect.js";
@@ -10,6 +11,7 @@ import { MAX_INPUT_ROUNDS } from "./upstream-types.js";
 import type {
   ListToolsOptions,
   PromptRequest,
+  ResourceRequest,
   SkillFilesRequest,
   TaskRequest,
   UpstreamBase,
@@ -27,6 +29,7 @@ export type {
   InputOutcome,
   ListToolsOptions,
   PromptRequest,
+  ResourceRequest,
   SkillFilesRequest,
   TaskRequest,
   UpstreamBase,
@@ -100,6 +103,7 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
     readSkillFiles: (call, request) => skillFiles(transport, call, request),
     taskRequest: (call, request) => taskRequest(transport, call, request),
     promptRequest: (call, request) => promptRequest(transport, call, request),
+    resourceRequest: (call, request) => resourceRequest(transport, call, request),
     get pendingDeletes() {
       return transport.pendingDeletes;
     },
@@ -230,6 +234,46 @@ const promptRequest = (
   });
 
 /**
+ * KOBE-1120 (RS-2): one resource request in a `resource` session, in either era (resources are
+ * core MCP). A read's URI goes only to this upstream; on the 2026-07-28 era the SDK sends it as
+ * the `Mcp-Name` header, so a URI that is no plain header value is refused before the read is
+ * sent (CR-5: refused, never encoded silently).
+ */
+const resourceRequest = (
+  t: UpstreamTransport,
+  call: UpstreamBase,
+  request: ResourceRequest,
+): Promise<UpstreamResult> => {
+  const watched = watchEra({ ...call, kind: call.kind ?? "resource" }, false);
+  return inSession(t, watched.call, request.method, async (next) => {
+    if (request.method === "resources/read") {
+      const modern = watched.era()?.kind === "modern";
+      if (resourceUriFault(request.uri, { headerSafe: modern }) === "not_header_safe") {
+        return { ok: false, failure: "not_header_safe" };
+      }
+      return next("resources/read", { uri: request.uri });
+    }
+    const walked = await walkListing(next, request.method, {
+      maxEntries: request.maxEntries,
+      ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+      ...(request.countOnly === true ? { countOnly: true } : {}),
+    });
+    if (!walked.ok) return walked.result;
+    const { entries, count, invalid, truncated, nextCursor } = walked.listing;
+    return {
+      ok: true,
+      result: {
+        entries,
+        count,
+        invalid,
+        truncated,
+        ...(nextCursor === undefined ? {} : { nextCursor }),
+      },
+    };
+  });
+};
+
+/**
  * The template part of a probe (KOBE-433): `ui_resources`, or `ui_resources_skipped` with a
  * reason. Never fails the tool probe; a read answered too large is that template's error.
  */
@@ -280,12 +324,15 @@ async function listTools(
  * The call with the skills extension declared and the negotiated era recorded (still passed on
  * to the caller's `onEra`): the session reports it before `run` starts (KOBE-1016).
  */
-function watchEra(call: UpstreamBase): { call: UpstreamBase; era: () => UpstreamEra | undefined } {
+function watchEra(
+  call: UpstreamBase,
+  declareSkills = true,
+): { call: UpstreamBase; era: () => UpstreamEra | undefined } {
   let seen: UpstreamEra | undefined;
   return {
     call: {
       ...call,
-      declareSkills: true,
+      ...(declareSkills ? { declareSkills: true } : {}),
       onEra: (e) => {
         seen = e;
         call.onEra?.(e);

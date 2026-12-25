@@ -1,6 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { fx, post, auth, useMcpWorld, world, type Body, type World } from "../mcp.test-helpers.js";
+import {
+  fx,
+  listTools,
+  post,
+  auth,
+  useMcpWorld,
+  world,
+  type Body,
+  type World,
+} from "../mcp.test-helpers.js";
 
 function must<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("missing");
@@ -144,5 +153,18 @@ describe("resource decisions (KOBE-1119)", () => {
       auth(b.token),
     );
     expect(res.json).toMatchObject({ decision: "deny", code: "connector_not_enabled" });
+  });
+
+  it("tells the proxy's tool listing whether resources are on here (KOBE-1120)", async () => {
+    const on = await resourceWorld();
+    expect((await listTools(on)).json).toMatchObject({ resources: true });
+    for (const off of [
+      await resourceWorld({ site: false }),
+      await resourceWorld({ team: false }),
+    ]) {
+      const listed = await listTools(off);
+      expect(listed.status).toBe(200);
+      expect(listed.json.resources).toBeUndefined();
+    }
   });
 });

@@ -47,10 +47,12 @@ export interface FetchDeps {
 const responseCap = (general: number, method: string | undefined, call: UpstreamBase): number =>
   method !== "resources/read"
     ? general
-    : Math.max(
-        general,
-        call.kind === "skill" ? SKILL_READ_MAX_RESPONSE_BYTES : RESOURCE_READ_MAX_RESPONSE_BYTES,
-      );
+    : call.readCapBytes !== undefined
+      ? call.readCapBytes
+      : Math.max(
+          general,
+          call.kind === "skill" ? SKILL_READ_MAX_RESPONSE_BYTES : RESOURCE_READ_MAX_RESPONSE_BYTES,
+        );
 
 interface Sent {
   readonly method?: string;
