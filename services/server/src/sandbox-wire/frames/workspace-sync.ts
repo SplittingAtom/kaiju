@@ -1,7 +1,3 @@
-import {
-  LEGACY_WEB_SEARCH_MESSAGE,
-  type LegacyWebSearchQueryFrame,
-} from "@kaiju/protocol/sandbox-wire";
 import { MAX_SYNC_REQUESTS } from "../connection-limits.js";
 import type { ConnectionPort } from "./port.js";
 
@@ -51,22 +47,4 @@ export class WorkspaceSyncAsks {
       .notify(ctx.db, { kind: ok ? "synced" : "unsynced", id: requestId })
       .catch((err: unknown) => log.warn({ err }, "could not pass on a workspace sync answer"));
   }
-}
-
-/**
- * `web_search.query` from an agent built before KOBE-606 removed the built-in web search. The
- * server no longer knows `web_search` (policy denies it as an unknown tool), so this only comes
- * from an old agent mid-rollout or a confused one: answer unavailable and keep the connection.
- */
-export function onLegacyWebSearch(port: ConnectionPort, frame: LegacyWebSearchQueryFrame): void {
-  port.log.debug({ run_id: frame.run_id }, "legacy web_search.query answered unavailable");
-  port.send({
-    v: 1,
-    type: "web_search.result",
-    request_id: frame.request_id,
-    ok: true,
-    available: false,
-    reason: "not_configured",
-    message: LEGACY_WEB_SEARCH_MESSAGE,
-  });
 }

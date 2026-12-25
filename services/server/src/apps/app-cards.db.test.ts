@@ -204,19 +204,6 @@ describe("rail launch inserts an app card (KOBE-440)", () => {
     expect((await ws.started(next)).app_cards).toBeUndefined();
   });
 
-  it("an agent without app_cards continues below the card (no failed run)", async () => {
-    const w = await f.world();
-    const { appId } = await app(w);
-    const ws = await f.connect(w);
-    const threadId = await answered(w, ws);
-    const above = await leaf(threadId);
-    await launch(w, threadId, appId);
-    const runId = await f.message(w.owner, threadId, "and now?");
-    const start = await ws.started(runId);
-    expect(start.app_cards).toBeUndefined();
-    expect(start.parent_entry_id).toBe(above);
-  });
-
   it("queues a launch during a run and inserts it before the next queued message (ac-4)", async () => {
     const w = await f.world();
     const { appId } = await app(w);

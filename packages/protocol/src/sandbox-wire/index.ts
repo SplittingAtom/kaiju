@@ -7,7 +7,6 @@ export * from "./workspace-sync.js";
 export * from "./skill-bundles.js";
 export * from "./memory-frames.js";
 export * from "./project-frames.js";
-export * from "./legacy-web-search-frames.js";
 export * from "./trace-frames.js";
 export * from "./mcp-config.js";
 export * from "./git-config.js";
