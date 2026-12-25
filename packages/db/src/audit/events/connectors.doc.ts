@@ -85,6 +85,31 @@ export const CONNECTORS_EVENT_DOCS = {
     fields: "`connectorId`, `name`, `soft`, `teams`, `siteKeyDropped`, `grants`, `skillsArchived?`",
     when: "A connector was removed; `soft` when teams still used it so it stays disabled (KOBE-100); its site key and member grants are destroyed with it (KOBE-454); its Catalog skills are archived and leave every Workspace (KOBE-1019)",
   },
+  "mcp.connector.resource_template_reviewed": {
+    fields:
+      "`connectorId`, `name`, `templateId`, `decision` (approved, disabled), `hash` (SHA-256 of the definition)",
+    when: "A Site admin approved or disabled one connector resource template definition (KOBE-1119, CR-2); only approved templates are offered to agents",
+  },
+  "mcp.connector.resource_templates_drift": {
+    fields: "`connectorId`, `name`, `changed`, `added`, `removed` (counts)",
+    when: "The refresh found a connector's resource templates changed (KOBE-1119): changed approved templates are disabled until a Site admin approves them again, new ones wait for review, removed ones are gone. System actor",
+  },
+  "mcp.connector.resource_templates_pinned": {
+    fields: "`connectorId`, `name`, `listed`, `invalid` (counts), `truncated`",
+    when: "The refresh stored a connector's first resource template listing (KOBE-1119); every template waits for a Site admin's review. Counts only. System actor",
+  },
+  "mcp.connector.resource_templates_skipped": {
+    fields: "`connectorId`, `name`, `reason`",
+    when: "The refresh began not listing a connector's resource templates (KOBE-1119): an auth wall, an RPC error, an outdated proxy, a failed write; the stored templates stay as they were. System actor",
+  },
+  "mcp.connector.resources_set": {
+    fields: "`connectorId`, `name`, `enabled`",
+    when: "A Site admin turned a connector's \"Let agents read this connector's resources\" switch on or off (KOBE-1119, CR-1; off by default); recorded only on a change",
+  },
+  "mcp.connector.resources_team_changed": {
+    fields: "`connectorId`, `name`, `enabled`",
+    when: "A Workspace admin turned a connector's resources off, or on again, for the Workspace (KOBE-1119, CR-3; on by default); recorded only on a change",
+  },
   "mcp.connector.site_key_removed": {
     fields:
       "`connectorId`, `name`, `reason` (removed, url_changed, mode_changed, connector_removed)",
