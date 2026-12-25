@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isNoteTab, noteIdOfTab, noteTabId, onOpenNoteRequest, requestOpenNote } from "./note-tabs";
 
-/** KOBE-1053 (MN-1): a memory note's tab in the artifact column, `note:<docId>`. */
+/** KOBE-1053 (MN-1): a memory note's tab in the canvas, `note:<docId>`. */
 const DOC = "0c0ffee0-0000-4000-8000-00000000000a";
 
 describe("note tabs", () => {

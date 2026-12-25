@@ -7,14 +7,11 @@ import {
 } from "@kaiju/protocol/sandbox-wire";
 import {
   CAPABILITY_AGENT_DRAFT_TOOLS,
-  CAPABILITY_APP_CARDS,
   CAPABILITY_FILE_EDITS,
-  CAPABILITY_KAIJU_NAMES,
   CAPABILITY_MEMORY,
   CAPABILITY_PROJECTS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
   CAPABILITY_SYNC_CONFLICTS,
-  PRE_RENAME_APP_CARD_CUSTOM_TYPE,
 } from "@kaiju/protocol";
 import { loadRunGitContext } from "../../git/sandbox-git.js";
 import { runGitRepo } from "../../git/working-copy.js";
@@ -83,13 +80,8 @@ export async function prepareRunStart(
     const { project: _project, ...rest } = out as RunStartFrame;
     out = rest as ServerToSandboxFrame;
   }
-  // App cards (KOBE-440): an agent that cannot append them starts below them (Pi does not know
-  // them), so its model does not see them, and the run does not fail on an unknown parent.
-  if (!host.hasCapability(CAPABILITY_APP_CARDS)) {
-    out = withoutAppCards(out as RunStartFrame) as ServerToSandboxFrame;
-  } else if (!host.hasCapability(CAPABILITY_KAIJU_NAMES)) {
-    out = withPreRenameAppCards(out as RunStartFrame) as ServerToSandboxFrame;
-  }
+  // App cards (KOBE-440) go to every agent: every supported image (Pi 1.6 and later, KOBE-1112)
+  // announces `app_cards` and `kaiju_names`, so the shims for older images are gone.
   // The viewed file (KOBE-462) only reaches agents that fence it; an older one runs without it.
   if (!host.hasCapability(CAPABILITY_FILE_EDITS)) {
     const { viewing: _viewing, ...rest } = out as RunStartFrame;
@@ -153,27 +145,6 @@ export function withoutToolExposure(frame: RunStartFrame): RunStartFrame {
       servers: frame.mcp.servers.map(({ tool_exposure: _exposure, ...server }) => server),
     },
   };
-}
-
-/**
- * KOBE-827, one release (KOBE-754): a sandbox still on the image from before the rename requires
- * the old app card type, so its cards go out under that name (the content is the same).
- */
-export function withPreRenameAppCards(frame: RunStartFrame): RunStartFrame {
-  const cards = frame.app_cards;
-  if (cards === undefined || cards.length === 0) return frame;
-  return {
-    ...frame,
-    app_cards: cards.map((c) => ({ ...c, customType: PRE_RENAME_APP_CARD_CUSTOM_TYPE })),
-  };
-}
-
-/** A start without its app cards: the branch point moves to the first card's parent. */
-export function withoutAppCards(frame: RunStartFrame): RunStartFrame {
-  const { app_cards: cards, parent_entry_id: _parent, ...rest } = frame;
-  if (cards === undefined || cards.length === 0) return frame;
-  const below = cards[0]?.parentId ?? null;
-  return below === null ? rest : { ...rest, parent_entry_id: below };
 }
 
 /** `run.start.sync_conflicts`; a failed read means no note (the rows stay untold). */

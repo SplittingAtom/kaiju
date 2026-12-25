@@ -248,7 +248,7 @@ export interface ChatApi extends FileLinksApi {
       readonly appContext?: readonly AppContextWire[] | undefined;
       /** A skill picked from the composer's + menu (KOBE-451). */
       readonly skill?: string | undefined;
-      /** The workspace file open in the artifact column (KOBE-463, FE7). */
+      /** The workspace file open in the canvas (KOBE-463, FE7). */
       readonly viewing?: MessageViewing | undefined;
       /** Regenerate: the prompt entry whose run's viewed file is read again (KOBE-467). */
       readonly viewingFromEntry?: string | undefined;

@@ -123,7 +123,7 @@ export class ChatSession {
   readonly pagePicks = new PagePickStore();
   /** The skill picked from the composer's + menu per draft (KOBE-451). */
   readonly skillPicks = new SkillPickStore();
-  /** The workspace file open in the artifact column, sent as `viewing` (KOBE-463). */
+  /** The workspace file open in the canvas, sent as `viewing` (KOBE-463). */
   readonly viewing = new ViewingStore();
   /** The file editor's unsaved drafts per file (KOBE-463). */
   readonly editDrafts = new EditDraftStore();

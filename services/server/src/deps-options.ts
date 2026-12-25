@@ -43,6 +43,8 @@ export interface ServerDepsOptions {
   readonly retentionPaused?: boolean;
   /** Months per-call usage is kept (KOBE-741 sweep); null: kept for ever. Shown on usage pages. */
   readonly usageRetentionMonths?: number | null;
+  /** KOBE-1119 (CR-6): the chart's ceiling on one connector resource read, MiB (default 16). */
+  readonly mcpResourceReadCeilingMib?: number;
   /** Chart-seeded branding defaults (KOBE-503): seeded at start and after a reset while unset. */
   readonly brandingDefaults?: BrandingDefaults;
   readonly authSecret: string;

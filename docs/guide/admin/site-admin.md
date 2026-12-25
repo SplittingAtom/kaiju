@@ -326,7 +326,10 @@ nothing to change; their audit log and records are kept).
   requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
   admins get an email when a deletion stops. A step that keeps failing is
   retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
-  stops and shows the last error. Fix the cause, then **Confirm deletion** again to go on.
+  stops and shows the last error. An error Kaiju did not expect shows its kind and code, for
+  example `unexpected error (Error: network, ECONNREFUSED)` or
+  `unexpected error (KubeApiError: kubernetes, HTTP 409)`, never its message (which can name
+  internal hosts); the server log has the whole error. Fix the cause, then **Confirm deletion** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
 - On versioned storage the deleted files become old versions, which the bucket's lifecycle rule
@@ -450,7 +453,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  artifact column or the rail). The list (**Registered connectors (4)**) shows each connector's
+  canvas or the rail). The list (**Registered connectors (4)**) shows each connector's
   **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
   **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
   The **+** beside the heading (**Register a connector**) opens the form in a panel at the side

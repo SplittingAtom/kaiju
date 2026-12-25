@@ -17,6 +17,7 @@ import {
   unitIndex,
 } from "./progress.js";
 import { tableBatch } from "./table-steps.js";
+import { KubeApiError } from "../sandbox/kube.js";
 
 const at = (iso: string) => new Date(iso);
 
@@ -158,5 +159,37 @@ describe("progress (KOBE-793)", () => {
       code: null,
       message: "unexpected error (TypeError)",
     });
+  });
+
+  it("an unexpected error says why from fixed fields only, never its message (KOBE-1107)", () => {
+    const refused = Object.assign(new Error("connect ECONNREFUSED 10.1.2.3:9000 minio.internal"), {
+      code: "ECONNREFUSED",
+    });
+    expect(errorSummary(refused)).toEqual({
+      code: null,
+      message: "unexpected error (Error: network, ECONNREFUSED)",
+    });
+    const kube = new KubeApiError(
+      409,
+      "namespace kaiju-team-secret is terminating at api.internal",
+    );
+    expect(errorSummary(kube).message).toBe(
+      "unexpected error (KubeApiError: kubernetes, HTTP 409)",
+    );
+    const s3 = Object.assign(new Error("Access Denied for bucket private-bucket"), {
+      name: "AccessDenied",
+      $metadata: { httpStatusCode: 403 },
+    });
+    expect(errorSummary(s3).message).toBe("unexpected error (AccessDenied: HTTP 403)");
+    const wrapped = new Error("sync failed at https://host.internal/x?token=abc", {
+      cause: Object.assign(new Error("timed out"), { name: "TimeoutError" }),
+    });
+    expect(errorSummary(wrapped).message).toBe("unexpected error (Error: timeout)");
+    // A name or code that is not a plain identifier is not copied.
+    const odd = Object.assign(new Error("x"), { name: "secret value here", code: "lower case" });
+    expect(errorSummary(odd).message).toBe("unexpected error (Error)");
+    for (const e of [refused, kube, s3, wrapped, odd]) {
+      expect(errorSummary(e).message).not.toMatch(/internal|10\.1|bucket|token|secret/);
+    }
   });
 });

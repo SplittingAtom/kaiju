@@ -247,7 +247,7 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     await waitFor(() => expect(rootListings()).toBe(2));
   });
 
-  it("is gone from the artifact column: the old side panel is removed", async () => {
+  it("is gone from the canvas: the old side panel is removed", async () => {
     await open();
     act(() => void pressModShift("F"));
     const artifact = document.querySelector('[data-shell-region="artifact"]');
@@ -404,7 +404,7 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     expect(menuNames(await rowMenu("notes"))).not.toContain("Used in");
   });
 
-  it("opens a file from its menu in the artifact column", async () => {
+  it("opens a file from its menu in the canvas", async () => {
     const { user } = await open();
     await fileAction(user, "report.csv", "Open");
     expect(await screen.findByRole("tab", { name: "report.csv", selected: true })).toBeTruthy();

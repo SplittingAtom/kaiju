@@ -35,7 +35,7 @@ function useBuilderAccess(teamId: string, load: () => Promise<ApiResult<TeamAcce
 
 /**
  * The agent builder beside the chat (KOBE-1035, spec docs/specs/agent-builder.md §5.3, AB-11,
- * AB-12, AB-22): one agent's draft in the artifact column, in the same shared editor as the
+ * AB-12, AB-22): one agent's draft in the canvas, in the same shared editor as the
  * Agents page (column width), on the same live draft: Kaiju's edits show as they land with Undo,
  * a member edit during an agent turn is held and applied after it (AGB-1), Publish… is the
  * editor's own. Rights are today's (`agentAccess`): the server answers what the member may do. It

@@ -1,5 +1,6 @@
-import { lookup as dnsLookup, type LookupAddress } from "node:dns";
-import { AddressPolicy } from "./address-policy.js";
+import type { LookupAddress } from "node:dns";
+import { isIP } from "node:net";
+import { AddressPolicy, absoluteResolver, type DnsQueries } from "./address-policy.js";
 import { listPrompts } from "./prompts.js";
 import { listSkills, readSkillFiles, type SkillFilesOutcome } from "./skills.js";
 import { readUiResources } from "./ui-resources.js";
@@ -70,13 +71,24 @@ export {
 /** Most `tools/list` pages a probe follows (KOBE-101). */
 export const MAX_TOOL_PAGES = 20;
 
-function defaultResolve(host: string): Promise<LookupAddress[]> {
-  return new Promise((resolve, reject) => {
-    dnsLookup(host, { all: true, verbatim: true }, (err, addresses) =>
-      err ? reject(err) : resolve(addresses),
-    );
+/** How long one lookup try may take (two tries), inside the 10 s connect budget. */
+const RESOLVE_TIMEOUT_MS = 4_000;
+
+/**
+ * How an upstream's host is resolved (KOBE-1100): as an absolute name through c-ares, as the
+ * egress proxy does, so the pod's search domains never complete a short name such as
+ * `kaiju-postgres-rw` into a cluster service. `queries` is a stub in tests.
+ */
+export function upstreamResolver(queries?: DnsQueries): (host: string) => Promise<LookupAddress[]> {
+  const resolve = absoluteResolver({
+    timeoutMs: RESOLVE_TIMEOUT_MS,
+    ...(queries ? { queries } : {}),
   });
+  return async (host) =>
+    (await resolve(host)).map((address) => ({ address, family: isIP(address) }));
 }
+
+const defaultResolve = upstreamResolver();
 
 export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
   const addresses =

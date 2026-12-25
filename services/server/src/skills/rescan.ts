@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { RULE_SET, RULE_SET_VERSION } from "@kaiju/skill-scanner";
 import {
   eq,
@@ -249,7 +250,10 @@ export function startSkillRescan(
     if (running) return;
     running = true;
     current = rescanOnce(deps)
-      .catch((err: unknown) => deps.log.error({ err }, "skills: rescan failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("skill-rescan");
+        deps.log.error({ err }, "skills: rescan failed");
+      })
       .finally(() => {
         running = false;
       });

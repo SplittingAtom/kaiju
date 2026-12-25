@@ -5,7 +5,7 @@ import { useContext, useEffect, useMemo, useRef, type ComponentProps } from "rea
 import type { ApiError } from "../../lib/api/client";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import { ErrorNotice } from "../admin/error-notice";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
 import { useEndDraftProject } from "../chat/use-draft-project";
 import { useConversationProject } from "../chat/use-conversation-project";
@@ -326,8 +326,8 @@ function RailFiles({
     clearDrop();
     rail.requestFiles();
   };
-  const panel = useArtifactPanel();
-  // A file opens in the artifact column (KOBE-268); the drawer (under 1100 px) makes way for it.
+  const panel = useCanvas();
+  // A file opens in the canvas (KOBE-268); the drawer (under 1100 px) makes way for it.
   const openFile = panel
     ? (entry: FileEntry) => {
         if (rail.drawer) rail.closeDrawer();

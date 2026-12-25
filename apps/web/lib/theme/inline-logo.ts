@@ -11,14 +11,21 @@ const SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg"';
 /** The upload cap is 512 KiB; the variant is smaller than its source. */
 export const INLINE_LOGO_MAX_CHARS = 1024 * 1024;
 
+/**
+ * Values may be double-, single- or not quoted (the HTML parser takes all three), so a reference
+ * is refused unless a quote and the prefix follow the `=` (KOBE-1101, review CR-11).
+ */
 const REFUSED: readonly RegExp[] = [
   /<(?:script|style|foreignobject|image|img|iframe|object|embed|a|animate|set|link|meta)[\s/>]/i,
+  // Character references could spell any of the words below (`&#106;avascript:`, `on&#x6C;oad`,
+  // `&colon;`): only the escapes the server writes may appear.
+  /&(?!(?:amp|lt|gt|quot|apos);)/i,
   /[\s/"']on[a-z]+\s*=/i,
   /[\s/"']style\s*=/i,
   /javascript:|data:/i,
-  /href\s*=\s*"(?!#kaiju-logo-)/i,
+  /href\s*=\s*(?!["']#kaiju-logo-)/i,
   /url\(\s*(?!#kaiju-logo-)/i,
-  /[\s/"']id\s*=\s*"(?!kaiju-logo-)/i,
+  /[\s/"']id\s*=\s*(?!["']kaiju-logo-)/i,
 ];
 
 /** The markup when it is the server's variant, else null (then the page shows the image). */

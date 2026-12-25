@@ -144,7 +144,7 @@ at most 20 files, and folders can't be mentioned. When you send, the agent is to
 mentioned file's full path. Text you type or paste yourself, such as `@notes/todo.md`, stays
 plain text.
 
-When a file is open in the artifact column, the composer shows a removable
+When a file is open in the canvas, the composer shows a removable
 "Viewing _file_" chip: the agent is told which file you are looking at and proposes changes to it
 for you to review instead of writing it directly. See [Editing files](../files/file-editor.md).
 

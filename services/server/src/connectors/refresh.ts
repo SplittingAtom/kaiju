@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
@@ -34,6 +35,7 @@ import {
   type ProbeCredential,
 } from "./probe-credential.js";
 import { refreshPrompts, type PromptRefresh } from "./prompt-refresh.js";
+import { refreshResources, type ResourceRefresh } from "./resource-refresh.js";
 import { loadSkills, writeSkillDrift } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { driftMovesSkills } from "./skill-sync/team.js";
@@ -86,6 +88,9 @@ import {
  *
  * Connector prompts (KOBE-988): after a pass that checked the tools, `prompts/list` with the same
  * credential and {@link refreshPrompts} (its own transaction under the connector's row lock).
+ *
+ * Connector resources (KOBE-1119): then the resource count and templates, the same way
+ * ({@link refreshResources}).
  */
 export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
 
@@ -112,6 +117,8 @@ interface TemplatesSkipped {
   readonly skillsSkipped?: string;
   /** Connector prompts (KOBE-988): what the prompts part of the pass did, when it ran. */
   readonly prompts?: PromptRefresh;
+  /** Connector resources (KOBE-1119): what the resources part of the pass did, when it ran. */
+  readonly resources?: ResourceRefresh;
 }
 
 export interface SkillCounts {
@@ -569,7 +576,17 @@ export async function refreshConnector(
     { id: connectorId, name: row.name, url: row.url },
     secret,
   );
-  return prompts === undefined ? outcome : { ...outcome, prompts };
+  const resources = await refreshResources(
+    db,
+    prober,
+    { id: connectorId, name: row.name, url: row.url },
+    secret,
+  );
+  return {
+    ...outcome,
+    ...(prompts === undefined ? {} : { prompts }),
+    ...(resources === undefined ? {} : { resources }),
+  };
 }
 
 /** The periodic refresh's credential (KOBE-431), audited only when the choice changes. */
@@ -718,7 +735,10 @@ export function startConnectorRefresh(options: ConnectorRefreshOptions): () => P
       .then((outcome) => {
         if (outcome.ran) options.logger.info(outcome.value, "connectors refreshed");
       })
-      .catch((err: unknown) => options.logger.warn({ err }, "connector refresh pass failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("connector-refresh");
+        options.logger.warn({ err }, "connector refresh pass failed");
+      })
       .finally(() => {
         running = false;
       });

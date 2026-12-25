@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { SYSTEM_ACTOR, teamsInStates, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import { currentAuditContext } from "../audit/context.js";
 import { recordAuditAfter, type ServerAuditEvent } from "../audit/record.js";
@@ -101,9 +102,10 @@ export function createSandboxRuntime(
         running = true;
         provider
           .reconcileIsolation()
-          .then(onResult, (err: unknown) =>
-            logger.warn({ err }, "sandbox isolation reconcile failed"),
-          )
+          .then(onResult, (err: unknown) => {
+            countBackgroundFailure("pod-reconciler");
+            logger.warn({ err }, "sandbox isolation reconcile failed");
+          })
           .finally(() => {
             running = false;
           });
@@ -125,7 +127,10 @@ export function createSandboxRuntime(
               return logger.debug("team namespace reconcile: another replica runs it");
             onSummary?.(outcome.value);
           })
-          .catch((err: unknown) => logger.warn({ err }, "team namespace reconcile failed"))
+          .catch((err: unknown) => {
+            countBackgroundFailure("team-reconcile");
+            logger.warn({ err }, "team namespace reconcile failed");
+          })
           .finally(() => {
             running = false;
           });

@@ -1,4 +1,5 @@
 import { withAgentScenarios } from "./agents/scenarios/resolver.js";
+import { createResourceGate } from "./mcp/resources/gate.js";
 import { createScenarioAgentTools } from "./agents/scenarios/agent-tools.js";
 import { createOrbitAgentTools } from "./agents/eval/agent-tools.js";
 import { repoCommitWiring } from "./git/repo-commit/wiring.js";
@@ -71,7 +72,7 @@ import { approvalVerifierForMcp } from "./mcp/approvals.js";
 import { createDbMcpCatalog } from "./mcp/catalog.js";
 import {
   DEFAULT_ALLOWED_PORTS,
-  resolveAll,
+  resolveConnectorHost,
   type ConnectorUrlPolicy,
 } from "./connectors/url-policy.js";
 import {
@@ -170,6 +171,8 @@ export interface ServerDeps {
   readonly retentionPaused: boolean;
   /** Months per-call usage is kept (KOBE-741); null: for ever. */
   readonly usageRetentionMonths: number | null;
+  /** KOBE-1119 (CR-6): the chart's ceiling on one connector resource read, MiB. */
+  readonly mcpResourceReadCeilingMib: number;
   /** Chart-seeded branding defaults (KOBE-503); empty when none is configured. */
   readonly brandingDefaults: BrandingDefaults;
   /**
@@ -475,6 +478,8 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     settings: createDbSettingsSource(database.db),
     registry: toolRegistry,
     connectors: mcpCatalog,
+    // KOBE-1119: Pi's MCP resource tools, for connectors with resources on.
+    resources: createResourceGate(database.db),
     onError: (err: unknown) => logger.error({ err }, "policy engine error (denied)"),
     // KOBE-826: a built-in tool called by its pre-rename name is refused with its new name, and
     // deny and ask rules also match every tool's pre-rename names (never allow rules).
@@ -710,10 +715,12 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     allowedPorts: DEFAULT_ALLOWED_PORTS,
     allowedInternalCidrs: [],
     deniedCidrs: [],
-    resolve: resolveAll,
+    resolve: resolveConnectorHost,
     ...options.connectors,
   };
+  const resourceReadCeilingMib = options.mcpResourceReadCeilingMib ?? 16;
   const mcp = createMcpService({
+    resourceReadCeilingMib,
     // Refreshes only: a shorter deadline than the connect flow's, so the proxy's grant call
     // outlasts a refresh (KOBE-778, P2-29).
     oauthIo: { policy: connectorUrlPolicy, timeoutMs: REFRESH_TIMEOUT_MS },
@@ -875,6 +882,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     publicUrl: new URL(options.publicUrl).origin,
     retentionPaused: options.retentionPaused ?? false,
     usageRetentionMonths: options.usageRetentionMonths ?? null,
+    mcpResourceReadCeilingMib: resourceReadCeilingMib,
     brandingDefaults: options.brandingDefaults ?? {},
     listen,
     eventStream: { hub, reader, timings: { ...STREAM_DEFAULTS, ...options.eventStream?.timings } },

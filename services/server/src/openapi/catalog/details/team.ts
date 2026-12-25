@@ -30,6 +30,7 @@ import {
 import { decisionBodySchema, headersBodySchema } from "../../../routes/team-egress.js";
 import { memberRoleSchema } from "../../../teams/schemas.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
+import { teamResourcesSchema } from "../../../routes/connector-resources.js";
 import { RENAMED_TOOL_SEGMENTS } from "./site-compliance.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
 import { EgressRequestDecision, EgressRequestList } from "./team-shared.js";
@@ -512,6 +513,21 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("SetConnectorPromptsBody", promptEnableSchema),
     response: untyped("ConnectorPromptsEnabled", obj({ enabled: arr(str) })),
     errors: ["404", "422"],
+  },
+  "get /v1/connector-resources": {
+    response: untyped(
+      "TeamConnectorResources",
+      obj({
+        connectors: arr(
+          obj({ connector_id: uuid, connector_name: str, site_enabled: bool, enabled: bool }),
+        ),
+      }),
+    ),
+  },
+  "put /v1/connector-resources/{connectorId}": {
+    body: named("SetTeamConnectorResourcesBody", teamResourcesSchema),
+    response: untyped("TeamConnectorResourcesSet", obj({ enabled: bool })),
+    errors: ["400", "404"],
   },
   "post /v1/connector-prompts/{connectorId}/expand": {
     body: named("ExpandConnectorPromptBody", promptExpandSchema),

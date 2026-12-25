@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { sql, teams, teamStateIn, withTeam, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { BlobStore } from "../retention/blobs.js";
@@ -258,7 +259,10 @@ export function createOffboarding(options: OffboardingOptions): Offboarding {
             if (s.offboarded + s.purged + s.held + s.drafts + s.grants + s.failed > 0)
               log.info(s, "offboarding sweep");
           })
-          .catch((err: unknown) => log.warn({ err }, "offboarding sweep failed"))
+          .catch((err: unknown) => {
+            countBackgroundFailure("offboarding");
+            log.warn({ err }, "offboarding sweep failed");
+          })
           .finally(() => {
             running = false;
           });

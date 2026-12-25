@@ -56,7 +56,7 @@ const loads = () => fake.requests.filter((r) => r.method === "GET" && r.path ===
 const gridWidth = () =>
   must(
     document.querySelector<HTMLElement>('[data-shell-region="artifact"]')?.parentElement,
-  ).style.getPropertyValue("--kaiju-artifact-width");
+  ).style.getPropertyValue("--kaiju-canvas-width");
 
 async function openShell() {
   const before = loads().length;
@@ -115,7 +115,7 @@ describe("loading (ac-1)", () => {
 });
 
 const resizeHandle = () =>
-  screen.getByRole("separator", { name: "Resize the artifact column and the conversation" });
+  screen.getByRole("separator", { name: "Resize the canvas and the conversation" });
 
 describe("saving", () => {
   it("saves the artifact width the member resized to, debounced into one PUT", async () => {

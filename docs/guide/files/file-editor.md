@@ -6,7 +6,7 @@ order: 2
 audience: member
 ---
 
-Files open in the editor in the artifact column. You and the agent can both work on the same
+Files open in the editor in the canvas. You and the agent can both work on the same
 file: you edit and save it yourself, and the agent either writes it directly or proposes a change
 for you to review. This page covers the editor, saving, and reviewing proposals.
 
@@ -86,7 +86,7 @@ The toolbar is one stop for **Tab**: the **Left** and **Right** arrow keys move 
 buttons, **Home** and **End** go to the first and last. The kernel's state, a run's clock or an
 image's size sit at the row's right end.
 
-When the artifact column is too narrow for every button, the least-used ones move into the **More
+When the canvas is too narrow for every button, the least-used ones move into the **More
 file actions** menu (**⋯**) one by one, instead of starting a second row: first an HTML page's
 preview tools, then smaller extras (**Run selection**, **Show run pane**, **Add code cell**, a
 viewer's **Fit page** or **Actual size**), then **History**, **Save As**, the kernel's **Start** or
@@ -98,7 +98,7 @@ kernel's notices, open below the toolbar.
 
 ## The editor toolbar
 
-The editor fills the artifact column, and its [file toolbar](#the-file-toolbar) holds:
+The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
 
 - **Save** (Mod+S) saves your changes; a small dot on it means there are unsaved changes. Each save names the version it started from, so it never overwrites
   someone else's change by accident.
@@ -264,7 +264,7 @@ days, whichever keeps more (your site admin can change both numbers); a legal ho
 See [Retention and deletion](../reference/retention-and-deletion.md).
 
 The same Compare tabs also compare two versions of an artifact (see
-[The artifact column](../getting-started/layout.md#the-artifact-column)) and two commits of a
+[The canvas](../getting-started/layout.md#the-canvas)) and two commits of a
 project: on the project's **History** tab, tick two commits and choose **Compare** to list the
 files that differ between them, then **Compare** on a file to open its two versions (an HTML file
 renders each commit's version in the locked-down frame; other text files show the Diffs).

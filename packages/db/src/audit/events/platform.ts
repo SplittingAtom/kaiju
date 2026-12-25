@@ -46,6 +46,8 @@ export const PLATFORM_EVENTS = {
       // model's catalog alias (`none` when cleared).
       "dictation_provider",
       "dictation_model_alias",
+      // KOBE-1119 (CR-6): the most one connector resource read passes on, MiB 1-ceiling.
+      "mcp_resource_read_max_mib",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",

@@ -1,5 +1,9 @@
 import { validateCidrs, validateInternalTargets } from "@kaiju/address-policy";
-import { DEFAULT_ALLOWED_PORTS, resolveAll, type ConnectorUrlPolicy } from "./url-policy.js";
+import {
+  DEFAULT_ALLOWED_PORTS,
+  resolveConnectorHost,
+  type ConnectorUrlPolicy,
+} from "./url-policy.js";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -48,6 +52,6 @@ export function loadConnectorUrlPolicy(env: Env): ConnectorUrlPolicy {
     allowedPorts: ports.length === 0 ? DEFAULT_ALLOWED_PORTS : ports,
     allowedInternalCidrs: internalCidrs(env, "KAIJU_MCP_ALLOWED_INTERNAL_CIDRS"),
     deniedCidrs: cidrs(env, "KAIJU_MCP_DENIED_CIDRS"),
-    resolve: resolveAll,
+    resolve: resolveConnectorHost,
   };
 }
