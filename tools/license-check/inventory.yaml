@@ -824,6 +824,14 @@ sections:
         where: apps/web/components/chat/thinking-effort.tsx (KOBE-556)
         link: https://github.com/assistant-ui/assistant-ui/blob/208cc81de222d85b8c3877445187828cff09feeb/LICENSE
         images: []
+      - id: assistant-ui-tool-ui-approval-card
+        component: assistant-ui tool-ui Approval Card (`approval-card`, with its schema and adapter)
+        version: 5ddabe9fd301 (main, 2026-12-25)
+        license: MIT
+        use: bundled (vendored, modified; web image)
+        where: apps/web/components/tool-ui/approval-card/ (KOBE-1116)
+        link: https://github.com/assistant-ui/tool-ui/blob/5ddabe9fd301f263efe01e06bf4f11ea6a705dd2/LICENSE.md
+        images: []
 
 # Every top-level key of charts/kaiju/values.yaml: "first-party" (Kaiju's own components),
 # "site-provided" (a service the site operates; Kaiju ships nothing) or the inventory rows it

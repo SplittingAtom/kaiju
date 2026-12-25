@@ -1666,3 +1666,4 @@ Third-party source copied into Kaiju's own code (shadcn style: added as source, 
 | Component | Version | License (SPDX) | How used | Where | License text | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | assistant-ui Reasoning effort element (with its `field` surface) | 208cc81de222 (main, 2026-10-08) | MIT | bundled (vendored, modified; web image) | apps/web/components/chat/thinking-effort.tsx (KOBE-556) | [license](https://github.com/assistant-ui/assistant-ui/blob/208cc81de222d85b8c3877445187828cff09feeb/LICENSE) |  |
+| assistant-ui tool-ui Approval Card (`approval-card`, with its schema and adapter) | 5ddabe9fd301 (main, 2026-12-25) | MIT | bundled (vendored, modified; web image) | apps/web/components/tool-ui/approval-card/ (KOBE-1116) | [license](https://github.com/assistant-ui/tool-ui/blob/5ddabe9fd301f263efe01e06bf4f11ea6a705dd2/LICENSE.md) |  |

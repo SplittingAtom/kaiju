@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { ApprovalCard } from "./approval-card";
+import { ApprovalCard, scrollToPendingApproval } from "./approval-card";
 import { composer, openApp, streaming } from "./testing";
 
 /**
@@ -65,6 +65,24 @@ async function waitingRun(overrides: Partial<KaijuEventPayload<"approval.request
 const decisions = () =>
   fake.requests.filter((r) => r.method === "POST" && r.path.startsWith("/v1/approvals/"));
 
+/** Opens the split Allow button's menu (AC-4) from the keyboard and answers its items. */
+async function allowMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  scope: HTMLElement = document.body,
+) {
+  const trigger = await within(scope).findByRole("button", { name: "More ways to allow" });
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  return screen.findByRole("menu");
+}
+
+/** The receipt's Show details, opened (AC-5). */
+async function details(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  const receipt = await screen.findByRole("group", { name });
+  await user.click(within(receipt).getByRole("button", { name: "Show details" }));
+  return receipt;
+}
+
 describe("approval card", () => {
   it("shows the tool, its risk, why, the exact input and the expiry", async () => {
     await waitingRun();
@@ -79,14 +97,40 @@ describe("approval card", () => {
     expect(screen.getByText("Waiting for approval")).toBeTruthy();
   });
 
-  it("Allow with 'remember' posts the scope the member chose for exactly this tool", async () => {
-    const { user } = await waitingRun();
-    const box = await screen.findByRole("checkbox", { name: /Remember: allow/ });
-    await user.click(box);
-    await user.selectOptions(screen.getByLabelText("Remember for"), "this conversation");
-    expect(screen.getByText("Ends with this conversation.")).toBeTruthy();
+  it("summarises the main arguments and always shows the exact input below, labelled (AC-2)", async () => {
+    await waitingRun();
+    const card = screen.getByRole("group", { name: /Approval needed/ });
+    expect(card.querySelector("dl")?.textContent).toBe("projectOPSsummaryRotate keys");
+    expect(card.textContent).toContain("Runs exactly as shown if you allow it:");
+    // Never collapsed: no disclosure control on a waiting card.
+    expect(within(card).queryByRole("button", { name: /Show|Hide/ })).toBeNull();
+    expect(screen.getByLabelText("Input to approve")).toBeTruthy();
+  });
+
+  it("the input shown is the input the server stored, and the decision carries no input (AC-2)", async () => {
+    // The server signs its stored canonical input: the card sends only the decision, and what it
+    // shows is that stored input (read back from the server when the stream dropped it: see "reads the exact input back").
+    const stored = { project: "OPS", summary: "Rotate keys\u202e", n: 3 };
+    const { user } = await waitingRun({ input: stored });
+    expect(screen.getByLabelText("Input to approve").textContent).toBe(
+      JSON.stringify(stored, null, 2).replace("\u202e", "\\u202e"),
+    );
     await user.click(screen.getByRole("button", { name: "Allow" }));
-    await screen.findByText(/Approved and remembered\. You can revoke it in My area, Approvals\./);
+    await screen.findByRole("group", { name: /^Allowed:/ });
+    expect(decisions().map((r) => r.body)).toEqual([{ decision: "allow" }]);
+  });
+
+  it("Allow in this conversation (split Allow, AC-4) posts that scope for exactly this tool", async () => {
+    const { user } = await waitingRun();
+    const menu = await allowMenu(user);
+    const item = within(menu).getByRole("menuitem", { name: /Allow in this conversation/ });
+    expect(item.textContent).toContain("Ends with this conversation.");
+    await user.click(item);
+    const receipt = await details(user, /^Allowed:/);
+    expect(receipt.textContent).toContain("remembered");
+    expect(receipt.textContent).toMatch(
+      /Approved and remembered\. You can revoke it in My area, Approvals\./,
+    );
     expect(decisions()).toEqual([
       expect.objectContaining({
         path: `/v1/approvals/${APPROVAL}`,
@@ -109,21 +153,23 @@ describe("approval card", () => {
         },
       ],
     });
-    await screen.findByRole("checkbox", { name: /Remember: allow/ });
+    await screen.findByRole("button", { name: "More ways to allow" });
     expect(screen.getByText(/doesn.t use remembered approvals: Kaiju asks again/)).toBeTruthy();
   });
 
   it("an ordinary card says nothing about scheduled runs", async () => {
     await waitingRun();
-    await screen.findByRole("checkbox", { name: /Remember: allow/ });
+    await screen.findByRole("button", { name: "More ways to allow" });
     expect(screen.queryByText(/doesn.t use remembered approvals/)).toBeNull();
   });
 
   it("Deny says the tool did not run; remember is never sent with a deny", async () => {
     const { user } = await waitingRun();
-    await user.click(await screen.findByRole("checkbox", { name: /Remember: allow/ }));
+    await screen.findByRole("button", { name: "More ways to allow" });
     await user.click(screen.getByRole("button", { name: "Deny" }));
-    await screen.findByText("Denied. The tool did not run.");
+    const receipt = await details(user, /^Denied:/);
+    expect(receipt.textContent).toContain("Denied. The tool did not run.");
+    expect(receipt.textContent).not.toContain("remembered");
     expect(decisions().map((r) => r.body)).toEqual([{ decision: "deny" }]);
   });
 
@@ -144,17 +190,16 @@ describe("approval card", () => {
       approve_all_reason: "Only one approval is waiting in this run.",
     });
     const { user } = await waitingRun();
-    await user.click(await screen.findByRole("checkbox", { name: /Remember: allow/ }));
-    const select = screen.getByLabelText("Remember for") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      "this conversation",
-      "until end of today",
+    const menu = await allowMenu(user);
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((i) => i.firstChild?.textContent)).toEqual([
+      "Allow in this conversation",
+      "Allow until end of today",
     ]);
-    await user.selectOptions(select, "until end of today");
-    expect(screen.getByText(/Ends at midnight \(Europe\/Berlin\)/)).toBeTruthy();
+    expect(items[1]?.textContent).toMatch(/Ends at midnight \(Europe\/Berlin\)/);
     // No exact pattern from the server: the choice isn't offered.
-    expect(screen.queryByRole("checkbox", { name: /Only this exact action/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Approve all waiting/ })).toBeNull();
+    expect(within(menu).queryByRole("menuitemcheckbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow all" })).toBeNull();
   });
 
   it("shows the reason instead when the team allows no remembering", async () => {
@@ -172,19 +217,25 @@ describe("approval card", () => {
     });
     await waitingRun();
     await screen.findByText("Your team doesn't allow remembering this approval.");
-    expect(screen.queryByRole("checkbox", { name: /Remember/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More ways to allow" })).toBeNull();
     expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
   });
 
   it("'only this exact action' shows the server's pattern before saving and asks for it", async () => {
     const { user } = await waitingRun();
-    await user.click(await screen.findByRole("checkbox", { name: /Remember: allow/ }));
-    await user.click(screen.getByRole("checkbox", { name: /Only this exact action/ }));
-    const shown = screen.getByRole("list", { name: "Exact action to remember" });
+    const menu = await allowMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitemcheckbox", { name: /Only this exact action/ }),
+    );
+    const shown = await screen.findByRole("list", { name: "Exact action to remember" });
     expect(shown.textContent).toContain("/project is exactly OPS");
     expect(shown.textContent).toContain("/summary is exactly Rotate keys");
-    await user.click(screen.getByRole("button", { name: "Allow" }));
-    await screen.findByText(/Approved and remembered/);
+    await user.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: /Allow in this conversation/,
+      }),
+    );
+    await screen.findByRole("group", { name: /^Allowed:/ });
     expect(decisions().map((r) => r.body)).toEqual([
       { decision: "allow", remember: { tool_glob: TOOL, scope: "thread", exact: true } },
     ]);
@@ -197,44 +248,113 @@ describe("approval card", () => {
       return { ...o, exact: { arg_pattern: { "/path": "/workspace/a.md" }, pins_all: false } };
     };
     const { user } = await waitingRun();
-    await user.click(await screen.findByRole("checkbox", { name: /Remember: allow/ }));
-    await user.click(screen.getByRole("checkbox", { name: /Only this path/ }));
-    expect(screen.getByText(/other arguments, such as the content, may differ/i)).toBeTruthy();
+    const menu = await allowMenu(user);
+    await user.click(within(menu).getByRole("menuitemcheckbox", { name: /Only this path/ }));
+    expect(
+      await screen.findByText(/other arguments, such as the content, may differ/i),
+    ).toBeTruthy();
   });
 
   it("exact-only teams: the exact choice is ticked and can't be unticked", async () => {
     const base = fake.rememberOptions;
     fake.rememberOptions = (id) => ({ ...base(id), exact_only: true });
     const { user } = await waitingRun();
-    await user.click(await screen.findByRole("checkbox", { name: /Remember: allow/ }));
-    const exact = screen.getByRole("checkbox", {
-      name: /Only this exact action/,
-    }) as HTMLInputElement;
-    expect(exact.checked).toBe(true);
-    expect(exact.disabled).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Allow" }));
-    await screen.findByText(/Approved and remembered/);
+    const menu = await allowMenu(user);
+    const exact = within(menu).getByRole("menuitemcheckbox", { name: /Only this exact action/ });
+    expect(exact.getAttribute("aria-checked")).toBe("true");
+    expect(exact.hasAttribute("data-disabled")).toBe(true);
+    await user.click(within(menu).getByRole("menuitem", { name: /Always allow/ }));
+    await screen.findByRole("group", { name: /^Allowed:/ });
     expect(decisions()[0]?.body).toMatchObject({ remember: { exact: true } });
   });
 
-  it("'Approve all waiting' allows every waiting call of the run after confirming", async () => {
-    const { user, runId } = await waitingRun();
-    fake.agent.toolCall(runId, "tc2", TOOL, { project: "OPS", summary: "Second" }, "m1");
-    const second = "00000000-0000-4000-8000-000900000002";
-    fake.requestApproval(runId, asked({ approval_id: second, tool_call_id: "tc2" }));
+  /** Two Jira calls of the run waiting (the batch bar's case, AC-6). */
+  async function twoWaiting() {
+    const run = await waitingRun();
+    fake.agent.toolCall(run.runId, "tc2", TOOL, { project: "OPS", summary: "Second" }, "m1");
+    fake.requestApproval(run.runId, asked({ approval_id: SECOND, tool_call_id: "tc2" }));
     await waitFor(() =>
       expect(screen.getAllByRole("group", { name: /Approval needed/ })).toHaveLength(2),
     );
-    // The card that loads its options after the second request offers it.
-    const cards = screen.getAllByRole("group", { name: /Approval needed/ });
-    const last = must(cards[1]);
-    await user.click(await within(last).findByRole("button", { name: "Approve all waiting (2)" }));
-    const confirm = within(last).getByRole("group", { name: "Approve all waiting" });
-    expect(confirm.textContent).toMatch(/Allow all 2 calls waiting in this run\?/);
+    return run;
+  }
+  const SECOND = "00000000-0000-4000-8000-000900000002";
+
+  it("one bar above two waiting cards: Allow all lists the tools, then approves them (AC-6)", async () => {
+    const { user, runId } = await twoWaiting();
+    const bar = screen.getByRole("group", { name: "2 approvals waiting" });
+    // Above the first card, once.
+    const first = must(screen.getAllByRole("group", { name: /Approval needed/ })[0]);
+    expect(bar.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("group", { name: /approvals waiting/ })).toHaveLength(1);
+    // Each card keeps its own buttons.
+    expect(screen.getAllByRole("button", { name: "Allow" })).toHaveLength(2);
+    await waitFor(() =>
+      expect(within(bar).getByRole("button", { name: "Allow all" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    await user.click(within(bar).getByRole("button", { name: "Allow all" }));
+    const confirm = within(bar).getByRole("group", { name: "Allow all waiting" });
+    expect(within(confirm).getByRole("list", { name: "Waiting tools" }).textContent).toBe(
+      TOOL + TOOL,
+    );
+    expect(fake.requests.find((r) => r.path === "/v1/approvals/approve-all")).toBeUndefined();
     await user.click(within(confirm).getByRole("button", { name: "Allow all 2" }));
-    await waitFor(() => expect(screen.getAllByText("Approved.")).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getAllByRole("group", { name: /^Allowed:/ })).toHaveLength(2),
+    );
     const all = fake.requests.find((r) => r.path === "/v1/approvals/approve-all");
-    expect(all?.body).toEqual({ run_id: runId, approval_ids: [APPROVAL, second].sort() });
+    expect(all?.body).toEqual({ run_id: runId, approval_ids: [APPROVAL, SECOND] });
+    expect(screen.queryByRole("group", { name: /approvals waiting/ })).toBeNull();
+  });
+
+  it("Deny all answers each card with its own single deny, after listing them (AC-6)", async () => {
+    const { user } = await twoWaiting();
+    const bar = screen.getByRole("group", { name: "2 approvals waiting" });
+    await user.click(within(bar).getByRole("button", { name: "Deny all" }));
+    const confirm = within(bar).getByRole("group", { name: "Deny all waiting" });
+    expect(within(confirm).getByRole("list", { name: "Waiting tools" }).textContent).toBe(
+      TOOL + TOOL,
+    );
+    await user.click(within(confirm).getByRole("button", { name: "Deny all 2" }));
+    await waitFor(() => expect(screen.getAllByRole("group", { name: /^Denied:/ })).toHaveLength(2));
+    // The ordinary per-approval decision, once per approval: no batch path, no remember.
+    expect(decisions().map((r) => [r.path, r.body])).toEqual([
+      [`/v1/approvals/${APPROVAL}`, { decision: "deny" }],
+      [`/v1/approvals/${SECOND}`, { decision: "deny" }],
+    ]);
+  });
+
+  it("Deny all says how many it denied when one is refused", async () => {
+    const { user } = await twoWaiting();
+    fake.failNext.set(
+      `POST /v1/approvals/${SECOND}`,
+      new Response(JSON.stringify({ code: "approval_resolved", message: "Already denied." }), {
+        status: 409,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const bar = screen.getByRole("group", { name: "2 approvals waiting" });
+    await user.click(within(bar).getByRole("button", { name: "Deny all" }));
+    await user.click(within(bar).getByRole("button", { name: "Deny all 2" }));
+    // The bar stays where it was, with how many were denied, while the cards resolve.
+    expect((await screen.findByRole("alert")).textContent).toBe("Denied 1 of 2. Already denied.");
+  });
+
+  it("Allow all is off, with the server's reason, when one needs its own decision", async () => {
+    const base = fake.rememberOptions;
+    fake.rememberOptions = (id) => ({
+      ...base(id),
+      approve_all: null,
+      approve_all_reason: "A tool that can delete data needs its own decision.",
+    });
+    await twoWaiting();
+    const bar = screen.getByRole("group", { name: "2 approvals waiting" });
+    expect(await within(bar).findByText(/needs its own decision/)).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Allow all" })).toHaveProperty("disabled", true);
+    expect(within(bar).getByRole("button", { name: "Deny all" })).toHaveProperty("disabled", false);
   });
 
   it("a call a remembered approval allowed says so on its tool card", async () => {
@@ -265,7 +385,8 @@ describe("approval card", () => {
       cause: "ttl",
       remembered: false,
     });
-    await screen.findByText(/expired after 1 hour without an answer/);
+    const receipt = await details(userEvent.setup(), /^Expired:/);
+    expect(receipt.textContent).toMatch(/expired after 1 hour without an answer/);
     expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
   });
 
@@ -323,7 +444,7 @@ describe("ApprovalCard", () => {
       />,
     );
     expect(screen.getByText(/contains non-ASCII characters/)).toBeTruthy();
-    const title = must(screen.getByRole("group").textContent);
+    const title = must(screen.getByRole("group", { name: /Approval needed/ }).textContent);
     expect(title).toContain("mcp__jira__creat\\u0435_issue");
     expect(title).not.toContain("\u0435");
   });
@@ -358,8 +479,49 @@ describe("ApprovalCard", () => {
       />,
     );
     await waitFor(() => expect(withOptions.rememberOptions).toHaveBeenCalled());
-    expect(screen.queryByRole("checkbox", { name: /Remember/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More ways to allow" })).toBeNull();
     expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+  });
+
+  it("a destructive connector tool gets the destructive style; an ordinary write does not (AC-3)", () => {
+    const { unmount } = render(
+      <ApprovalCard
+        requested={asked({ tool: "mcp__jira__delete_issue", risk: "destructive" })}
+        resolved={undefined}
+        api={api}
+      />,
+    );
+    expect(screen.getByRole("group", { name: /Approval needed/ }).dataset.variant).toBe(
+      "destructive",
+    );
+    expect(screen.getByRole("button", { name: "Allow" }).dataset.variant).toBe("destructive");
+    unmount();
+    render(<ApprovalCard requested={asked()} resolved={undefined} api={api} />);
+    expect(screen.getByRole("group", { name: /Approval needed/ }).dataset.variant).toBe("default");
+    expect(screen.getByRole("button", { name: "Allow" }).dataset.variant).toBe("default");
+  });
+
+  it("moves focus to the receipt once answered, and Show focuses a waiting card", async () => {
+    const decideApi = {
+      ...api,
+      decideApproval: vi.fn(() =>
+        Promise.resolve({ ok: true as const, status: 200, data: {} as never }),
+      ),
+    };
+    render(<ApprovalCard requested={asked()} resolved={undefined} api={decideApi} />);
+    scrollToPendingApproval();
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: /Approval needed/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Deny" }));
+    const receipt = await screen.findByRole("group", { name: /^Denied:/ });
+    await waitFor(() => expect(document.activeElement).toBe(receipt));
+    expect(decideApi.decideApproval).toHaveBeenCalledWith(APPROVAL, { decision: "deny" });
+  });
+
+  it("a reader of a shared thread sees the card without buttons", () => {
+    render(<ApprovalCard requested={asked()} resolved={undefined} api={api} readOnly />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/Waiting for the person who started the run/)).toBeTruthy();
+    expect(screen.getByLabelText("Input to approve")).toBeTruthy();
   });
 
   describe("Admin change (KOBE-623)", () => {
@@ -409,8 +571,8 @@ describe("ApprovalCard", () => {
       render(<ApprovalCard requested={adminAsked()} resolved={undefined} api={withOptions} />);
       await Promise.resolve();
       expect(withOptions.rememberOptions).not.toHaveBeenCalled();
-      expect(screen.queryByRole("checkbox", { name: /Remember/ })).toBeNull();
-      expect(screen.queryByRole("button", { name: /Approve all/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "More ways to allow" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Allow all/ })).toBeNull();
       expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
     });
 
@@ -423,7 +585,7 @@ describe("ApprovalCard", () => {
         approveAll: vi.fn(),
       };
       render(<ApprovalCard requested={asked()} resolved={undefined} api={withOptions} />);
-      expect(await screen.findByRole("button", { name: /Approve all waiting \(2\)/ })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "More ways to allow" })).toBeTruthy();
       expect(screen.queryByLabelText("Change summary")).toBeNull();
     });
   });
@@ -437,8 +599,8 @@ describe("ApprovalCard", () => {
         now={() => Date.parse("2026-10-03T10:00:01.000Z")}
       />,
     );
-    expect(screen.getByText(/This approval request expired/)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("group", { name: /^Expired:/ })).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Show details"]);
   });
 
   it("keeps Allow off until the exact input is loaded, and while it can't be", async () => {
@@ -490,7 +652,7 @@ describe("ApprovalCard", () => {
     ["run_cancelled", /run was stopped/],
     ["budget_exhausted", /budget is used up/],
     ["run_interrupted", /interrupted/],
-  ] as const)("explains an expiry caused by %s", (cause, text) => {
+  ] as const)("explains an expiry caused by %s", async (cause, text) => {
     render(
       <ApprovalCard
         requested={asked()}
@@ -504,7 +666,8 @@ describe("ApprovalCard", () => {
         api={api}
       />,
     );
-    expect(screen.getByText(text)).toBeTruthy();
+    const receipt = await details(userEvent.setup(), /^Expired:/);
+    expect(receipt.textContent).toMatch(text);
   });
 
   describe("remember (KOBE-158)", () => {

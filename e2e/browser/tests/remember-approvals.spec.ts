@@ -62,11 +62,15 @@ test("remember for this conversation, run without a card, list, revoke, ask agai
     );
     const card = page.getByRole("group", { name: /Approval needed/ }).last();
     await expect(card).toBeVisible({ timeout: RUN_TIMEOUT_MS });
-    await card.getByRole("checkbox", { name: /Remember: allow/ }).check();
-    await card.getByLabel("Remember for").selectOption({ label: "this conversation" });
-    await expect(card.getByText("Ends with this conversation.")).toBeVisible();
-    await card.getByRole("button", { name: "Allow", exact: true }).click();
-    await expect(page.getByText(/Approved and remembered/)).toBeVisible();
+    // KOBE-1116: remember choices are in the split Allow button's menu.
+    await card.getByRole("button", { name: "More ways to allow" }).click();
+    const item = page.getByRole("menuitem", { name: /Allow in this conversation/ });
+    await expect(item).toContainText("Ends with this conversation.");
+    await item.click();
+    const receipt = page.getByRole("group", { name: /^Allowed: share_file/ }).last();
+    await expect(receipt).toContainText("remembered");
+    await receipt.getByRole("button", { name: "Show details" }).click();
+    await expect(receipt.getByText(/Approved and remembered/)).toBeVisible();
     await chat.waitForIdle();
     const threadId = await chat.threadId();
 
@@ -104,6 +108,7 @@ test("remember for this conversation, run without a card, list, revoke, ask agai
       timeout: RUN_TIMEOUT_MS,
     });
     await again.getByRole("button", { name: "Deny", exact: true }).click();
+    await expect(page.getByRole("group", { name: /^Denied: share_file/ }).last()).toBeVisible();
     await chat.waitForIdle();
   } finally {
     await revokeAll(page);

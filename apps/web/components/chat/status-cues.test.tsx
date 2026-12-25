@@ -108,8 +108,9 @@ describe("approval card (ac-3)", () => {
     fake.requestApproval(runId, asked());
     const card = await screen.findByRole("group", { name: /Approval needed/ });
     expect(card.getAttribute("data-kaiju-approval")).toBe("pending");
+    // KOBE-1116: the icon sits in the card's amber tile (tool-ui's icon slot).
     const icon = must(card.querySelector("svg[aria-hidden]"));
-    expect(icon.getAttribute("class")).toMatch(/attention/);
+    expect(icon.parentElement?.getAttribute("class")).toMatch(/attention/);
 
     const footer = must(document.querySelector<HTMLElement>("[data-kaiju-composer]"));
     const note = await within(footer).findByText("Waiting for your approval");

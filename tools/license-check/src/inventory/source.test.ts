@@ -45,10 +45,13 @@ describe("parseInventory", () => {
       "fonts",
       "vendored",
     ]);
-    // KOBE-556: the vendored assistant-ui element, MIT.
+    // KOBE-556, KOBE-1116: the vendored assistant-ui element and tool-ui Approval Card, MIT.
     expect(
       inventory.sections.find((s) => s.id === "vendored")?.rows.map((r) => [r.id, r.license]),
-    ).toEqual([["assistant-ui-reasoning-effort", "MIT"]]);
+    ).toEqual([
+      ["assistant-ui-reasoning-effort", "MIT"],
+      ["assistant-ui-tool-ui-approval-card", "MIT"],
+    ]);
     expect(inventory.sections.flatMap((s) => s.rows.map((r) => r.id))).toEqual(
       expect.arrayContaining(["pi", "agent-sandbox", "gvisor", "kata", "cnpg", "postgres"]),
     );
