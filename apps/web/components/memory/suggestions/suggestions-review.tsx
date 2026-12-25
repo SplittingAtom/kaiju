@@ -8,6 +8,7 @@ import {
 } from "../../../lib/memory/suggestions-api";
 import { Notice, Section } from "../../ui/console";
 import { OwnSuggestion, SuggestionCard } from "./suggestion-card";
+import { useSettleReport } from "../../ui/settle-gate";
 
 export const SUGGESTIONS_HEADING = "project-note-suggestions";
 
@@ -37,6 +38,7 @@ export function SuggestionsReview({
   const [list, setList] = useState<SuggestionList | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  useSettleReport(list !== null || failed !== null);
 
   useEffect(() => {
     let current = true;

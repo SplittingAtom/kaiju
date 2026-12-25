@@ -1,0 +1,5 @@
+title: Console and My area pages no longer jump while they load
+summary: Pages such as My memory, Skill tags and the Site console home show a short "Loading…" line, then appear whole instead of sections pushing each other down. Links to a proposal or review still open at once.
+guide: getting-started.md
+audience: member
+icon: zap

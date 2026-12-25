@@ -6,6 +6,7 @@ import { consoleHref } from "../../lib/admin/nav/registry";
 import { getQuickSetupStatus } from "../../lib/skills/quick-setup-api";
 import { setupModeUntilText } from "../../lib/skills/setup-mode-until";
 import { Notice } from "../ui/console";
+import { useSettleReport } from "../ui/settle-gate";
 
 /**
  * Site console banner (KOBE-993): shown while Setup mode is on, so nobody forgets it is. It turns
@@ -13,14 +14,21 @@ import { Notice } from "../ui/console";
  */
 export function SetupModeBanner({ hidden }: { readonly hidden: boolean }) {
   const [until, setUntil] = useState<string | null | undefined>(undefined);
+  const [loaded, setLoaded] = useState(false);
+  useSettleReport(loaded);
 
   useEffect(() => {
     let current = true;
     getQuickSetupStatus().then(
       (res) => {
-        if (current) setUntil(res.ok && res.data.on ? res.data.until : undefined);
+        if (current) {
+          setUntil(res.ok && res.data.on ? res.data.until : undefined);
+          setLoaded(true);
+        }
       },
-      () => undefined,
+      () => {
+        if (current) setLoaded(true);
+      },
     );
     return () => {
       current = false;
