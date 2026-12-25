@@ -39,7 +39,7 @@ import { RefreshSkipped } from "./connector-refresh-skipped";
  */
 const PLACEMENT_LABELS: Readonly<Record<string, string>> = {
   chat: "Chat card",
-  artifacts: "Artifact column",
+  artifacts: "Canvas",
   rail: "Rail",
 };
 

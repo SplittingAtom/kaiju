@@ -4,7 +4,7 @@ import { RUN_TIMEOUT_MS } from "./support/constants.js";
 import { FAKE_MODEL } from "./support/gate5.js";
 
 /**
- * KOBE-484: asking the agent to open a workspace file opens it in the artifact column's file
+ * KOBE-484: asking the agent to open a workspace file opens it in the canvas's file
  * editor (Rendered and Raw), through the agent's `open_file` tool, and the thread shows the
  * "Opened notes.md" card with Open again. Uploads `kobe-484-*\/notes.md` through the files API and
  * deletes the folder at the end. One short model turn.

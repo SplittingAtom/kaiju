@@ -29,7 +29,7 @@ import { useStoredPreference, type LayoutPreferences } from "../../lib/shell/pre
 import { useColumns } from "../shell/column-state";
 import { useShellBand } from "../shell/shell-band";
 import { useThreadGroups } from "../shell/thread-groups";
-import { useArtifactPanel } from "./artifact-state";
+import { useCanvas } from "./canvas-state";
 import type { PaneId } from "./pane-context";
 
 /** What the workspace does for the split (it owns the panes' threads and the address). */
@@ -144,10 +144,10 @@ export function SplitProvider({
 }) {
   const band = useShellBand();
   const wideWindow = useWideWindow();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const columns = useColumns();
-  const artifactShown = panel !== null && panel.openId !== null && !panel.hidden;
-  const artifactCollapsed = columns?.artifactCollapsed ?? false;
+  const canvasShown = panel !== null && panel.openId !== null && !panel.hidden;
+  const canvasCollapsed = columns?.canvasCollapsed ?? false;
   const stored = useStoredPreference<SplitPanes>({
     initial: {},
     ready: preferences !== null,
@@ -157,8 +157,8 @@ export function SplitProvider({
   const { commit, set, current } = stored;
   const value = stored.value;
   const view = useMemo(
-    () => splitViewAt(value, { band, wideWindow, artifactShown, artifactCollapsed }),
-    [value, band, wideWindow, artifactShown, artifactCollapsed],
+    () => splitViewAt(value, { band, wideWindow, canvasShown, canvasCollapsed }),
+    [value, band, wideWindow, canvasShown, canvasCollapsed],
   );
   const setArrangement = useCallback(
     (arrangement: SplitArrangement) => {

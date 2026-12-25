@@ -13,7 +13,7 @@ import { artifactPreview, type ArtifactDetailView } from "../../lib/chat/artifac
 import { describeFileError } from "../../lib/files/format";
 import { ErrorNotice } from "../admin/error-notice";
 import { BUTTON, TextModeBody, TextModeToolbar, type TextMode } from "../files/text-modes";
-import { useArtifactPanel } from "./artifact-state";
+import { useCanvas } from "./canvas-state";
 import { useChatSession } from "./kaiju-runtime";
 
 type CopyState =
@@ -22,7 +22,7 @@ type CopyState =
 /** Edit as file: the server copies the version, then its file opens in its own tab. */
 function useEditAsFile(artifactId: string, version: number) {
   const session = useChatSession();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const [state, setState] = useState<CopyState>({ status: "idle" });
   const copy = async () => {
     setState({ status: "copying" });

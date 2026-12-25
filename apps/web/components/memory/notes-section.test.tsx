@@ -151,7 +151,7 @@ describe("NotesSection", () => {
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
   });
 
-  it("marks the note open in the artifact column", async () => {
+  it("marks the note open in the canvas", async () => {
     const api = fakeApi({ user: listed([doc("d1", "MEMORY.md")]) });
     render(
       <NotesSection

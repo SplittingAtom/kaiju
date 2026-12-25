@@ -3,7 +3,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { noteTabId } from "../../lib/memory/note-tabs";
 import { must } from "../../lib/testing/must";
@@ -11,7 +11,7 @@ import { openApp } from "../chat/testing";
 
 /**
  * KOBE-1053 (MN-1): the Files panel's Memory section lists the member's notes from `/v1/memory`
- * with folders from their paths; a note opens read-only as a `note` tab in the artifact column of
+ * with folders from their paths; a note opens read-only as a `note` tab in the canvas of
  * the conversation on screen, remembered with it; with memory off there is no Memory section.
  */
 const NOTE = "0c0ffee0-0000-4000-8000-00000000000a";

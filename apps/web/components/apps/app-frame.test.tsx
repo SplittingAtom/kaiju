@@ -402,7 +402,7 @@ describe("AppFrame in the rail (KOBE-575)", () => {
   });
 });
 
-describe("AppFrame expanded in the artifact column (KOBE-657)", () => {
+describe("AppFrame expanded in the canvas (KOBE-657)", () => {
   /** A fake ResizeObserver: `resizeAll()` runs every live callback, as the browser would. */
   const live: { target: Element | null; run: () => void }[] = [];
   class FakeResizeObserver {

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The artifact column (KOBE-130, D-6/D-7 of docs/ledger/KOBE-55.md; tabs KOBE-200, CE6),
+ * The canvas (KOBE-130, D-6/D-7 of docs/ledger/KOBE-55.md; tabs KOBE-200, CE6),
  * assistant-ui's with-artifacts pattern: a tab per artifact opened in the thread, opened from the
  * run notice, the tool card or the thread's artifact list, or by the agent creating one. The
  * column is a labelled region; Escape closes the active tab, and with no tabs it is gone. Artifacts
@@ -9,7 +9,7 @@
  * as file (KOBE-485), which copies a version into their workspace and opens that file. What it shows comes from `/v1/artifacts` (team in
  * `X-Kaiju-Team`); HTML and SVG are shown in a sandboxed frame loaded from the server's frame route
  * (`artifact-views.tsx`). Workspace files open here as tabs too (KOBE-268, `files/file-tab.tsx`).
- * State: `artifact-state.tsx`.
+ * State: `canvas-state.tsx`.
  */
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
@@ -32,7 +32,7 @@ import {
 } from "react";
 import { artifactContentUrl, type ArtifactDetailView } from "../../lib/chat/artifacts";
 import type { ApiError } from "../../lib/api/client";
-import { artifactAsSheet } from "../../lib/shell/layout";
+import { canvasAsSheet } from "../../lib/shell/layout";
 import { cn } from "../../lib/utils";
 import type { FilesApi } from "../../lib/files/api";
 import { fileName, filePathOfTab, tabDomId } from "../../lib/files/preview";
@@ -50,15 +50,15 @@ import { AgentBuilderTab } from "../agents/builder/agent-builder-tab";
 import { noteIdOfTab } from "../../lib/memory/note-tabs";
 import { NoteTabContent } from "../memory/note-tab";
 import { ErrorNotice } from "../admin/error-notice";
-import { ArtifactResizeHandle } from "../shell/artifact-resize";
+import { CanvasResizeHandle } from "../shell/canvas-resize";
 import { useColumns } from "../shell/column-state";
 import { command } from "../../lib/shell/commands";
 import shellStyles from "../shell/shell.module.css";
 import { IconAction } from "../shell/icon-action";
 import { useShellBand } from "../shell/shell-band";
 import { useModalLayer } from "../shell/use-modal-layer";
-import { ArtifactTabStrip, artifactTabId, artifactTabpanelId } from "./artifact-tab-strip";
-import { ArtifactPanelRequest, useArtifactPanel } from "./artifact-state";
+import { CanvasTabStrip, artifactTabId, artifactTabpanelId } from "./canvas-tab-strip";
+import { CanvasRequest, useCanvas } from "./canvas-state";
 import { ArtifactBody } from "./artifact-views";
 import { ArtifactCompare } from "./artifact-compare";
 import { TOOL_BUTTON } from "../files/editor-toolbar";
@@ -76,7 +76,7 @@ interface Detail {
 function useArtifactDetail(id: string): Detail {
   const session = useChatSession();
   // Events of every pane's live run (KOBE-947 review): the second pane's agent may update it.
-  const events = useArtifactPanel()?.artifactEvents(id) ?? 0;
+  const events = useCanvas()?.artifactEvents(id) ?? 0;
   const [state, setState] = useState<Detail>({ artifact: null, error: null });
   useEffect(() => {
     let current = true;
@@ -255,7 +255,7 @@ function PanelContent({
 
 /** Tab titles: the thread's list, else the run's announcement, else the loaded artifact. */
 function useTabTitles(open: readonly string[]) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const [loaded, setLoaded] = useState<Readonly<Record<string, string>>>({});
   const onTitle = useCallback(
     (id: string, title: string) =>
@@ -290,9 +290,9 @@ function useTabTitles(open: readonly string[]) {
  * screen and modal below it. Back (or Escape) hides it and focus returns to what opened it.
  */
 function useSheetLayer(ref: RefObject<HTMLElement | null>) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const band = useShellBand();
-  const sheet = artifactAsSheet(band);
+  const sheet = canvasAsSheet(band);
   const hide = useCallback(() => panel?.hideSheet(), [panel]);
   useModalLayer(ref, panel?.sheetOpen === true, hide, {
     modal: band === "single",
@@ -322,7 +322,7 @@ function FileTab({
   readonly openSeq: number | null;
   readonly filesApi: FilesApi;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const dropFile = panel?.dropFile; // stable: the file is not read again
   const moveFiles = panel?.moveFiles;
   const session = useChatSession();
@@ -423,7 +423,7 @@ function AppTab({ spec }: { readonly spec: AppTabSpec }) {
   );
 }
 
-const COLUMN_ID = "kaiju-artifact-column";
+const COLUMN_ID = "kaiju-canvas";
 
 /** A text field, menu or editor inside a skill or agent builder tab: its Escape is its own. */
 function inBuilderField(target: EventTarget | null): boolean {
@@ -443,7 +443,7 @@ function SkillTab({
   readonly onTitle: (id: string, title: string) => void;
 }) {
   const session = useChatSession();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const closeTab = panel?.closeTab;
   const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
   const close = useCallback(() => closeTab?.(id), [closeTab, id]);
@@ -479,7 +479,7 @@ function AgentTab({
   readonly onTitle: (id: string, title: string) => void;
 }) {
   const session = useChatSession();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const closeTab = panel?.closeTab;
   const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
   const close = useCallback(() => closeTab?.(id), [closeTab, id]);
@@ -489,7 +489,7 @@ function AgentTab({
       threadId !== null && session.composerInserts.request(threadId, text, "the agent builder"),
     [session, threadId],
   );
-  const asSheet = artifactAsSheet(useShellBand()) && panel !== null;
+  const asSheet = canvasAsSheet(useShellBand()) && panel !== null;
   const shown = panel?.sheetOpen === true && panel.openId === id;
   const back = panel?.hideSheet;
   const sheet = useMemo(
@@ -525,7 +525,7 @@ function NoteTab({
   readonly onTitle: (id: string, title: string) => void;
 }) {
   const session = useChatSession();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
   return (
     <NoteTabContent
@@ -559,7 +559,7 @@ function TabIcon({ id }: { readonly id: string }) {
 }
 
 /**
- * The artifact column collapsed (KOBE-913): a slim strip on its left edge, beside the rail. Expand
+ * The canvas collapsed (KOBE-913): a slim strip on its left edge, beside the rail. Expand
  * at the top (where the expanded column's Collapse sits), then one icon per open tab, its title as
  * the tooltip and the accessible name; choosing one expands the column on that tab.
  */
@@ -577,7 +577,7 @@ function CollapsedTabs({
   readonly stripRef: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div ref={stripRef} className={shellStyles.artifactStrip} data-artifact-strip>
+    <div ref={stripRef} className={shellStyles.canvasStrip} data-canvas-strip>
       <IconAction
         command="expand-artifacts"
         side="right"
@@ -586,7 +586,7 @@ function CollapsedTabs({
         aria-controls={COLUMN_ID}
         onClick={onExpand}
       />
-      <ul className={shellStyles.artifactStripTabs} aria-label="Open tabs">
+      <ul className={shellStyles.canvasStripTabs} aria-label="Open tabs">
         {tabs.map(({ id, title }) => (
           <li key={id}>
             <IconAction
@@ -606,8 +606,8 @@ function CollapsedTabs({
   );
 }
 
-/** The artifact column's content: tabs, the open artifacts and the resize handle. */
-export function ArtifactPanel({
+/** The canvas's content: tabs, the open artifacts and the resize handle. */
+export function CanvasPanel({
   className,
   filesApi,
 }: {
@@ -615,8 +615,8 @@ export function ArtifactPanel({
   /** Reads workspace files for file tabs (KOBE-268). */
   readonly filesApi: FilesApi;
 }) {
-  const panel = useArtifactPanel();
-  const request = useContext(ArtifactPanelRequest);
+  const panel = useCanvas();
+  const request = useContext(CanvasRequest);
   const ref = useRef<HTMLElement>(null);
   const requestKey = request ? `${request.id}:${request.seq}` : null;
   useEffect(() => {
@@ -629,7 +629,7 @@ export function ArtifactPanel({
   useUnsavedGuard(drafts);
   // KOBE-913: collapsed to its strip (a column only, never the sheet).
   const columns = useColumns();
-  const collapsed = !sheet && (columns?.artifactCollapsed ?? false);
+  const collapsed = !sheet && (columns?.canvasCollapsed ?? false);
   const strip = useRef<HTMLDivElement>(null);
   const was = useRef(collapsed);
   useEffect(() => {
@@ -697,7 +697,7 @@ export function ArtifactPanel({
       <div className="flex shrink-0 items-center border-b [&[hidden]]:hidden" hidden={collapsed}>
         {sheet && <IconAction command="artifact-back" onClick={panel.hideSheet} />}
         <div className="min-w-0 flex-1">
-          <ArtifactTabStrip
+          <CanvasTabStrip
             tabs={tabs}
             active={active}
             onSelect={panel.activate}
@@ -768,9 +768,7 @@ export function ArtifactPanel({
           </div>
         );
       })}
-      {!sheet && !collapsed && (
-        <ArtifactResizeHandle width={panel.width} onChange={panel.setWidth} />
-      )}
+      {!sheet && !collapsed && <CanvasResizeHandle width={panel.width} onChange={panel.setWidth} />}
     </aside>
   );
 }
@@ -785,7 +783,7 @@ export function OpenArtifactButton({
   readonly version?: number | undefined;
   readonly title: string;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   if (!panel) return null;
   return (
     <IconAction

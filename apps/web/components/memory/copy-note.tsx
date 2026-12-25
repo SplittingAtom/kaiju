@@ -71,7 +71,7 @@ export function CopyNoteNotice({
   readonly state: CopyState;
   readonly onReplace: (path: string) => void;
   readonly onClose: () => void;
-  /** Opens the copy in the artifact column. Absent: no Open button. */
+  /** Opens the copy in the canvas. Absent: no Open button. */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
 }) {
   if (state.kind === "idle") return null;

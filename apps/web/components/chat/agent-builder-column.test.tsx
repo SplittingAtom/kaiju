@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentTabId, requestAgentWithChat, requestOpenAgent } from "../../lib/agents/agent-tabs";
 import { editAgentPrompt } from "../../lib/agents/from-conversation";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { expectNoAxeViolations } from "../../lib/testing/axe";

@@ -76,7 +76,7 @@ looked; **Got it** closes it. See [What's new](whats-new.md#the-whats-new-dialog
 
 ## Where to go next
 
-- [The Kaiju screen](getting-started/layout.md): the rail, the conversation and the artifact column.
+- [The Kaiju screen](getting-started/layout.md): the rail, the conversation and the canvas.
 - [Writing messages](chat/composer.md): slash commands, attachments and mentions.
 - [The Threads panel](chat/threads-panel.md): finding, filing and exporting conversations.
 - [Glossary](glossary.md): the words Kaiju uses.

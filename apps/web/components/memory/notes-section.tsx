@@ -4,7 +4,7 @@
  * The Files panel's **Memory** section (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1,
  * MN-2), below My files: **My notes** (the member's own notes in this Workspace) and, in a
  * project conversation, **Project notes (<project>)** of that project only, each with folders from
- * the note paths. Read-only here: a note opens as a `note` tab in the artifact column (a sheet on
+ * the note paths. Read-only here: a note opens as a `note` tab in the canvas (a sheet on
  * phones); editing stays in My memory › Notes until KOBE-1055.
  *
  * Everything comes from `/v1/memory` (never the volume), so access and switches are exactly the

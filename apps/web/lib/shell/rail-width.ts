@@ -4,7 +4,7 @@
  * devices. `null` is the default (280 px).
  *
  * The grid reads it from {@link RAIL_WIDTH_VAR}; `shell.module.css` keeps the conversation's floor
- * (and the artifact column's, while it is open) whatever was stored, so a width chosen on a wider
+ * (and the canvas's, while it is open) whatever was stored, so a width chosen on a wider
  * window simply yields until the window grows again.
  */
 import { RAIL_PX } from "./layout";

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A workspace file as a tab of the artifact column (KOBE-268), from the synced
+ * A workspace file as a tab of the canvas (KOBE-268), from the synced
  * workspace (so it works while the sandbox hibernates and shows the last-synced version). The read
  * itself tells whether the file still exists (404: `onGone`, its tab closes; `content_missing`:
  * the file is there but its saved copy is not, so the tab stays and says so, KOBE-475) and its size
@@ -45,7 +45,7 @@ import {
 } from "../../lib/files/preview";
 import { saveBytes } from "../../lib/files/save";
 import { ErrorNotice } from "../admin/error-notice";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { EditorFallback, FileEditor } from "./file-editor";
 import type { KernelWiring } from "../notebooks/use-kernel";
 import { TextView } from "./text-view";
@@ -548,7 +548,7 @@ export function FileTabContent({
 
 /** Says which file's tab closed because the file left the workspace (until dismissed). */
 export function FileGoneNotice() {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const gone = panel?.goneFile ?? null;
   if (!panel || gone === null) return null;
   return (
