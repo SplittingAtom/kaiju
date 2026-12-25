@@ -173,7 +173,6 @@ export const NOT_READ_TEXT = "(value not shown for this type)";
 /** The value as the row says it: the repr (cut), or why there is none. */
 export function reprText(v: Variable, max: number): string {
   if (v.reprError === "raised") return "(its repr raised an error)";
-  if (v.reprError === "timeout") return "(its repr took too long)";
   // KOBE-816: shown only for built-in types, NumPy arrays and pandas objects (no code of yours runs).
   if (v.reprError !== undefined) return NOT_READ_TEXT;
   return clip(visibleText(v.repr), max);

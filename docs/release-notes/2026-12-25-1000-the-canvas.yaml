@@ -1,0 +1,6 @@
+title: The artifact column is now called the canvas
+summary: The centre column, where files, artifacts, apps and builders open in tabs, is now the canvas, in its buttons, the command palette and the guide. Your open tabs, width and collapsed state are kept.
+guide: getting-started/layout.md#the-canvas
+audience: member
+area: Getting started
+icon: sparkles

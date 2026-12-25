@@ -1,4 +1,4 @@
-/* The v1.1 shell (KOBE-197): one-row utility bar (KOBE-418) over rail · artifact column ·
+/* The v1.1 shell (KOBE-197): one-row utility bar (KOBE-418) over rail · canvas ·
    conversation.
    Colours come from the chat's tokens (`--admin-*` on .app, chat.module.css). */
 
@@ -237,13 +237,13 @@
 
 /* --- grid (CE5–CE8) ------------------------------------------------------------------------
    The CE7 table (KOBE-201; the same numbers as lib/shell/layout.ts):
-   ≥ 1100 px  rail 280 or 48 (the member's choice) · artifact column · conversation;
-   820–1100   rail 48 (expanding it opens a drawer) · artifact column toward 360 · conversation;
-   768–820    rail 48 · conversation, with the artifact column as a sheet over it;
+   ≥ 1100 px  rail 280 or 48 (the member's choice) · canvas · conversation;
+   820–1100   rail 48 (expanding it opens a drawer) · canvas toward 360 · conversation;
+   768–820    rail 48 · conversation, with the canvas as a sheet over it;
    < 768      the conversation alone; the rail is a drawer, artifacts a full-screen sheet.
-   Beside the artifact column the conversation never gets under 400 px, the column never under
+   Beside the canvas the conversation never gets under 400 px, the column never under
    360 px. Each column scrolls on its own and the page never does (KOBE-205): the grid fills the
-   height under the bar, the rail and the artifact column scroll, and the conversation leaves
+   height under the bar, the rail and the canvas scroll, and the conversation leaves
    scrolling to its message list so the composer stays put.
    The columns are floating cards (KOBE-554, after Catalyst's query tool): a 16 px page gutter
    around the grid and a 16 px gap between the cards, with the page (and a preset's ambient wash,
@@ -252,7 +252,7 @@
 .grid {
   --kaiju-shell-gutter: 16px;
   --kaiju-shell-gap: 16px;
-  /* The drag handles' visible line (the rail's, the artifact column's). */
+  /* The drag handles' visible line (the rail's, the canvas's). */
   --kaiju-handle-width: 6px;
   display: grid;
   flex: 1;
@@ -265,14 +265,14 @@
 
 /* The workspace rail is 280 px, 48 px while collapsed (CE5); on wide windows a dragged width
    (inline `--kaiju-rail-expanded-width`, KOBE-305) replaces the 280, within the room the columns
-   right of it need: the conversation's 400 px, plus the artifact column's 360 px while it is a
-   column (below), and the gaps beside them. The artifact column defaults to half the space right
+   right of it need: the conversation's 400 px, plus the canvas's 360 px while it is a
+   column (below), and the gaps beside them. The canvas defaults to half the space right
    of the rail (CE6); a dragged width (inline, KOBE-200) replaces it. `100%` is the grid's content
    box, inside the gutters. */
 .grid {
   --kaiju-rail-room: calc(400px + var(--kaiju-shell-gap));
   --kaiju-rail-width: min(var(--kaiju-rail-expanded-width, 280px), 100% - var(--kaiju-rail-room));
-  --kaiju-artifact-width: calc((100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap)) / 2);
+  --kaiju-canvas-width: calc((100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap)) / 2);
 }
 
 .grid:has(> .rail > [data-collapsed]) {
@@ -292,7 +292,7 @@
    app/chat-global.css; forced colours keep the border). Its overflow clips the content to the
    rounded corners. */
 .rail,
-.artifact,
+.canvas,
 .conversation {
   box-sizing: border-box;
   background: var(--card);
@@ -301,7 +301,7 @@
 }
 
 .rail,
-.artifact {
+.canvas {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -315,40 +315,40 @@
 }
 
 /* Empty (nothing open): no column, so the conversation takes the remaining width. */
-.artifact {
+.canvas {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
 
-.artifact:empty,
-.artifact[data-hidden] {
+.canvas:empty,
+.canvas[data-hidden] {
   display: none;
 }
 
-.artifact > * {
+.canvas > * {
   flex: 1;
   border-inline-start: 0;
 }
 
-.artifact > * + * {
+.canvas > * + * {
   border-top: 1px solid var(--admin-border);
 }
 
-/* One column (CE8): the rail and the artifact column leave the grid. The rail's drawer and the
+/* One column (CE8): the rail and the canvas leave the grid. The rail's drawer and the
    artifact sheet lie over the whole chat (`.app` is their containing block). */
 @media (width < 768px) {
   .rail,
-  .artifact {
+  .canvas {
     display: contents;
   }
 
-  .artifact:not([data-sheet-open]) > * {
+  .canvas:not([data-sheet-open]) > * {
     display: none;
   }
 
-  .artifact[data-sheet-open] > * {
+  .canvas[data-sheet-open] > * {
     position: absolute;
     z-index: 40;
     inset: 0;
@@ -369,13 +369,13 @@
   }
 }
 
-/* 768–820: the artifact column is a sheet over the conversation, which keeps the width. The sheet
+/* 768–820: the canvas is a sheet over the conversation, which keeps the width. The sheet
    ends above the composer box, so Stop and Send stay reachable while it is open (KOBE-269): anchor
    positioning on `[data-kaiju-composer-box]` (chat-global.css). With no composer on screen the
    fallback keeps it full height; where unsupported, the declaration drops, with the same result.
    A card inside the gutters like the columns (KOBE-554); `100%` is the grid's padding box here. */
 @media (768px <= width < 820px) {
-  .artifact {
+  .canvas {
     position: absolute;
     z-index: 20;
     inset-block: var(--kaiju-shell-gutter);
@@ -389,13 +389,13 @@
     box-shadow: var(--kaiju-shadow-drawer);
   }
 
-  .artifact:not([data-sheet-open]) {
+  .canvas:not([data-sheet-open]) {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .artifact[data-sheet-open] {
+  .canvas[data-sheet-open] {
     animation: sheet-in 160ms ease-out;
   }
 
@@ -412,33 +412,31 @@
   }
 }
 
-/* The drag handle on the artifact column's edge (CE6, KOBE-200): only where it is a column. */
+/* The drag handle on the canvas's edge (CE6, KOBE-200): only where it is a column. */
 .resizeHandle {
   display: none;
 }
 
-/* From 820 px the artifact column sits beside the conversation, within both floors (CE7): the
+/* From 820 px the canvas sits beside the conversation, within both floors (CE7): the
    column ≥ 360 px, the conversation ≥ 400 px. A dragged width holds while it fits and comes back
    when the window widens again. */
 @media (width >= 820px) {
   /* The room beside the conversation's floor; under 872 px the gutters leave less than 360 px,
      and the column takes that (the conversation keeps its 400 px; KOBE-554). */
-  .grid:has(> .artifact:not(:empty):not([data-hidden])) {
+  .grid:has(> .canvas:not(:empty):not([data-hidden])) {
     --kaiju-rail-room: calc(760px + 2 * var(--kaiju-shell-gap));
-    --kaiju-artifact-room: calc(
-      100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap) - 400px
-    );
+    --kaiju-canvas-room: calc(100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap) - 400px);
     grid-template-columns:
       var(--kaiju-rail-width)
       minmax(
-        min(360px, var(--kaiju-artifact-room)),
-        min(var(--kaiju-artifact-width), var(--kaiju-artifact-room))
+        min(360px, var(--kaiju-canvas-room)),
+        min(var(--kaiju-canvas-width), var(--kaiju-canvas-room))
       )
       minmax(400px, 1fr);
   }
 
   /* The handle gets its own strip at the column's edge, so it never covers the scrollbar. */
-  .artifact {
+  .canvas {
     position: relative;
     padding-inline-end: var(--kaiju-handle-width);
   }
@@ -466,7 +464,7 @@
    scrolls with the rail; it sits in the middle of the gap between the rail card and the next one
    (KOBE-554), as tall as the cards. Positioned, its `100%` is the grid's padding box, not the
    content box the columns' `--kaiju-rail-width` resolves against: it repeats that clamp less the
-   two gutters, so a clamped rail (dragged wide, artifact column open) keeps the handle in the gap. */
+   two gutters, so a clamped rail (dragged wide, canvas open) keeps the handle in the gap. */
 .railHandle {
   display: none;
 }
@@ -514,25 +512,25 @@
 }
 
 /* --- collapsed columns (KOBE-913) ----------------------------------------------------------
-   From 820 px, with something open in the artifact column, either column may fold to a 48 px
+   From 820 px, with something open in the canvas, either column may fold to a 48 px
    strip (the collapsed rail's width; `COLLAPSED_COLUMN_PX` in lib/shell/columns.ts): the artifact
    column on its left edge, beside the rail, or the conversation on the window's right edge, where
-   the artifact column then takes the width (all of it beside a collapsed rail). Never both (the
+   the canvas then takes the width (all of it beside a collapsed rail). Never both (the
    component sees to it). The rail's room shrinks with the strip (`maxRailWidth`). Below 820 px
    nothing changes: the component sends no collapsed state there, and the rules below need the
    column band anyway. */
 @media (width >= 820px) {
-  .grid[data-artifact-collapsed]:has(> .artifact:not(:empty):not([data-hidden])) {
+  .grid[data-canvas-collapsed]:has(> .canvas:not(:empty):not([data-hidden])) {
     --kaiju-rail-room: calc(448px + 2 * var(--kaiju-shell-gap));
     grid-template-columns: var(--kaiju-rail-width) 48px minmax(400px, 1fr);
   }
 
-  .grid[data-artifact-collapsed] > .artifact {
+  .grid[data-canvas-collapsed] > .canvas {
     padding-inline-end: 0;
     overflow: hidden;
   }
 
-  .grid[data-conversation-collapsed]:has(> .artifact:not(:empty):not([data-hidden])) {
+  .grid[data-conversation-collapsed]:has(> .canvas:not(:empty):not([data-hidden])) {
     --kaiju-rail-room: calc(408px + 2 * var(--kaiju-shell-gap));
     grid-template-columns: var(--kaiju-rail-width) minmax(0, 1fr) 48px;
   }
@@ -544,7 +542,7 @@
 }
 
 /* The strips: the icons from the top, like the collapsed rail's. */
-.artifactStrip,
+.canvasStrip,
 .strip {
   display: flex;
   flex: 1;
@@ -557,13 +555,13 @@
   border-radius: inherit;
 }
 
-.artifactStrip {
+.canvasStrip {
   gap: 0.25rem;
   padding-block: 0.5rem;
   overflow-y: auto;
 }
 
-.artifactStripTabs {
+.canvasStripTabs {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -574,7 +572,7 @@
   border-top: 1px solid var(--border);
 }
 
-.artifactStripTabs [aria-current="true"] {
+.canvasStripTabs [aria-current="true"] {
   color: var(--admin-fg);
   background: var(--admin-panel);
 }

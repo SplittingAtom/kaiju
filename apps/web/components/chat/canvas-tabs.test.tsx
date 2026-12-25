@@ -2,12 +2,12 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { composer, openApp, streaming } from "./testing";
 
-/** KOBE-200 (CE6, CE7): the artifact column's tabs, auto-open, resize and per-thread memory. */
+/** KOBE-200 (CE6, CE7): the canvas's tabs, auto-open, resize and per-thread memory. */
 let fake: FakeKaiju;
 
 beforeEach(() => {
@@ -155,10 +155,10 @@ describe("resize (ac-2)", () => {
     vi.spyOn(region("artifact"), "getBoundingClientRect").mockReturnValue(box(280, 500));
     vi.spyOn(region("conversation"), "getBoundingClientRect").mockReturnValue(box(780, 500));
     const handle = screen.getByRole("separator", {
-      name: "Resize the artifact column and the conversation",
+      name: "Resize the canvas and the conversation",
     });
     const grid = must(region("artifact").parentElement);
-    return { handle, width: () => grid.style.getPropertyValue("--kaiju-artifact-width") };
+    return { handle, width: () => grid.style.getPropertyValue("--kaiju-canvas-width") };
   }
 
   it("defaults to half the space, and the keyboard holds the 360 and 400 px floors", async () => {
@@ -379,13 +379,13 @@ describe("review round 1", () => {
     column.mockReturnValue(box(280, 500));
     vi.spyOn(region("conversation"), "getBoundingClientRect").mockReturnValue(box(780, 500));
     const handle = screen.getByRole("separator", {
-      name: "Resize the artifact column and the conversation",
+      name: "Resize the canvas and the conversation",
     });
     const grid = must(region("artifact").parentElement);
     fireEvent.pointerDown(handle, { clientX: 780, button: 0, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientX: 781, pointerId: 1 }); // under the drag threshold
     fireEvent.pointerUp(handle, { clientX: 781, pointerId: 1 });
-    expect(grid.style.getPropertyValue("--kaiju-artifact-width")).toBe("");
+    expect(grid.style.getPropertyValue("--kaiju-canvas-width")).toBe("");
 
     // The rail collapses: 232 px more right of it, seen without a window resize.
     column.mockReturnValue(box(48, 616));

@@ -4,6 +4,7 @@ import {
   type ConnectorStateSource,
   type PolicyRuleSource,
   type PolicySettingsSource,
+  type ResourceGateSource,
 } from "../policy/engine.js";
 import type { ActiveRunContext } from "./run-context.js";
 
@@ -28,6 +29,8 @@ export interface PolicySources {
   readonly settings: PolicySettingsSource;
   readonly registry: ToolRegistry;
   readonly connectors: ConnectorStateSource;
+  /** KOBE-1119: Pi's MCP resource tools' gate; unset: not available. */
+  readonly resources?: ResourceGateSource;
   readonly onError?: (error: unknown) => void;
 }
 
@@ -63,6 +66,7 @@ export function engineForCall(sources: PolicySources): PolicyEngine {
       resolve: memo((teamId: string, name: string) => sources.registry.resolve(teamId, name)),
     },
     connectors: { get: memo((teamId: string, id: string) => sources.connectors.get(teamId, id)) },
+    ...(sources.resources ? { resources: sources.resources } : {}),
     ...(sources.onError ? { onError: sources.onError } : {}),
   });
 }

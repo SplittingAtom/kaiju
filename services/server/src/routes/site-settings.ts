@@ -48,6 +48,11 @@ import {
   storeElicitationTimeoutMinutes,
 } from "../mcp/elicitation/settings.js";
 import {
+  readResourceReadMaxMib,
+  resourceReadMaxMibSchema,
+  storeResourceReadMaxMib,
+} from "../connectors/resource-settings.js";
+import {
   publishMinOrbitScoreSchema,
   readPublishMinOrbitScore,
   storePublishMinOrbitScore,
@@ -106,6 +111,11 @@ export const settingsSchema = z
      * default 80. Audited as `site.settings.updated`.
      */
     agentsPublishMinOrbitScore: publishMinOrbitScoreSchema.optional(),
+    /**
+     * The most one connector resource read passes on, MiB (KOBE-1119, CR-6): 1 to the chart's
+     * ceiling (`mcpResourceReadCeilingMib`), default 4. Audited as `site.settings.updated`.
+     */
+    mcpResourceReadMaxMib: resourceReadMaxMibSchema.optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -128,7 +138,8 @@ export const settingsSchema = z
       v.contextStartersAllowed !== undefined ||
       v.skillsSetupMode !== undefined ||
       v.mcpElicitationTimeoutMinutes !== undefined ||
-      v.agentsPublishMinOrbitScore !== undefined,
+      v.agentsPublishMinOrbitScore !== undefined ||
+      v.mcpResourceReadMaxMib !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -169,6 +180,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupModeUntil: setupMode.until,
       mcpElicitationTimeoutMinutes: await readElicitationTimeoutMinutes(db),
       agentsPublishMinOrbitScore: await readPublishMinOrbitScore(db),
+      mcpResourceReadMaxMib: await readResourceReadMaxMib(db, deps.mcpResourceReadCeilingMib),
+      mcpResourceReadCeilingMib: deps.mcpResourceReadCeilingMib,
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -192,7 +205,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
             "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false), and/or " +
-            "mcpElicitationTimeoutMinutes (1-30), and/or agentsPublishMinOrbitScore (0-100).",
+            "mcpElicitationTimeoutMinutes (1-30), agentsPublishMinOrbitScore (0-100), and/or " +
+            "mcpResourceReadMaxMib (1 to the chart's ceiling).",
         },
         400,
       );
@@ -210,7 +224,20 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupMode,
       mcpElicitationTimeoutMinutes,
       agentsPublishMinOrbitScore,
+      mcpResourceReadMaxMib,
     } = parsed.data;
+    if (
+      mcpResourceReadMaxMib !== undefined &&
+      mcpResourceReadMaxMib > deps.mcpResourceReadCeilingMib
+    ) {
+      return c.json(
+        {
+          code: "invalid_request",
+          message: `mcpResourceReadMaxMib can be at most ${deps.mcpResourceReadCeilingMib} (this Site's ceiling).`,
+        },
+        400,
+      );
+    }
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
     const kaijuWritesPerHour = parsed.data.kaijuWritesPerHour ?? parsed.data.kobeWritesPerHour;
@@ -285,6 +312,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         }
         if (agentsPublishMinOrbitScore !== undefined) {
           await storePublishMinOrbitScore(tx, agentsPublishMinOrbitScore);
+        }
+        if (mcpResourceReadMaxMib !== undefined) {
+          await storeResourceReadMaxMib(tx, mcpResourceReadMaxMib, deps.mcpResourceReadCeilingMib);
         }
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {

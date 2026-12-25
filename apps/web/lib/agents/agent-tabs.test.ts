@@ -10,7 +10,7 @@ import {
   requestAgentWithChat,
   requestOpenAgent,
 } from "./agent-tabs";
-import { readTabs, retainTabs, tabsKey, writeTabs } from "../chat/artifact-tabs";
+import { readTabs, retainTabs, tabsKey, writeTabs } from "../chat/canvas-tabs";
 
 const A = "0B6F1C9E-2D4A-4E7B-9C3F-1A2B3C4D5E6F";
 const a = A.toLowerCase();

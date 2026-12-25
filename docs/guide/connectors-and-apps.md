@@ -357,10 +357,10 @@ checks every call they make like any other tool call.
   tool that opens the app. Picker apps are the exception: they run in the rail's **Apps** tab.
   Older conversations may still show cards that say "You opened _app_ from _connector_".
 - **Where it opens.** A site admin decides whether an app opens in the conversation, in the
-  artifact column or in the rail's **Apps** tab as a picker (select the tab, or use **Mod+Shift+X**
+  canvas or in the rail's **Apps** tab as a picker (select the tab, or use **Mod+Shift+X**
   or **Browse apps** in the command palette). A
   picker in the rail fills in your message draft but never sends it for you.
-- **Apps in the side column.** **Expand** on an app card moves the app into the artifact column.
+- **Apps in the side column.** **Expand** on an app card moves the app into the canvas.
   While it is open there, its tool call in the conversation is a single line, with a small
   open-in-side icon at its end (screen readers hear "open in the side column"). Click the line to
   bring the app's tab to the front, showing the column if you hid it. The small arrow at the
@@ -381,7 +381,7 @@ checks every call they make like any other tool call.
   app cannot ask you for an approval, so a tool that needs one is refused in the app. A good app
   asks you to confirm a destructive action in the app itself first.
 - **Size.** In the conversation an app card starts 360 px tall and grows with its content up to
-  720 px. In the artifact column an app always fills the column's height and scrolls inside
+  720 px. In the canvas an app always fills the column's height and scrolls inside
   itself, following the column when you resize it.
 
 Building an app for Kaiju? Templates may be up to 3 MiB; see

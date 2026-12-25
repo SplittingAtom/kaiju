@@ -319,7 +319,7 @@ same conversation is still waiting, the new review shows only the new changes on
 earlier card says **Replaced by a newer proposal**. A proposal whose file changed since now offers
 **Apply to the current file** when the changes do not overlap, instead of only Discard. See
 [Review the agent's proposed edit](files/file-editor.md#review-the-agents-proposed-edit) and
-[The artifact column](getting-started/layout.md#the-artifact-column).
+[The artifact column](getting-started/layout.md#the-canvas).
 
 ## File history
 

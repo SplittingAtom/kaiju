@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { loadConnectorUrlPolicy } from "./config.js";
+import { resolveConnectorHost } from "./url-policy.js";
 
 describe("loadConnectorUrlPolicy", () => {
+  it("resolves connector hosts as absolute names (KOBE-1100)", () => {
+    expect(loadConnectorUrlPolicy({}).resolve).toBe(resolveConnectorHost);
+  });
+
   it("defaults to https on 443 with no internal targets", () => {
     expect(loadConnectorUrlPolicy({})).toMatchObject({
       allowHttp: false,

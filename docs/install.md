@@ -2340,6 +2340,16 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Supported sandbox images (KOBE-1112).** A server supports only sandbox images whose Pi has
+  the server's pinned minor or one of the previous minors it still accepts (`PI_PREVIOUS_MINORS`
+  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.10 and 1.6). A sandbox on any
+  other image is refused at its hello (close `unsupported_version`) and moved to the current
+  image on its next wake (see "When a running sandbox's Pi is no longer accepted" above). The
+  server keeps no compatibility code for older images: this release removed the retired web
+  search frames (images from before KOBE-606), the app card fallbacks for images without
+  `app_cards` or from before the rename (KOBE-827) and the variables `timeout` reason (images
+  from before KOBE-816).
+
 - **Skills QuickSetup role (KOBE-1092).** Skills QuickSetup now runs each Workspace visit as its
   own NOLOGIN Postgres role, granted only the tables QuickSetup may touch (skill metadata,
   installs and install state; `team_members` user ids and roles read-only), so the database

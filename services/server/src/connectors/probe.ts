@@ -115,6 +115,26 @@ export type PromptAnswer =
       readonly reason?: string;
     };
 
+/**
+ * KOBE-1119 (RS-1; RS-2 serves it): one connector resource probe through the proxy
+ * (`/internal/v1/resources`): the resource count (`resources/list`, at most 20 pages, entries
+ * never passed on) or the templates (`resources/templates/list`, at most 20 pages and 200
+ * entries, `_meta` and icons dropped, `ui://` left out by the proxy and refused again here).
+ */
+export type ResourceProbeCall =
+  { readonly method: "resources/list" } | { readonly method: "resources/templates/list" };
+
+/** The proxy's answer to a {@link ResourceProbeCall}, checked for shape only. */
+export type ResourceProbeAnswer =
+  | {
+      readonly ok: true;
+      readonly count?: number;
+      readonly templates?: readonly unknown[];
+      readonly invalid?: number;
+      readonly truncated?: boolean;
+    }
+  | { readonly ok: false; readonly failure: string; readonly code?: number };
+
 /** How a probe's secret is labelled for the proxy; both reach the upstream as a bearer token. */
 export type ProbeCredentialKind = "api_key" | "access_token";
 
@@ -168,6 +188,17 @@ export interface ConnectorProbe {
     kind: ProbeCredentialKind,
     call: PromptCall,
   ): Promise<PromptAnswer>;
+  /**
+   * KOBE-1119: a resource probe with the probe credential (site key or a Site admin's own; never
+   * a member's). Absent: resources are not probed.
+   */
+  resources?(
+    url: string,
+    secret: string | undefined,
+    connectorId: string,
+    kind: ProbeCredentialKind,
+    call: ResourceProbeCall,
+  ): Promise<ResourceProbeAnswer>;
 }
 
 const FAILURES = [
@@ -251,6 +282,24 @@ const promptAnswerSchema = z.union([
       .string()
       .regex(/^[a-z_]{1,32}$/)
       .optional(),
+  }),
+]);
+
+/** Largest resource probe answer the server reads: 200 entries of at most 16 KiB, and the envelope. */
+export const RESOURCE_PROBE_MAX_ANSWER_BYTES = 4 * 1024 * 1024;
+
+const resourceAnswerSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    count: z.number().int().nonnegative().optional(),
+    templates: z.array(z.unknown()).max(200).optional(),
+    invalid: z.number().int().nonnegative().optional(),
+    truncated: z.boolean().optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    failure: z.string().regex(/^[a-z_]{1,32}$/),
+    code: z.number().int().optional(),
   }),
 ]);
 
@@ -398,6 +447,45 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
           ...(a.text === undefined ? {} : { text: a.text }),
           ...(a.values === undefined ? {} : { values: a.values }),
           ...(a.has_more === undefined ? {} : { hasMore: a.has_more }),
+        };
+      } catch {
+        return { ok: false, failure: "proxy_unavailable" };
+      }
+    },
+    async resources(url, secret, connectorId, kind, call) {
+      try {
+        const res = await post("/internal/v1/resources", {
+          connector_id: connectorId,
+          url,
+          ...call,
+          ...credentialOf(secret, kind),
+        });
+        if (res.status !== 200) {
+          await res.body?.cancel();
+          // A proxy older than KOBE-1119 (RS-2) has no such route.
+          return {
+            ok: false,
+            failure: res.status === 404 ? "proxy_outdated" : "proxy_unavailable",
+          };
+        }
+        const text = await readCapped(res, RESOURCE_PROBE_MAX_ANSWER_BYTES);
+        if (text === undefined) return { ok: false, failure: "too_large" };
+        const parsed = resourceAnswerSchema.safeParse(JSON.parse(text));
+        if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
+        const a = parsed.data;
+        if (!a.ok) {
+          return {
+            ok: false,
+            failure: a.failure,
+            ...(a.code === undefined ? {} : { code: a.code }),
+          };
+        }
+        return {
+          ok: true,
+          ...(a.count === undefined ? {} : { count: a.count }),
+          ...(a.templates === undefined ? {} : { templates: a.templates }),
+          ...(a.invalid === undefined ? {} : { invalid: a.invalid }),
+          ...(a.truncated === undefined ? {} : { truncated: a.truncated }),
         };
       } catch {
         return { ok: false, failure: "proxy_unavailable" };

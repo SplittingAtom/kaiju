@@ -24,6 +24,8 @@ test("Fork to a new thread opens a titled copy with its origin note", async ({ c
   const strip = page.getByRole("navigation", { name: "Thread lineage" });
   const chip = strip.getByRole("button", { name: /^Forked from / });
   await expect(chip).toBeVisible({ timeout: 30_000 });
+  // The fork point's excerpt (TL3, KOBE-1113) sits beside the source's title.
+  await expect(chip).toContainText("at “");
   await chip.click();
   const family = page.getByRole("menu");
   await expect(family.getByRole("menuitemcheckbox")).toHaveCount(2);

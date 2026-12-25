@@ -13,7 +13,7 @@ import { FileSearchIcon } from "lucide-react";
 import { useEffect } from "react";
 import { workspaceToolPath, type KaijuEventPayload } from "@kaiju/protocol";
 import { fileName } from "../../lib/files/preview";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useKaijuExtras } from "../chat/kaiju-runtime";
 import { AddToProject } from "../projects/add-to-project";
 import styles from "../chat/chat.module.css";
@@ -47,7 +47,7 @@ export function OpenFileCard({
   /** The call failed or was denied: nothing was opened. */
   readonly failed: boolean;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const extras = useKaijuExtras();
   const readOnly = extras?.state.summary?.readOnly === true;
   const request = extras?.state.fileOpenRequest;
