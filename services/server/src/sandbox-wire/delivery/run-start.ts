@@ -2,6 +2,7 @@ import {
   CAPABILITY_GIT,
   CAPABILITY_MCP,
   CAPABILITY_MCP_DEFERRED,
+  CAPABILITY_MCP_RESOURCES,
   type RunStartFrame,
   type ServerToSandboxFrame,
 } from "@kaiju/protocol/sandbox-wire";
@@ -140,6 +141,10 @@ export async function prepareRunStart(
     // KOBE-1067: an older agent's strict schema refuses `tool_exposure`; it keeps every tool direct.
     out = withoutToolExposure(out as RunStartFrame) as ServerToSandboxFrame;
   }
+  if (host.hasCapability(CAPABILITY_MCP) && !host.hasCapability(CAPABILITY_MCP_RESOURCES)) {
+    // KOBE-1121: an older agent's strict schema refuses the resource flags; it gets no resources.
+    out = withoutResources(out as RunStartFrame) as ServerToSandboxFrame;
+  }
   return out;
 }
 
@@ -151,6 +156,23 @@ export function withoutToolExposure(frame: RunStartFrame): RunStartFrame {
     mcp: {
       ...frame.mcp,
       servers: frame.mcp.servers.map(({ tool_exposure: _exposure, ...server }) => server),
+    },
+  };
+}
+
+/**
+ * The start without connector resources, for agents before KOBE-1121: the flags dropped and the
+ * connectors listed only for their resources (no tool) left out.
+ */
+export function withoutResources(frame: RunStartFrame): RunStartFrame {
+  if (frame.mcp === undefined) return frame;
+  return {
+    ...frame,
+    mcp: {
+      ...frame.mcp,
+      servers: frame.mcp.servers
+        .filter((server) => server.tools.length > 0)
+        .map(({ resources: _resources, resource_templates: _templates, ...server }) => server),
     },
   };
 }

@@ -21,6 +21,7 @@ import { factMatches, type SiteCredentialFact } from "../connectors/site-credent
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
 import { allowListOffers, hiddenBuiltins } from "../policy/agent-allow.js";
+import type { RunResourceFacts } from "./run-mcp-resources.js";
 
 /**
  * Which connectors a run really has (KOBE-111, 62a of KOBE-62). A connector is effective when it is team-exposed (KOBE-104/106), the run's
@@ -218,10 +219,15 @@ export const TOOL_SEARCH = "tool_search";
  * Whether the agent is offered `tool_search`, by the built-in rule (KOBE-776): its allow list
  * limits built-ins only when it names one, and a deny glob removes it.
  */
-function offersToolSearch(globs: AgentToolGlobs | undefined): boolean {
-  if (globs?.deny?.some((g) => matchGlob(g, TOOL_SEARCH))) return false;
-  return !hiddenBuiltins(globs?.allow).includes(TOOL_SEARCH);
+function offersBuiltin(name: string, globs: AgentToolGlobs | undefined): boolean {
+  if (globs?.deny?.some((g) => matchGlob(g, name))) return false;
+  return !hiddenBuiltins(globs?.allow).includes(name);
 }
+
+/** Pi's resource tools (KOBE-1121); built-ins in the registry, decided by the server per call. */
+const LIST_RESOURCES = "list_mcp_resources";
+const READ_RESOURCE = "read_mcp_resource";
+const LIST_RESOURCE_TEMPLATES = "list_mcp_resource_templates";
 
 /**
  * `run.start.mcp` for the resolver's effective connector names: each with the tools the team
@@ -231,14 +237,23 @@ function offersToolSearch(globs: AgentToolGlobs | undefined): boolean {
  * KOBE-1067: each server's `tool_exposure` from the Site setting and the number of tools this run
  * is offered (`runToolExposure`: `auto` defers above the threshold). `deferred` needs Pi's
  * `tool_search`, so an agent whose tool list leaves it out keeps every connector `direct`.
+ *
+ * KOBE-1121: a connector in `resources` (resources on for the team, `loadRunResourceFacts`) is
+ * marked `resources` when the agent is offered Pi's resource tools, and `resource_templates` when
+ * it has approved templates and the agent is offered the template listing; such a connector is
+ * listed even with no tool (its resources are reachable under every exposure, spec §4.2).
  */
 export function buildRunMcp(
   rows: readonly (TeamConnector & { readonly toolExposure?: ConnectorToolExposure })[],
   effective: readonly string[],
   agentTools: AgentToolGlobs | undefined,
+  resources: ReadonlyMap<string, RunResourceFacts> = new Map(),
 ): RunMcpContext {
   const wanted = new Set(effective);
-  const canSearch = offersToolSearch(agentTools);
+  const canSearch = offersBuiltin(TOOL_SEARCH, agentTools);
+  const canReadResources =
+    offersBuiltin(LIST_RESOURCES, agentTools) || offersBuiltin(READ_RESOURCE, agentTools);
+  const canListTemplates = offersBuiltin(LIST_RESOURCE_TEMPLATES, agentTools);
   const servers = rows
     .filter((c) => wanted.has(c.name))
     .map((c) => {
@@ -248,13 +263,18 @@ export function buildRunMcp(
       const exposure = canSearch
         ? runToolExposure(c.toolExposure ?? "auto", tools.length)
         : "direct";
+      const facts = canReadResources ? resources.get(c.id) : undefined;
       return {
         name: c.name,
         connector_id: c.id,
         tools,
         ...(exposure === "deferred" ? { tool_exposure: exposure } : {}),
+        ...(facts === undefined ? {} : { resources: true as const }),
+        ...(facts?.templates === true && canListTemplates
+          ? { resource_templates: true as const }
+          : {}),
       };
     })
-    .filter((s) => s.tools.length > 0);
+    .filter((s) => s.tools.length > 0 || s.resources === true);
   return { servers };
 }

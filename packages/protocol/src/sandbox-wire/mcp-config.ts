@@ -23,6 +23,15 @@ export const CAPABILITY_MCP = "mcp";
  */
 export const CAPABILITY_MCP_DEFERRED = "mcp_deferred";
 
+/**
+ * KOBE-1121 (RS-3, spec connector-resources §4.3): the agent writes a server marked `resources`
+ * visible to Pi (`exposure: "direct"`, every unlisted tool still hidden) so Pi offers its resource
+ * tools, and hides `list_mcp_resource_templates` when no server has `resource_templates`. The
+ * server sends both flags (and servers listed only for their resources) only to agents announcing
+ * this; an older agent's strict schema refuses them.
+ */
+export const CAPABILITY_MCP_RESOURCES = "mcp_resources";
+
 export const RUN_MCP_SERVERS_MAX = 64;
 export const RUN_MCP_TOOLS_MAX = 256;
 
@@ -46,6 +55,14 @@ export const runMcpServerSchema = z.strictObject({
    * name, so kaiju-policy and the server decide every call as before.
    */
   tool_exposure: z.enum(["direct", "deferred"]).optional(),
+  /**
+   * KOBE-1121: the connector's resources are on for this run (Site CR-1 and Workspace CR-3): Pi
+   * offers `list_mcp_resources` / `read_mcp_resource` for it. Such a server may list no tools.
+   * Every list and read is still decided by the server, at kaiju-policy and at mcp-proxy.
+   */
+  resources: z.literal(true).optional(),
+  /** KOBE-1121: the connector has approved resource templates (CR-2); only with `resources`. */
+  resource_templates: z.literal(true).optional(),
 });
 export type RunMcpServer = z.infer<typeof runMcpServerSchema>;
 

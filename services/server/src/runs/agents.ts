@@ -24,6 +24,7 @@ import {
   loadUserGrantFacts,
   loadUsableSiteKeys,
 } from "./run-mcp.js";
+import { loadRunResourceFacts } from "./run-mcp-resources.js";
 import type { AgentResolution, AgentResolutionInput, RunAgentResolver } from "./seams.js";
 import { connectorsOffIn } from "../connectors/thread-connectors.js";
 import { gateConnectorSkills } from "./connector-skill-gate.js";
@@ -275,7 +276,13 @@ export const PINNED_AGENTS: RunAgentResolver = {
     if (!resolved.ok) return { ok: false, error: resolved.error };
     const { value } = resolved;
     // Per-session MCP config (KOBE-111): the effective connectors with the tools the agent may see.
-    const teamMcp = buildRunMcp(connectorRows, value.connectors, frontmatter.tools);
+    // KOBE-1121: connectors whose resources are on are marked so Pi offers its resource tools.
+    const teamMcp = buildRunMcp(
+      connectorRows,
+      value.connectors,
+      frontmatter.tools,
+      await loadRunResourceFacts(tx, input.teamId),
+    );
     // KOBE-619/620: the built-in Kaiju connector: docs tools on every run (KA7), admin tools for a
     // run its person can answer when the agent names the connector.
     const kaiju = await kaijuRunServer(tx, {
