@@ -47,7 +47,7 @@
     "diff": "9.0.0",
     "fflate": "^0.8.3",
     "hono": "^4.13.28",
-    "isomorphic-git": "1.44.2",
+    "isomorphic-git": "1.45.16",
     "nodemailer": "^10.5.0",
     "openid-client": "6.9.1",
     "pg": "^8.23.1",
