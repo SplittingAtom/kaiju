@@ -40,7 +40,7 @@ import { ComposerTexts } from "./draft-handover";
 import { ThreadFoldersStore } from "./folders-store";
 import { ThreadsPanelMemory } from "./panel-memory";
 import { createThreadCleanupApi, type ThreadCleanupApi } from "./thread-cleanup";
-import { createMemoryApi } from "../memory/api";
+import { createMemoryApi, type MemoryApi } from "../memory/api";
 import { NoteDirectory } from "../memory/note-links";
 import type { RunnableAgent, ThreadSummary, ThreadVisibility } from "./types";
 
@@ -171,6 +171,8 @@ export class ChatSession {
   readonly cleanup: ThreadCleanupApi;
   /** The member's note listings behind the chat's note Open links (KOBE-1054). */
   readonly notes: NoteDirectory;
+  /** Memory notes over the API: the command palette's note path search (KOBE-1059). */
+  readonly memory: MemoryApi;
   /** The Threads panel's chosen node and fold state, for this tab only (TF12). */
   readonly panelMemory = new ThreadsPanelMemory();
   readonly #options: ChatSessionOptions;
@@ -235,7 +237,8 @@ export class ChatSession {
     this.notebooks = createNotebookApi(options.teamId, options.fetchFn);
     this.folders = new ThreadFoldersStore(createFoldersApi(options.teamId, options.fetchFn));
     this.cleanup = createThreadCleanupApi(options.teamId, options.fetchFn);
-    this.notes = new NoteDirectory(createMemoryApi(options.teamId, options.fetchFn));
+    this.memory = createMemoryApi(options.teamId, options.fetchFn);
+    this.notes = new NoteDirectory(this.memory);
     this.sentFiles = new SentFileCache(this.files);
     this.fileChanges = new WorkspaceChangeFeed({
       teamId: options.teamId,

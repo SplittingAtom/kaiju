@@ -3,6 +3,8 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { FileEntry } from "../../lib/files/api";
+import type { MemorySearchHit } from "../../lib/memory/api";
+import { visible } from "../../lib/security/visible";
 import { command, formatShortcut, type CommandId } from "../../lib/shell/commands";
 import type { MenuChoice } from "../../lib/shell/menu";
 import {
@@ -81,6 +83,21 @@ const fileRow = (entry: FileEntry, pick: () => void): Row => ({
   pick,
 });
 
+const MY_NOTES = "My notes";
+
+/** A note's row (KOBE-1059): its file name, and where it lives (My notes or the project). */
+const noteRow = (hit: MemorySearchHit, pick: () => void): Row => {
+  const folder = hit.path.includes("/") ? folderOf(hit.path) : "";
+  const where = hit.title === null ? MY_NOTES : visible(hit.title, /$^/);
+  return {
+    key: `note:${hit.id}`,
+    group: "Notes",
+    label: hit.path.slice(hit.path.lastIndexOf("/") + 1),
+    aside: folder === "" ? where : `${where} › ${folder}`,
+    pick,
+  };
+};
+
 /** The option's accessible name: what it is, where or its key, and why it can't run. */
 function optionName(row: Row): string {
   if (row.blocker) return `${row.label}, unavailable: ${row.blocker}`;
@@ -148,10 +165,15 @@ function useRows(
     if (rail?.drawer) rail.closeDrawer();
     panel?.openFile(path);
   };
+  const openNote = (docId: string) => () => {
+    if (rail?.drawer) rail.closeDrawer();
+    panel?.openNote(docId);
+  };
   const rows = [
     ...filterActions(actions, query).map((a) => actionRow(a, mac, pickAction(a))),
     ...search.threads.map((t) => threadRow(t, () => onRun(() => onOpenThread(t.threadId)))),
     ...(panel ? search.files.map((f) => fileRow(f, () => onRun(openFile(f.path)))) : []),
+    ...(panel ? search.notes.map((n) => noteRow(n, () => onRun(openNote(n.id)))) : []),
   ];
   return { rows, search };
 }
@@ -204,7 +226,7 @@ function PaletteBody(props: BodyProps) {
   const placeholder =
     step.kind === "choices"
       ? `${step.action.label}: choose ${step.action.command.arg ?? "one"}`
-      : "Search actions, threads and files";
+      : "Search actions, threads, files and notes";
   let index = -1;
   return (
     <>
@@ -276,12 +298,12 @@ function PaletteBody(props: BodyProps) {
       <p className="text-muted-foreground m-0 border-t px-4 py-2 text-xs" role="status">
         {said.text ||
           (search.loading
-            ? "Searching threads and files…"
+            ? "Searching threads, files and notes…"
             : (search.error ??
               (rows.length === 0
                 ? "Nothing matches."
                 : query.trim().length < PALETTE_SEARCH_MIN_CHARS && step.kind === "root"
-                  ? "Type two letters or more to search threads and files too."
+                  ? "Type two letters or more to search threads, files and notes too."
                   : "")))}
         {said.n % 2 === 1 ? "\u00a0" : ""}
       </p>
@@ -291,10 +313,10 @@ function PaletteBody(props: BodyProps) {
 
 /**
  * The command palette (CE23, KOBE-225): Ctrl/Cmd+K opens a modal dialog with a combobox that
- * searches the registry's actions, thread titles and workspace file names in one grouped list.
- * Enter runs an action through its live binding (the button's own handler; one that can't run is
- * listed with its reason and does nothing), opens a thread, or opens a file in the artifact
- * column. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
+ * searches the registry's actions, thread titles, workspace file names and memory note paths
+ * (KOBE-1059) in one grouped list. Enter runs an action through its live binding (the button's own
+ * handler; one that can't run is listed with its reason and does nothing), opens a thread, or
+ * opens a file or a note in the artifact column. An action with choices lists them next (Backspace or Escape goes back). The dialog traps
  * the focus and gives it back on close, before the picked action runs, so an action that moves the
  * focus (a dialog, the edit box) keeps it.
  */

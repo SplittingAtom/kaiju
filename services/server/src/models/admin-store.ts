@@ -49,6 +49,8 @@ export interface ProviderView {
   readonly name: string;
   readonly base_url: string | null;
   readonly allow_private_network: boolean;
+  /** KOBE-1068: the gateway adds a prompt cache marker to calls that carry none (Anthropic). */
+  readonly prompt_cache_auto_inject: boolean;
   /** Whether an API key is stored (the key itself is write-only). */
   readonly key_set: boolean;
   /** How many times the key was set or replaced. */
@@ -120,6 +122,7 @@ const providerView = (r: ProviderRow): ProviderView => ({
   name: r.name,
   base_url: r.baseUrl,
   allow_private_network: r.allowPrivateNetwork,
+  prompt_cache_auto_inject: r.promptCacheAutoInject,
   key_set: r.apiKeyEnc !== null,
   key_revision: r.keyRevision,
   gateway_provider: gatewayProviderName(r.id, r.kind),
@@ -245,6 +248,7 @@ export async function addProvider(
         name: input.name,
         baseUrl,
         allowPrivateNetwork: input.allow_private_network,
+        promptCacheAutoInject: input.prompt_cache_auto_inject,
         apiKeyEnc: input.api_key ? box.seal(input.api_key, providerKeyContext(id, revision)) : null,
         keyRevision: revision,
         createdBy: userId,
@@ -258,6 +262,7 @@ export async function addProvider(
         kind: input.kind,
         keySet: input.api_key !== undefined,
         privateNetwork: input.allow_private_network,
+        cacheMarks: input.prompt_cache_auto_inject,
         endpointHost: endpointHost(baseUrl),
       },
     });
@@ -274,6 +279,7 @@ export type UpdateProviderResult =
         | "key_required"
         | "base_url_required"
         | "key_required_for_new_endpoint"
+        | "prompt_cache_not_supported"
         | EndpointProblem;
     };
 
@@ -308,6 +314,10 @@ export async function updateProvider(
     const problem = endpointProblem(before.kind, baseUrl, hasKey, policy);
     if (problem && (baseUrlChanged || keyChanged)) return { ok: false, error: problem };
     const privateNetwork = input.allow_private_network ?? before.allowPrivateNetwork;
+    const promptCache = input.prompt_cache_auto_inject ?? before.promptCacheAutoInject;
+    if (promptCache && before.kind !== "anthropic") {
+      return { ok: false, error: "prompt_cache_not_supported" };
+    }
     const revision = keyChanged ? before.keyRevision + 1 : before.keyRevision;
     const [row] = await tx
       .update(modelProviders)
@@ -315,6 +325,7 @@ export async function updateProvider(
         name: input.name ?? before.name,
         baseUrl,
         allowPrivateNetwork: privateNetwork,
+        promptCacheAutoInject: promptCache,
         ...(keyChanged
           ? {
               apiKeyEnc: input.api_key
@@ -336,6 +347,7 @@ export async function updateProvider(
         keyChanged,
         baseUrlChanged,
         privateNetwork,
+        cacheMarks: promptCache,
         endpointHost: endpointHost(baseUrl),
       },
     });

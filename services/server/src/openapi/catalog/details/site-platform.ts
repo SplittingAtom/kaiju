@@ -401,6 +401,7 @@ const providerView = obj({
   name: str,
   base_url: nullable(str),
   allow_private_network: bool,
+  prompt_cache_auto_inject: bool,
   key_set: bool,
   key_revision: int,
   gateway_provider: str,

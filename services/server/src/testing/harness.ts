@@ -50,6 +50,7 @@ export async function openHarness(
       | "brandingDefaults"
       | "serverCalls"
       | "approvalKeys"
+      | "runs"
     > = {},
   /** App options that need the deps (e.g. the Orbit eval runner, KOBE-93). */
   appOptions?: (deps: ServerDeps) => AppOptions,

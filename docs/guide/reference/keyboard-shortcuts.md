@@ -1,20 +1,28 @@
 ---
 title: Keyboard shortcuts and the command palette
-summary: Every keyboard shortcut in Kaiju and how to use the command palette (Ctrl+K or Cmd+K) to search actions, threads and files.
+summary: Every keyboard shortcut in Kaiju and how to use the command palette (Ctrl+K or Cmd+K) to search actions, threads, files and memory notes.
 section: Reference
 order: 1
 audience: member
 ---
 
 Almost everything in Kaiju can be done from the keyboard. The command palette finds any action,
-thread or file by name, and a set of fixed shortcuts covers the most common actions. Shortcuts
+thread, file or memory note by name, and a set of fixed shortcuts covers the most common actions. Shortcuts
 cannot be changed.
 
 ## The command palette
 
 Press **Ctrl+K** (**Cmd+K** on a Mac), or type `/search` in the message box, to open **Search
-actions, threads and files**. Type a few letters of what you want (an action like "Archive", a
-thread's title, a file name) and press Enter. Actions that cannot run right now say why.
+actions, threads, files and notes**. Type a few letters of what you want (an action like
+"Archive", a thread's title, a file name, a note's path) and press Enter. Actions that cannot run
+right now say why.
+
+Under **Notes** the palette lists your own memory notes in this workspace and the notes of this
+workspace's projects you can read, matched by their path (not by what they say). Each shows its
+file name and where it lives (**My notes** or the project's name, then its folder); choosing one
+opens it as a tab in the artifact column. Other members' personal notes never appear. While memory
+is turned off for the workspace there is no **Notes** group. The file and note searches share
+one limit: if you search very fast for a while, the palette pauses searching for a few seconds.
 
 Press **?** (when you are not typing in a text box) or type `/shortcuts` to see the shortcuts
 sheet.
@@ -25,7 +33,7 @@ sheet.
 
 | Keys                               | Action                                                                |
 | ---------------------------------- | --------------------------------------------------------------------- |
-| Mod+K                              | Search actions, threads and files                                     |
+| Mod+K                              | Search actions, threads, files and notes                              |
 | ?                                  | Keyboard shortcuts                                                    |
 | Mod+Shift+O                        | New conversation (Mod+N also works when Kaiju is installed as an app) |
 | Mod+B                              | Collapse or expand the rail                                           |

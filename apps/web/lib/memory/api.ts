@@ -28,8 +28,21 @@ export interface MemoryVersionInfo {
 }
 
 export interface MemoryDocDetail extends MemoryDocSummary {
+  /** A project doc's project (a save sends it as `project_id`); null for a personal doc. */
+  readonly projectId: string | null;
+  /** The caller may change it: their own personal doc, or a project doc they edit (KOBE-1055). */
+  readonly canEdit: boolean;
   readonly content: string;
   readonly versions: readonly MemoryVersionInfo[];
+}
+
+/** A note found by the command palette's path search (`GET /v1/memory/search`, KOBE-1059). */
+export interface MemorySearchHit {
+  readonly id: string;
+  readonly scope: MemoryScope;
+  readonly path: string;
+  /** The project's name for a project note; null for one of the member's own notes. */
+  readonly title: string | null;
 }
 
 export interface MemoryTarget {
@@ -59,6 +72,15 @@ export interface MemoryApi {
   remove(id: string): Promise<ApiResult<void>>;
   /** Undo: a new version with the content of `version`. */
   restore(id: string, version: number): Promise<ApiResult<MemoryDocDetail>>;
+  /**
+   * Note paths containing `q`: the member's own and their readable projects' (KOBE-1059); shares
+   * the file search's rate limit; 403 `memory_disabled` when both scopes are off.
+   */
+  search(
+    q: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<ApiResult<{ readonly notes: readonly MemorySearchHit[] }>>;
 }
 
 export function createMemoryApi(teamId: string, fetchFn?: typeof fetch): MemoryApi {
@@ -89,6 +111,11 @@ export function createMemoryApi(teamId: string, fetchFn?: typeof fetch): MemoryA
         teamId,
         fetchFn,
       }),
+    search: (q, limit, signal) =>
+      apiRequest(
+        `/v1/memory/search?q=${enc(q)}${limit === undefined ? "" : `&limit=${String(limit)}`}`,
+        { teamId, fetchFn, signal },
+      ),
   };
 }
 

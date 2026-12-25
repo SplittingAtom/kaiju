@@ -110,3 +110,47 @@ describe("Bifrost admin customers (KOBE-265)", () => {
     ]);
   });
 });
+
+describe("Bifrost admin prompt caching (KOBE-1068)", () => {
+  const spec = {
+    name: "anthropic",
+    custom: false,
+    keyless: false,
+    baseUrl: undefined,
+    allowPrivateNetwork: false,
+  };
+
+  it("sends auto_inject when on and clears the block when off (an omitted block is kept)", async () => {
+    const { admin, seen } = stub({
+      "POST /api/providers": [200, {}],
+      "PUT /api/providers/anthropic": [200, {}],
+    });
+    await admin.addProvider({ ...spec, promptCacheAutoInject: true });
+    await admin.updateProvider({ ...spec, promptCacheAutoInject: false });
+    expect(seen.map((s) => (s.body as Record<string, unknown>).prompt_cache)).toEqual([
+      { auto_inject: true },
+      null,
+    ]);
+  });
+
+  it("reads a provider's auto_inject; no block or false is off", async () => {
+    const { admin } = stub({
+      "GET /api/providers": [
+        200,
+        {
+          providers: [
+            { name: "anthropic", network_config: {}, prompt_cache: { auto_inject: true } },
+            { name: "openai", network_config: {}, prompt_cache: null },
+            { name: "gemini", network_config: {}, prompt_cache: { auto_inject: false } },
+          ],
+        },
+      ],
+    });
+    const listed = await admin.listProviders();
+    expect(listed.map((p) => [p.name, p.promptCacheAutoInject])).toEqual([
+      ["anthropic", true],
+      ["openai", false],
+      ["gemini", false],
+    ]);
+  });
+});

@@ -211,6 +211,11 @@ export const modelProviders = pgTable(
     baseUrl: text(),
     /** Let the gateway reach private addresses (RFC 1918) for this provider: local models. */
     allowPrivateNetwork: boolean().notNull().default(false),
+    /**
+     * KOBE-1068: the gateway's automatic prompt caching (Bifrost `prompt_cache.auto_inject`): one
+     * cache marker on calls that carry none. Anthropic providers only; off by default.
+     */
+    promptCacheAutoInject: boolean().notNull().default(false),
     apiKeyEnc: text(),
     keyRevision: integer().notNull().default(0),
     createdBy: uuid()
@@ -237,6 +242,10 @@ export const modelProviders = pgTable(
     ),
     check("model_providers_name", sql`char_length(${t.name}) BETWEEN 1 AND 100`),
     check("model_providers_key_revision", sql`${t.keyRevision} >= 0`),
+    check(
+      "model_providers_prompt_cache",
+      sql`NOT ${t.promptCacheAutoInject} OR ${t.kind} = 'anthropic'`,
+    ),
   ],
 );
 

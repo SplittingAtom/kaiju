@@ -9,10 +9,21 @@ import { startVectorLeg } from "../../memory/items/vector-leg.js";
 import { documentText, queryText, storedVectorModel } from "../../memory/embeddings/prefixes.js";
 import { vectorLiteral } from "../../memory/embeddings/vector-store.js";
 import { embedTexts, endpointFromEnv, quantile } from "./embed-endpoint.js";
+import {
+  formatRerankSummary,
+  reciprocalRank,
+  rerankEndpointFromEnv,
+  rerankOrder,
+  rerankScores,
+  summariseRerank,
+  type RerankRow,
+} from "./rerank-endpoint.js";
 import { openHarness, type Harness } from "../harness.js";
 import {
   RANK_MODES,
+  RECALL_K,
   formatRelevanceReport,
+  recallAtK,
   parseRelevanceSet,
   rankCandidates,
   scoreQuery,
@@ -38,8 +49,16 @@ import {
  * KOBE-664: every query is also asked as `recall({ query })` (`recallItems`, the tool's own code:
  * keyword-only in the first report, hybrid with the same query vector in the second), and both
  * reports carry its recall@8 in a "recall tool" column beside the selector's numbers.
+ *
+ * KOBE-1075 spike: with KAIJU_EVAL_RERANK_URL too (rerank-endpoint.ts) the top N hybrid candidates
+ * of the selector's relevance order and of the recall tool are reranked by a llama.cpp
+ * `--reranking` server, per N, and the report compares recall@8 and MRR before and after, with
+ * the rerank call's latency.
  */
 const endpoint = endpointFromEnv(process.env);
+const rerank = endpoint ? rerankEndpointFromEnv(process.env) : undefined;
+/** A CPU reranker scores every candidate of every N of every query: give it hours, not minutes. */
+const EVAL_TIMEOUT_MS = rerank ? 4 * 3_600_000 : 600_000;
 /** Database id → where its version lives, for the hybrid mode's vectors. */
 const seeded: { id: string; scope: RelevanceItem["scope"]; statement: string }[] = [];
 const FIXTURES = new URL("../../../../../e2e/fixtures/memory-relevance/", import.meta.url);
@@ -157,93 +176,168 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe("memory relevance eval (KOBE-387)", () => {
-  it("reports recall@8 per kind and overall", async () => {
-    const results: QueryResult[] = [];
-    const hybrid: QueryResult[] = [];
-    const latencies: number[] = [];
-    const lanesSeen = new Set<string>();
-    const toFixture = (ids: readonly string[]) => ids.map((id) => fixtureOf.get(id) ?? id);
-    const db = h.deps.database.db;
-    for (const q of set.queries) {
-      const input = { teamId: team, userId: runner, threadId, runId, message: q.query };
-      const { candidates, semantic } = await withTeam(db, team, (tx) =>
-        readRunCandidates(tx, input),
+/** KOBE-1075: reranks the first N of each hybrid list (database ids), per N. */
+async function measureRerank(
+  q: (typeof set.queries)[number],
+  lists: Record<RerankRow["source"], readonly string[]>,
+  toFixture: (ids: readonly string[]) => string[],
+): Promise<RerankRow[]> {
+  if (!rerank) return [];
+  const statementOf = new Map(seeded.map((s) => [s.id, s.statement]));
+  const rows: RerankRow[] = [];
+  for (const source of ["selector", "recall"] as const) {
+    const ids = lists[source];
+    const base = toFixture(ids);
+    for (const n of rerank.ns) {
+      const top = ids.slice(0, n);
+      const t0 = performance.now();
+      const scores = await rerankScores(
+        rerank,
+        q.query,
+        top.map((id) => statementOf.get(id) ?? ""),
       );
-      const recalled = toFixture(((await recallItems(db, input, q.query)) ?? []).map((i) => i.id));
-      if (endpoint) {
-        const t0 = performance.now();
-        const [vector] = await embedTexts(endpoint, [queryText(endpoint.storedModel, q.query)]);
-        latencies.push(performance.now() - t0);
-        const query = { model: endpoint.storedModel, vector: vector ?? [] };
-        // The leg's own deadline is lifted here: this measures ranking, not latency.
-        const vectorLeg = () => startVectorLeg(db, input, Promise.resolve(query), 60_000);
-        const h2 = await withTeam(db, team, (tx) => readRunCandidates(tx, { ...input, vectorLeg }));
-        const ranked2 = Object.fromEntries(
-          RANK_MODES.map((m) => [m, toFixture(rankCandidates(h2.candidates, m))]),
+      const ms = performance.now() - t0;
+      const after = toFixture([...rerankOrder(top, scores), ...ids.slice(n)]);
+      rows.push({
+        id: q.id,
+        style: q.style,
+        source,
+        n,
+        docs: top.length,
+        baseRecall: recallAtK(base, q.expected, RECALL_K),
+        rerankRecall: recallAtK(after, q.expected, RECALL_K),
+        baseMrr: reciprocalRank(base, q.expected),
+        rerankMrr: reciprocalRank(after, q.expected),
+        ms,
+        top: toFixture(top),
+        scores,
+      });
+    }
+  }
+  return rows;
+}
+
+describe("memory relevance eval (KOBE-387)", () => {
+  it(
+    "reports recall@8 per kind and overall",
+    async () => {
+      const results: QueryResult[] = [];
+      const hybrid: QueryResult[] = [];
+      const latencies: number[] = [];
+      const lanesSeen = new Set<string>();
+      const rerankRows: RerankRow[] = [];
+      // The first calls load the model's weights into the page cache: not a recall's latency.
+      if (rerank) await rerankScores(rerank, "warm up", ["one", "two"]);
+      const toFixture = (ids: readonly string[]) => ids.map((id) => fixtureOf.get(id) ?? id);
+      const db = h.deps.database.db;
+      for (const q of set.queries) {
+        const input = { teamId: team, userId: runner, threadId, runId, message: q.query };
+        const { candidates, semantic } = await withTeam(db, team, (tx) =>
+          readRunCandidates(tx, input),
+        );
+        const recalled = toFixture(
+          ((await recallItems(db, input, q.query)) ?? []).map((i) => i.id),
+        );
+        if (endpoint) {
+          const t0 = performance.now();
+          const [vector] = await embedTexts(endpoint, [queryText(endpoint.storedModel, q.query)]);
+          latencies.push(performance.now() - t0);
+          const query = { model: endpoint.storedModel, vector: vector ?? [] };
+          // The leg's own deadline is lifted here: this measures ranking, not latency.
+          const vectorLeg = () => startVectorLeg(db, input, Promise.resolve(query), 60_000);
+          const h2 = await withTeam(db, team, (tx) =>
+            readRunCandidates(tx, { ...input, vectorLeg }),
+          );
+          const ranked2 = Object.fromEntries(
+            RANK_MODES.map((m) => [m, toFixture(rankCandidates(h2.candidates, m))]),
+          ) as Record<RankMode, string[]>;
+          // The recall tool with the same query vector (the gateway call is replaced, not the code).
+          const recallHybrid = await recallItems(db, input, q.query, {
+            recallVector: () => Promise.resolve(query),
+          });
+          const recall = toFixture((recallHybrid ?? []).map((i) => i.id));
+          if (rerank) {
+            const wide = await recallItems(
+              db,
+              input,
+              q.query,
+              { recallVector: () => Promise.resolve(query) },
+              Math.max(...rerank.ns),
+            );
+            const lists = {
+              selector: rankCandidates(h2.candidates, "relevance"),
+              recall: (wide ?? []).map((i) => i.id),
+            };
+            rerankRows.push(...(await measureRerank(q, lists, toFixture)));
+          }
+          hybrid.push(
+            scoreQuery(
+              q,
+              { ...ranked2, recall },
+              new Set(toFixture(h2.semantic.items.map((i) => i.id))),
+            ),
+          );
+        }
+        for (const lane of Object.keys(candidates)) lanesSeen.add(lane);
+        const ranked = Object.fromEntries(
+          RANK_MODES.map((m) => [m, toFixture(rankCandidates(candidates, m))]),
         ) as Record<RankMode, string[]>;
-        // The recall tool with the same query vector (the gateway call is replaced, not the code).
-        const recallHybrid = await recallItems(db, input, q.query, {
-          recallVector: () => Promise.resolve(query),
-        });
-        const recall = toFixture((recallHybrid ?? []).map((i) => i.id));
-        hybrid.push(
-          scoreQuery(
-            q,
-            { ...ranked2, recall },
-            new Set(toFixture(h2.semantic.items.map((i) => i.id))),
+        const block = new Set(toFixture(semantic.items.map((i) => i.id)));
+        results.push(scoreQuery(q, { ...ranked, recall: recalled }, block));
+      }
+      // Every lane must have been read, or the numbers measure a switched-off store.
+      expect([...lanesSeen].sort()).toEqual(["portable", "site", "team", "user"]);
+      const report = summarise(results, set.queries);
+      say(
+        `\nKAIJU-387 memory relevance: ${set.items.length} items, ${set.queries.length} queries\n\n${formatRelevanceReport(report)}\n`,
+      );
+      const misses = results
+        .filter((r) => r.recall.relevance < 1)
+        .map((r) => `${r.id} ${r.kind}/${r.style} ranks ${r.ranks.map((x) => x ?? "-").join(",")}`);
+      say(`Misses (${misses.length}): ${misses.join("; ")}\n`);
+      const hybridReport = endpoint ? summarise(hybrid, set.queries) : undefined;
+      if (endpoint && hybridReport) {
+        say(
+          `\nKAIJU-409 hybrid (${endpoint.model}): keyword-only recall@8 ${report.overall.relevance.toFixed(3)} → hybrid ${hybridReport.overall.relevance.toFixed(3)}; ` +
+            `KOBE-664 recall tool ${(report.overall.recallTool ?? 0).toFixed(3)} → hybrid ${(hybridReport.overall.recallTool ?? 0).toFixed(3)}; ` +
+            `query embed latency p50 ${quantile(latencies, 0.5).toFixed(1)} ms, p95 ${quantile(latencies, 0.95).toFixed(1)} ms\n\n${formatRelevanceReport(hybridReport)}\n`,
+        );
+      }
+      const rerankSummary = rerank ? summariseRerank(rerankRows) : undefined;
+      if (rerank && rerankSummary) {
+        say(
+          `\nKAIJU-1075 rerank (${rerank.model}, N ${rerank.ns.join("/")}):\n\n${formatRerankSummary(rerank.model, rerankSummary)}\n`,
+        );
+      }
+      const out = process.env.KAIJU_EVAL_OUT;
+      if (out) {
+        mkdirSync(dirname(out), { recursive: true });
+        writeFileSync(
+          out,
+          JSON.stringify(
+            {
+              report,
+              results,
+              ...(hybridReport
+                ? {
+                    hybrid: { model: endpoint?.model, report: hybridReport, results: hybrid },
+                    embedLatencyMs: {
+                      p50: quantile(latencies, 0.5),
+                      p95: quantile(latencies, 0.95),
+                    },
+                  }
+                : {}),
+              ...(rerank
+                ? { rerank: { model: rerank.model, summary: rerankSummary, rows: rerankRows } }
+                : {}),
+            },
+            null,
+            2,
           ),
         );
       }
-      for (const lane of Object.keys(candidates)) lanesSeen.add(lane);
-      const ranked = Object.fromEntries(
-        RANK_MODES.map((m) => [m, toFixture(rankCandidates(candidates, m))]),
-      ) as Record<RankMode, string[]>;
-      const block = new Set(toFixture(semantic.items.map((i) => i.id)));
-      results.push(scoreQuery(q, { ...ranked, recall: recalled }, block));
-    }
-    // Every lane must have been read, or the numbers measure a switched-off store.
-    expect([...lanesSeen].sort()).toEqual(["portable", "site", "team", "user"]);
-    const report = summarise(results, set.queries);
-    say(
-      `\nKAIJU-387 memory relevance: ${set.items.length} items, ${set.queries.length} queries\n\n${formatRelevanceReport(report)}\n`,
-    );
-    const misses = results
-      .filter((r) => r.recall.relevance < 1)
-      .map((r) => `${r.id} ${r.kind}/${r.style} ranks ${r.ranks.map((x) => x ?? "-").join(",")}`);
-    say(`Misses (${misses.length}): ${misses.join("; ")}\n`);
-    const hybridReport = endpoint ? summarise(hybrid, set.queries) : undefined;
-    if (endpoint && hybridReport) {
-      say(
-        `\nKAIJU-409 hybrid (${endpoint.model}): keyword-only recall@8 ${report.overall.relevance.toFixed(3)} → hybrid ${hybridReport.overall.relevance.toFixed(3)}; ` +
-          `KOBE-664 recall tool ${(report.overall.recallTool ?? 0).toFixed(3)} → hybrid ${(hybridReport.overall.recallTool ?? 0).toFixed(3)}; ` +
-          `query embed latency p50 ${quantile(latencies, 0.5).toFixed(1)} ms, p95 ${quantile(latencies, 0.95).toFixed(1)} ms\n\n${formatRelevanceReport(hybridReport)}\n`,
-      );
-    }
-    const out = process.env.KAIJU_EVAL_OUT;
-    if (out) {
-      mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(
-        out,
-        JSON.stringify(
-          {
-            report,
-            results,
-            ...(hybridReport
-              ? {
-                  hybrid: { model: endpoint?.model, report: hybridReport, results: hybrid },
-                  embedLatencyMs: {
-                    p50: quantile(latencies, 0.5),
-                    p95: quantile(latencies, 0.95),
-                  },
-                }
-              : {}),
-          },
-          null,
-          2,
-        ),
-      );
-    }
-    expect(results).toHaveLength(set.queries.length);
-  }, 600_000);
+      expect(results).toHaveLength(set.queries.length);
+    },
+    EVAL_TIMEOUT_MS,
+  );
 });

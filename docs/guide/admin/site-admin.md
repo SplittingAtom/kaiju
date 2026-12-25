@@ -436,6 +436,17 @@ whether one stopped (see the install guide's "Workspace deletion").
   up is told so. Kaiju stores neither the audio nor the text. Changes are in the audit log
   (`site.settings.updated` with `dictation_provider` or `dictation_model_alias`). See
   [Dictate a message](../chat/composer.md#dictate-a-message).
+- **Gateway prompt caching** (Anthropic providers only, off by default). Anthropic charges less
+  for the part of a prompt it has cached, but only when the call marks where that part ends.
+  Agents mark their own prompts already, so most of an agent's input is read from the cache. With
+  **Gateway prompt caching** on (the provider's **Edit** form; its details show **On** or
+  **Off**), the model gateway marks the start of the prompt for a call that marks nothing itself,
+  such as a conversation title or follow-up suggestions; calls that carry their own marks are
+  sent unchanged. A mark costs a little extra the first time (a cache write) and saves on every
+  repeat within a few minutes, and a prompt shorter than Anthropic's minimum is not cached at all,
+  so it pays off only for calls that repeat a long prompt. **Usage and spend** counts the cached
+  tokens under **Cached input**. Changes are in the audit log
+  (`models.provider.changed` with `cacheMarks`).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the

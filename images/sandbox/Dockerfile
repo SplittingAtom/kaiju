@@ -9,7 +9,7 @@
 ARG NODE_IMAGE=node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 ARG PYTHON_IMAGE=python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 ARG PNPM_VERSION=12.30.1
-# 12.2.2 bundles undici 6.29.1 (12.2.1 had 6.29.0: three fixable HIGHs, KOBE-539).
+# 12.2.2 (12.2.3 too) bundles undici 6.29.1 and tar 7.5.22, see .trivyignore.yaml (12.2.1 had 6.29.0: three fixable HIGHs, KOBE-539).
 ARG NPM_VERSION=12.2.2
 # Init for PID 1 (reaps orphaned tool processes, forwards signals). MIT ("Expat").
 ARG TINI_VERSION=0.19.0-3+b8
@@ -80,7 +80,7 @@ RUN apt-get update \
       libpcre2-8-0 \
  && rm -rf /var/lib/apt/lists/*
 
-# Fully locked with hashes (pip-compile --generate-hashes from requirements.in).
+# Fully locked with hashes (`uv pip compile --generate-hashes`, command in requirements.in).
 # KOBE-903 licence gate (Chris, 2026-12-06): reportlab's wheel bundles Type 1 fonts and metrics
 # with Monotype and Adobe "All Rights Reserved" notices (Helvetica/Arial and Times outlines and
 # metrics, Courier, Symbol, ZapfDingbats). They are deleted: PDFs use the standard fonts by name

@@ -34,6 +34,8 @@ export function EditProviderForm({
   const [apiKey, setApiKey] = useState("");
   const [removeKey, setRemoveKey] = useState(false);
   const [privateNetwork, setPrivateNetwork] = useState(p.allowPrivateNetwork);
+  const cacheBefore = p.promptCacheAutoInject === true;
+  const [promptCache, setPromptCache] = useState(cacheBefore);
 
   const urlChanged = info.endpoint === "required" && baseUrl.trim() !== (p.baseUrl ?? "");
   const newKey = apiKey.trim();
@@ -49,6 +51,7 @@ export function EditProviderForm({
       ...(urlChanged ? { baseUrl: baseUrl.trim() } : {}),
       ...(newKey !== "" ? { apiKey: newKey } : removeKey ? { apiKey: null } : {}),
       ...(privateNetwork !== p.allowPrivateNetwork ? { allowPrivateNetwork: privateNetwork } : {}),
+      ...(promptCache !== cacheBefore ? { promptCacheAutoInject: promptCache } : {}),
     };
     if (Object.keys(change).length === 0) {
       onSaved();
@@ -115,7 +118,21 @@ export function EditProviderForm({
             onChange={(e) => setPrivateNetwork(e.target.checked)}
           />
         )}
+        {p.kind === "anthropic" && (
+          <Checkbox
+            label="Gateway prompt caching"
+            checked={promptCache}
+            aria-describedby={`${id}-cache-hint`}
+            onChange={(e) => setPromptCache(e.target.checked)}
+          />
+        )}
       </div>
+      {p.kind === "anthropic" && (
+        <p id={`${id}-cache-hint`} className="m-0 text-sm text-console-muted">
+          The gateway marks the start of a prompt for caching when the call marks nothing itself.
+          Agents already mark their own prompts; this helps other calls that repeat a long prompt.
+        </p>
+      )}
       <p id={`${id}-url-hint`} className="m-0 text-sm text-console-muted">
         {p.keySet
           ? "The stored key is only ever sent to this endpoint. Changing the endpoint needs the API key again."

@@ -26,6 +26,8 @@ export interface FakeMemoryNote {
   readonly path: string;
   readonly content: string;
   readonly version?: number;
+  /** The caller may change it (KOBE-1055); default true. */
+  readonly canEdit?: boolean;
 }
 
 export class FakeStore {
