@@ -233,7 +233,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       return c.json(
         {
           code: "invalid_request",
-          message: `mcpResourceReadMaxMib can be at most ${deps.mcpResourceReadCeilingMib} (this install's ceiling).`,
+          message: `mcpResourceReadMaxMib can be at most ${deps.mcpResourceReadCeilingMib} (this Site's ceiling).`,
         },
         400,
       );
