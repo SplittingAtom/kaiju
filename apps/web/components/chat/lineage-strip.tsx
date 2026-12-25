@@ -4,7 +4,7 @@ import { CheckIcon, ChevronDownIcon, GitForkIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useContext, useState } from "react";
 import type { ThreadLineageResponse } from "@kaiju/protocol";
-import { HIDDEN_SOURCE } from "../../lib/chat/fork";
+import { HIDDEN_SOURCE, forkPointExcerpt } from "../../lib/chat/fork";
 import {
   familyItems,
   forksLabel,
@@ -56,7 +56,17 @@ function Check() {
 }
 
 /** What the chip says: the parent, a hidden source, or (a root with forks) its forks. */
-function ChipLabel({ lineage }: { readonly lineage: ThreadLineageResponse }) {
+function ChipLabel({
+  lineage,
+  excerpt,
+}: {
+  readonly lineage: ThreadLineageResponse;
+  readonly excerpt: string | null;
+}) {
+  const at =
+    excerpt === null ? null : (
+      <span className="min-w-0 truncate font-normal opacity-80"> at “{excerpt}”</span>
+    );
   const parent = lineageParent(lineage);
   if (parent !== null) {
     return (
@@ -66,6 +76,7 @@ function ChipLabel({ lineage }: { readonly lineage: ThreadLineageResponse }) {
           {parent.title}
           <TrashNote thread={parent} />
         </span>
+        {at}
       </>
     );
   }
@@ -74,6 +85,7 @@ function ChipLabel({ lineage }: { readonly lineage: ThreadLineageResponse }) {
       <>
         <span className="sr-only">Forked from </span>
         <span className="min-w-0 truncate italic">{HIDDEN_SOURCE}</span>
+        {at}
       </>
     );
   }
@@ -89,9 +101,11 @@ function ChipLabel({ lineage }: { readonly lineage: ThreadLineageResponse }) {
 function FamilyChip({
   lineage,
   open,
+  excerpt,
 }: {
   readonly lineage: ThreadLineageResponse;
   readonly open: Open;
+  readonly excerpt: string | null;
 }) {
   const { items } = familyItems(lineage);
   // Controlled, so opening renders again and the portal finds the chat root mounted by then.
@@ -101,7 +115,7 @@ function FamilyChip({
       <DropdownMenu.Trigger asChild>
         <button type="button" className={CHIP} data-kaiju-lineage-chip>
           <GitForkIcon aria-hidden className="size-3.5 shrink-0" />
-          <ChipLabel lineage={lineage} />
+          <ChipLabel lineage={lineage} excerpt={excerpt} />
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" />
         </button>
       </DropdownMenu.Trigger>
@@ -148,14 +162,17 @@ function FamilyChip({
 export function LineageStripView({
   lineage,
   onOpenThread,
+  excerpt = null,
 }: {
   readonly lineage: ThreadLineageResponse;
   readonly onOpenThread?: Open | undefined;
+  /** Plain text of the message the thread forked at (TL3, KOBE-1113); null shows none. */
+  readonly excerpt?: string | null | undefined;
 }) {
   if (!hasLineage(lineage)) return null;
   return (
     <nav aria-label="Thread lineage" className="py-1">
-      <FamilyChip lineage={lineage} open={opener(onOpenThread)} />
+      <FamilyChip lineage={lineage} open={opener(onOpenThread)} excerpt={excerpt} />
     </nav>
   );
 }
@@ -173,5 +190,6 @@ export function LineageStrip({ extras }: { readonly extras: KaijuThreadExtras })
   const own = useLineage(host ? null : extras.state.threadId, host ? null : session);
   const lineage = host ? host.lineage : own;
   if (lineage === null) return null;
-  return <LineageStripView lineage={lineage} onOpenThread={onOpenThread} />;
+  const excerpt = forkPointExcerpt(extras.projection, lineage.self.forked_at_entry_id);
+  return <LineageStripView lineage={lineage} onOpenThread={onOpenThread} excerpt={excerpt} />;
 }

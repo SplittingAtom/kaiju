@@ -151,6 +151,10 @@ another thread opens it in place). The fork-point excerpt and the per-row links 
 in the strip; the Conversation tree keeps the fork point. The accessible name is "Forked from
 <parent>" (the "Forked from" is visually hidden).
 
+**TL3 restored (Chris, 2026-12-24, KOBE-1113).** The chip shows the fork-point excerpt again,
+after the parent's title: "at “<excerpt>”", plain text (markdown syntax dropped, never markup),
+at most 48 characters, from the thread's own projection; nothing when the entry is not loaded.
+
 **TL4. When it reads.** The web reads the lineage when a thread opens (with its summary), when
 the member forks (the fork dialog's success), when a fork is restored or trashed from the panel,
 and on window focus if the last read is older than 60 s. It is never pushed and never stored. A

@@ -37,10 +37,11 @@ conversation up to that point into a new thread of yours, in the same project. U
 different direction without touching the original, or to continue a thread someone shared with
 you. A fork of someone else's shared thread is private to you.
 
-A fork shows a lineage strip at the top of the conversation: the original thread first, then each
-fork down to the one on screen, every row a link. Where a thread has several forks you may open,
-the row is a dropdown; a thread with forks of its own gets a **Forks** dropdown. Threads you cannot
-open are not listed.
+A fork shows a lineage chip at the top of the conversation: the fork icon, the name of the thread
+it was forked from and, after it, a short excerpt of the message where it forked ("at “Redo Q3
+numbers…”", plain text, cut to about 48 characters). Click it to open a menu of the whole family,
+the original first, each fork indented, the path checked; choosing a thread opens it. Threads you
+cannot open are not listed.
 
 ## Versions and branches
 
