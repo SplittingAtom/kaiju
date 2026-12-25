@@ -59,8 +59,10 @@ import {
  * Periodic refresh (KOBE-102, spec D27): re-probes every pinned, active connector through the MCP
  * proxy and applies {@link applyDrift}. A connector whose probe fails, or whose live list cannot be
  * pinned unambiguously, keeps its snapshot as it was (a failure never offers anything new). One
- * server replica at a time runs a pass (advisory lock); a connector is written only if it still
- * has the probed URL, under a row lock, so an admin edit during the probe wins.
+ * server replica at a time runs a pass (advisory lock), and one per interval (KOBE-1087: the
+ * lock carries a pass lease, `withPassLease`, key {@link CONNECTOR_REFRESH_LEASE_KEY}); a
+ * connector is written only if it still has the probed URL, under a row lock, so an admin edit
+ * during the probe wins.
  *
  * A connector that needs a credential is probed with the one {@link chooseProbeCredential} picks
  * (KOBE-431: its site-wide key, else the own key of the site admin who last pinned or approved
@@ -98,6 +100,9 @@ export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
  * The advisory lock of one connector's refresh (KOBE-430): held by the periodic pass while it
  * checks that connector and by an admin's Re-probe, so the two never overlap.
  */
+/** The periodic pass's lease (`site_settings`, listed in `JOB_SETTING_KEYS`). */
+export const CONNECTOR_REFRESH_LEASE_KEY = "connectors.refresh.last_pass_at";
+
 export const connectorRefreshLockName = (connectorId: string): string =>
   `${CONNECTOR_REFRESH_LOCK}:${connectorId}`;
 
