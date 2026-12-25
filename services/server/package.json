@@ -45,7 +45,7 @@
     "@simplewebauthn/server": "~13.3.3",
     "better-auth": "1.7.31",
     "diff": "9.0.0",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "hono": "^4.13.28",
     "isomorphic-git": "1.44.2",
     "nodemailer": "^10.5.0",
