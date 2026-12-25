@@ -539,6 +539,18 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/workspace-rail",
+        "Get your Workspace Rail layout here: open sections and their heights",
+        "Team members (`team.read`), their own layout. `layout` is null until they change it.",
+      ],
+      [
+        "put",
+        "/v1/team/workspace-rail",
+        "Save your Workspace Rail layout here: open sections and their heights",
+        "Team members (`team.read`), their own layout.",
+      ],
+      [
+        "get",
         "/v1/team/smart-starters/chips",
         "List your Smart Starter chips for the new-conversation screen",
         "Team members (`team.read`). At most 4; resource chips only for what you can open now. Empty while the site forbids Smart Starters or the Workspace has them off.",
