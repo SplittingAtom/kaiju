@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { createHash, createHmac } from "node:crypto";
 import {
   deriveKey,
@@ -467,9 +468,10 @@ export function startUsageSnapshots(deps: {
   // The check in flight (never rejects): the stop function waits for it (KOBE-709).
   let current: Promise<unknown> = Promise.resolve();
   const run = () => {
-    current = ensureUsageSnapshot(deps).catch((err: unknown) =>
-      deps.log.error({ err }, "skill usage snapshot failed"),
-    );
+    current = ensureUsageSnapshot(deps).catch((err: unknown) => {
+      countBackgroundFailure("skill-usage-snapshot");
+      deps.log.error({ err }, "skill usage snapshot failed");
+    });
   };
   run();
   const timer = setInterval(run, USAGE_CHECK_MS);

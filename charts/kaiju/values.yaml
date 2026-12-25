@@ -570,6 +570,12 @@ metrics:
       wakeP95Seconds: 20
       minWakes: 5
       wakeFor: 15m
+    # Failed passes of one background job (or off-request tasks, task="background") in 1 h
+    # (kaiju_background_failures_total, KOBE-1107).
+    backgroundFailures:
+      enabled: true
+      failures: 3
+      for: 15m
     # Standby replay lag in seconds (cnpg_pg_replication_lag), and fewer streaming standbys than
     # postgres.cnpg.instances - 1 (needs metrics.cnpg.enabled).
     postgresReplication:
