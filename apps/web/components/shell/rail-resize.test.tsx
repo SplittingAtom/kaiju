@@ -14,7 +14,7 @@ import { openApp } from "../chat/testing";
 /**
  * KOBE-305: the resizable rail. happy-dom has no layout engine, so the columns' boxes are mocked
  * from the grid's custom properties, as the CSS lays them out at 1,280 px: the rail is the
- * dragged width (280 px by default), the artifact column 360 px while open. The CSS rules
+ * dragged width (280 px by default), the canvas 360 px while open. The CSS rules
  * themselves are pinned in `layout-contract.test.tsx`; real widths are checked on gate1.
  */
 let fake: FakeKaiju;
@@ -37,7 +37,7 @@ function box(left: number, width: number): DOMRect {
   return { left, width, right: left + width, top: 0, height: 800, x: left, y: 0 } as DOMRect;
 }
 
-/** The widths the CSS would give: the rail's variable (else 280), the artifact column if open. */
+/** The widths the CSS would give: the rail's variable (else 280), the canvas if open. */
 function mockLayout() {
   const real = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -269,7 +269,7 @@ describe("with the rest of the shell (ac-4)", () => {
     expect(railVar()).toBe("380px");
   });
 
-  it("beside the artifact column, the rail's maximum keeps both floors", async () => {
+  it("beside the canvas, the rail's maximum keeps both floors", async () => {
     const t = thread();
     fake.addArtifact(t, { kind: "markdown", title: "Plan", versions: ["Plan body"] });
     const h = await openShell(t);
@@ -279,11 +279,11 @@ describe("with the rest of the shell (ac-4)", () => {
     await userEvent.setup().click(within(list).getByRole("button", { name: "Open artifact Plan" }));
     await screen.findByRole("tab", { name: "Plan", selected: true });
     expect(
-      screen.getByRole("separator", { name: "Resize the artifact column and the conversation" }),
+      screen.getByRole("separator", { name: "Resize the canvas and the conversation" }),
     ).toBeTruthy();
     h.focus();
     await userEvent.setup().keyboard("{End}");
-    // 1,280 − the conversation's 400 − the artifact column's 360.
+    // 1,280 − the conversation's 400 − the canvas's 360.
     expect(railVar()).toBe("520px");
     expect(h.getAttribute("aria-valuemax")).toBe("520");
   });

@@ -214,7 +214,7 @@ describe("three rails (ac-1)", () => {
     expect(window.location.search).toBe(`?thread=${hiring}`);
   });
 
-  it("clicking a file in the rail opens it in the artifact column and closes the panel", async () => {
+  it("clicking a file in the rail opens it in the canvas and closes the panel", async () => {
     seed();
     const { user, dialog } = await openPanel();
     await user.click(await within(dialog).findByRole("treeitem", { name: "report.md" }, WAIT));
@@ -259,7 +259,7 @@ describe("the lists (ac-2)", () => {
       WAIT,
     );
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Actions for Budget");
-    // Open again and open a file: the panel closes onto the artifact column.
+    // Open again and open a file: the panel closes onto the canvas.
     await user.click(await filesItem(user, dialog));
     const again = await within(dialog).findByRole("list", { name: "Files Budget used" }, WAIT);
     await user.click(within(again).getByRole("button", { name: "report.md" }));

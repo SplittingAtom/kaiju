@@ -38,7 +38,7 @@ function useBuilderAccess(teamId: string, load: () => Promise<ApiResult<TeamAcce
 
 /**
  * The skill builder beside the chat (KOBE-963, spec docs/specs/skill-builder.md §6.3, SB-12): a
- * Workbench draft in the artifact column, with the Workbench's own editors and rights (SB-15: the
+ * Workbench draft in the canvas, with the Workbench's own editors and rights (SB-15: the
  * author's drafts; shared ones for their co-editors; team versions through review). The full
  * Workbench page stays the wide view of the same draft. It reads the member's team access itself,
  * since the console's components check it, and mounts the console's dialogs at the document's top.

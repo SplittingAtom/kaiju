@@ -13,7 +13,7 @@ import {
   type ScenarioRunTarget,
 } from "../../lib/agents/scenarios-api";
 import { Button } from "../ui/button";
-import { useArtifactPanel } from "./artifact-state";
+import { useCanvas } from "./canvas-state";
 import { ChatSessionContext } from "./kaiju-runtime";
 import { useThreadReadOnly } from "./use-thread-read-only";
 import styles from "./chat.module.css";
@@ -70,7 +70,7 @@ export function ScenarioRunCard({
   readonly done: boolean;
 }) {
   const teamId = useContext(ChatSessionContext)?.teamId;
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const readOnly = useThreadReadOnly();
   const call = scenarioCallOf(args);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -204,7 +204,7 @@ type OrbitState =
  */
 export function OrbitRunCard({ args, done }: { readonly args: unknown; readonly done: boolean }) {
   const teamId = useContext(ChatSessionContext)?.teamId;
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const readOnly = useThreadReadOnly();
   const agentId = scenarioCallOf(args)?.agentId;
   const [state, setState] = useState<OrbitState>({ kind: "loading" });

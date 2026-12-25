@@ -2,10 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test, filesSection } from "./support/chat.js";
 
 /**
- * KOBE-913: the artifact column collapses to a strip on its left edge and the conversation to a
- * strip on the right edge. Opens a small file in the artifact column, collapses the conversation
- * (its button, then Mod+Shift+.) and checks the artifact column takes the width (beside the rail,
- * then the whole width with the rail collapsed too), collapses the artifact column
+ * KOBE-913: the canvas collapses to a strip on its left edge and the conversation to a
+ * strip on the right edge. Opens a small file in the canvas, collapses the conversation
+ * (its button, then Mod+Shift+.) and checks the canvas takes the width (beside the rail,
+ * then the whole width with the rail collapsed too), collapses the canvas
  * (Mod+Shift+,) and checks its strip with the tab's icon, that the choice is stored, and that
  * nothing collapses at 800 and 390 px. Screenshots of each layout in light and dark land in
  * test-results/. The collapsed conversation's glows (running, waiting, failed) need a run and are
@@ -82,7 +82,7 @@ test("collapsible columns: conversation and artifact strips, stored, narrow widt
     await page.getByRole("button", { name: "Dark theme", exact: true }).first().click();
   };
 
-  // Nothing in the artifact column: the conversation can't collapse.
+  // Nothing in the canvas: the conversation can't collapse.
   await expect(page.getByRole("button", { name: "Collapse the conversation" })).toHaveCount(0);
 
   const dir = `kobe-913-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -124,11 +124,11 @@ test("collapsible columns: conversation and artifact strips, stored, narrow widt
     await expect(page.locator("#kaiju-chat-main")).toBeVisible();
     expect(await width(conversation)).toBeGreaterThanOrEqual(400 - SLACK_PX);
 
-    // Mod+Shift+, collapses the artifact column to its strip, with the tab's icon.
+    // Mod+Shift+, collapses the canvas to its strip, with the tab's icon.
     await chat.composer.focus();
     await chat.composer.press("ControlOrMeta+Shift+Comma");
     await expectWidth(column, 48);
-    await expect(column.getByRole("button", { name: "Expand the artifact column" })).toBeVisible();
+    await expect(column.getByRole("button", { name: "Expand the canvas" })).toBeVisible();
     await expect(column.getByRole("button", { name: "notes.md" })).toBeVisible();
     await shots("artifact");
     // Mod+Shift+. collapses the conversation instead: never both.

@@ -287,7 +287,7 @@ too (see [The Orbit safety check](#the-orbit-safety-check)).
 ### The agent builder beside the chat
 
 The agent draft opens as a tab in the [artifact
-column](../getting-started/layout.md#the-artifact-column), with the same Overview, Instructions,
+column](../getting-started/layout.md#the-canvas), with the same Overview, Instructions,
 Capabilities, Test and History sections as the full editor, at the column's width. It opens by
 itself on Kaiju's first save; the **Agent draft saved** card under that save has **Open beside
 chat**, and later saves show **Agent draft updated** with **Review in builder**. The tab belongs to

@@ -671,7 +671,7 @@ the **Memory** section lists:
   one; other projects' notes are on the **Notes** tab of **My memory**).
 
 Folders come from the note paths, so `topics/trips/markets.md` is under **topics › trips**.
-Choose a note to open it as a tab in the artifact column beside the chat (on a phone it opens as
+Choose a note to open it as a tab in the canvas beside the chat (on a phone it opens as
 a full-screen sheet; **Back** returns to the chat). The tab shows the note's Markdown rendered,
 which list it belongs to, its path and its version; it reads the note again each time you come
 back to the tab, so a newer version the agent saved shows up. **Refresh files** also reads the

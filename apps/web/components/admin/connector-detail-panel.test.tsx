@@ -135,7 +135,7 @@ describe("connector detail panel (KOBE-641)", () => {
     const apps = within(panel.getByRole("region", { name: "App templates of catalyst" }));
     const lake = within(apps.getByRole("listitem", { name: "ui://catalyst/lake-query" }));
     expect(lake.getByText("Approved")).toBeTruthy();
-    expect(lake.getByText(/Artifact column/)).toBeTruthy();
+    expect(lake.getByText(/Canvas/)).toBeTruthy();
     const picker = within(apps.getByRole("listitem", { name: "ui://catalyst/picker" }));
     expect(picker.getByText("Awaiting review")).toBeTruthy();
     expect(el.textContent).not.toContain("wxyz");
