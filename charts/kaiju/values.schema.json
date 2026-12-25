@@ -905,6 +905,15 @@
                 "for": { "type": "string", "pattern": "^[0-9]+(s|m|h)$" }
               }
             },
+            "backgroundFailures": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "failures": { "type": "integer", "minimum": 1 },
+                "for": { "type": "string", "pattern": "^[0-9]+(s|m|h)$" }
+              }
+            },
             "sandboxStarts": {
               "type": "object",
               "additionalProperties": false,

@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   CONNECTOR_SYNC_MAX_ATTEMPTS,
   SYSTEM_ACTOR,
@@ -301,7 +302,10 @@ export function startConnectorSync(
     running = true;
     current = nextJob(deps.database.db)
       .then(([job]) => (job ? connectorSyncOnce(deps) : null))
-      .catch((err: unknown) => deps.log.error({ err }, "connectors: skill sync failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("connector-skill-sync");
+        deps.log.error({ err }, "connectors: skill sync failed");
+      })
       .finally(() => {
         running = false;
       });

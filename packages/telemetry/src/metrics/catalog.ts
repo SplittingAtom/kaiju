@@ -58,6 +58,11 @@ export const kaijuMetrics = {
     labels: ["task"],
     buckets: SECONDS_BUCKETS,
   }),
+  backgroundFailures: metrics.counter({
+    name: "kaiju_background_failures_total",
+    help: "Failed background work (KOBE-1107), by task: a scheduled job's failed pass (sweeps, syncs, reapers, refreshes) or `background` for off-request tasks.",
+    labels: ["task"],
+  }),
 
   // ---- runs, tools, approvals (server) -------------------------------------------------------
   runsStarted: metrics.counter({
@@ -111,6 +116,11 @@ export const kaijuMetrics = {
   }),
 
   // ---- sandboxes and teams --------------------------------------------------------------------
+  sandboxWireRefusals: metrics.counter({
+    name: "kaiju_sandbox_wire_refusals_total",
+    help: "Sandbox-wire upgrades, frames and connections the server refused (KOBE-1107), by reason (a closed enum).",
+    labels: ["reason"],
+  }),
   sandboxWakes: metrics.counter({
     name: "kaiju_sandbox_wakes_total",
     help: "Sandbox wakes, by outcome (ok | failed).",
@@ -276,8 +286,17 @@ export async function timeJob<T>(job: string, pass: () => Promise<T>): Promise<T
     return result;
   } catch (err) {
     done("failed");
+    countBackgroundFailure(job);
     throw err;
   }
+}
+
+/**
+ * One failed pass of background work that catches its own errors (KOBE-1107): a job's loop that
+ * logs and goes on, so `timeJob` never sees it. `task` is the job's fixed name.
+ */
+export function countBackgroundFailure(task: string): void {
+  kaijuMetrics.backgroundFailures.inc({ task });
 }
 
 /** Seconds since a `Date` (or epoch ms), for duration histograms; never negative. */
