@@ -101,6 +101,8 @@ jobs:
         run: node --test scripts/deps/parse.test.mjs
       - name: The test-sleep lint rule (KOBE-1104)
         run: node --test scripts/eslint/no-test-sleep.test.mjs
+      - name: The web vitals' page list matches the web app's pages (KOBE-1082)
+        run: node --test scripts/web-routes.test.mjs
       - run: pnpm format:check
       - run: pnpm build
       # KOBE-1080: each route's gzipped first-load JS from that build against the recorded

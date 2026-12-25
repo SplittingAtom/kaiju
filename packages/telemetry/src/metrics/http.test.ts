@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { kaijuMetrics, metrics } from "./catalog.js";
-import { countNodeRequest, honoMetrics } from "./http.js";
+import { countNodeRequest, honoMetrics, requestStartedAt } from "./http.js";
 
 describe("honoMetrics (KOBE-854)", () => {
   const app = new Hono();
@@ -27,6 +27,21 @@ describe("honoMetrics (KOBE-854)", () => {
     const text = await metrics.text();
     expect(text).not.toContain("0f8fad5b");
     expect(text).not.toContain("secret");
+  });
+
+  it("tells a handler when the request reached it (KOBE-1085)", async () => {
+    const timed = new Hono();
+    timed.use("*", honoMetrics());
+    let seen: bigint | undefined;
+    timed.get("/t", (c) => {
+      seen = requestStartedAt(c.req.raw);
+      return c.text("ok");
+    });
+    const before = process.hrtime.bigint();
+    await timed.request("/t");
+    expect(seen).toBeDefined();
+    expect((seen ?? 0n) >= before).toBe(true);
+    expect(requestStartedAt(new Request("http://x/t"))).toBeUndefined();
   });
 
   it("labels unmatched requests and server errors", async () => {
