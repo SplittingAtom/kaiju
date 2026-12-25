@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { KaijuTx } from "../client.js";
-import { connectors, memberConnectorCredentials } from "../schema/index.js";
+import { agentSuggestionState, connectors, memberConnectorCredentials } from "../schema/index.js";
 import type { UserTable } from "../tenancy.js";
 
 /** Inserts one row into a user table for `userId` (inside a withUser transaction; KOBE-934). */
@@ -31,5 +31,9 @@ export const USER_PROBE_FIXTURES: Readonly<Record<UserTable, UserProbeFixture>> 
       hint: "••••test",
       urlSha256: "0".repeat(64),
     });
+  },
+  // KOBE-1097: the member's own offer throttle and opt-out (one row per member).
+  agent_suggestion_state: async (tx, userId) => {
+    await tx.insert(agentSuggestionState).values({ userId, lastOfferedAt: new Date() });
   },
 };
