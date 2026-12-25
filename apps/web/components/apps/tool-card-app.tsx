@@ -4,7 +4,7 @@ import { Maximize2Icon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readAppResult, textReason, type AppResultView } from "../../lib/apps/app-results";
 import { appTabId } from "../../lib/apps/app-tabs";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import type { OnSide } from "./app-side-line";
 import { AppFrame, INLINE_HEIGHT, TEARDOWN_MS, type AppFrameHandle } from "./app-frame";
 import { useThreadApps, type ThreadApps } from "./thread-apps";
@@ -119,7 +119,7 @@ export function LiveApp({
   /** Told when the app opens in the side column and when it leaves it (KOBE-976). */
   readonly onSide?: OnSide | undefined;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<AppFrameHandle>(null);
   const near = useWithin(box, NEAR);

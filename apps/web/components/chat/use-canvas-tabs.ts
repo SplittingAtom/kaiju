@@ -13,8 +13,8 @@ import {
   retainTabs,
   retargetFileTabs,
   writeTabs,
-  type ArtifactTabs,
-} from "../../lib/chat/artifact-tabs";
+  type CanvasTabs,
+} from "../../lib/chat/canvas-tabs";
 
 export interface OpenRequest {
   readonly id: string;
@@ -24,8 +24,8 @@ export interface OpenRequest {
   readonly seq: number;
 }
 
-export interface ArtifactTabsApi {
-  readonly tabs: ArtifactTabs;
+export interface CanvasTabsApi {
+  readonly tabs: CanvasTabs;
   /** The member's last open request (null after a thread switch). */
   readonly request: OpenRequest | null;
   /** The member opens an artifact: its tab becomes active and the column takes focus. */
@@ -49,7 +49,7 @@ export interface ArtifactTabsApi {
 }
 
 /** The shell's artifact column (`components/shell/shell-grid.tsx`). */
-const ARTIFACT_COLUMN_ID = "kaiju-artifact-column";
+const CANVAS_ID = "kaiju-canvas";
 
 /** Where focus goes when the last tab closes and nothing that opened the column is left. */
 function focusConversation(): void {
@@ -62,8 +62,8 @@ function focusConversation(): void {
  * (assistant-ui's thread item id) stays the same: a new conversation got its thread id. Every change is a functional
  * update, so updates queued in one tick (an auto-open and a close) all apply.
  */
-export function useArtifactTabs(key: string | null, conversation?: string): ArtifactTabsApi {
-  const [tabs, setTabs] = useState<ArtifactTabs>(() => (key === null ? NO_TABS : readTabs(key)));
+export function useCanvasTabs(key: string | null, conversation?: string): CanvasTabsApi {
+  const [tabs, setTabs] = useState<CanvasTabs>(() => (key === null ? NO_TABS : readTabs(key)));
   const [request, setRequest] = useState<OpenRequest | null>(null);
   const [seen, setSeen] = useState({ key, conversation });
   if (seen.key !== key || seen.conversation !== conversation) {
@@ -129,7 +129,7 @@ export function useArtifactTabs(key: string | null, conversation?: string): Arti
   /** Like closeTab, but focus moves only if it was in the column (or lost): a restore may drop. */
   const drop = useCallback((id: string) => {
     const active = document.activeElement;
-    const column = document.getElementById(ARTIFACT_COLUMN_ID);
+    const column = document.getElementById(CANVAS_ID);
     closing.current = active === null || active === document.body || !!column?.contains(active);
     setTabs((prev) => closeTabIn(prev, id));
     setRequest((prev) => (prev?.id === id ? null : prev));

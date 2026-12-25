@@ -17,7 +17,7 @@ import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
 import { toneClass, type StatusTone } from "../ui/status";
 import { ARTIFACT_TOOL_NAMES, artifactIdFromToolResult } from "../../lib/chat/artifacts";
-import { OpenArtifactButton } from "./artifact-panel";
+import { OpenArtifactButton } from "./canvas-panel";
 import { Disclosure, useDisclosure } from "./detail";
 import { useKaijuExtras } from "./kaiju-runtime";
 import { FullOutputStatus, Output, PRE, useFullOutput, type FullOutput } from "./tool-output";

@@ -29,18 +29,18 @@ describe("collapsedOnScreen", () => {
   const stored = { wide: { conversation: true }, medium: { artifact: true } };
 
   it("applies the band's own choice", () => {
-    expect(collapsedOnScreen(stored, { band: "wide", artifactShown: true })).toEqual({
+    expect(collapsedOnScreen(stored, { band: "wide", canvasShown: true })).toEqual({
       artifact: false,
       conversation: true,
     });
-    expect(collapsedOnScreen(stored, { band: "medium", artifactShown: true })).toEqual({
+    expect(collapsedOnScreen(stored, { band: "medium", canvasShown: true })).toEqual({
       artifact: true,
       conversation: false,
     });
   });
 
   it("collapses nothing with no artifact column on screen (nothing would be left)", () => {
-    expect(collapsedOnScreen(stored, { band: "wide", artifactShown: false })).toEqual({
+    expect(collapsedOnScreen(stored, { band: "wide", canvasShown: false })).toEqual({
       artifact: false,
       conversation: false,
     });
@@ -48,7 +48,7 @@ describe("collapsedOnScreen", () => {
 
   it("changes nothing below 820 px, where the column is a sheet or the drawer layout", () => {
     for (const band of ["overlay", "single"] as const) {
-      expect(collapsedOnScreen(stored, { band, artifactShown: true })).toEqual({
+      expect(collapsedOnScreen(stored, { band, canvasShown: true })).toEqual({
         artifact: false,
         conversation: false,
       });
@@ -57,14 +57,14 @@ describe("collapsedOnScreen", () => {
 
   it("never shows both collapsed, even from a stored value that says so", () => {
     const both = { wide: { artifact: true, conversation: true } };
-    expect(collapsedOnScreen(both, { band: "wide", artifactShown: true })).toEqual({
+    expect(collapsedOnScreen(both, { band: "wide", canvasShown: true })).toEqual({
       artifact: false,
       conversation: true,
     });
   });
 
   it("is expanded by default", () => {
-    expect(collapsedOnScreen({}, { band: "wide", artifactShown: true })).toEqual({
+    expect(collapsedOnScreen({}, { band: "wide", canvasShown: true })).toEqual({
       artifact: false,
       conversation: false,
     });
@@ -97,9 +97,9 @@ describe("withCollapsed", () => {
 
 describe("collapseBlocker", () => {
   it("says why a column can't collapse here", () => {
-    expect(collapseBlocker({ band: "wide", artifactShown: true })).toBeNull();
-    expect(collapseBlocker({ band: "wide", artifactShown: false })).toMatch(/artifact column/);
-    expect(collapseBlocker({ band: "overlay", artifactShown: true })).toMatch(/820/);
+    expect(collapseBlocker({ band: "wide", canvasShown: true })).toBeNull();
+    expect(collapseBlocker({ band: "wide", canvasShown: false })).toMatch(/artifact column/);
+    expect(collapseBlocker({ band: "overlay", canvasShown: true })).toMatch(/820/);
   });
 });
 
@@ -109,12 +109,12 @@ it("a collapsed column is a strip as wide as the collapsed rail", () => {
 
 /** KOBE-918 (split conversations SC-C): each of two panes collapses to a strip on the right. */
 describe("panesCollapsed", () => {
-  const split = { band: "wide", artifactShown: true } as const;
+  const split = { band: "wide", canvasShown: true } as const;
 
   it("is the stored pane, with or without an artifact column (SC-4)", () => {
     const stored = { wide: { pane: "secondary" as const } };
     expect(panesCollapsed(stored, split)).toEqual({ primary: false, secondary: true });
-    expect(panesCollapsed(stored, { ...split, artifactShown: false })).toEqual({
+    expect(panesCollapsed(stored, { ...split, canvasShown: false })).toEqual({
       primary: false,
       secondary: true,
     });
@@ -123,7 +123,7 @@ describe("panesCollapsed", () => {
   it("is both while the column is collapsed, which needs an artifact column (SC-5)", () => {
     const stored = { wide: { conversation: true, pane: "primary" as const } };
     expect(panesCollapsed(stored, split)).toEqual({ primary: true, secondary: true });
-    expect(panesCollapsed(stored, { ...split, artifactShown: false })).toEqual({
+    expect(panesCollapsed(stored, { ...split, canvasShown: false })).toEqual({
       primary: true,
       secondary: false,
     });
@@ -131,7 +131,7 @@ describe("panesCollapsed", () => {
 
   it("is neither below 820 px (one pane on screen and a switch)", () => {
     const stored = { medium: { pane: "primary" as const } };
-    expect(panesCollapsed(stored, { band: "overlay", artifactShown: true })).toEqual({
+    expect(panesCollapsed(stored, { band: "overlay", canvasShown: true })).toEqual({
       primary: false,
       secondary: false,
     });
@@ -150,11 +150,11 @@ describe("withPaneCollapsed", () => {
   it("collapsing the other too collapses the column and expands the artifact column", () => {
     const one = { wide: { artifact: true, pane: "primary" as const } };
     const both = withPaneCollapsed(one, "wide", "secondary", true, true);
-    expect(collapsedOnScreen(both, { band: "wide", artifactShown: true })).toEqual({
+    expect(collapsedOnScreen(both, { band: "wide", canvasShown: true })).toEqual({
       artifact: false,
       conversation: true,
     });
-    expect(panesCollapsed(both, { band: "wide", artifactShown: true })).toEqual({
+    expect(panesCollapsed(both, { band: "wide", canvasShown: true })).toEqual({
       primary: true,
       secondary: true,
     });
@@ -168,7 +168,7 @@ describe("withPaneCollapsed", () => {
   it("expanding a pane from both collapsed leaves the other collapsed", () => {
     const both = { wide: { conversation: true, pane: "primary" as const } };
     const next = withPaneCollapsed(both, "wide", "primary", false, true);
-    expect(panesCollapsed(next, { band: "wide", artifactShown: true })).toEqual({
+    expect(panesCollapsed(next, { band: "wide", canvasShown: true })).toEqual({
       primary: false,
       secondary: true,
     });
@@ -177,7 +177,7 @@ describe("withPaneCollapsed", () => {
   it("expanding the collapsed pane opens both", () => {
     const one = { wide: { pane: "secondary" as const } };
     const next = withPaneCollapsed(one, "wide", "secondary", false, true);
-    expect(panesCollapsed(next, { band: "wide", artifactShown: true })).toEqual({
+    expect(panesCollapsed(next, { band: "wide", canvasShown: true })).toEqual({
       primary: false,
       secondary: false,
     });
@@ -187,12 +187,12 @@ describe("withPaneCollapsed", () => {
 describe("paneCollapseBlocker", () => {
   it("needs an artifact column only to collapse the second of two panes", () => {
     const one = { wide: { pane: "primary" as const } };
-    expect(paneCollapseBlocker({}, { band: "wide", artifactShown: false }, "primary")).toBeNull();
-    expect(paneCollapseBlocker(one, { band: "wide", artifactShown: true }, "secondary")).toBeNull();
-    expect(paneCollapseBlocker(one, { band: "wide", artifactShown: false }, "secondary")).toBe(
+    expect(paneCollapseBlocker({}, { band: "wide", canvasShown: false }, "primary")).toBeNull();
+    expect(paneCollapseBlocker(one, { band: "wide", canvasShown: true }, "secondary")).toBeNull();
+    expect(paneCollapseBlocker(one, { band: "wide", canvasShown: false }, "secondary")).toBe(
       ONE_PANE_OPEN,
     );
-    expect(paneCollapseBlocker({}, { band: "overlay", artifactShown: true }, "primary")).toBe(
+    expect(paneCollapseBlocker({}, { band: "overlay", canvasShown: true }, "primary")).toBe(
       TOO_NARROW,
     );
   });
@@ -202,7 +202,7 @@ describe("the artifact column and the panes (KOBE-918)", () => {
   it("collapsing the artifact column while both panes are collapsed opens the focused pane", () => {
     const both = { wide: { conversation: true, pane: "primary" as const } };
     const next = withCollapsed(both, "wide", "artifact", true, "primary");
-    const place = { band: "wide", artifactShown: true } as const;
+    const place = { band: "wide", canvasShown: true } as const;
     expect(collapsedOnScreen(next, place)).toEqual({ artifact: true, conversation: false });
     expect(panesCollapsed(next, place)).toEqual({ primary: false, secondary: true });
   });
@@ -210,7 +210,7 @@ describe("the artifact column and the panes (KOBE-918)", () => {
   it("collapsing the artifact column keeps one collapsed pane collapsed", () => {
     const one = { wide: { pane: "secondary" as const } };
     const next = withCollapsed(one, "wide", "artifact", true, "primary");
-    const place = { band: "wide", artifactShown: true } as const;
+    const place = { band: "wide", canvasShown: true } as const;
     expect(collapsedOnScreen(next, place)).toEqual({ artifact: true, conversation: false });
     expect(panesCollapsed(next, place)).toEqual({ primary: false, secondary: true });
   });
@@ -218,7 +218,7 @@ describe("the artifact column and the panes (KOBE-918)", () => {
   it("expanding the whole column opens both panes", () => {
     const both = { wide: { conversation: true, pane: "primary" as const } };
     const next = withCollapsed(both, "wide", "conversation", false, "primary");
-    expect(panesCollapsed(next, { band: "wide", artifactShown: true })).toEqual({
+    expect(panesCollapsed(next, { band: "wide", canvasShown: true })).toEqual({
       primary: false,
       secondary: false,
     });
@@ -227,7 +227,7 @@ describe("the artifact column and the panes (KOBE-918)", () => {
   it("a pane opened in split shows: the column expands, the first pane stays a strip", () => {
     const collapsed = { wide: { conversation: true } };
     const next = withSecondShown(collapsed, "wide");
-    expect(panesCollapsed(next, { band: "wide", artifactShown: true })).toEqual({
+    expect(panesCollapsed(next, { band: "wide", canvasShown: true })).toEqual({
       primary: true,
       secondary: false,
     });

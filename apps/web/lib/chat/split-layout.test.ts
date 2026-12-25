@@ -13,14 +13,14 @@ import {
 const place = (over: Partial<SplitPlace> = {}): SplitPlace => ({
   band: "wide",
   wideWindow: true,
-  artifactShown: false,
-  artifactCollapsed: false,
+  canvasShown: false,
+  canvasCollapsed: false,
   ...over,
 });
 
 describe("splitViewAt (SC-2, SC-3, SC-6)", () => {
   it("is stacked while the artifact column is open, with no switch", () => {
-    expect(splitViewAt({}, place({ artifactShown: true }))).toEqual({
+    expect(splitViewAt({}, place({ canvasShown: true }))).toEqual({
       kind: "split",
       band: "wide",
       arrangement: "stacked",
@@ -29,7 +29,7 @@ describe("splitViewAt (SC-2, SC-3, SC-6)", () => {
     });
     // A stored side-by-side choice waits for the column to close or collapse.
     const stored = { wide: { arrangement: "side_by_side" as const } };
-    expect(splitViewAt(stored, place({ artifactShown: true }))).toMatchObject({
+    expect(splitViewAt(stored, place({ canvasShown: true }))).toMatchObject({
       arrangement: "stacked",
     });
   });
@@ -39,7 +39,7 @@ describe("splitViewAt (SC-2, SC-3, SC-6)", () => {
       arrangement: "side_by_side",
       canSwitch: true,
     });
-    expect(splitViewAt({}, place({ artifactShown: true, artifactCollapsed: true }))).toMatchObject({
+    expect(splitViewAt({}, place({ canvasShown: true, canvasCollapsed: true }))).toMatchObject({
       arrangement: "side_by_side",
       canSwitch: true,
     });
@@ -76,7 +76,7 @@ describe("splitViewAt (SC-2, SC-3, SC-6)", () => {
   });
 
   it("says why the arrangement can't switch", () => {
-    expect(splitBlocker(splitViewAt({}, place({ artifactShown: true })))).toBe(ONLY_STACKED);
+    expect(splitBlocker(splitViewAt({}, place({ canvasShown: true })))).toBe(ONLY_STACKED);
     expect(splitBlocker(splitViewAt({}, place()))).toBeNull();
     expect(splitBlocker({ kind: "switcher" })).not.toBeNull();
   });

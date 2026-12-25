@@ -18,7 +18,7 @@ import { useContext } from "react";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import type { RunNotice, ToolActivity } from "../../lib/chat/live";
 import { ApprovalCard } from "./approval-card";
-import { OpenArtifactButton } from "./artifact-panel";
+import { OpenArtifactButton } from "./canvas-panel";
 import { ClosableNotice } from "./closable-notice";
 import { FileCard } from "./file-card";
 import { ConnectedEgressNotice } from "./egress-notice";

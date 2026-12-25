@@ -23,7 +23,7 @@ import {
 } from "../../lib/files/editor-state";
 import { fileName } from "../../lib/files/preview";
 import { useShellPreferences } from "../../lib/shell/preferences";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import styles from "../chat/chat.module.css";
 import { ProposalInlineReview } from "./proposal-inline-review";
@@ -146,7 +146,7 @@ function useAutoReview(
 ): boolean {
   const session = useChatSession();
   const store = session.autoOpenEdits;
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const request = useKaijuExtras()?.state.fileEditRequest;
   const key = request?.toolCallId === toolCallId ? `${request.runId}:${toolCallId}` : undefined;
   const [held, setHeld] = useState(() => key !== undefined && store.outcomeOf(key) === "held");
@@ -183,7 +183,7 @@ export function FileEditCard({
   readonly failed: boolean;
 }) {
   const session = useChatSession();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const readOnly = useKaijuExtras()?.state.summary?.readOnly === true;
   const recorded = useProposal(toolCallId, live, done && !failed);
   const autoOpen = useAutoOpenEdits();

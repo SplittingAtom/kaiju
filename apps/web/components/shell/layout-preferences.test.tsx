@@ -56,7 +56,7 @@ const loads = () => fake.requests.filter((r) => r.method === "GET" && r.path ===
 const gridWidth = () =>
   must(
     document.querySelector<HTMLElement>('[data-shell-region="artifact"]')?.parentElement,
-  ).style.getPropertyValue("--kaiju-artifact-width");
+  ).style.getPropertyValue("--kaiju-canvas-width");
 
 async function openShell() {
   const before = loads().length;

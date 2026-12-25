@@ -63,7 +63,7 @@ const stripButton = (which: "primary" | "secondary") =>
 const grid = () =>
   must(document.querySelector<HTMLElement>('[data-shell-region="artifact"]')?.parentElement);
 const columnCollapsed = () => grid().hasAttribute("data-conversation-collapsed");
-const artifactCollapsed = () => grid().hasAttribute("data-artifact-collapsed");
+const canvasCollapsed = () => grid().hasAttribute("data-canvas-collapsed");
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const collapseButton = (which: "primary" | "secondary") =>
   within(pane(which)).queryByRole("button", { name: "Collapse this conversation" });
@@ -219,7 +219,7 @@ describe(
       // The strip just collapsed holds the focus: its pane is the focused one.
       expect(document.activeElement).toBe(stripButton("primary"));
       fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
-      expect(artifactCollapsed()).toBe(true);
+      expect(canvasCollapsed()).toBe(true);
       expect(columnCollapsed()).toBe(false);
       expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
       expect(body("primary").hidden).toBe(false);
@@ -230,13 +230,13 @@ describe(
       await openSplit();
       await openArtifact();
       fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
-      expect(artifactCollapsed()).toBe(true);
+      expect(canvasCollapsed()).toBe(true);
       await collapse("secondary");
-      expect(artifactCollapsed()).toBe(true);
+      expect(canvasCollapsed()).toBe(true);
       expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
       // Collapsing the last open pane expands the artifact column (never nothing to read).
       await collapse("primary");
-      expect(artifactCollapsed()).toBe(false);
+      expect(canvasCollapsed()).toBe(false);
       expect(columnCollapsed()).toBe(true);
     });
 

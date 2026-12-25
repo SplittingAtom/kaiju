@@ -17,7 +17,7 @@ export const artifactTabpanelId = (id: string) => `kaiju-artifact-tabpanel-${tab
  * keys, Home and End move between tabs; Delete closes the focused one. Each tab has a close icon
  * beside it (out of the tab order, so the strip is one stop).
  */
-export function ArtifactTabStrip({
+export function CanvasTabStrip({
   tabs,
   active,
   onSelect,

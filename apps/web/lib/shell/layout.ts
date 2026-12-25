@@ -10,7 +10,7 @@
  * `lib/shell/columns.ts`); the other column takes the rest.
  */
 import { RAIL_WIDTH_BOUNDS } from "@kaiju/protocol";
-import { ARTIFACT_FLOOR_PX, CONVERSATION_FLOOR_PX } from "../chat/artifact-tabs";
+import { CANVAS_FLOOR_PX, CONVERSATION_FLOOR_PX } from "../chat/canvas-tabs";
 
 /** Lower edge of each band, in CSS px. */
 export const BREAKPOINTS = { overlay: 768, medium: 820, wide: 1100 } as const;
@@ -41,17 +41,17 @@ export const SHELL_SPACING_PX = { gutter: 16, gap: 16 } as const;
  */
 export function maxRailWidth(
   columns: number,
-  artifactColumn: boolean,
+  hasCanvas: boolean,
   /** KOBE-913: the column collapsed to its strip (it then needs only the strip's width). */
   collapsed: "artifact" | "conversation" | null = null,
 ): number {
-  const room = !artifactColumn
+  const room = !hasCanvas
     ? CONVERSATION_FLOOR_PX
     : collapsed === "conversation"
-      ? ARTIFACT_FLOOR_PX + RAIL_PX.collapsed
+      ? CANVAS_FLOOR_PX + RAIL_PX.collapsed
       : collapsed === "artifact"
         ? CONVERSATION_FLOOR_PX + RAIL_PX.collapsed
-        : CONVERSATION_FLOOR_PX + ARTIFACT_FLOOR_PX;
+        : CONVERSATION_FLOOR_PX + CANVAS_FLOOR_PX;
   return Math.max(RAIL_PX.min, Math.min(RAIL_PX.max, Math.round(columns) - room));
 }
 
@@ -92,8 +92,7 @@ export function bandFor(width: number): ShellBand {
 export const railDocked = (band: ShellBand): boolean => band === "wide";
 
 /** Artifacts open as a sheet (overlay or full screen) rather than a column. */
-export const artifactAsSheet = (band: ShellBand): boolean =>
-  band === "overlay" || band === "single";
+export const canvasAsSheet = (band: ShellBand): boolean => band === "overlay" || band === "single";
 
 export type ArtifactMode = "none" | "column" | "overlay" | "sheet";
 
@@ -103,11 +102,11 @@ export interface LayoutInput {
   readonly railCollapsed: boolean;
   readonly artifactOpen: boolean;
   /** A dragged width in px; null is the default, half the space right of the rail. */
-  readonly artifactWidth: number | null;
+  readonly canvasWidth: number | null;
   /** The rail's dragged width in px (KOBE-305); null or absent is the default, 280 px. */
   readonly railWidth?: number | null;
   /** KOBE-913: the artifact column is collapsed to a strip on its left edge (columns only). */
-  readonly artifactCollapsed?: boolean;
+  readonly canvasCollapsed?: boolean;
   /** KOBE-913: the conversation is collapsed to a strip on the right edge (columns only). */
   readonly conversationCollapsed?: boolean;
 }
@@ -133,9 +132,9 @@ export function layoutAt({
   width,
   railCollapsed,
   artifactOpen,
-  artifactWidth,
+  canvasWidth,
   railWidth = null,
-  artifactCollapsed = false,
+  canvasCollapsed = false,
   conversationCollapsed = false,
 }: LayoutInput): ShellLayout {
   const band = bandFor(width);
@@ -146,7 +145,7 @@ export function layoutAt({
     ? null
     : conversationCollapsed
       ? "conversation"
-      : artifactCollapsed
+      : canvasCollapsed
         ? "artifact"
         : null;
   // The grid's content box, then the gaps between the cards it holds.
@@ -182,11 +181,11 @@ export function layoutAt({
       conversation: space - RAIL_PX.collapsed,
     };
   }
-  // minmax(min(360px, room), min(var(--kaiju-artifact-width), room)) minmax(400px, 1fr), where
+  // minmax(min(360px, room), min(var(--kaiju-canvas-width), room)) minmax(400px, 1fr), where
   // room = 100% - rail - gaps - 400px: the column yields to the conversation's floor when the
   // gutters leave less than both floors (820–871 px).
   const room = space - CONVERSATION_FLOOR_PX;
-  const wanted = artifactWidth ?? space / 2;
-  const artifact = Math.max(Math.min(ARTIFACT_FLOOR_PX, room), Math.min(wanted, room));
+  const wanted = canvasWidth ?? space / 2;
+  const artifact = Math.max(Math.min(CANVAS_FLOOR_PX, room), Math.min(wanted, room));
   return { band, rail, artifactMode, artifact, conversation: space - artifact };
 }

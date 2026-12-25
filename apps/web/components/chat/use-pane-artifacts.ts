@@ -2,13 +2,13 @@
 
 /**
  * One conversation pane's share of the artifact column (KOBE-947): its thread's open tabs
- * (remembered per thread, `use-artifact-tabs.ts`), the artifacts the agent creates on its live run
+ * (remembered per thread, `use-canvas-tabs.ts`), the artifacts the agent creates on its live run
  * (opened by themselves), its thread's artifacts and the files the agent wrote there. Read inside
  * the pane's own runtime, so a second pane sees its own run, not the first pane's.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuiState } from "@assistant-ui/react";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import type { ArtifactSummaryView } from "../../lib/chat/artifacts";
 import type { LiveRun } from "../../lib/chat/live";
 import { newDraftKey, type PaneId } from "../../lib/chat/panes";
@@ -16,7 +16,7 @@ import type { FileEntry } from "../../lib/files/api";
 import { skillTabId } from "../../lib/skills/skill-tabs";
 import { agentTabId } from "../../lib/agents/agent-tabs";
 import { kaijuExtrasOf, useChatSession } from "./kaiju-runtime";
-import { useArtifactTabs, type ArtifactTabsApi } from "./use-artifact-tabs";
+import { useCanvasTabs, type CanvasTabsApi } from "./use-canvas-tabs";
 import { useThreadReadOnly } from "./use-thread-read-only";
 import { useThreadFiles } from "./use-thread-files";
 
@@ -161,7 +161,7 @@ function useThreadArtifacts(
 export interface PaneArtifacts {
   readonly pane: PaneId;
   /** The pane's thread's tabs and their operations. */
-  readonly tabs: ArtifactTabsApi;
+  readonly tabs: CanvasTabsApi;
   /** The thread's artifacts; null while they load, when unread, and for a new conversation. */
   readonly artifacts: readonly ArtifactSummaryView[] | null;
   /** Workspace files the agent wrote in the thread (KOBE-488). */
@@ -185,10 +185,7 @@ export function usePaneArtifacts(
 ): PaneArtifacts {
   // assistant-ui's id of the pane's conversation: unchanged when a new one gets its thread id.
   const conversation = useAuiState((s) => s.threadListItem.id);
-  const t = useArtifactTabs(
-    threadId === undefined ? null : tabsKey(teamId, threadId),
-    conversation,
-  );
+  const t = useCanvasTabs(threadId === undefined ? null : tabsKey(teamId, threadId), conversation);
   const createdTitles = useAgentCreated(threadId, t.autoOpen);
   // AB-9 (KOBE-1039): a skill draft the agent starts opens beside the agent builder it serves.
   useAgentSkillDrafts(threadId, t.autoOpenBesideAgent);
@@ -205,7 +202,7 @@ export function usePaneArtifacts(
   const { tabs, request, openArtifact, autoOpen, add, activate, closeTab, close, prune, drop } = t;
   const { retargetFiles, autoOpenBesideAgent } = t;
   // A new value only when the state moved (the operations are stable callbacks).
-  const api = useMemo<ArtifactTabsApi>(
+  const api = useMemo<CanvasTabsApi>(
     () => ({
       tabs,
       request,

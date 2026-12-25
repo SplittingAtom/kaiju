@@ -18,7 +18,7 @@ import {
 import { isMacPlatform, matchesShortcut, shortcutOf } from "../../lib/shell/shortcuts";
 import { cn } from "../../lib/utils";
 import { useOpenConsoles } from "../admin/console-links";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession } from "../chat/kaiju-runtime";
 import { useThreadReadOnly } from "../chat/use-thread-read-only";
 import { chatPortalContainer } from "../ui/chat-portal";
@@ -133,7 +133,7 @@ function useRows(
   const navigate = useNavigate();
   const consoles = useOpenConsoles();
   const readOnly = useThreadReadOnly();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const rail = useRail();
   const session = useChatSession();
   const search = usePaletteSearch(session, step.kind === "root" ? query : "");

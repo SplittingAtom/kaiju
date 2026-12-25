@@ -30,9 +30,9 @@ export interface SplitPlace {
   /** The window is at least `SIDE_BY_SIDE_FROM_PX` wide. */
   readonly wideWindow: boolean;
   /** Something is open in the artifact column and not hidden. */
-  readonly artifactShown: boolean;
+  readonly canvasShown: boolean;
   /** The artifact column is collapsed to its strip (KOBE-913). */
-  readonly artifactCollapsed: boolean;
+  readonly canvasCollapsed: boolean;
 }
 
 export type SplitView =
@@ -55,7 +55,7 @@ export function splitViewAt(stored: SplitPanes, place: SplitPlace): SplitView {
   const band = columnBandOf(place.band);
   if (band === null) return { kind: "switcher" };
   const chosen = stored[band] ?? {};
-  const canSwitch = !place.artifactShown || place.artifactCollapsed;
+  const canSwitch = !place.canvasShown || place.canvasCollapsed;
   const arrangement: SplitArrangement = !canSwitch
     ? "stacked"
     : (chosen.arrangement ?? (place.wideWindow ? "side_by_side" : "stacked"));

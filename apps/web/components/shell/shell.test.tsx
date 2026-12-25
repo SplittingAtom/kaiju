@@ -201,7 +201,7 @@ describe("cards (KOBE-554)", () => {
         rail={<p>rail</p>}
         artifact={<p>tab</p>}
         conversation={<p>thread</p>}
-        artifactSheet
+        canvasSheet
       />,
     );
     const artifact = must(container.querySelector('[data-shell-region="artifact"]'));

@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { ARTIFACT_FRAME_SANDBOX } from "../../lib/chat/artifacts";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { openPdf, type PdfDocument } from "../../lib/files/pdfjs";

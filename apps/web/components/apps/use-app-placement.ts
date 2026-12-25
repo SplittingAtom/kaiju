@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import type { AppTabSpec } from "../../lib/apps/app-tabs";
-import { artifactAsSheet } from "../../lib/shell/layout";
-import type { ArtifactPanelApi } from "../chat/artifact-state";
+import { canvasAsSheet } from "../../lib/shell/layout";
+import type { CanvasApi } from "../chat/canvas-state";
 import { useShellBand } from "../shell/shell-band";
 import type { ThreadApps } from "./thread-apps";
 
@@ -27,14 +27,14 @@ export function useAutoOpenApp({
   expanded,
 }: {
   readonly apps: ThreadApps;
-  readonly panel: ArtifactPanelApi | null;
+  readonly panel: CanvasApi | null;
   readonly cardKey: string;
   readonly placement: string | undefined;
   /** The tab's spec once the stored result is read; null before. */
   readonly spec: AppTabSpec | null;
   readonly expanded: boolean;
 }): boolean {
-  const sheet = artifactAsSheet(useShellBand());
+  const sheet = canvasAsSheet(useShellBand());
   const { placed, take, markAutoOpened } = apps;
   const due =
     !sheet &&

@@ -32,7 +32,7 @@ import { ThreadUsageProvider } from "./message-footer";
 import { PaneContext, type PaneId } from "./pane-context";
 import { ThreadNotFoundNotice } from "./thread-not-found-notice";
 import { PaneBody } from "./pane-strip";
-import { PaneArtifactScope, SecondPaneArtifacts } from "./artifact-state";
+import { PaneArtifactScope, SecondPaneArtifacts } from "./canvas-state";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadView } from "./thread-view";
 import { TreeHost } from "./tree-host";

@@ -54,9 +54,9 @@ afterEach(() => {
 });
 
 const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
-const artifactRegion = () =>
+const canvasRegion = () =>
   must(document.querySelector<HTMLElement>('[data-shell-region="artifact"]'));
-const grid = () => must(artifactRegion().parentElement);
+const grid = () => must(canvasRegion().parentElement);
 const header = () => must(document.querySelector("header"));
 const row = (n: 1) => must(header().querySelector<HTMLElement>(`[data-bar-row="${n}"]`));
 const toolbar = () =>
@@ -87,7 +87,7 @@ describe("the CE7 table, per band (ac-1)", () => {
     await openArtifact();
     expect(aside().hasAttribute("data-collapsed")).toBe(false);
     expect(handle()).not.toBeNull();
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().querySelectorAll("[data-bar-row]")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Back to the conversation" })).toBeNull();
   });
@@ -122,14 +122,14 @@ describe("the CE7 table, per band (ac-1)", () => {
   it("800: the artifact column is a sheet over the conversation, with Back", async () => {
     resizeWindow(800);
     const opener = await openArtifact();
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true));
     expect(handle()).toBeNull();
     const sheet = screen.getByRole("region", { name: "Plan" });
     expect(header().hasAttribute("inert")).toBe(false); // over the conversation, not modal
     await userEvent
       .setup()
       .click(within(sheet).getByRole("button", { name: "Back to the conversation" }));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     // The tabs stay open (hidden), and focus is back on what opened the sheet.
     expect(screen.getByRole("tab", { name: "Plan", hidden: true })).toBeTruthy();
     expect(document.activeElement).toBe(opener);
@@ -156,7 +156,7 @@ describe("the CE7 table, per band (ac-1)", () => {
       version: 1,
     });
     await screen.findByRole("tab", { name: "Notes", hidden: true });
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(document.activeElement).toBe(input);
   });
 
@@ -296,12 +296,12 @@ describe("the CE7 table, per band (ac-1)", () => {
     const opener = await openArtifact();
     const sheet = await screen.findByRole("dialog", { name: "Plan" });
     expect(sheet.getAttribute("aria-modal")).toBe("true");
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true);
     expect(within(sheet).getByRole("tablist", { name: "Open artifacts" })).toBeTruthy();
     expect(header().hasAttribute("inert")).toBe(true);
     expect(sheet.contains(document.activeElement)).toBe(true);
     await userEvent.setup().keyboard("{Escape}"); // Escape is Back on a sheet: the tab stays
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false));
     expect(header().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(opener);
     expect(screen.getByRole("tab", { name: "Plan", hidden: true })).toBeTruthy();
@@ -332,14 +332,14 @@ describe("review round 1", () => {
   it("a sheet crossing 768 px stays open, and Back still returns focus to its opener", async () => {
     resizeWindow(800);
     const opener = await openArtifact();
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true));
     resizeWindow(390);
     const sheet = await screen.findByRole("dialog", { name: "Plan" });
     expect(header().hasAttribute("inert")).toBe(true);
     await userEvent
       .setup()
       .click(within(sheet).getByRole("button", { name: "Back to the conversation" }));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(opener);
   });
@@ -348,7 +348,7 @@ describe("review round 1", () => {
     await openArtifact();
     resizeWindow(390);
     await waitFor(() => expect(header().getAttribute("data-bar-layout")).toBe("single"));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().hasAttribute("inert")).toBe(false);
   });
 });
@@ -384,7 +384,7 @@ describe("manual choices come back when space returns (ac-2)", () => {
     space = { artifact: 500, conversation: 500 };
     must(handle()).focus();
     await userEvent.setup().keyboard("{ArrowRight}");
-    const width = () => grid().style.getPropertyValue("--kaiju-artifact-width");
+    const width = () => grid().style.getPropertyValue("--kaiju-canvas-width");
     expect(width()).toBe("524px");
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     for (const w of [800, 390]) {

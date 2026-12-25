@@ -5,7 +5,7 @@ import { useContext, useEffect, useMemo } from "react";
 import { adjacentThread, threadOrder } from "../../lib/chat/thread-groups";
 import { onShowFilesRequest } from "../../lib/shell/files-request";
 import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
-import { useArtifactPanel, type ArtifactPanelApi } from "../chat/artifact-state";
+import { useCanvas, type CanvasApi } from "../chat/canvas-state";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
 import { useDetail } from "../chat/detail";
 import { useEndDraftProject } from "../chat/use-draft-project";
@@ -29,12 +29,12 @@ function railBinding(rail: RailApi): MenuBinding {
 }
 
 /** Hiding the column with the focus in it puts the focus back on the conversation. */
-function artifactsBinding(panel: ArtifactPanelApi): MenuBinding {
+function artifactsBinding(panel: CanvasApi): MenuBinding {
   const showing = panel.openId !== null && !panel.hidden;
   return {
     label: showing ? "Hide the artifact column" : "Show the artifact column",
     onSelect: () => {
-      const column = document.getElementById("kaiju-artifact-column");
+      const column = document.getElementById("kaiju-canvas");
       const inside = column?.contains(document.activeElement) === true;
       if (panel.toggleColumn() && inside) document.getElementById("kaiju-chat-main")?.focus();
     },
@@ -50,10 +50,10 @@ function artifactsBinding(panel: ArtifactPanelApi): MenuBinding {
 function columnsBindings(columns: ColumnsApi): MenuBindings {
   return {
     "collapse-artifacts": {
-      label: columns.artifactCollapsed
+      label: columns.canvasCollapsed
         ? "Expand the artifact column"
         : "Collapse the artifact column",
-      onSelect: () => columns.collapse("artifact", !columns.artifactCollapsed),
+      onSelect: () => columns.collapse("artifact", !columns.canvasCollapsed),
       blocker: columns.blocker,
     },
     "collapse-conversation": {
@@ -75,7 +75,7 @@ function columnsBindings(columns: ColumnsApi): MenuBindings {
  */
 export function AppCommands() {
   const rail = useRail();
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const columns = useColumns();
   const detail = useDetail();
   const theme = useTheme();

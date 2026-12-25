@@ -24,7 +24,7 @@ import { foldersOf } from "../../lib/chat/folders-store";
 import { organizedMessage } from "../../lib/chat/organize";
 import { placementOf, type ThreadGroup } from "../../lib/chat/thread-groups";
 import { ErrorNotice } from "../admin/error-notice";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession } from "../chat/kaiju-runtime";
 import { useActivityPlaces, useThreadSignals } from "../chat/thread-activity";
 import type { ThreadPlace } from "../../lib/chat/thread-activity";
@@ -154,7 +154,7 @@ export function ThreadsPanelContent({
   readonly onClose?: (() => void) | undefined;
 }) {
   const session = useChatSession();
-  const artifactPanel = useArtifactPanel();
+  const canvasPanel = useCanvas();
   const items = useAuiState((s) => s.threads.threadItems);
   const hasMore = useAuiState((s) => s.threads.hasMore);
   const loading = useAuiState((s) => s.threads.isLoading);
@@ -187,7 +187,7 @@ export function ThreadsPanelContent({
   const shownThreads = useMemo(() => new Set(shownIds), [shownIds]);
   const links = useThreadLinks(session.api, shownIds);
   const railWidth = useFileRailWidth();
-  const openPanelFile = artifactPanel?.openFile;
+  const openPanelFile = canvasPanel?.openFile;
   const { pins, fileMap } = useThreadFileMapValue(threeRails, links, openPanelFile, onClose);
 
   const moveByDrop = (threadId: string, projectId: string) => {

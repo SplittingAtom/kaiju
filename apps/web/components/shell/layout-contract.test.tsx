@@ -84,7 +84,7 @@ describe("CSS contract", () => {
 
   it("the rail and the artifact column scroll on their own; the conversation leaves it to its list", () => {
     expect(declares(SHELL, ".rail", "overflow-y: auto;")).toBe(true);
-    expect(declares(SHELL, ".artifact", "overflow-y: auto;")).toBe(true);
+    expect(declares(SHELL, ".canvas", "overflow-y: auto;")).toBe(true);
     expect(declares(SHELL, ".rail", "overscroll-behavior: contain;")).toBe(true);
     expect(declares(SHELL, ".conversation", "overflow: hidden;")).toBe(true);
   });
@@ -106,25 +106,23 @@ describe("CSS contract", () => {
       declares(
         SHELL,
         ".grid",
-        "--kaiju-artifact-width: calc((100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap)) / 2);",
+        "--kaiju-canvas-width: calc((100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap)) / 2);",
       ),
     ).toBe(true);
     // The two gaps come out of the room first; the column yields to the conversation's 400 px
     // at the medium band's lower edge, where the gutters leave less than both floors (KOBE-554).
     const floors =
-      "minmax(min(360px, var(--kaiju-artifact-room)), min(var(--kaiju-artifact-width), var(--kaiju-artifact-room))) minmax(400px, 1fr);";
+      "minmax(min(360px, var(--kaiju-canvas-room)), min(var(--kaiju-canvas-width), var(--kaiju-canvas-room))) minmax(400px, 1fr);";
     expect(
-      flat(rules(SHELL, ".grid:has(> .artifact:not(:empty):not([data-hidden]))")).some((b) =>
+      flat(rules(SHELL, ".grid:has(> .canvas:not(:empty):not([data-hidden]))")).some((b) =>
         b.includes(floors),
       ),
     ).toBe(true);
-    expect(declares(SHELL, ".artifact:empty", "display: none;")).toBe(true);
+    expect(declares(SHELL, ".canvas:empty", "display: none;")).toBe(true);
     // Hidden by the member (KOBE-225): no column, its previews still mounted.
-    expect(declares(SHELL, ".artifact[data-hidden]", "display: none;")).toBe(true);
+    expect(declares(SHELL, ".canvas[data-hidden]", "display: none;")).toBe(true);
     // The resize handle has its own strip, off the column's scrollbar (review round 1).
-    expect(declares(SHELL, ".artifact", "padding-inline-end: var(--kaiju-handle-width);")).toBe(
-      true,
-    );
+    expect(declares(SHELL, ".canvas", "padding-inline-end: var(--kaiju-handle-width);")).toBe(true);
   });
 });
 
@@ -141,14 +139,14 @@ describe("floating cards (KOBE-554)", () => {
   });
 
   it("rail, artifact column and conversation are cards: card colour, border, panel radius", () => {
-    for (const region of [".rail", ".artifact", ".conversation"]) {
+    for (const region of [".rail", ".canvas", ".conversation"]) {
       expect(declares(SHELL, region, "background: var(--card);"), region).toBe(true);
       expect(declares(SHELL, region, "border: 1px solid var(--border);"), region).toBe(true);
       expect(declares(SHELL, region, "border-radius: var(--kaiju-radius-lg);"), region).toBe(true);
     }
     // No edge borders left from the edge-to-edge layout: the card's border replaces them.
     expect(RAIL).not.toMatch(/border-inline-end/);
-    expect(declares(SHELL, ".artifact", "border-inline-end: 1px solid var(--admin-border);")).toBe(
+    expect(declares(SHELL, ".canvas", "border-inline-end: 1px solid var(--admin-border);")).toBe(
       false,
     );
     // The rail's own surface is the card's, so the card colour shows to its rounded edge.
@@ -166,7 +164,7 @@ describe("floating cards (KOBE-554)", () => {
       // The artifact column is open: both floors and both gaps are the rail's room.
       "--kaiju-rail-room": value(
         column,
-        ".grid:has(> .artifact:not(:empty):not([data-hidden]))",
+        ".grid:has(> .canvas:not(:empty):not([data-hidden]))",
         "--kaiju-rail-room",
       ),
       "--kaiju-rail-handle-track": value(wide, ".railHandle", "--kaiju-rail-handle-track"),
@@ -267,25 +265,25 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
   it("from 820 px the artifact column sits beside the conversation, within both floors", () => {
     const column = flatCss(media(SHELL, from(BREAKPOINTS.medium)));
     expect(column).toContain(
-      "minmax(min(360px, var(--kaiju-artifact-room)), min(var(--kaiju-artifact-width), var(--kaiju-artifact-room))) minmax(400px, 1fr);",
+      "minmax(min(360px, var(--kaiju-canvas-room)), min(var(--kaiju-canvas-width), var(--kaiju-canvas-room))) minmax(400px, 1fr);",
     );
     expect(column).toContain(
-      "--kaiju-artifact-room: calc(100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap) - 400px);",
+      "--kaiju-canvas-room: calc(100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gap) - 400px);",
     );
     expect(declares(column, ".resizeHandle", "display: block;")).toBe(true);
   });
 
   it("768–820: the artifact column is a sheet over the conversation, shown only while open", () => {
     const overlay = media(SHELL, between(BREAKPOINTS.overlay, BREAKPOINTS.medium));
-    expect(declares(overlay, ".artifact", "position: absolute;")).toBe(true);
+    expect(declares(overlay, ".canvas", "position: absolute;")).toBe(true);
     expect(
       declares(
         overlay,
-        ".artifact",
+        ".canvas",
         "width: clamp(360px, 50%, 100% - var(--kaiju-rail-width) - 2 * var(--kaiju-shell-gutter) - var(--kaiju-shell-gap));",
       ),
     ).toBe(true);
-    expect(declares(overlay, ".artifact:not([data-sheet-open])", "display: none;")).toBe(true);
+    expect(declares(overlay, ".canvas:not([data-sheet-open])", "display: none;")).toBe(true);
     // Not a grid column there: the conversation keeps everything right of the 48 px rail.
     expect(overlay).not.toContain("grid-template-columns");
     // KOBE-269: the sheet ends above the composer, so Send stays reachable (anchor positioning).
@@ -294,7 +292,7 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
     expect(
       declares(
         overlay,
-        ".artifact",
+        ".canvas",
         "bottom: anchor(--kaiju-composer top, var(--kaiju-shell-gutter));",
       ),
     ).toBe(true);
@@ -310,9 +308,9 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
   it("under 768 px: one column; the drawer and the full-screen sheet leave the grid", () => {
     const single = media(SHELL, below(BREAKPOINTS.overlay));
     expect(declares(single, ".rail", "display: contents;")).toBe(true);
-    expect(declares(single, ".artifact", "display: contents;")).toBe(true);
-    expect(declares(single, ".artifact[data-sheet-open] > *", "inset: 0;")).toBe(true);
-    expect(declares(single, ".artifact:not([data-sheet-open]) > *", "display: none;")).toBe(true);
+    expect(declares(single, ".canvas", "display: contents;")).toBe(true);
+    expect(declares(single, ".canvas[data-sheet-open] > *", "inset: 0;")).toBe(true);
+    expect(declares(single, ".canvas:not([data-sheet-open]) > *", "display: none;")).toBe(true);
     expect(
       declares(
         media(RAIL, below(BREAKPOINTS.overlay)),
@@ -353,7 +351,7 @@ describe("breakpoints (KOBE-201, CE7, CE8)", () => {
     expect(
       declares(
         column,
-        ".grid:has(> .artifact:not(:empty):not([data-hidden]))",
+        ".grid:has(> .canvas:not(:empty):not([data-hidden]))",
         "--kaiju-rail-room: calc(760px + 2 * var(--kaiju-shell-gap));",
       ),
     ).toBe(true);

@@ -35,8 +35,8 @@ import { ThreadSearch } from "../shell/thread-search";
 import { ThreadsPanelContent } from "../shell/threads-panel";
 import { WorkspacePanel } from "../shell/workspace-panel";
 import { WorkspaceRail } from "../shell/workspace-rail";
-import { ArtifactPanel } from "./artifact-panel";
-import { ArtifactPanelProvider, useArtifactPanel } from "./artifact-state";
+import { CanvasPanel } from "./canvas-panel";
+import { CanvasProvider, useCanvas } from "./canvas-state";
 import { AgentWithChatRequests } from "./agent-with-chat";
 import {
   ConversationProviders,
@@ -49,7 +49,7 @@ import {
 import { ConversationColumn } from "./conversation-column";
 import { SplitCommands } from "./split-controls";
 import { SplitColumn, SplitDropBand } from "./split-layout";
-import { ArtifactColumnPanes, OnScreenThreads } from "./on-screen-threads";
+import { CanvasPanes, OnScreenThreads } from "./on-screen-threads";
 import { PaneTitlesProvider } from "./pane-titles";
 import { SplitProvider, type SplitActions } from "./split-state";
 import { FocusedPaneContext, type PaneId } from "./pane-context";
@@ -70,25 +70,25 @@ import styles from "./chat.module.css";
 function WorkspaceGrid(
   props: Omit<
     Parameters<typeof ShellGrid>[0],
-    | "artifactWidth"
+    | "canvasWidth"
     | "railWidth"
-    | "artifactSheet"
-    | "artifactHidden"
-    | "artifactCollapsed"
+    | "canvasSheet"
+    | "canvasHidden"
+    | "canvasCollapsed"
     | "conversationCollapsed"
   >,
 ) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const rail = useRail();
   const columns = useColumns();
   return (
     <ShellGrid
       {...props}
-      artifactWidth={panel?.width ?? null}
+      canvasWidth={panel?.width ?? null}
       railWidth={rail?.shownWidth ?? null}
-      artifactSheet={panel?.sheetOpen ?? false}
-      artifactHidden={panel?.hidden ?? false}
-      artifactCollapsed={columns?.artifactCollapsed ?? false}
+      canvasSheet={panel?.sheetOpen ?? false}
+      canvasHidden={panel?.hidden ?? false}
+      canvasCollapsed={columns?.canvasCollapsed ?? false}
       conversationCollapsed={columns?.conversationCollapsed ?? false}
     />
   );
@@ -337,7 +337,7 @@ export function ChatWorkspace({
               <ConversationProviders threadId={threadId ?? null} opening={opening}>
                 <RailProvider preferences={layout.preferences} onSave={layout.save}>
                   <DetailProvider preferences={layout.preferences} onSave={layout.save}>
-                    <ArtifactPanelProvider
+                    <CanvasProvider
                       teamId={session.teamId}
                       threadId={threadId}
                       second={second}
@@ -369,11 +369,7 @@ export function ChatWorkspace({
                               focused={focused}
                             />
                             {/* The artifact column lists the visible panes' tabs (KOBE-947). */}
-                            <ArtifactColumnPanes
-                              first={threadId}
-                              second={second}
-                              focused={focused}
-                            />
+                            <CanvasPanes first={threadId} second={second} focused={focused} />
                             {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
                             <ThreadActivityWatch pollMs={activityPollMs} />
                             <AppCommands />
@@ -402,7 +398,7 @@ export function ChatWorkspace({
                                       filesApi={filesApi}
                                     />
                                   }
-                                  artifact={<ArtifactPanel filesApi={filesApi} />}
+                                  artifact={<CanvasPanel filesApi={filesApi} />}
                                   conversation={
                                     <ConversationColumn className={styles.main}>
                                       <SplitColumn
@@ -456,7 +452,7 @@ export function ChatWorkspace({
                           </PaneTitlesProvider>
                         </SplitProvider>
                       </ColumnsProvider>
-                    </ArtifactPanelProvider>
+                    </CanvasProvider>
                   </DetailProvider>
                 </RailProvider>
               </ConversationProviders>

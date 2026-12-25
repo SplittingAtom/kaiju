@@ -36,7 +36,7 @@ const band = () => (window.innerWidth >= 1100 ? "wide" : "medium");
 const grid = () =>
   must(document.querySelector<HTMLElement>('[data-shell-region="artifact"]')?.parentElement);
 const conversationCollapsed = () => grid().hasAttribute("data-conversation-collapsed");
-const artifactCollapsed = () => grid().hasAttribute("data-artifact-collapsed");
+const canvasCollapsed = () => grid().hasAttribute("data-canvas-collapsed");
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const strip = () => document.querySelector<HTMLElement>("[data-conversation-strip] button");
 const main = () => must(document.getElementById("kaiju-chat-main"));
@@ -83,7 +83,7 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
     expect(button.getAttribute("aria-label")).toBe("Conversation collapsed");
     expect(button.getAttribute("aria-expanded")).toBe("false");
     // The artifact column stays a column, with its tabs and no strip of its own.
-    expect(artifactCollapsed()).toBe(false);
+    expect(canvasCollapsed()).toBe(false);
     expect(screen.getByRole("tab", { name: "Plan" })).toBeTruthy();
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     expect(puts()[0]?.body).toEqual({
@@ -150,9 +150,9 @@ describe("collapsing the artifact column (ac-1)", { timeout: 20_000 }, () => {
     await openArtifact();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Collapse the artifact column" }));
-    expect(artifactCollapsed()).toBe(true);
-    const column = must(document.getElementById("kaiju-artifact-column"));
-    const stripEl = must(column.querySelector<HTMLElement>("[data-artifact-strip]"));
+    expect(canvasCollapsed()).toBe(true);
+    const column = must(document.getElementById("kaiju-canvas"));
+    const stripEl = must(column.querySelector<HTMLElement>("[data-canvas-strip]"));
     const expand = within(stripEl).getByRole("button", { name: "Expand the artifact column" });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
     const tab = within(stripEl).getByRole("button", { name: "Plan" });
@@ -163,20 +163,20 @@ describe("collapsing the artifact column (ac-1)", { timeout: 20_000 }, () => {
       collapsed_columns: { [band()]: { artifact: true, conversation: false } },
     });
     await user.click(tab);
-    expect(artifactCollapsed()).toBe(false);
+    expect(canvasCollapsed()).toBe(false);
     expect(screen.getByRole("tab", { name: "Plan", selected: true })).toBeTruthy();
   });
 
   it("collapsing one expands the other: never both", async () => {
     await openArtifact();
     pressModShiftPunct("<");
-    expect(artifactCollapsed()).toBe(true);
+    expect(canvasCollapsed()).toBe(true);
     pressModShiftPunct(">");
     expect(conversationCollapsed()).toBe(true);
-    expect(artifactCollapsed()).toBe(false);
+    expect(canvasCollapsed()).toBe(false);
     pressModShiftPunct(">");
     expect(conversationCollapsed()).toBe(false);
-    expect(artifactCollapsed()).toBe(false);
+    expect(canvasCollapsed()).toBe(false);
   });
 });
 

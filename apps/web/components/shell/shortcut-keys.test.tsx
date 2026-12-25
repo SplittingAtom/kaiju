@@ -169,7 +169,7 @@ describe.each<Place>(["page", "composer"])(
       const t = conversation("Report");
       fake.addArtifact(t, { kind: "markdown", title: "Plan", versions: ["Plan body"] });
       await opened(t);
-      const column = () => must(document.getElementById("kaiju-artifact-column"));
+      const column = () => must(document.getElementById("kaiju-canvas"));
       expect(column().childElementCount).toBe(0);
       hit("A", { shiftKey: true });
       await screen.findByRole("tab", { name: "Plan", selected: true }, WAIT);
@@ -447,7 +447,7 @@ describe("where shortcuts don't fire (ac-2)", { timeout: 30_000 }, () => {
     // An artifact preview's frame (the real one is sandboxed and cross-origin).
     const frame = document.createElement("iframe");
     frame.title = "Preview";
-    must(document.getElementById("kaiju-artifact-column")).append(frame);
+    must(document.getElementById("kaiju-canvas")).append(frame);
     frame.focus();
     expect(document.activeElement).toBe(frame);
     // A key the frame forwarded to the page anyway (it never does: sandboxed, cross-origin).

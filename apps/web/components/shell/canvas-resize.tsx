@@ -1,19 +1,19 @@
 "use client";
 
 import {
-  ARTIFACT_FLOOR_PX,
-  ARTIFACT_WIDTH_VAR,
+  CANVAS_FLOOR_PX,
+  CANVAS_WIDTH_VAR,
   CONVERSATION_FLOOR_PX,
-} from "../../lib/chat/artifact-tabs";
+} from "../../lib/chat/canvas-tabs";
 import { spaceRightOfRail } from "../../lib/shell/preferences";
 import styles from "./shell.module.css";
 import { useSplitter, type SplitterRange } from "./use-splitter";
 
 const STEP_PX = 24;
 const FALLBACK: SplitterRange = {
-  value: ARTIFACT_FLOOR_PX,
-  min: ARTIFACT_FLOOR_PX,
-  max: ARTIFACT_FLOOR_PX,
+  value: CANVAS_FLOOR_PX,
+  min: CANVAS_FLOOR_PX,
+  max: CANVAS_FLOOR_PX,
 };
 
 function regions(handle: HTMLElement | null) {
@@ -32,7 +32,7 @@ function measure(handle: HTMLElement | null): SplitterRange | null {
   // Where the page gutters leave less than both floors (820–871 px, KOBE-554) the column yields to
   // the conversation's 400 px, as the CSS and `layoutAt` do: its floor is then what is left.
   const room = Math.round(available) - CONVERSATION_FLOOR_PX;
-  const min = Math.max(0, Math.min(ARTIFACT_FLOOR_PX, room));
+  const min = Math.max(0, Math.min(CANVAS_FLOOR_PX, room));
   return { value: column.getBoundingClientRect().width, min, max: Math.max(min, room) };
 }
 
@@ -47,7 +47,7 @@ function pointerValue(clientX: number, handle: HTMLElement): number | null {
 }
 
 function preview(width: number, handle: HTMLElement): void {
-  regions(handle).grid?.style.setProperty(ARTIFACT_WIDTH_VAR, `${width}px`);
+  regions(handle).grid?.style.setProperty(CANVAS_WIDTH_VAR, `${width}px`);
 }
 
 /**
@@ -58,7 +58,7 @@ function preview(width: number, handle: HTMLElement): void {
  * release. `width` null is the default, half the space right of the rail; the CSS keeps both
  * floors when the window narrows.
  */
-export function ArtifactResizeHandle({
+export function CanvasResizeHandle({
   width,
   onChange,
 }: {
@@ -80,7 +80,7 @@ export function ArtifactResizeHandle({
     <div
       {...splitter}
       aria-label="Resize the artifact column and the conversation"
-      aria-controls="kaiju-artifact-column"
+      aria-controls="kaiju-canvas"
       className={styles.resizeHandle}
     />
   );

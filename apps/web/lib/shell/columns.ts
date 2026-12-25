@@ -27,6 +27,10 @@ import {
 } from "@kaiju/protocol";
 import { RAIL_PX, type ShellBand } from "./layout";
 
+/**
+ * "artifact" is the canvas (KOBE-1131): a persisted name, the key of `collapsed_columns` in every
+ * member's stored preferences, so it keeps the column's pre-rename name.
+ */
 export type CollapsibleColumn = "artifact" | "conversation";
 
 /** Which column shows as a strip; never both. */
@@ -41,7 +45,7 @@ export const COLLAPSED_COLUMN_PX = RAIL_PX.collapsed;
 export interface ColumnsPlace {
   readonly band: ShellBand;
   /** Something is open in the artifact column and the member has not hidden it. */
-  readonly artifactShown: boolean;
+  readonly canvasShown: boolean;
 }
 
 /** The band whose choice applies, where the columns sit side by side; else null. */
@@ -54,7 +58,7 @@ const NONE: ColumnsCollapsed = { artifact: false, conversation: false };
 /** What shows collapsed at `place`, from the member's stored choice. */
 export function collapsedOnScreen(stored: CollapsedColumns, place: ColumnsPlace): ColumnsCollapsed {
   const band = columnBandOf(place.band);
-  if (band === null || !place.artifactShown) return NONE;
+  if (band === null || !place.canvasShown) return NONE;
   const chosen = stored[band] ?? {};
   const conversation = chosen.conversation === true;
   return { conversation, artifact: chosen.artifact === true && !conversation };
@@ -123,7 +127,7 @@ export function paneCollapseBlocker(
 ): string | null {
   if (columnBandOf(place.band) === null) return TOO_NARROW;
   const shown = panesCollapsed(stored, place);
-  return shown[otherPane(pane)] && !place.artifactShown ? ONE_PANE_OPEN : null;
+  return shown[otherPane(pane)] && !place.canvasShown ? ONE_PANE_OPEN : null;
 }
 
 /**
@@ -136,15 +140,15 @@ export function withPaneCollapsed(
   band: ColumnBand,
   pane: SplitPaneId,
   collapsed: boolean,
-  artifactShown: boolean,
+  canvasShown: boolean,
 ): CollapsedColumns {
   const current = stored[band] ?? {};
-  const both = current.conversation === true && artifactShown;
+  const both = current.conversation === true && canvasShown;
   let next: BandColumns;
   if (collapsed) {
     if (both) return stored;
     if (current.pane === otherPane(pane)) {
-      if (!artifactShown) return stored;
+      if (!canvasShown) return stored;
       next = { ...current, artifact: false, conversation: true };
     } else {
       next = { ...current, conversation: false, pane };
@@ -185,5 +189,5 @@ export const TOO_NARROW = "Columns collapse in windows 820 pixels wide and wider
 /** Why neither column can collapse at `place`, or null when they can. */
 export function collapseBlocker(place: ColumnsPlace): string | null {
   if (columnBandOf(place.band) === null) return TOO_NARROW;
-  return place.artifactShown ? null : NO_COLUMN;
+  return place.canvasShown ? null : NO_COLUMN;
 }

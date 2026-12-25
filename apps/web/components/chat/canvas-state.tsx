@@ -7,7 +7,7 @@
  * - Tabs are in order of opening; artifacts the agent creates during a run open by themselves and
  *   become active (without taking focus from the member).
  * - The open set and active tab are remembered per thread in this browser (localStorage,
- *   `use-artifact-tabs.ts`); a thread switch swaps them, and tabs of artifacts the thread no
+ *   `use-canvas-tabs.ts`); a thread switch swaps them, and tabs of artifacts the thread no
  *   longer lists are dropped.
  * - The column's width is per user, server-side (CE8, KOBE-202, `lib/shell/preferences.ts`): the
  *   stored width applies once it loads if it still fits this window beside the conversation's
@@ -40,7 +40,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { NO_TABS, type ArtifactTabs } from "../../lib/chat/artifact-tabs";
+import { NO_TABS, type CanvasTabs } from "../../lib/chat/canvas-tabs";
 import type { ArtifactSummaryView } from "../../lib/chat/artifacts";
 import {
   columnTabs,
@@ -53,14 +53,14 @@ import {
 import type { FileEntry } from "../../lib/files/api";
 import { PendingOpens } from "../../lib/chat/pending-opens";
 import {
-  applyArtifactWidth,
+  applyCanvasWidth,
   holdsBothFloors,
   shellGrid,
   spaceRightOfRail,
   useStoredPreference,
   type LayoutPreferences,
 } from "../../lib/shell/preferences";
-import { artifactAsSheet } from "../../lib/shell/layout";
+import { canvasAsSheet } from "../../lib/shell/layout";
 import { fileTabId } from "../../lib/files/preview";
 import { appTabId, isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { onOpenSkillRequest, skillTabId } from "../../lib/skills/skill-tabs";
@@ -70,17 +70,17 @@ import { useRail } from "../shell/rail-state";
 import { useShellBand } from "../shell/shell-band";
 import { useChatSession } from "./kaiju-runtime";
 import { useFocusedPane } from "./pane-context";
-import type { OpenRequest } from "./use-artifact-tabs";
+import type { OpenRequest } from "./use-canvas-tabs";
 import { useFollowMoves } from "./use-follow-moves";
 import { usePaneArtifacts, type PaneArtifacts } from "./use-pane-artifacts";
-import type { ArtifactTabsApi } from "./use-artifact-tabs";
+import type { CanvasTabsApi } from "./use-canvas-tabs";
 
 export type { OpenRequest };
 
-export interface ArtifactPanelApi {
+export interface CanvasApi {
   /** The active tab's artifact. */
   readonly openId: string | null;
-  readonly tabs: ArtifactTabs;
+  readonly tabs: CanvasTabs;
   /** The thread's artifacts; null while they load or when the list could not be read. */
   readonly artifacts: readonly ArtifactSummaryView[] | null;
   /**
@@ -175,12 +175,12 @@ export interface ArtifactPanelApi {
   artifactEvents(id: string): number;
 }
 
-const ArtifactPanelContext = createContext<ArtifactPanelApi | null>(null);
-export const ArtifactPanelRequest = createContext<OpenRequest | null>(null);
+const CanvasContext = createContext<CanvasApi | null>(null);
+export const CanvasRequest = createContext<OpenRequest | null>(null);
 
 /** Null outside a provider (slots rendered on their own show no Open button). */
-export function useArtifactPanel(): ArtifactPanelApi | null {
-  return useContext(ArtifactPanelContext);
+export function useCanvas(): CanvasApi | null {
+  return useContext(CanvasContext);
 }
 
 /**
@@ -188,21 +188,21 @@ export function useArtifactPanel(): ArtifactPanelApi | null {
  * fits the space right of it (measured), and saved on release. A width chosen on a narrow screen,
  * or where the two floors don't both fit, stays on this page (it would not fit elsewhere).
  */
-function useArtifactWidth(
+function useCanvasWidth(
   preferences: LayoutPreferences | null,
   onSave: ((change: LayoutPreferences) => void) | undefined,
 ) {
   const rail = useRail();
   // A sheet has no column to measure: the stored width waits for a window with one.
-  const sheet = artifactAsSheet(useShellBand());
+  const sheet = canvasAsSheet(useShellBand());
   const width = useStoredPreference<number | null>({
     initial: null,
     ready: preferences !== null && (rail === null || rail.settled) && !sheet,
     resolve: () => {
       const space = spaceRightOfRail(shellGrid());
-      return space === null ? null : applyArtifactWidth(preferences?.artifactWidth, space);
+      return space === null ? null : applyCanvasWidth(preferences?.canvasWidth, space);
     },
-    save: onSave && ((artifactWidth) => onSave({ artifactWidth })),
+    save: onSave && ((canvasWidth) => onSave({ canvasWidth })),
   });
   const { set, commit } = width;
   const setWidth = useCallback(
@@ -287,15 +287,15 @@ function unionOf(panes: readonly PaneArtifacts[]): ColumnShare {
 
 /** The second pane's share and the panes the column lists, reported from below (KOBE-947). */
 interface PaneRouting {
-  readonly apis: Readonly<Record<PaneId, ArtifactPanelApi>>;
+  readonly apis: Readonly<Record<PaneId, CanvasApi>>;
   register(own: PaneArtifacts | null): void;
   setShown(panes: readonly PaneId[]): void;
 }
 
 const RoutingContext = createContext<PaneRouting | null>(null);
 
-/** Reports the panes on screen (`artifactPanes`); undefined outside a provider. */
-export function useReportArtifactPanes(): ((panes: readonly PaneId[]) => void) | undefined {
+/** Reports the panes on screen (`canvasPanes`); undefined outside a provider. */
+export function useReportCanvasPanes(): ((panes: readonly PaneId[]) => void) | undefined {
   return useContext(RoutingContext)?.setShown;
 }
 
@@ -318,7 +318,7 @@ export function SecondPaneArtifacts({
 }
 
 /**
- * Inside a pane: `useArtifactPanel()` opens into that pane's thread and lists that thread's
+ * Inside a pane: `useCanvas()` opens into that pane's thread and lists that thread's
  * artifacts and files (the badge row); the tabs and the rest are the column's.
  */
 export function PaneArtifactScope({
@@ -328,18 +328,16 @@ export function PaneArtifactScope({
   readonly pane: PaneId;
   readonly children: ReactNode;
 }) {
-  const outer = useContext(ArtifactPanelContext);
+  const outer = useContext(CanvasContext);
   const routing = useContext(RoutingContext);
   return (
-    <ArtifactPanelContext.Provider value={routing?.apis[pane] ?? outer}>
-      {children}
-    </ArtifactPanelContext.Provider>
+    <CanvasContext.Provider value={routing?.apis[pane] ?? outer}>{children}</CanvasContext.Provider>
   );
 }
 
 const ONLY_FIRST: readonly PaneId[] = ["primary"];
 
-export function ArtifactPanelProvider({
+export function CanvasProvider({
   teamId,
   threadId,
   second,
@@ -389,9 +387,9 @@ export function ArtifactPanelProvider({
     [],
   );
   // An open aimed at the second pane before it registered waits for it (review LOW).
-  const pending = useRef(new PendingOpens<ArtifactTabsApi>());
+  const pending = useRef(new PendingOpens<CanvasTabsApi>());
   const inPane = useCallback(
-    (p: PaneId, open: (t: ArtifactTabsApi) => void) => {
+    (p: PaneId, open: (t: CanvasTabsApi) => void) => {
       const t = ops(p);
       if (t !== undefined || p === "primary" || cur.current.second === undefined) {
         if (t !== undefined) open(t);
@@ -410,9 +408,9 @@ export function ArtifactPanelProvider({
     () => [cur.current.primary, cur.current.secondary].flatMap((p) => (p ? [p.tabs] : [])),
     [],
   );
-  const [width, setWidth] = useArtifactWidth(preferences, onSavePreferences);
+  const [width, setWidth] = useCanvasWidth(preferences, onSavePreferences);
   const hasTabs = tabs.active !== null;
-  const sheet = useSheet(screen, hasTabs, artifactAsSheet(useShellBand()));
+  const sheet = useSheet(screen, hasTabs, canvasAsSheet(useShellBand()));
   const { editDrafts, fileChanges } = useChatSession();
   // Unsaved edits follow a moved file (KOBE-463). The move's answer here, or the change stream for
   // a move from anywhere (KOBE-516), whichever comes first; the second finds nothing to move.
@@ -622,7 +620,7 @@ export function ArtifactPanelProvider({
     ],
   );
   const bind = useCallback(
-    (pane: PaneId | null, share: ColumnShare): ArtifactPanelApi => ({
+    (pane: PaneId | null, share: ColumnShare): CanvasApi => ({
       ...base,
       // Only the share's lists: a pane's own `tabs` are not the column's.
       artifacts: share.artifacts,
@@ -657,11 +655,9 @@ export function ArtifactPanelProvider({
   );
   return (
     <RoutingContext.Provider value={routing}>
-      <ArtifactPanelContext.Provider value={api}>
-        <ArtifactPanelRequest.Provider value={columnRequest}>
-          {children}
-        </ArtifactPanelRequest.Provider>
-      </ArtifactPanelContext.Provider>
+      <CanvasContext.Provider value={api}>
+        <CanvasRequest.Provider value={columnRequest}>{children}</CanvasRequest.Provider>
+      </CanvasContext.Provider>
     </RoutingContext.Provider>
   );
 }

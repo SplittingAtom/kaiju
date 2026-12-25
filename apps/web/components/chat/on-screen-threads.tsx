@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { artifactPanes } from "../../lib/chat/column-tabs";
+import { canvasPanes } from "../../lib/chat/column-tabs";
 import { notSeen } from "../../lib/chat/split-screen";
 import { useColumns } from "../shell/column-state";
 import type { ChatSession } from "../../lib/chat/session";
-import { useReportArtifactPanes } from "./artifact-state";
+import { useReportCanvasPanes } from "./canvas-state";
 import type { PaneId } from "./pane-context";
 import { useSplit } from "./split-state";
 
@@ -48,10 +48,10 @@ export function OnScreenThreads({
 }
 
 /**
- * The panes whose open tabs the artifact column lists (KOBE-947, `artifactPanes`): both on screen,
+ * The panes whose open tabs the artifact column lists (KOBE-947, `canvasPanes`): both on screen,
  * one collapsed or hidden by the switcher below 820 px, the other only.
  */
-export function ArtifactColumnPanes({
+export function CanvasPanes({
   first,
   second,
   focused,
@@ -62,8 +62,8 @@ export function ArtifactColumnPanes({
 }) {
   const columns = useColumns();
   const switcher = useSplit()?.view.kind === "switcher";
-  const report = useReportArtifactPanes();
-  const panes = artifactPanes(
+  const report = useReportCanvasPanes();
+  const panes = canvasPanes(
     { first, second },
     {
       conversationCollapsed: columns?.conversationCollapsed ?? false,

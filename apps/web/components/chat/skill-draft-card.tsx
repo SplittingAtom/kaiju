@@ -6,7 +6,7 @@ import { recordedSkillDraftSaves, type SavedSkillDraft } from "../../lib/skills/
 import { draftHref } from "../skills/draft-href";
 import { InlineLink } from "../shell/text-links";
 import { Button } from "../ui/button";
-import { useArtifactPanel } from "./artifact-state";
+import { useCanvas } from "./canvas-state";
 import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
 import styles from "./chat.module.css";
 
@@ -44,7 +44,7 @@ export function SkillDraftCard({
   readonly done: boolean;
 }) {
   const draft = useRecordedSave(toolCallId, done);
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   if (!draft) return null;
   return (
     <div className={`${styles.fileCard} kaiju-panel`}>

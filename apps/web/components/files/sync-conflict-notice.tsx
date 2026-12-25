@@ -18,7 +18,7 @@ import {
 } from "../../lib/files/sync-conflicts";
 import type { FilesApi } from "../../lib/files/api";
 import type { FileReviewStore } from "../../lib/files/editor-state";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import { useSyncConflicts } from "../chat/use-sync-conflicts";
 
@@ -70,7 +70,7 @@ export function ConflictNotice({
   readonly files: FilesApi;
   readonly reviews?: FileReviewStore | undefined;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
