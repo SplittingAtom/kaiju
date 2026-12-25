@@ -1,27 +1,19 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { threadExportUrl } from "../../lib/chat/api";
 import { deletionDate } from "../../lib/workspace-deletion";
 import { InlineLink } from "../shell/text-links";
 import { ComposerFooterRow } from "./composer-parts";
 import { useChatSession } from "./kaiju-runtime";
 import styles from "./chat.module.css";
+import { usePendingDeletion, type PendingDeletion } from "./pending-deletion-context";
 
-/**
- * The active Workspace is pending deletion (KOBE-791, spec delete-workspace §5.4): read-only, not
- * hidden. Null when it is active. Provided by the chat app from `/v1/me/teams`, which it reads
- * again whenever the server answers 409 `workspace_pending_deletion`.
- */
-export interface PendingDeletion {
-  readonly deleteAfter: string | null;
-}
-
-export const PendingDeletionContext = createContext<PendingDeletion | null>(null);
-
-export function usePendingDeletion(): PendingDeletion | null {
-  return useContext(PendingDeletionContext);
-}
+export {
+  PendingDeletionContext,
+  usePendingDeletion,
+  type PendingDeletion,
+} from "./pending-deletion-context";
 
 function when(pending: PendingDeletion): ReactNode {
   return pending.deleteAfter ? (

@@ -103,6 +103,10 @@ jobs:
         run: node --test scripts/eslint/no-test-sleep.test.mjs
       - run: pnpm format:check
       - run: pnpm build
+      # KOBE-1080: each route's gzipped first-load JS from that build against the recorded
+      # baseline; a route more than 5 % over fails (the message says how to record intended growth).
+      - name: First-load JS budget per route (KOBE-1080)
+        run: node --test e2e/browser/perf/budget.test.ts && node e2e/browser/perf/check-budget.ts
       # Saved right after the build, so the entry holds build output only (typecheck and lint
       # results are not cached across runs). Only main writes, at most once a day per lockfile
       # (setup-kaiju's key): pull requests and merge-queue runs read main's entries and spend no
