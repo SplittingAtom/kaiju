@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   ACTIVE_RUN_STATUSES,
   EGRESS_BLOCKED_CHANNEL,
@@ -206,6 +207,7 @@ export class EgressBlockedRelay {
         .where(teamStateIn(WORKING_TEAM_STATES));
       for (const { id } of all) await this.process(id);
     } catch (err) {
+      countBackgroundFailure("egress-blocked");
       this.log.error({ err }, "egress.blocked sweep failed");
     }
   }

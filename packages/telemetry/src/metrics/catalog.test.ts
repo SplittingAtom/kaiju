@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { kaijuMetrics, metrics, observePool, secondsSince, timeJob } from "./catalog.js";
+import {
+  countBackgroundFailure,
+  kaijuMetrics,
+  metrics,
+  observePool,
+  secondsSince,
+  timeJob,
+} from "./catalog.js";
 import { loadMetricsConfig } from "./config.js";
 import { startMetrics } from "./start.js";
 
@@ -71,6 +78,26 @@ describe("helpers", () => {
       1,
     );
     expect(await metrics.value("kaiju_job_duration_seconds", { task: "t-job" })).toBe(2);
+  });
+
+  it("a failed job pass counts one background failure for its task, an ok pass none (KOBE-1107)", async () => {
+    await timeJob("t-bg", () => Promise.resolve(1));
+    expect(await metrics.value("kaiju_background_failures_total", { task: "t-bg" })).toBe(0);
+    await expect(timeJob("t-bg", () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    expect(await metrics.value("kaiju_background_failures_total", { task: "t-bg" })).toBe(1);
+  });
+
+  it("countBackgroundFailure counts a pass that caught its own error (KOBE-1107)", async () => {
+    countBackgroundFailure("t-caught");
+    countBackgroundFailure("t-caught");
+    expect(await metrics.value("kaiju_background_failures_total", { task: "t-caught" })).toBe(2);
+  });
+
+  it("sandbox-wire refusals are counted by reason (KOBE-1107)", async () => {
+    kaijuMetrics.sandboxWireRefusals.inc({ reason: "t-reason" });
+    expect(await metrics.value("kaiju_sandbox_wire_refusals_total", { reason: "t-reason" })).toBe(
+      1,
+    );
   });
 
   it("observePool reports in-use, idle and waiting connections at scrape time", async () => {
