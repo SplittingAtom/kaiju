@@ -47,7 +47,7 @@ export const SPLIT_SHORTCUTS = [
   "collapse-pane",
 ] as const satisfies readonly CommandId[];
 
-/** The sheet's Apps section (KOBE-844): Browse apps, the rail's Apps tab (KOBE-849). */
+/** The sheet's Apps section (KOBE-844): Browse apps, the Workspace Rail's first app (KOBE-1129). */
 export const APP_SHORTCUTS = ["browse-apps"] as const satisfies readonly CommandId[];
 
 /** What the sheet adds to a row. */
@@ -57,8 +57,9 @@ export const SHEET_NOTES: Partial<Readonly<Record<CommandId, string>>> = {
 
 /** The sheet's words where a command's name is one state of a toggle ("Collapse the rail"). */
 export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
-  "toggle-rail": "Collapse or expand the rail",
-  files: "Show the files",
+  "toggle-rail": "Collapse or expand the Workspace Rail",
+  files: "Open My Files in the Workspace Rail",
+  "browse-apps": "Open the first app in the Workspace Rail",
   detail: "Show or hide all details",
   "command-palette": "Search actions, threads and files",
   "collapse-artifacts": "Collapse or expand the canvas",

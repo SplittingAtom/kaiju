@@ -1,25 +1,22 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useState } from "react";
-import { MY_CONNECTOR_KEYS, listRailApps, type RailApps } from "../../lib/apps/app-cards";
+import {
+  MY_CONNECTOR_KEYS,
+  listRailApps,
+  type RailApp,
+  type RailApps,
+} from "../../lib/apps/app-cards";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
-import type { RailApi } from "./rail-state";
-import { RAIL_TAB_IDS } from "./rail-tabs";
-import { RailPickers } from "./rail-pickers";
 import { InlineLink } from "./text-links";
-import styles from "./rail.module.css";
+import styles from "./workspace-rail.module.css";
 
 /**
- * The rail's Apps tab (KOBE-440, spec MA3, MA8, MA11; a tab beside Files since KOBE-448, gone in
- * KOBE-844 and back in KOBE-849, Chris 2026-11-27; Browse apps also selects it): the
- * Pickers section (KOBE-460, `rail-pickers.tsx`), which runs one picker app live, and nothing
- * else since KOBE-559 (Chris, 2026-11-07): the list of every app that stood under it is gone. Since
- * KOBE-975 (Chris 2026-12-12) other apps have no manual launcher at all: they open when the agent
- * calls their tool. No tab when the member has no app. An app
- * missing only the member's own key still shows "Add your key", linking to My connectors.
+ * The member's apps for the Workspace Rail (KOBE-1129, WR-4; KOBE-440 and KOBE-460 before): the
+ * apps a Site admin placed in the rail each get a section (`rail-pickers.tsx`); other apps have
+ * no manual launcher (KOBE-975): they open when the agent calls their tool. An app missing only
+ * the member's own key still shows "Add your key", linking to My connectors.
  */
-export const APPS_SECTION_ID = RAIL_TAB_IDS.apps.panel;
-
 /** The member's apps as read, and whether that read failed (it then shows none). */
 export interface RailAppsState extends RailApps {
   readonly failed: boolean;
@@ -66,45 +63,24 @@ export function hasRailApps(apps: RailApps | null): apps is RailApps {
   return apps !== null && (apps.apps.length > 0 || apps.needsKey.length > 0);
 }
 
-export function RailApps({
-  rail,
-  apps,
-  hidden,
-}: {
-  readonly rail: RailApi;
-  readonly apps: RailAppsState;
-  /** Files is the tab on screen: kept mounted (its launch state, the picker), not shown. */
-  readonly hidden: boolean;
-}) {
+/** The apps placed in the rail (KOBE-531): one Workspace Rail section each, in order. */
+export function railPickers(apps: RailApps | null): readonly RailApp[] {
+  return apps?.apps.filter((a) => a.placement === "rail") ?? [];
+}
+
+/** "Add your key" for each app that misses only the member's own key (unchanged, WR-4). */
+export function RailKeyHints({ apps }: { readonly apps: RailApps | null }) {
+  if (apps === null || apps.needsKey.length === 0) return null;
   return (
-    <section
-      id={APPS_SECTION_ID}
-      role="tabpanel"
-      aria-labelledby={RAIL_TAB_IDS.apps.tab}
-      tabIndex={-1}
-      className={styles.appsSection}
-      hidden={hidden}
-      {...(rail.pickerShown ? { "data-picker-live": "" } : {})}
-    >
-      <RailPickers
-        rail={rail}
-        apps={apps.apps}
-        settled={!apps.failed}
-        visible={!hidden && !rail.collapsed}
-        onUnavailable={apps.refresh}
-      />
-      {apps.needsKey.length > 0 && (
-        <ul className={styles.appsList}>
-          {apps.needsKey.map((hint) => (
-            <li key={`${hint.connectorId}:${hint.title}`} className={styles.appHint}>
-              <span>
-                <InlineLink href={MY_CONNECTOR_KEYS}>Add your key</InlineLink> to use {hint.title}{" "}
-                from {hint.connectorName}.
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <ul className={styles.appsList} data-kaiju-rail-key-hints>
+      {apps.needsKey.map((hint) => (
+        <li key={`${hint.connectorId}:${hint.title}`} className={styles.appHint}>
+          <span>
+            <InlineLink href={MY_CONNECTOR_KEYS}>Add your key</InlineLink> to use {hint.title} from{" "}
+            {hint.connectorName}.
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

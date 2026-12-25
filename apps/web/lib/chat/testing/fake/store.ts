@@ -72,6 +72,8 @@ export class FakeStore {
   readonly teamModels: FakeTeamModel[] = [];
   /** The member's stored layout preferences (KOBE-202), wire casing; PUTs merge into it. */
   preferences: Json = {};
+  /** The member's Workspace Rail layout here (KOBE-1129, WR-3); null: never saved. PUTs replace it. */
+  railLayout: Json | null = null;
   /** The caller's role in the active team, as `GET /v1/me/teams` lists it. */
   teamRole: "team_admin" | "contributor" | "member" = "member";
   /** The caller's other teams (KOBE-419's team selector); `PUT /v1/me/teams/active` is recorded. */

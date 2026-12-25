@@ -73,7 +73,7 @@ export function TemplatePreview({ src, uri }: { readonly src: string; readonly u
 const PLACEMENTS: readonly { value: AppPlacement; label: string }[] = [
   { value: "chat", label: "Chat card" },
   { value: "artifacts", label: "Canvas" },
-  { value: "rail", label: "Rail" },
+  { value: "rail", label: "Workspace Rail" },
 ];
 
 /**

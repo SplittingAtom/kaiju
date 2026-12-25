@@ -41,7 +41,7 @@ to free or raise the quota, then send your message again.
 again later. If it stays down, Kaiju offers to rebuild from the last sync (next entry).
 
 **"The storage that held it is lost".** Choose **Rebuild sandbox…** under the message (or in the
-Files panel), check the last sync time it shows, and confirm; then send your message again.
+Workspace Rail), check the last sync time it shows, and confirm; then send your message again.
 Changes made after the last sync are not recovered, even if that server comes back later. See [Storage limits](../files/storage-limits.md#when-your-sandboxs-storage-is-lost).
 
 **The agent seems stuck.** Look for an approval card waiting for you higher up in the answer. If
@@ -80,19 +80,19 @@ limits are generous, so you only meet them when something repeats far faster tha
 (a script, a stuck key, a page reloading in a loop). Wait the time the message says and try again;
 nothing was lost. The limits are the same on every site:
 
-| What                                                                                 | Limit per person                | Message starts with                  |
-| ------------------------------------------------------------------------------------ | ------------------------------- | ------------------------------------ |
-| Sending messages and **Retry**                                                       | 60 a minute                     | "You are sending messages too fast"  |
-| **Compact now**                                                                      | 10 in 10 minutes                | "Too many compactions"               |
-| Summarizing a branch you leave                                                       | 10 in 10 minutes                | "Too many branch summaries"          |
-| Uploading files (composer, Files panel, dropping on the conversation, project files) | 120 in 10 minutes, one per file | "Too many uploads"                   |
-| Running notebook cells (**Run all** counts each cell)                                | 300 a minute                    | "Too many cell runs"                 |
-| Creating schedules                                                                   | 20 an hour                      | "Too many new schedules"             |
-| Starting your sleeping sandbox by hand                                               | 20 in 10 minutes                | "Your sandbox was started too often" |
-| Rating answers (thumbs up or down)                                                   | 60 a minute                     | "Too many ratings"                   |
+| What                                                                                    | Limit per person                | Message starts with                  |
+| --------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------ |
+| Sending messages and **Retry**                                                          | 60 a minute                     | "You are sending messages too fast"  |
+| **Compact now**                                                                         | 10 in 10 minutes                | "Too many compactions"               |
+| Summarizing a branch you leave                                                          | 10 in 10 minutes                | "Too many branch summaries"          |
+| Uploading files (composer, Workspace Rail, dropping on the conversation, project files) | 120 in 10 minutes, one per file | "Too many uploads"                   |
+| Running notebook cells (**Run all** counts each cell)                                   | 300 a minute                    | "Too many cell runs"                 |
+| Creating schedules                                                                      | 20 an hour                      | "Too many new schedules"             |
+| Starting your sleeping sandbox by hand                                                  | 20 in 10 minutes                | "Your sandbox was started too often" |
+| Rating answers (thumbs up or down)                                                      | 60 a minute                     | "Too many ratings"                   |
 
 Scheduled runs never count and are never held back by these limits. Starting your sandbox counts
-once per start, only when it was asleep and you opened the Files panel, pressed Refresh or opened
+once per start, only when it was asleep and you opened the Workspace Rail, pressed Refresh or opened
 the context viewer; asking again while it is still starting is free, and sending a message or
 running a cell still wakes it as usual. Site admins can create or rotate at most 10
 SCIM tokens an hour, and first-run setup accepts 10 attempts per address in 10 minutes.
@@ -315,13 +315,13 @@ happening although you are not mistyping, someone else may be trying your addres
 admin, who sees it in the audit log and on **Users**.
 
 **I see the wrong workspace's threads.** Switch with the **Workspace** switcher at the top of the
-rail.
+Workspace Rail.
 
 **"That conversation is not in this Workspace".** The link or address named a conversation the
 current Workspace does not have: it was deleted (look in Trash), or it belongs to another
 Workspace. Kaiju opened a new conversation instead. Switch to the right Workspace with the
 **Workspace** switcher; it opens your latest conversation there, and the Threads panel lists the
-rest. See [The rail](../getting-started/layout.md#the-rail).
+rest. See [The Workspace Rail](../getting-started/layout.md#the-workspace-rail).
 
 **Which version of Kaiju is running?** Open the guide (the **Docs** icon in the bar). Beside its
 title it shows the running build: **Build** and the build number (the first 12 characters of the

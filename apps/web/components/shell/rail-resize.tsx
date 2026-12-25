@@ -86,7 +86,7 @@ export function RailResizeHandle({
   return (
     <div
       {...splitter}
-      aria-label="Resize the workspace rail"
+      aria-label="Resize the Workspace Rail"
       aria-controls={RAIL_ID}
       className={styles.railHandle}
     />

@@ -17,7 +17,7 @@ import { useViewportHeight } from "../chat/use-viewport-height";
 const css = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const SHELL = css("./shell.module.css");
 const CHAT = css("../chat/chat.module.css");
-const RAIL = css("./rail.module.css");
+const RAIL = css("./workspace-rail.module.css");
 const GLOBAL = css("../../app/chat-global.css");
 
 /** Every declaration block whose selector list names `selector`, media blocks included. */

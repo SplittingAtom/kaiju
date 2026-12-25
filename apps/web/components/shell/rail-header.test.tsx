@@ -19,7 +19,7 @@ import { composer, openApp, openThreads, pressModShift } from "../chat/testing";
  * Team console for team admins (moved from the bar's Administration links), then collapse.
  */
 const RAIL_CSS = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "rail.module.css"),
+  join(dirname(fileURLToPath(import.meta.url)), "workspace-rail.module.css"),
   "utf8",
 );
 let fake: FakeKaiju;
@@ -64,16 +64,15 @@ function withAccess(teamRole: "member" | "team_admin", siteRole: string | null =
   });
 }
 
-const rail = () => screen.getByRole("complementary", { name: "Workspace" });
+const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" });
 const header = () =>
   waitFor(() => must(rail().querySelector<HTMLElement>("[data-rail-header]")), WAIT);
 const bar = () => must(document.querySelector<HTMLElement>('[data-bar-row="1"]'));
-const toggle = (name: "Threads panel" | "Files panel") =>
-  within(rail()).getByRole("button", { name });
+const toggle = (name: "Threads panel") => within(rail()).getByRole("button", { name });
 const threadsButton = () => toggle("Threads panel");
-const section = (id: string) => must(document.getElementById(id));
-const rows = () =>
-  must(document.getElementById("kaiju-rail-sections")).style.gridTemplateRows.replace(/\s+/g, " ");
+/** The Workspace Rail's sections (KOBE-1129): hidden while the rail is collapsed. */
+const sections = () => must(document.getElementById("kaiju-rail-sections"));
+const sectionsShown = () => sections().closest("[hidden]") === null;
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const names = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>("a, button, summary, h2")].map(
@@ -81,19 +80,21 @@ const names = (root: HTMLElement) =>
   );
 
 describe("the rail's top line (ac-1)", () => {
-  it("team name, New conversation, Threads, Files, then collapse, for a member", async () => {
+  it("team name and role icon, New conversation, Threads, then collapse, for a member (WR-5, WR-6)", async () => {
     openApp(fake);
     await composer();
     const line = await header();
     await within(line).findByRole("heading", { name: "Finance", level: 2 });
-    // New conversation immediately left of Threads (KOBE-453).
+    // New conversation immediately left of Threads (KOBE-453); no Files panel toggle (WR-6).
     expect(names(line)).toEqual([
       "Finance",
       "New conversation",
       "Threads panel",
-      "Files panel",
-      "Collapse the rail",
+      "Collapse the Workspace Rail",
     ]);
+    // WR-5: the role is an icon named by it, not text after the name.
+    expect(await within(line).findByRole("img", { name: "Your role: Member" })).toBeTruthy();
+    expect(line.textContent).not.toContain("Member");
     // The name truncates with its full text as a tooltip, never the buttons.
     expect(within(line).getByRole("heading", { name: "Finance" }).getAttribute("title")).toBe(
       "Finance",
@@ -115,16 +116,10 @@ describe("the rail's top line (ac-1)", () => {
     expect(block(".teamSlot")).toContain("overflow: hidden;");
     expect(block(".teamSlot")).toContain("container-type: inline-size;");
     expect(block(".teamSummary .team")).toMatch(/min-width: \d/);
-    const role = block(".teamSummary small");
-    for (const d of ["min-width: 0;", "overflow: hidden;", "text-overflow: ellipsis;"]) {
-      expect(role).toContain(d);
-    }
-    expect(role).toMatch(/flex-shrink: [1-9]\d+;/);
-    expect(css).toMatch(
-      /@container \(width < [\d.]+rem\) \{\s*\.teamSummary small \{\s*display: none;/,
-    );
-    // A hidden section is really gone: `.section` sets a display of its own.
-    expect(css).toMatch(/\.section\[hidden\] \{\s*display: none;/);
+    expect(block(".roleIcon")).toContain("flex-shrink: 0;");
+    expect(css).toMatch(/@container \(width < [\d.]+rem\) \{[^@]*\.roleIcon \{\s*display: none;/);
+    // A hidden accordion panel is really gone: `.accPanel` sets a display of its own.
+    expect(css).toMatch(/\.accPanel\[hidden\] \{\s*display: none;/);
   });
 });
 
@@ -138,7 +133,9 @@ describe("the team selector (ac-2)", { timeout: 30_000 }, () => {
     expect(within(bar()).queryByRole("navigation", { name: "Workspace" })).toBeNull();
     const trigger = within(teams).getByRole("button", { name: /Finance/ });
     expect(trigger.textContent).toContain("Finance");
-    expect(trigger.textContent).toContain("Member");
+    // WR-5: the role is in the trigger's name and in the icon beside it.
+    expect(trigger.getAttribute("aria-label")).toContain("Member");
+    expect(within(line).getByRole("img", { name: "Your role: Member" })).toBeTruthy();
     expect(trigger.getAttribute("title")).toBe("Finance");
     await userEvent.setup().click(trigger);
     const list = await screen.findByRole("list", { name: "Your workspaces" });
@@ -223,7 +220,7 @@ describe("the team selector (ac-2)", { timeout: 30_000 }, () => {
     resizeWindow(390);
     openApp(fake);
     await composer();
-    const open = await screen.findByRole("button", { name: "Show the workspace" });
+    const open = await screen.findByRole("button", { name: "Show the Workspace Rail" });
     const name = await within(bar()).findByText("Finance");
     expect(name.getAttribute("title")).toBe("Finance");
     expect(name.closest("[data-rail-drawer-opener]")).toBe(
@@ -260,14 +257,14 @@ describe("the team selector (ac-2)", { timeout: 30_000 }, () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     const teams = await within(drawer).findByRole("navigation", { name: "Workspace" }, WAIT);
     await user.click(within(teams).getByRole("button", { name: /Finance/ }));
     expect(await screen.findByRole("list", { name: "Your workspaces" })).toBeTruthy();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("list", { name: "Your workspaces" })).toBeNull());
-    expect(screen.getByRole("dialog", { name: "Workspace" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Workspace Rail" })).toBeTruthy();
   });
 
   it("under 768 px it heads the drawer, which the bar opens", async () => {
@@ -275,8 +272,8 @@ describe("the team selector (ac-2)", { timeout: 30_000 }, () => {
     resizeWindow(390);
     openApp(fake);
     await composer();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Show the workspace" }));
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     const line = must(drawer.querySelector<HTMLElement>("[data-rail-header]"));
     expect(await within(line).findByRole("navigation", { name: "Workspace" }, WAIT)).toBeTruthy();
     expect(within(bar()).queryByRole("navigation", { name: "Workspace" })).toBeNull();
@@ -299,7 +296,7 @@ describe("the collapsed rail's team (KOBE-419 review S2)", { timeout: 30_000 }, 
     const buttons = within(rail())
       .getAllByRole("button")
       .filter((b) => b.closest("[hidden]") === null);
-    expect(buttons[0]?.getAttribute("aria-label")).toBe("Expand the rail");
+    expect(buttons[0]?.getAttribute("aria-label")).toBe("Expand the Workspace Rail");
     expect(buttons[1]).toBe(team);
     const user = userEvent.setup();
     await user.click(team);
@@ -333,107 +330,83 @@ describe("the collapsed rail's team (KOBE-419 review S2)", { timeout: 30_000 }, 
   });
 });
 
-describe("Threads and the Files toggle (ac-3, KOBE-453)", { timeout: 30_000 }, () => {
-  it("ignore a stored value this build doesn't know: Files shows", async () => {
-    fake.preferences = { rail_panels: "none" };
-    openApp(fake);
-    await composer();
-    await header();
-    await new Promise((r) => setTimeout(r, 100));
-    expect(section("kaiju-rail-files").hidden).toBe(false);
-    expect(document.getElementById("kaiju-rail-threads")).toBeNull();
-  });
-
-  it("Threads opens the Threads panel; Files is pressed by default and fills the rail", async () => {
-    openApp(fake);
-    await composer();
-    await header();
-    expect(threadsButton().hasAttribute("aria-pressed")).toBe(false);
-    expect(threadsButton().getAttribute("aria-haspopup")).toBe("dialog");
-    expect(toggle("Files panel").getAttribute("aria-pressed")).toBe("true");
-    expect(rows()).toBe("minmax(0, 1fr)");
-    await userEvent.setup().click(threadsButton());
-    expect(await screen.findByRole("dialog", { name: "Threads" })).toBeTruthy();
-    expect(window.location.pathname).toBe("/threads");
-  });
-
-  it("hiding Files collapses the rail to its strip; Show files brings both back (review H2)", async () => {
-    openApp(fake);
-    await composer();
-    await header();
-    const user = userEvent.setup();
-    expect(toggle("Files panel").hasAttribute("aria-disabled")).toBe(false);
-    await user.click(toggle("Files panel"));
-    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
-    expect(section("kaiju-rail-files").hidden).toBe(true);
-    // The strip keeps New conversation and Threads; Show files expands with Files on.
-    expect(within(rail()).getByRole("button", { name: "Show threads" })).toBeTruthy();
-    await user.click(within(rail()).getByRole("button", { name: "Show files" }));
-    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
-    expect(section("kaiju-rail-files").hidden).toBe(false);
-    expect(toggle("Files panel").getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("is saved per member and read back on the next load (another device)", async () => {
-    openApp(fake);
-    await composer();
-    await header();
-    await userEvent.setup().click(toggle("Files panel"));
-    await waitFor(() => expect(puts().at(-1)?.body).toEqual({ rail_panels: "threads" }), WAIT);
-    act(() => cleanup());
-    openApp(fake);
-    await composer();
-    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
-    expect(section("kaiju-rail-files").hidden).toBe(true);
-    // Mod+B expands it again, with Files on (saved like the toggle).
-    act(() => {
-      fireEvent.keyDown(document.body, {
-        key: "b",
-        code: "KeyB",
-        ...(isMacPlatform() ? { metaKey: true } : { ctrlKey: true }),
-      });
+describe(
+  "Threads, and the rail's sections (ac-3, KOBE-453, KOBE-1129)",
+  { timeout: 30_000 },
+  () => {
+    it("Threads opens the Threads panel; the sections fill the rail", async () => {
+      openApp(fake);
+      await composer();
+      await header();
+      expect(threadsButton().hasAttribute("aria-pressed")).toBe(false);
+      expect(threadsButton().getAttribute("aria-haspopup")).toBe("dialog");
+      expect(sectionsShown()).toBe(true);
+      await userEvent.setup().click(threadsButton());
+      expect(await screen.findByRole("dialog", { name: "Threads" })).toBeTruthy();
+      expect(window.location.pathname).toBe("/threads");
     });
-    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
-    await waitFor(() => expect(puts().at(-1)?.body).toMatchObject({ rail_panels: "both" }), WAIT);
-  });
-});
 
-describe("existing paths turn a panel on (ac-4)", { timeout: 30_000 }, () => {
-  it("Mod+Shift+F turns Files on, focuses it and saves that like the toggle", async () => {
-    fake.preferences = { rail_panels: "threads" };
-    openApp(fake);
-    await composer();
-    await header();
-    await waitFor(() => expect(section("kaiju-rail-files").hidden).toBe(true));
-    act(() => void pressModShift("F"));
-    await waitFor(() => expect(section("kaiju-rail-files").hidden).toBe(false));
-    await waitFor(() => expect(document.activeElement?.id).toBe("kaiju-rail-files"));
-    expect(toggle("Files panel").getAttribute("aria-pressed")).toBe("true");
-    await waitFor(() => expect(puts().at(-1)?.body).toEqual({ rail_panels: "both" }), WAIT);
-  });
+    it("a member who had hidden Files (rail_panels threads) sees the strip until they expand", async () => {
+      fake.preferences = { rail_panels: "threads" };
+      openApp(fake);
+      await composer();
+      await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
+      act(() => {
+        fireEvent.keyDown(document.body, {
+          key: "b",
+          code: "KeyB",
+          ...(isMacPlatform() ? { metaKey: true } : { ctrlKey: true }),
+        });
+      });
+      await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
+      expect(sectionsShown()).toBe(true);
+      await waitFor(() => expect(puts().at(-1)?.body).toMatchObject({ rail_panels: "both" }), WAIT);
+    });
 
-  it("a shown panel is not saved again: Mod+Shift+F with Files on sends nothing", async () => {
-    openApp(fake);
-    await composer();
-    await header();
-    act(() => void pressModShift("F"));
-    await waitFor(() => expect(document.activeElement?.id).toBe("kaiju-rail-files"));
-    await new Promise((r) => setTimeout(r, 900));
-    expect(puts().filter((r) => "rail_panels" in (r.body as object))).toEqual([]);
-  });
+    it("Mod+Shift+F opens and focuses My Files (WR-7), the hidden-Files rail expanding", async () => {
+      fake.preferences = { rail_panels: "threads" };
+      openApp(fake);
+      await composer();
+      await header();
+      await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
+      act(() => void pressModShift("F"));
+      await waitFor(() => expect(sectionsShown()).toBe(true));
+      await waitFor(() =>
+        expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
+      );
+      expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
+      await waitFor(() => expect(puts().at(-1)?.body).toEqual({ rail_panels: "both" }), WAIT);
+    });
 
-  it("the collapsed rail keeps New conversation and Threads; Threads opens the panel", async () => {
-    fake.preferences = { rail_collapsed: true };
-    openApp(fake);
-    await composer();
-    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
-    const strip = names(must(rail().querySelector<HTMLElement>("[class*='icons']")));
-    expect(strip.indexOf("Show threads")).toBe(strip.indexOf("New conversation") + 1);
-    await userEvent.setup().click(within(rail()).getByRole("button", { name: "Show threads" }));
-    expect(await screen.findByRole("dialog", { name: "Threads" })).toBeTruthy();
-    expect(rail().hasAttribute("data-collapsed")).toBe(true);
-  });
-});
+    it("Mod+Shift+F with My Files closed opens it and saves the layout", async () => {
+      fake.railLayout = { open: ["projects"], sizes: {} };
+      openApp(fake);
+      await composer();
+      await header();
+      act(() => void pressModShift("F"));
+      await waitFor(() =>
+        expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
+      );
+      await waitFor(
+        () => expect(fake.railLayout).toEqual({ open: ["projects", "my-files"], sizes: {} }),
+        WAIT,
+      );
+      expect(puts().filter((r) => "rail_panels" in (r.body as object))).toEqual([]);
+    });
+
+    it("the collapsed rail keeps New conversation and Threads; Threads opens the panel", async () => {
+      fake.preferences = { rail_collapsed: true };
+      openApp(fake);
+      await composer();
+      await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
+      const strip = names(must(rail().querySelector<HTMLElement>("[class*='icons']")));
+      expect(strip.indexOf("Show threads")).toBe(strip.indexOf("New conversation") + 1);
+      await userEvent.setup().click(within(rail()).getByRole("button", { name: "Show threads" }));
+      expect(await screen.findByRole("dialog", { name: "Threads" })).toBeTruthy();
+      expect(rail().hasAttribute("data-collapsed")).toBe(true);
+    });
+  },
+);
 
 describe("Team console on the rail line (ac-5)", { timeout: 30_000 }, () => {
   it("is there for a team admin, before collapse, and gone from the bar", async () => {
@@ -443,7 +416,7 @@ describe("Team console on the rail line (ac-5)", { timeout: 30_000 }, () => {
     const line = await header();
     const link = await within(line).findByRole("link", { name: "Team console" }, WAIT);
     expect(link.getAttribute("href")).toBe("/admin/team");
-    expect(names(line).slice(-2)).toEqual(["Team console", "Collapse the rail"]);
+    expect(names(line).slice(-2)).toEqual(["Team console", "Collapse the Workspace Rail"]);
     const admin = await within(bar()).findByRole("navigation", { name: "Administration" }, WAIT);
     expect(
       within(admin)
@@ -481,8 +454,13 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
     expect(link.getAttribute("href")).toBe("/admin/team");
     expect(link.getAttribute("data-slot")).toBe("tooltip-trigger");
     expect(link.classList).toContain("text-foreground");
-    expect(strip().at(-1)).toBe(link);
-    expect(strip().map((el) => el.getAttribute("aria-label"))).toContain("Show files");
+    // WR-8: the section icons come below the top icons, Team console the last of those.
+    const labels = strip().map((el) => el.getAttribute("aria-label"));
+    expect(labels.indexOf("Team console")).toBe(labels.indexOf("Show threads") + 1);
+    expect(labels.slice(labels.indexOf("Team console") + 1)).toEqual([
+      "Show Projects",
+      "Show My Files",
+    ]);
     await userEvent.setup().hover(link);
     expect(
       (await screen.findAllByText("Team console")).some((el) => el.closest("[role='tooltip']")),
@@ -499,10 +477,11 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
     await new Promise((r) => setTimeout(r, 200));
     expect(within(rail()).queryByRole("link", { name: "Team console" })).toBeNull();
     expect(strip().map((el) => el.getAttribute("aria-label"))).toEqual([
-      "Expand the rail",
+      "Expand the Workspace Rail",
       "New conversation",
       "Show threads",
-      "Show files",
+      "Show Projects",
+      "Show My Files",
     ]);
   });
 });
@@ -545,13 +524,5 @@ describe("one look for the rail's icon actions", () => {
     // rule is more specific (KOBE-421: the first fix kept the blue on gate1).
     expect(RAIL_CSS).toMatch(/\.rail a\[data-slot\] \{\s*color: var\(--foreground\);/);
     expect(RAIL_CSS).toMatch(/\.rail a\[data-slot\]:hover \{\s*color: var\(--accent-foreground\);/);
-  });
-
-  it("a pressed panel toggle shows the accent", async () => {
-    openApp(fake);
-    await composer();
-    const files = toggle("Files panel");
-    await waitFor(() => expect(files.getAttribute("aria-pressed")).toBe("true"));
-    expect(files.className).toMatch(/aria-pressed:bg-accent/);
   });
 });

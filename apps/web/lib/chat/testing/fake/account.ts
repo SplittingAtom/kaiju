@@ -62,6 +62,10 @@ export function accountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     if (method === "PUT") k.preferences = { ...k.preferences, ...(body as Json) };
     return json(200, { preferences: k.preferences });
   }
+  if (url.pathname === "/v1/team/workspace-rail") {
+    if (method === "PUT") k.railLayout = body as Json;
+    return json(200, { layout: k.railLayout });
+  }
   if (url.pathname === "/v1/notifications" || url.pathname === "/v1/notifications/read") {
     return notificationRoute(k, method, url);
   }

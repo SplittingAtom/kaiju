@@ -10,6 +10,7 @@ import type { MenuChoice } from "../../lib/shell/menu";
 import {
   filterActions,
   filterChoices,
+  matchesQuery,
   navigationBindings,
   paletteActions,
   paletteOutcome,
@@ -169,8 +170,19 @@ function useRows(
     if (rail?.drawer) rail.closeDrawer();
     panel?.openNote(docId);
   };
+  // "Open <app>" per Workspace Rail app section (KOBE-1129, WR-7).
+  const appRows: Row[] = (rail?.appSections ?? [])
+    .map((section) => ({ section, label: `Open ${section.title}` }))
+    .filter(({ label }) => matchesQuery(label, query))
+    .map(({ section, label }) => ({
+      key: `app:${section.id}`,
+      group: "Apps",
+      label,
+      pick: () => onRun(() => rail?.reveal(section.id)),
+    }));
   const rows = [
     ...filterActions(actions, query).map((a) => actionRow(a, mac, pickAction(a))),
+    ...appRows,
     ...search.threads.map((t) => threadRow(t, () => onRun(() => onOpenThread(t.threadId)))),
     ...(panel ? search.files.map((f) => fileRow(f, () => onRun(openFile(f.path)))) : []),
     ...(panel ? search.notes.map((n) => noteRow(n, () => onRun(openNote(n.id)))) : []),

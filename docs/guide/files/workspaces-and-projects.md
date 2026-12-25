@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace) and a project are, the Files panel's Memory section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace) and a project are, the Workspace Rail's Memory section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -8,10 +8,12 @@ audience: member
 
 Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
-together. The rail's **Files** tab shows all three as one tree (beside it, the **Apps** tab appears when a
-site admin has placed a picker app in the rail for you).
+together. The Workspace Rail shows them in its sections: **Projects** (the Workspace's projects)
+and **My Files** (yours); below them come **Memory** and a section for each picker app a site
+admin placed in the Workspace Rail. Open several at once and drag the line between them; see
+[The Workspace Rail](../getting-started/layout.md#sections).
 
-Below them the Files panel has a **Memory** section: **My notes** and, in a project conversation,
+The **Memory** section holds **My notes** and, in a project conversation,
 **Project notes** of that project. These are the agent's memory notes, not files: they open
 beside the chat in the file editor and save to memory (read-only for a project's readers). See
 [See your notes](../memory.md#see-your-notes).
@@ -20,7 +22,7 @@ beside the chat in the file editor and save to memory (read-only for a project's
 
 A workspace is one team: its members, conversations, projects, agents, connectors and settings.
 Nothing crosses from one workspace to another. If you belong to several, switch with the
-**Workspace** switcher at the top of the rail; only one is active at a time. The team console calls
+**Workspace** switcher at the top of the Workspace Rail; only one is active at a time. The team console calls
 its people side **Team** and the settings side **Workspace settings**; it is the same thing.
 
 ## My files
@@ -29,7 +31,7 @@ its people side **Team** and the settings side **Workspace settings**; it is the
 and your agent see it. Every conversation you have runs in your own sandbox with My files mounted at
 `/workspace`, so the agent in one conversation can pick up a file the agent in another wrote.
 
-- **Upload file** in the Files panel adds a file; a file's **⋯** menu has **Open**, **Mention in
+- **Upload file** in the Workspace Rail adds a file; a file's **⋯** menu has **Open**, **Mention in
   message**, **Download**, **Rename**, **Move to…** and **Delete**.
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.
 - **Add to project** on a file (or on an artifact) copies it into a project you can edit.
@@ -42,7 +44,8 @@ Your files are kept while your sandbox sleeps and come back when it wakes.
 
 A project gathers instructions, a versioned file tree, project memory and shared conversations for
 people working on something together. Find them under **Profile → Projects** (`/me/projects`) or
-with the gear icon (**Manage projects**) beside the **Projects** heading in the Files panel. The
+with the gear icon (**Manage projects**) in the **Projects** section's header in the Workspace
+Rail. The
 page lists your projects first, with their number in the heading ("Projects (3)"); **Show archived
 projects** beside it adds archived ones. The **+** beside the heading (**New project**) opens the
 form in a side panel from the right; team admins and contributors can create projects, and the
@@ -78,15 +81,15 @@ conversation** on the project page, or pick the project with the control next to
 its project part has **Open project**, **Move to project…** and **Move out of the project**.
 
 While you have a conversation in a project (or a checkout of it), the project is mounted in your
-sandbox at `/workspace/projects/<slug>/`. The Files panel lists every project: the conversation's
+sandbox at `/workspace/projects/<slug>/`. The Workspace Rail lists every project: the conversation's
 project is marked "Active in this conversation", the others "Not in this conversation" and open
 read-only. A conversation has one project at a time.
 
 ### Narrow rail
 
-Each row in the Files panel shows its name first. A project's row also shows your role (**owner**,
+Each row in the Workspace Rail shows its name first. A project's row also shows your role (**owner**,
 **editor** or **reader**) and the **editing** mark, a Repo's row its branch and ahead or behind, a
-file's row its size, and `uploads/` a **Read-only** badge. When you make the rail narrower (drag
+file's row its size, and `uploads/` a **Read-only** badge. When you make the Workspace Rail narrower (drag
 its right edge), these extras disappear before the name gives up any room: badges and chips first
 on narrow rows, sizes a little earlier, and deeper rows sooner because of their indent. Only then is
 the name shortened with an ellipsis. Hover a row to read what is hidden (for example `report.csv ·
@@ -163,9 +166,9 @@ them, and readers see their own suggestions and what happened to them. See
 
 A project converted to a Repo lives on a git host (GitHub, Gitea or Forgejo): the repository's
 default branch is its record, and Kaiju shows a mirror of it. A Repo is still a project in every
-other way: same roles, same place in the Files panel, same conversations.
+other way: same roles, same place in the Workspace Rail, same conversations.
 
-### Repos in the Files panel
+### Repos in the Workspace Rail
 
 Repos sit among the projects, in the same order. A Repo has a git icon instead of the folder, and
 its row shows:
@@ -204,7 +207,7 @@ commit) in **Repo details…**, for any Repo. See
 
 ### Convert a project to a Repo
 
-**Convert to repo…** is on a project's **⋯** menu in the Files panel for the project's owner and
+**Convert to repo…** is on a project's **⋯** menu in the Workspace Rail for the project's owner and
 Workspace admins, when the Workspace has a git connection at **Read and write**. The dialog asks:
 
 - **Git connection**, when there are several at Read and write;
@@ -240,7 +243,7 @@ Kaiju refuses to start, and says which, when:
 
 The conversion runs in the background. The dialog shows its progress (creating the repository,
 pushing commits, finishing) and you can close it; when it ends you get a notification in the bell
-(see [Notices](#notices)), an email, and a notice in the Files panel if it is open. After a failure
+(see [Notices](#notices)), an email, and a notice in the Workspace Rail if it is open. After a failure
 the dialog says why, with **Retry** (it resumes
 where it stopped) and **Abandon…** (the project is an ordinary project again; a repository the host
 already created stays there for a Workspace admin to delete or reuse).
@@ -253,15 +256,15 @@ repository is outside Kaiju's retention, erasure and legal hold.
 
 When a conversion you started ends, the notifications bell tells you, once for each end:
 "_project_ is now a Repo", or "Converting _project_ to a Repo failed" with the same reason the
-Convert to repo dialog shows. Each names the repository; **Show in Files** opens the Files panel,
+Convert to repo dialog shows. Each names the repository; **Show in Files** opens the Workspace Rail,
 where the project's **Convert to repo…** retries or abandons a failed conversion. Retrying and
 failing again tells you again. Only the member who started the conversion is told, and only while
 they are an active member of the Workspace.
 
-The Files panel also tells you when a conversion you are watching finished or failed. Workspace
+The Workspace Rail also tells you when a conversion you are watching finished or failed. Workspace
 admins also see a notice when a git connection's credential expires within 14 days, with a link
 to the Git section to replace it (they get a notification in the bell and an email too, see
-[Token expiry](../admin/git-organizations.md#token-expiry)). Dismiss hides a Files panel notice until you
+[Token expiry](../admin/git-organizations.md#token-expiry)). Dismiss hides a Workspace Rail notice until you
 reload; notifications in the bell stay until they are read and removed like any other.
 
 ## Related

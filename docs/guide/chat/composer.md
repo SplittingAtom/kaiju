@@ -39,7 +39,7 @@ conversation has loaded; on a slow connection that can take a few seconds. (Comi
 conversation, that one stays on screen until the next has loaded.) Until then it takes nothing:
 you can't type, pick a model or agent, or use the **+** menu, and no starter suggestions or
 **Add to a project** are offered. A file or item dropped on the box, an item picked in an app in
-the side rail, or a file you **Mention in message** from the Files panel is refused with a note
+the Workspace Rail, or a file you **Mention in message** from the Workspace Rail is refused with a note
 asking you to try again once the conversation shows. Opening a conversation from the Threads
 panel switches straight to it, without this step.
 
@@ -47,9 +47,9 @@ panel switches straight to it, without this step.
   **Try again**; it stays greyed out meanwhile.
 - If loading takes more than about ten seconds, the box says it is still opening and offers
   **Reload**.
-- **Start a new conversation** in the box, **New conversation** in the side rail or its shortcut
+- **Start a new conversation** in the box, **New conversation** in the Workspace Rail or its shortcut
   stops waiting and gives you an empty new conversation, with the cursor in its message box.
-- A conversation that doesn't exist or that you can't see shows a notice in the side rail, and
+- A conversation that doesn't exist or that you can't see shows a notice in the Workspace Rail, and
   the message box starts a new conversation.
 
 ## Suggestions in a new conversation
@@ -89,8 +89,8 @@ red that flashes briefly and then stays after a failure, each with its word on t
 
 - **+** opens **Attach files**, your **Connectors** for this conversation, **Memory** (**Learn
   from this chat**, see [Memory](../memory.md#learn-from-this-chat)) and **Skills**. Apps are not
-  in it: an app card opens when the agent calls its tool, and picker apps run in the rail's
-  **Apps** tab (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
+  in it: an app card opens when the agent calls its tool, and picker apps run in their own
+  sections of the Workspace Rail (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
 - The agent picker chooses which agent answers. Once the conversation has started, the agent is
@@ -112,7 +112,7 @@ save a changed copy elsewhere.
 
 Type **@** and part of a file's name, then pick the file from the list (arrows, then Enter or Tab,
 or a click; Escape closes the list and leaves what you typed). You can also drag a file from the
-Files panel onto the composer, or use **Mention in message** in a file's **⋯** menu. Each way
+Workspace Rail onto the composer, or use **Mention in message** in a file's **⋯** menu. Each way
 adds the same file chip above the message box and removes the `@…` you typed: the chip shows the
 file's workspace path (hover for where the agent finds it) and **×** removes it. With the message
 box empty, Backspace removes the last chip. A file is only mentioned once, a message can mention

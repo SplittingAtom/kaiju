@@ -38,7 +38,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rail = () => screen.getByRole("complementary", { name: "Workspace" });
+const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" });
 
 function openWithFetch() {
   window.history.replaceState(null, "", "/");
@@ -46,33 +46,43 @@ function openWithFetch() {
 }
 
 describe("rail (ac-1)", () => {
-  it("is headed by the active team's name, with Files (the threads are a panel)", async () => {
+  it("is headed by the active team's name, with its sections (the threads are a panel)", async () => {
     openWithFetch();
     expect(
-      await within(await screen.findByRole("complementary", { name: "Workspace" })).findByRole(
+      await within(await screen.findByRole("complementary", { name: "Workspace Rail" })).findByRole(
         "heading",
         { name: "Finance", level: 2 },
       ),
     ).toBeTruthy();
-    const sections = within(rail())
-      .getAllByRole("region")
-      .map((r) => r.getAttribute("id"));
-    expect(sections).toEqual(["kaiju-rail-files"]);
+    // KOBE-1129: Projects and My Files open on a first visit (Memory waits for /v1/memory).
+    await waitFor(() =>
+      expect(
+        within(rail())
+          .getAllByRole("region")
+          .map((r) => r.getAttribute("id")),
+      ).toEqual(["kaiju-rail-section-projects", "kaiju-rail-section-my-files"]),
+    );
     expect(within(rail()).queryByRole("region", { name: "Threads" })).toBeNull();
-    expect(within(rail()).getByRole("region", { name: "Files" })).toBeTruthy();
+    expect(within(rail()).getByRole("group", { name: "Workspace Rail sections" })).toBeTruthy();
   });
 
   it("collapses to icons: New keeps it collapsed, Threads opens the panel, files expand it", async () => {
     openWithFetch();
     await screen.findByRole("heading", { name: "Finance" });
     const user = userEvent.setup();
-    await user.click(within(rail()).getByRole("button", { name: "Collapse the rail" }));
+    await user.click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
     expect(rail().hasAttribute("data-collapsed")).toBe(true);
     expect(
       within(rail())
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Expand the rail", "New conversation", "Show threads", "Show files"]);
+    ).toEqual([
+      "Expand the Workspace Rail",
+      "New conversation",
+      "Show threads",
+      "Show Projects",
+      "Show My Files",
+    ]);
     await user.click(within(rail()).getByRole("button", { name: "New conversation" }));
     expect(rail().hasAttribute("data-collapsed")).toBe(true);
     // Threads opens the Threads panel (KOBE-453); the rail stays collapsed under it.
@@ -81,9 +91,11 @@ describe("rail (ac-1)", () => {
     expect(rail().hasAttribute("data-collapsed")).toBe(true);
     await user.click(within(panel).getByRole("button", { name: "Close Threads" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Threads" })).toBeNull());
-    await user.click(within(rail()).getByRole("button", { name: "Show files" }));
+    await user.click(within(rail()).getByRole("button", { name: "Show My Files" }));
     await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
-    await waitFor(() => expect(document.activeElement?.id).toBe("kaiju-rail-files"));
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
+    );
   });
 
   it("renders the same expanded markup first on narrow screens, then collapses", async () => {

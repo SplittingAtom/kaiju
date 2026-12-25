@@ -354,12 +354,16 @@ checks every call they make like any other tool call.
   answer's text.
 - **Apps open when the agent calls their tool.** There is no menu to open an app card yourself:
   ask the agent for what you need (for example "open the lakehouse explorer") and it calls the
-  tool that opens the app. Picker apps are the exception: they run in the rail's **Apps** tab.
+  tool that opens the app. Picker apps are the exception: each has its own section in the
+  Workspace Rail.
   Older conversations may still show cards that say "You opened _app_ from _connector_".
 - **Where it opens.** A site admin decides whether an app opens in the conversation, in the
-  canvas or in the rail's **Apps** tab as a picker (select the tab, or use **Mod+Shift+X**
-  or **Browse apps** in the command palette). A
-  picker in the rail fills in your message draft but never sends it for you.
+  canvas or in the Workspace Rail as a picker. Each picker app gets its own section there, below
+  **Memory**, in the order the admin placed them: open the section (or use **Mod+Shift+X**,
+  **Browse apps** or **Open** _app_ in the command palette) and the app loads; close it and the
+  app unloads. Its header has **Reload** and, once the app has opened, **Open full**, which opens
+  it in the canvas. A picker in the Workspace Rail fills in your message draft but never sends it
+  for you. See [The Workspace Rail](getting-started/layout.md#sections).
 - **Apps in the side column.** **Expand** on an app card moves the app into the canvas.
   While it is open there, its tool call in the conversation is a single line, with a small
   open-in-side icon at its end (screen readers hear "open in the side column"). Click the line to

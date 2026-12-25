@@ -451,13 +451,13 @@ describe("narrow screens (KOBE-201)", () => {
     mount(thread("Work"));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Show the workspace" }));
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     const section = within(drawer).getByRole("region", { name: "Files" });
     await user.click(await within(section).findByRole("treeitem", { name: "a.md" }));
     const sheet = await screen.findByRole("dialog", { name: "a.md" });
     expect(sheet.getAttribute("aria-modal")).toBe("true");
     expect(await within(sheet).findByRole("heading", { name: "On a phone" })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Back to the conversation" }));
     const column = must(document.querySelector('[data-shell-region="artifact"]'));
     await waitFor(() => expect(column.hasAttribute("data-sheet-open")).toBe(false));

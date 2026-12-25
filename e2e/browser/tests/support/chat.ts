@@ -8,22 +8,28 @@ import {
 } from "./constants.js";
 
 /**
- * The rail's section toggle (KOBE-419/453/448): "Files panel", or "Files and apps" when the
- * member has apps (the section's Files | Apps tabs).
- */
-export const FILES_TOGGLE = /^(Files panel|Files and apps)$/;
-
-/**
- * The rail's Files section: a region named Files, or with apps the Files tab's panel (KOBE-448),
- * the same element either way.
+ * The Workspace Rail's sections (KOBE-1129): the accordion holding Projects, My Files, Memory and
+ * the app sections, so a spec finds a project row or a file row in it whichever section has it.
  */
 export function filesSection(page: Page): Locator {
-  return page.locator("#kaiju-rail-files");
+  return page.locator("#kaiju-rail-sections");
+}
+
+/** A section's header button in the Workspace Rail ("Projects", "My Files", an app's title). */
+export function sectionHeader(page: Page, name: string): Locator {
+  return page.locator("[data-kaiju-section-header]").getByRole("button", {
+    name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`),
+  });
+}
+
+/** A section's panel (the region its header names), by the section id (`projects`, `app:<id>`). */
+export function sectionPanel(page: Page, id: string): Locator {
+  return page.locator(`[data-kaiju-section="${id}"] > [role="region"]`);
 }
 
 /** The chat's address parameter for the open thread (`/?thread=<id>`). */
 const THREAD_PARAM = "thread";
-/** The workspace rail's element id (apps/web rail-resize.tsx). */
+/** The Workspace Rail's element id (apps/web rail-resize.tsx). */
 const RAIL_ID = "kaiju-workspace-rail";
 /** The active team, recorded by the chat in local storage; the API wants it as a header. */
 const TEAM_KEY = "kaiju.lastTeamId";
@@ -62,7 +68,7 @@ export class Chat {
     return this.page.locator('[data-role="assistant"]');
   }
 
-  /** A new conversation: the chat's root opens an empty draft, with the rail's Files on. */
+  /** A new conversation: the chat's root opens an empty draft, Projects and My Files open. */
   async open(): Promise<void> {
     await this.page.goto("/");
     await expect(this.composer).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
@@ -71,7 +77,7 @@ export class Chat {
     // an artifact opens.
     // KOBE-1000: and with the What's new dialog seen (a modal over the chat after every deploy).
     await this.clearCollapsedColumns();
-    // Every spec starts on the rail's Files tab, whatever this member last chose (KOBE-448).
+    // Every spec starts with Projects and My Files open, whatever this member last chose (KOBE-1129).
     await this.showBothPanels("files");
   }
 
@@ -116,36 +122,41 @@ export class Chat {
     }
   }
 
-  /** The rail's top line (KOBE-419): team selector, New, Threads, Files, Team console, collapse. */
+  /** The Workspace Rail's top line (WR-6): Workspace, New, Threads, Team console, collapse. */
   get railHeader(): Locator {
     return this.page.locator("[data-rail-header]");
   }
 
   /**
-   * Turns the rail's Files section on, on its Files tab (saved per member, so another spec or
-   * device may have left it off). The threads are a panel since KOBE-453 (`openThreads`). Nothing
-   * to do where the rail is not on screen (a phone); below 1100 px it is set up in the drawer,
-   * which is closed again.
+   * Opens the Workspace Rail's Projects and My Files sections, and with `apps` the first app
+   * section too (the layout is saved per member per Workspace, so another spec or device may have
+   * closed them). Nothing to do where the rail is not on screen (a phone); below 1100 px it is set
+   * up in the drawer, which is closed again.
    */
   async showBothPanels(tab: "files" | "apps" = "files"): Promise<void> {
-    // The member's stored layout arrives after the first paint and would switch the tab (or the
-    // section) back under this set-up: wait until the rail applied it (KOBE-415).
+    // The member's stored layout arrives after the first paint and would close sections again
+    // under this set-up: wait until the rail applied it (KOBE-415, KOBE-1129).
     const rail = this.page.locator(`#${RAIL_ID}`);
     if ((await rail.count()) > 0) {
       await expect(rail).toHaveAttribute("data-settled", "", { timeout: SHELL_TIMEOUT_MS });
     }
-    const toggle = this.railHeader.getByRole("button", { name: FILES_TOGGLE });
-    // Files hidden collapses the rail (KOBE-453 review): its strip's section icon shows it again.
-    const strip = this.page.getByRole("button", { name: /^Show (files|apps)$/ });
-    // Below 1100 px the strip opens the rail as a modal drawer instead (the rest of the chat inert):
-    // set the section up in it, then close it (KOBE-457).
+    const projects = sectionHeader(this.page, "Projects");
+    // A collapsed rail: its strip's My Files icon expands it (below 1100 px, as a drawer).
+    const strip = this.page.getByRole("button", { name: "Show My Files" });
     let opened = false;
-    if (!(await toggle.isVisible()) && (await strip.isVisible())) {
+    if (!(await projects.isVisible()) && (await strip.isVisible())) {
       await strip.click();
       opened = true;
     }
-    if (!(await toggle.isVisible())) return;
-    await this.pickTab(tab);
+    if (!(await projects.isVisible())) return;
+    await this.openSection("Projects");
+    await this.openSection("My Files");
+    // App sections: the first open with `apps`; otherwise closed, so no app runs under a spec.
+    const apps = this.page.locator('[data-kaiju-section^="app:"] [aria-expanded]');
+    for (const [i, app] of (await apps.all()).entries()) {
+      const want = tab === "apps" && i === 0;
+      if (((await app.getAttribute("aria-expanded")) === "true") !== want) await app.click();
+    }
     const drawer = this.page.locator(`#${RAIL_ID}[data-drawer]`);
     if (opened && (await drawer.isVisible())) {
       await this.page.keyboard.press("Escape");
@@ -153,22 +164,13 @@ export class Chat {
     }
   }
 
-  /** The Files section on, on the wanted tab (where the team has apps). */
-  private async pickTab(tab: "files" | "apps"): Promise<void> {
-    const toggle = this.railHeader.getByRole("button", { name: FILES_TOGGLE });
-    if ((await toggle.getAttribute("aria-pressed")) === "false") await toggle.click();
-    // Files | Apps (KOBE-448): the tab is stored per member, so another spec may have left Apps.
-    // Wait for the apps list to settle (a member last on Apps sees "Loading apps…"), then pick
-    // the tab this spec needs.
-    await expect(this.page.getByText("Loading apps…")).toHaveCount(0, {
-      timeout: SHELL_TIMEOUT_MS,
-    });
-    const wanted = this.page
-      .getByRole("tablist", { name: "Files and apps" })
-      .getByRole("tab", { name: tab === "files" ? "Files" : "Apps", exact: true });
-    if (!(await wanted.isVisible())) return; // no apps here: Files alone
-    if ((await wanted.getAttribute("aria-selected")) !== "true") await wanted.click();
-    await expect(wanted).toHaveAttribute("aria-selected", "true");
+  /** Opens one Workspace Rail section by its header's name, if it is closed. */
+  async openSection(name: string): Promise<Locator> {
+    const header = sectionHeader(this.page, name).first();
+    await expect(header).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    return header;
   }
 
   /** The Threads panel over the workspace (KOBE-453). */
@@ -191,9 +193,9 @@ export class Chat {
     if (await line.first().isVisible()) await line.first().click();
     else if (await strip.isVisible()) await strip.click();
     else {
-      await this.page.getByRole("button", { name: "Show the workspace" }).click();
+      await this.page.getByRole("button", { name: "Show the Workspace Rail" }).click();
       await this.page
-        .getByRole("dialog", { name: "Workspace" })
+        .getByRole("dialog", { name: "Workspace Rail" })
         .getByRole("button", { name: /^Threads panel/ })
         .click();
     }

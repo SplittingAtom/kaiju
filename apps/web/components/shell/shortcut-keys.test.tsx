@@ -110,7 +110,7 @@ const status = () =>
     "",
   );
 // By selector: an open dialog hides the rest from the accessibility tree.
-const rail = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
+const rail = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
 const threadParam = () => new URL(window.location.href).searchParams.get("thread");
 
 describe.each<Place>(["page", "composer"])(
@@ -161,7 +161,9 @@ describe.each<Place>(["page", "composer"])(
       hit("F", { shiftKey: true });
       await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
       await waitFor(() =>
-        expect(document.activeElement).toBe(document.getElementById("kaiju-rail-files")),
+        expect(document.activeElement).toBe(
+          document.getElementById("kaiju-rail-section-my-files-header"),
+        ),
       );
     });
 
@@ -364,7 +366,7 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
       screen.getAllByRole("button", { name }).map((b) => b.getAttribute("aria-keyshortcuts"));
     // Mod+Shift+O first: browsers keep Mod+N for a new window outside an installed app.
     expect(keys("New conversation")).toContain("Control+Shift+O Meta+Shift+O Control+N Meta+N");
-    expect(keys("Collapse the rail")).toEqual(["Control+B Meta+B"]);
+    expect(keys("Collapse the Workspace Rail")).toEqual(["Control+B Meta+B"]);
     // Files and Show all details left the bar (KOBE-418): their keys are on the ? sheet. An
     // answer's own Show details is not Mod+Shift+D, which toggles every answer.
     expect(screen.queryByRole("button", { name: "Files" })).toBeNull();

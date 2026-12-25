@@ -1,12 +1,12 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
+summary: What the top bar, the Workspace Rail (its Projects, My Files, Memory and app sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
 section: Getting started
 order: 2
 audience: member
 ---
 
-Kaiju's screen has four parts: a bar along the top, the rail on the left, the canvas in
+Kaiju's screen has four parts: a bar along the top, the Workspace Rail on the left, the canvas in
 the centre (while something is open in it) and the conversation on the right. Each column is a
 floating card you can show, hide or collapse to a slim strip.
 This page tells you what lives where.
@@ -33,17 +33,18 @@ From left to right:
   when your site uses single sign-on) and **Sign out**, each with its icon. `/memory` and
   `/schedules` in the message box, and the command palette, open My memory and My schedules too.
 
-## The rail
+## The Workspace Rail
 
-The rail is the left column. Its top line holds, in order:
+The Workspace Rail is the left column. Its top line holds, in order:
 
-- the **Workspace** switcher (the workspace's name; a menu when you belong to several);
+- the **Workspace** switcher (the Workspace's name; a menu when you belong to several), followed
+  by an icon for your role there: a shield for **Team admin**, a pencil for **Contributor**, a
+  person for **Member**. Hover or focus the icon to read the role; screen readers hear it too;
 - **New conversation**;
 - **Threads panel**, which opens your conversations over the screen (see
   [The Threads panel](../chat/threads-panel.md));
-- **Files panel**, which shows or hides your files in the rail;
 - **Team console**, shown only to team admins (see [Team admin overview](../admin/team-admin.md));
-- **Collapse the rail** (Ctrl+B or Cmd+B toggles it).
+- **Collapse the Workspace Rail** (Ctrl+B or Cmd+B toggles it).
 
 Switching Workspace opens your most recently active conversation in that Workspace (the one you
 last used there, in any tab or on any device; pinned ones count, archived ones do not), or a new
@@ -52,28 +53,52 @@ a link or address naming a conversation that is not in the current Workspace (de
 another Workspace) opens a new conversation with the notice "That conversation is not in this
 Workspace". Switch to its Workspace to open it.
 
-Below the top line are two tabs. **Files** shows the workspace tree: your projects and **My
-files**. The gear icon beside the **Projects** heading (**Manage projects**) opens the projects
-page. **Apps** appears only when a site admin has placed an app in the rail for you; it runs one
-picker app you choose from its list. With the keyboard, Left and Right (or Home and End) move
-between the tabs. **Mod+Shift+X** and the command palette's **Browse apps** also select the Apps
-tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
-you used last. See [Connectors and apps](../connectors-and-apps.md).
+### Sections
 
-Drag the rail's right edge to make it wider or narrower. As it narrows, the Files rows keep their
-names: file sizes and badges such as a project's role hide first, and names are shortened only
-after that; hover a row to see what is hidden. See
-[Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+Below the top line the Workspace Rail is a list of sections, each with a header you click to open
+or close it:
 
-**Collapse the rail** leaves a strip of icons: **Expand the rail**, your workspace's initials (its
-name and your role on hover; a menu of your workspaces when you have several), **New
-conversation**, **Show threads**, **Show files** (or **Show apps** when you were last on Apps) and,
-for team admins, **Team console**.
+- **Projects**: the Workspace's projects, with how many there are. **Manage projects** (the gear
+  in the header) opens the projects page.
+- **My Files**: your own files. **Upload** and **Refresh files** are in the header.
+- **Memory**: your notes and, in a project conversation, the project's notes (see
+  [Memory](../memory.md)). Hidden when memory is switched off for you.
+- One section for each picker app a site admin placed in the Workspace Rail, in the order they
+  placed them, with **Reload** and, once the app has opened, **Open full** (it opens in the
+  canvas). An app runs only while its section is open: closing the section unloads it. An app
+  that needs your own key shows **Add your key** under the sections instead.
+
+You can open several sections at once. Open sections share the Workspace Rail's height and each
+scrolls on its own; drag the line between two open sections (or focus it and use the Up and Down
+arrow keys) to give one more room, and double-click it to share the room equally again. On a
+desktop a section's header actions appear when you hover or focus the header; on a touch screen
+they always show.
+
+Which sections are open, and their heights, are remembered for you in each Workspace, on any
+device you sign in on. The first time you open a Workspace, **Projects** and **My Files** are
+open (and, if you last used the old Apps tab, that app too).
+
+With the keyboard, each section header is a button: Enter or Space opens or closes it, Up and
+Down move to the previous or next header, Home and End to the first and last. **Mod+Shift+F**
+opens and focuses **My Files**; **Mod+Shift+X** (or **Browse apps** in the command palette) opens
+and focuses the first app section, and the palette lists **Open** _app_ for each app section. See
+[Connectors and apps](../connectors-and-apps.md).
+
+Drag the Workspace Rail's right edge to make it wider or narrower (it widens a little while an app
+section is open). As it narrows, the file rows keep their names: file sizes and badges such as a
+project's role hide first, and names are shortened only after that; hover a row to see what is
+hidden. See [Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+
+**Collapse the Workspace Rail** leaves a strip of icons: **Expand the Workspace Rail**, your
+Workspace's initials (its name and your role on hover; a menu of your Workspaces when you have
+several), **New conversation**, **Show threads**, for team admins **Team console**, then one icon
+per section (**Show Projects**, **Show My Files**, **Show Memory** and one per app). Each section
+icon expands the Workspace Rail with that section open and focused.
 
 ## The conversation column
 
 The conversation column, on the right, is the conversation on screen; it takes all the room
-beside the rail while the canvas is closed. At the top are its title (for a conversation in
+beside the Workspace Rail while the canvas is closed. At the top are its title (for a conversation in
 a project, "Project / name"; click the name to rename it) and the **Conversation tree** button.
 The thread's other actions are in its row menu in the Threads panel, in the command palette and as
 slash commands. If the
@@ -145,7 +170,7 @@ screen, the column shows both conversations' tabs together, the first conversati
 one is collapsed (or, below 820 pixels, switched away) it shows only the other one's, and closing
 a conversation takes its tabs out of the column. A file or artifact you open from a conversation
 (its answer, its files, the badges under its title) becomes that conversation's tab only; one you
-(or memory note) open from the Files panel or the command palette goes to the conversation you last worked in. A
+(or memory note) open from the Workspace Rail or the command palette goes to the conversation you last worked in. A
 new conversation, in either place, starts with no tabs of its own, even while the other
 conversation's tabs are showing. Closing a tab closes it for every conversation on screen that has
 it open. The "Viewing _file_" chip, and the file sent with your message, appear only in a
@@ -153,14 +178,14 @@ conversation that has that file's tab open.
 
 ## The canvas
 
-The centre column, between the rail and the conversation, holds tabs for things you open: files
-from the Files panel, artifacts the agent made, app cards, notebooks, skill drafts and agent drafts. Each
+The centre column, between the Workspace Rail and the conversation, holds tabs for things you open: files
+from the Workspace Rail, artifacts the agent made, app cards, notebooks, skill drafts and agent drafts. Each
 conversation remembers its own tabs, in this browser, and the column shows those of the
 conversation on screen (of both, with [two conversations at once](#two-conversations-at-once)). It
 keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
 canvas** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
 narrower. **Collapse the canvas** (at the right end of its tabs) folds it to a slim strip on
-its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
+its left edge, beside the Workspace Rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
 pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there, with the tabs in one row on
 top and, under them, one row of tools for the open file (icon buttons; the less-used ones move into
@@ -204,12 +229,12 @@ While something is open in the canvas, either column can fold to a slim strip so
 other gets the room:
 
 - **Collapse the canvas**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
-  Mac). The column becomes a strip on its left edge, beside the rail, with **Expand the artifact
+  Mac). The column becomes a strip on its left edge, beside the Workspace Rail, with **Expand the artifact
   column** at the top and an icon for each open tab below it (point at one to see its name).
   Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
 - **Collapse the conversation**, at the left of the conversation's title line, or
   Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
-  the canvas takes all the width beside the rail, or the whole width when the rail is
+  the canvas takes all the width beside the Workspace Rail, or the whole width when the Workspace Rail is
   collapsed too. Click the strip, or press the same keys, to expand it again. Your draft and the
   running answer carry on while it is collapsed.
 
@@ -248,9 +273,11 @@ sheet over the conversation there.
 
 ## On a phone
 
-Below 768 pixels wide the rail becomes a drawer. The bar shows a button with the workspace's name
-(**Show the workspace**) that opens it, and a **Menu** button for the rest of the bar. Close the
-drawer with **Close the workspace**. Wide-only features, such as the lines between threads and
+Below 768 pixels wide the Workspace Rail becomes a drawer. The bar shows a button with the
+Workspace's name (**Show the Workspace Rail**) that opens it, and a **Menu** button for the rest of
+the bar. Close the drawer with **Close the Workspace Rail**. In the drawer the same sections are
+listed, but only one is open at a time: opening one closes the others, and the open one fills the
+drawer. Wide-only features, such as the lines between threads and
 files in the Threads panel, are not shown on narrow screens; their lists still work.
 
 ## Getting around by keyboard

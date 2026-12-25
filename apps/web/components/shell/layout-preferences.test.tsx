@@ -44,9 +44,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rail = () => screen.getByRole("complementary", { name: "Workspace" });
+const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" });
 /** The rail as a drawer is a dialog (KOBE-201). */
-const railAside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
+const railAside = () =>
+  must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
 /** The Files toggle on the rail's top line, shown or not (the threads are a panel, KOBE-453). */
 const filesToggle = () =>
   must(document.querySelector<HTMLElement>('[data-rail-header] [data-command="rail-files"]'));
@@ -61,7 +62,7 @@ const gridWidth = () =>
 async function openShell() {
   const before = loads().length;
   openApp(fake);
-  await screen.findByRole("complementary", { name: "Workspace" });
+  await screen.findByRole("complementary", { name: "Workspace Rail" });
   await waitFor(() => expect(loads()).toHaveLength(before + 1));
 }
 
@@ -95,7 +96,7 @@ describe("loading (ac-1)", () => {
   it("follows the member to another browser: saved here, applied there", async () => {
     await openShell();
     const user = userEvent.setup();
-    await user.click(within(rail()).getByRole("button", { name: "Collapse the rail" }));
+    await user.click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     expect(puts()[0]?.body).toEqual({ rail_collapsed: true });
     cleanup();
@@ -152,7 +153,7 @@ describe("saving", () => {
   it("saves the rail's own toggles, but not an expansion Show the files asked for", async () => {
     await openShell();
     const user = userEvent.setup();
-    await user.click(within(rail()).getByRole("button", { name: "Collapse the rail" }));
+    await user.click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     expect(puts()[0]?.body).toEqual({ rail_collapsed: true });
     // Mod+Shift+F (the bar's Files before KOBE-418) expands the rail for this page only.
@@ -161,8 +162,8 @@ describe("saving", () => {
     await new Promise((r) => setTimeout(r, 900));
     expect(puts()).toHaveLength(1);
     // The collapsed rail's own icons are the member's way to expand it: saved.
-    await user.click(within(rail()).getByRole("button", { name: "Collapse the rail" }));
-    await user.click(within(rail()).getByRole("button", { name: "Show files" }));
+    await user.click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
+    await user.click(within(rail()).getByRole("button", { name: "Show My Files" }));
     await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 3000 });
     expect(puts()[1]?.body).toEqual({ rail_collapsed: false });
   });
@@ -172,7 +173,7 @@ describe("saving", () => {
     fake.preferences = { rail_collapsed: true };
     await openShell();
     await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
-    const expand = within(rail()).getByRole("button", { name: "Expand the rail" });
+    const expand = within(rail()).getByRole("button", { name: "Expand the Workspace Rail" });
     // First in the strip, above the team's initials and the icons.
     const strip = within(rail())
       .getAllByRole("button")
@@ -200,7 +201,7 @@ describe("values that no longer fit (ac-3)", () => {
     await openShell();
     await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
     await waitFor(() => expect(railAside().hasAttribute("data-drawer")).toBe(true));
     await new Promise((r) => setTimeout(r, 900));
     expect(puts()).toHaveLength(0);
