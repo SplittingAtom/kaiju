@@ -38,3 +38,25 @@ export function makeCursorCodec<S extends z.ZodType>(
     },
   };
 }
+
+/**
+ * A cursor that is base64url of plain text rather than JSON (the older list formats, kept byte
+ * for byte so tokens already in clients' hands still decode). `parse` returns undefined for text
+ * of the wrong shape; the length and alphabet checks match {@link makeCursorCodec}.
+ */
+export function makeTextCursorCodec<T>(
+  format: {
+    readonly format: (value: T) => string;
+    readonly parse: (text: string) => T | undefined;
+  },
+  options: { readonly maxLength?: number } = {},
+): CursorCodec<T, T> {
+  const maxLength = options.maxLength ?? CURSOR_MAX_LENGTH;
+  return {
+    encode: (value) => Buffer.from(format.format(value), "utf8").toString("base64url"),
+    decode: (raw) => {
+      if (raw.length === 0 || raw.length > maxLength || !BASE64URL.test(raw)) return undefined;
+      return format.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    },
+  };
+}
