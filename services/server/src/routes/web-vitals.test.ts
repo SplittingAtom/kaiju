@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { InMemorySpanExporter, initTelemetry, type Telemetry } from "@kaiju/telemetry";
+import { InMemorySpanExporter, initTelemetry, metrics, type Telemetry } from "@kaiju/telemetry";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AuthVariables } from "../auth/session.js";
 import { createRateLimiter } from "../sandbox/rate-limit.js";
@@ -80,10 +80,10 @@ describe("POST /v1/telemetry/web-vitals (KOBE-525)", () => {
     expect(cls?.attributes["kaiju.web_vital.value"]).toBe(0.12);
   });
 
-  it("refuses unknown metrics, negative or huge values, extra fields and empty batches", async () => {
+  it("refuses negative or huge values, extra fields, long names and empty batches", async () => {
     const app = mount();
     for (const body of [
-      { reports: [{ name: "XSS", value: 1, route: "/" }] },
+      { reports: [{ name: "X".repeat(65), value: 1, route: "/" }] },
       { reports: [{ name: "LCP", value: -1, route: "/" }] },
       { reports: [{ name: "LCP", value: 1e9, route: "/" }] },
       { reports: [{ name: "LCP", value: 1, route: "/", user: "x" }] },
@@ -94,6 +94,51 @@ describe("POST /v1/telemetry/web-vitals (KOBE-525)", () => {
       expect((await post(app, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect(spans()).toEqual([]);
+  });
+
+  it("drops unknown metrics but keeps the rest of the batch (KOBE-1082)", async () => {
+    const res = await post(mount(), {
+      reports: [
+        { name: "XSS", value: 1, route: "/" },
+        { name: "TTFB", value: 12, route: "/" },
+      ],
+    });
+    expect(res.status).toBe(204);
+    expect(spans().map((s) => s.name)).toEqual(["web.vital TTFB /"]);
+    const text = await metrics.text();
+    expect(text).not.toContain("XSS");
+  });
+
+  it("records the core vitals as histograms by metric and page pattern (KOBE-1082)", async () => {
+    const value = (metric: string, route: string) =>
+      metrics.value("kaiju_web_vital_seconds", { metric, route });
+    const inp = await value("INP", "/agents/:id");
+    const lcp = await value("LCP", "/threads");
+    const other = await value("LCP", "other");
+    const cls = await metrics.value("kaiju_web_vital_cls_ratio", { route: "/admin/site/users" });
+    const res = await post(mount(), {
+      reports: [
+        { name: "INP", value: 180, route: "/agents/[id]" },
+        { name: "LCP", value: 1200, route: "/threads?thread=abc" },
+        { name: "LCP", value: 900, route: "/not-a-page/0b6f1c2e-6d1a-4c56-9a43-1f0e2d3c4b5a" },
+        { name: "CLS", value: 0.12, route: "/admin/site/users" },
+        { name: "Next.js-hydration", value: 40, route: "/threads" },
+      ],
+    });
+    expect(res.status).toBe(204);
+    expect(await value("INP", "/agents/:id")).toBe(inp + 1);
+    expect(await value("LCP", "/threads")).toBe(lcp + 1);
+    expect(await value("LCP", "other")).toBe(other + 1);
+    expect(await metrics.value("kaiju_web_vital_cls_ratio", { route: "/admin/site/users" })).toBe(
+      cls + 1,
+    );
+    // Next's own timings stay spans only; ids and raw paths never reach a label.
+    expect(await value("Next.js-hydration", "/threads")).toBe(0);
+    const text = await metrics.text();
+    expect(text).not.toContain("0b6f1c2e");
+    expect(text).not.toContain("not-a-page");
+    // Seconds, with a bucket edge on the INP budget (200 ms).
+    expect(text).toMatch(/kaiju_web_vital_seconds_bucket\{[^}]*le="0\.2"/);
   });
 
   it("caps the body size", async () => {
