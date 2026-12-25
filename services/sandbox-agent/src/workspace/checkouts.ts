@@ -48,6 +48,19 @@ async function withProjectFolder<T>(
 }
 
 /**
+ * A folder whose mode could not be set (KOBE-1103, review CR-13): `rel` is workspace-relative.
+ * The server still decides commits, so this is reported (the sync logs it), not fatal.
+ */
+export type ModeFailure = (rel: string, error: unknown) => void;
+
+const ignoreModeFailure: ModeFailure = () => {};
+
+/** Sets a held folder's mode; a failure goes to `failed` instead of being thrown. */
+function setModeOf(dir: HeldRoot, rel: string, mode: number, failed: ModeFailure): Promise<void> {
+  return dir.setMode(mode).catch((error: unknown) => failed(rel, error));
+}
+
+/**
  * A checkout began (CM2/CM4): folders 0775, files 0664, or 0775 when `executable` says so (a
  * locked file is 0444 whatever it was: the manifest knows). Bottom up, the slug folder last: the
  * folders above stay locked while their entries are changed, so nothing in the part being walked
@@ -57,13 +70,15 @@ export async function unlockCheckout(
   root: string,
   slug: string,
   executable: (rel: string) => boolean = () => false,
+  failed: ModeFailure = ignoreModeFailure,
 ): Promise<void> {
+  const top = `${PROJECTS_PREFIX}${slug}`;
   await withProjectFolder(root, slug, async (folder) => {
-    await walkOwned(root, folder.dir, `${PROJECTS_PREFIX}${slug}`, {
+    await walkOwned(root, folder.dir, top, {
       file: (abs, rel) => shareOnVolume(root, abs, executable(rel) ? 0o775 : 0o664),
-      leave: (dir) => dir.setMode(SHARED_DIR_MODE).catch(() => {}),
+      leave: (dir, rel) => setModeOf(dir, rel, SHARED_DIR_MODE, failed),
     });
-    await folder.setMode(SHARED_DIR_MODE).catch(() => {});
+    await setModeOf(folder, top, SHARED_DIR_MODE, failed);
   });
 }
 
@@ -81,12 +96,17 @@ export interface ForeignEntry {
  * made while the folder was writable (a tool's file or folder: the agent may not chmod them, and
  * their owner could keep writing), links and special files.
  */
-export async function relockCheckout(root: string, slug: string): Promise<ForeignEntry[]> {
+export async function relockCheckout(
+  root: string,
+  slug: string,
+  failed: ModeFailure = ignoreModeFailure,
+): Promise<ForeignEntry[]> {
   const foreign: ForeignEntry[] = [];
+  const top = `${PROJECTS_PREFIX}${slug}`;
   await withProjectFolder(root, slug, async (folder) => {
-    await folder.setMode(OWNED_DIR_MODE).catch(() => {});
-    await walkOwned(root, folder.dir, `${PROJECTS_PREFIX}${slug}`, {
-      enter: (dir) => dir.setMode(OWNED_DIR_MODE).catch(() => {}),
+    await setModeOf(folder, top, OWNED_DIR_MODE, failed);
+    await walkOwned(root, folder.dir, top, {
+      enter: (dir, rel) => setModeOf(dir, rel, OWNED_DIR_MODE, failed),
       foreign: (rel, kind) => foreign.push({ rel, kind }),
     });
   });
@@ -104,6 +124,8 @@ export interface CheckoutSyncDeps {
   readonly remove: (rel: string) => Promise<void>;
   /** Moves an entry out of the read-only area (`kaiju-moved/…`), never losing it. */
   readonly evict: (rel: string) => Promise<void>;
+  /** A folder whose mode could not be set (logged by the sync). */
+  readonly modeFailed?: ModeFailure;
 }
 
 /**
@@ -123,13 +145,14 @@ export async function applyCheckouts(
   const candidates = everyFolder ? await localProjectSlugs(deps.root) : [...previous];
   const ended = candidates.filter((slug) => !next.has(slug));
   for (const slug of ended) {
-    for (const { rel, kind } of await relockCheckout(deps.root, slug)) {
+    for (const { rel, kind } of await relockCheckout(deps.root, slug, deps.modeFailed)) {
       if (kind === "file" && deps.known(rel)) await deps.remove(rel);
       else await deps.evict(rel);
     }
   }
   for (const slug of next) {
-    if (everyFolder || !previous.has(slug)) await unlockCheckout(deps.root, slug, deps.executable);
+    if (everyFolder || !previous.has(slug))
+      await unlockCheckout(deps.root, slug, deps.executable, deps.modeFailed);
   }
   return ended;
 }

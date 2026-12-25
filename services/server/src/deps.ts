@@ -72,7 +72,7 @@ import { approvalVerifierForMcp } from "./mcp/approvals.js";
 import { createDbMcpCatalog } from "./mcp/catalog.js";
 import {
   DEFAULT_ALLOWED_PORTS,
-  resolveAll,
+  resolveConnectorHost,
   type ConnectorUrlPolicy,
 } from "./connectors/url-policy.js";
 import {
@@ -699,7 +699,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     allowedPorts: DEFAULT_ALLOWED_PORTS,
     allowedInternalCidrs: [],
     deniedCidrs: [],
-    resolve: resolveAll,
+    resolve: resolveConnectorHost,
     ...options.connectors,
   };
   const resourceReadCeilingMib = options.mcpResourceReadCeilingMib ?? 16;
