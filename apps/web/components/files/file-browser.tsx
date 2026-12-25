@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import { expandedKey, splitProjectRows } from "../../lib/files/tree";
 import { ErrorNotice } from "../admin/error-notice";
@@ -43,6 +42,7 @@ import { useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
 import { NotesSection } from "../memory/notes-section";
+import { RailSlot } from "../shell/shell-slots";
 
 /** The sandbox syncs shortly after it starts; read the listing again after this. */
 const DEFAULT_REFRESH_AFTER_WAKE_MS = 4000;
@@ -345,16 +345,14 @@ export function FileBrowser({
       {sections === undefined && (
         <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
       )}
-      {sections?.myFilesActions != null &&
-        createPortal(
-          <>
-            {takesUploads(focus.folder, checkedOut) && (
-              <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />
-            )}
-            {onRefresh && <RefreshFiles onRefresh={onRefresh} syncing={syncing} />}
-          </>,
-          sections.myFilesActions,
-        )}
+      {sections !== undefined && (
+        <RailSlot target={sections.myFilesActions}>
+          {takesUploads(focus.folder, checkedOut) && (
+            <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />
+          )}
+          {onRefresh && <RefreshFiles onRefresh={onRefresh} syncing={syncing} />}
+        </RailSlot>
+      )}
       {work.failed && (
         <p role="alert" className="m-0 text-xs">
           Your projects could not be read, so none shows as checked out.{" "}
@@ -363,9 +361,11 @@ export function FileBrowser({
           </button>
         </p>
       )}
-      {sections === undefined
-        ? projectsPart
-        : sections.projects !== null && createPortal(projectsPart, sections.projects)}
+      {sections === undefined ? (
+        projectsPart
+      ) : (
+        <RailSlot target={sections.projects}>{projectsPart}</RailSlot>
+      )}
       <div className="contents" onFocusCapture={enterTree("mine")}>
         <FileTreeView
           tree={myTree}

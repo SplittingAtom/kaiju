@@ -136,7 +136,6 @@
   align-items: center;
   justify-content: center;
   color: var(--admin-muted);
-  border-radius: var(--kaiju-radius-sm, 0.25rem);
   outline: none;
 }
 
