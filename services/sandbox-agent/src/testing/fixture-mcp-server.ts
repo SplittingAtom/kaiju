@@ -18,8 +18,23 @@ export interface FixtureCall {
   readonly arguments: Record<string, unknown>;
 }
 
+/** KOBE-1121: resources the fixture offers (declares `resources: {}` when given). */
+export interface FixtureResources {
+  readonly resources: readonly Record<string, unknown>[];
+  readonly templates?: readonly Record<string, unknown>[];
+  /** `resources/read` answers by URI; an unknown URI is a -32002 error. */
+  readonly contents: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+}
+
+export interface FixtureResourceRequest {
+  readonly method: string;
+  readonly params: Record<string, unknown>;
+}
+
 export interface FixtureMcpServer {
   readonly url: string;
+  /** Every `resources/*` request it was asked to serve (KOBE-1121). */
+  readonly resourceRequests: FixtureResourceRequest[];
   readonly tools: readonly FixtureTool[];
   readonly calls: FixtureCall[];
   /** Authorization headers it saw (the session token Pi read with its `!cat` command). */
@@ -102,10 +117,17 @@ function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
+function replyError(res: ServerResponse, id: unknown, code: number, message: string): void {
+  const body = JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } });
+  res.writeHead(200, { "content-type": "application/json" }).end(body);
+}
+
 export async function startFixtureMcpServer(
   tools: readonly FixtureTool[] = fixtureTools(),
+  resources?: FixtureResources,
 ): Promise<FixtureMcpServer> {
   const calls: FixtureCall[] = [];
+  const resourceRequests: FixtureResourceRequest[] = [];
   const authorizations: string[] = [];
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== "POST") {
@@ -126,7 +148,7 @@ export async function startFixtureMcpServer(
       case "initialize":
         reply(res, message.id, {
           protocolVersion: "2025-11-25",
-          capabilities: { tools: {} },
+          capabilities: resources === undefined ? { tools: {} } : { tools: {}, resources: {} },
           serverInfo: { name: "kaiju-fixture", version: "1.0.0" },
           instructions: "Company records: customers, orders, invoices, tickets and more.",
         });
@@ -143,18 +165,28 @@ export async function startFixtureMcpServer(
         });
         return;
       }
+      case "resources/list":
+      case "resources/templates/list":
+      case "resources/read": {
+        if (resources === undefined) break;
+        const params = message.params ?? {};
+        resourceRequests.push({ method: message.method, params });
+        if (message.method === "resources/list") {
+          reply(res, message.id, { resources: resources.resources });
+        } else if (message.method === "resources/templates/list") {
+          reply(res, message.id, { resourceTemplates: resources.templates ?? [] });
+        } else {
+          const contents = resources.contents[String(params.uri ?? "")];
+          if (contents === undefined) replyError(res, message.id, -32002, "Resource not found");
+          else reply(res, message.id, { contents });
+        }
+        return;
+      }
       case "ping":
         reply(res, message.id, {});
         return;
-      default: {
-        const body = JSON.stringify({
-          jsonrpc: "2.0",
-          id: message.id,
-          error: { code: -32601, message: "Method not found" },
-        });
-        res.writeHead(200, { "content-type": "application/json" }).end(body);
-      }
     }
+    replyError(res, message.id, -32601, "Method not found");
   };
   const server: Server = createServer((req, res) => {
     handle(req, res).catch(() => {
@@ -165,6 +197,7 @@ export async function startFixtureMcpServer(
   const { port } = server.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}`,
+    resourceRequests,
     tools,
     calls,
     authorizations,

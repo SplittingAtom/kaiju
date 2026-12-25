@@ -135,6 +135,52 @@ describe("buildRunMcp", () => {
   });
 });
 
+describe("buildRunMcp resources (KOBE-1121)", () => {
+  const jira = connector(ID_A, "jira", "api_key", [
+    pinnedTool("jira", { name: "get_issue", readOnly: true }),
+  ]);
+  const on = new Map([[ID_A, { templates: false }]]);
+  const withTemplates = new Map([[ID_A, { templates: true }]]);
+
+  it("marks a connector whose resources are on, with templates only when approved", () => {
+    expect(buildRunMcp([jira], ["jira"], undefined).servers[0]).not.toHaveProperty("resources");
+    expect(buildRunMcp([jira], ["jira"], undefined, on).servers[0]).toMatchObject({
+      resources: true,
+    });
+    expect(buildRunMcp([jira], ["jira"], undefined, on).servers[0]).not.toHaveProperty(
+      "resource_templates",
+    );
+    expect(buildRunMcp([jira], ["jira"], undefined, withTemplates).servers[0]).toMatchObject({
+      resources: true,
+      resource_templates: true,
+    });
+  });
+
+  it("lists a resource connector with no tool; never one that is not effective", () => {
+    const out = buildRunMcp([jira], ["jira"], { allow: ["read", "read_mcp_resource"] }, on);
+    expect(out.servers).toEqual([{ name: "jira", connector_id: ID_A, tools: [], resources: true }]);
+    expect(buildRunMcp([jira], [], undefined, on).servers).toEqual([]);
+  });
+
+  it("follows the agent's tool list for Pi's resource tools", () => {
+    // An allow list naming built-ins but no resource tool: no resources (and no connector).
+    expect(buildRunMcp([jira], ["jira"], { allow: ["read"] }, on).servers).toEqual([]);
+    expect(
+      buildRunMcp([jira], ["jira"], { deny: ["list_mcp_resources", "read_mcp_resource"] }, on)
+        .servers[0],
+    ).not.toHaveProperty("resources");
+    // The template listing denied: resources, without templates.
+    const out = buildRunMcp(
+      [jira],
+      ["jira"],
+      { deny: ["list_mcp_resource_templates"] },
+      withTemplates,
+    );
+    expect(out.servers[0]).toMatchObject({ resources: true });
+    expect(out.servers[0]).not.toHaveProperty("resource_templates");
+  });
+});
+
 describe("buildRunMcp tool exposure (KOBE-1067)", () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => pinnedTool("big", { name: `t${i}`, readOnly: true }));

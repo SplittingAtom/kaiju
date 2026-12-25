@@ -25,6 +25,7 @@ import {
   CAPABILITY_GIT,
   CAPABILITY_MCP,
   CAPABILITY_MCP_DEFERRED,
+  CAPABILITY_MCP_RESOURCES,
   CAPABILITY_SKILL_BUNDLES,
   CAPABILITY_TRACE_SPANS,
   CAPABILITY_SESSION_RENEW,
@@ -153,6 +154,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     ...(deps.mcp === undefined ? [] : [CAPABILITY_MCP]),
     // KOBE-1067: `tool_exposure: deferred` written to mcp.json, with Pi's `tool_search` loaded.
     ...(deps.mcp === undefined ? [] : [CAPABILITY_MCP_DEFERRED]),
+    // KOBE-1121: resource connectors visible to Pi (its resource tools), templates hidden if none.
+    ...(deps.mcp === undefined ? [] : [CAPABILITY_MCP_RESOURCES]),
     // The run token reaches Pi through the models extension, so only with model wiring.
     ...(deps.models === undefined ? [] : [CAPABILITY_RUN_TOKEN]),
     // App cards (KOBE-440): appended to the session before the run, like the branch marker.
