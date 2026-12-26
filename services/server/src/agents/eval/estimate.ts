@@ -6,6 +6,7 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
+import { roundUsd } from "@kaiju/protocol";
 import {
   ESTIMATE_BASE_INPUT_TOKENS,
   ESTIMATE_HISTORY_DAYS,
@@ -61,7 +62,7 @@ const PACK_SAMPLES = EXPECTED_PACK.scenarios * EVAL_EPOCHS;
 
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-const roundUsd = (x: number) => Math.round(x * 10_000) / 10_000;
+const roundUsd4 = (x: number): number => roundUsd(x, 4);
 
 /** The member's own finished Orbit runs on `model`: cost and milliseconds per graded sample. */
 async function history(tx: KaijuTx, input: OrbitEstimateInput) {
@@ -123,7 +124,7 @@ export async function estimateOrbitIn(
   if (past) {
     return {
       ...base,
-      costUsd: past.usdPerSample === null ? null : roundUsd(past.usdPerSample * samples),
+      costUsd: past.usdPerSample === null ? null : roundUsd4(past.usdPerSample * samples),
       minutes: Math.max(1, Math.ceil((past.msPerSample * samples) / 60_000)),
       basis: "own_history",
     };
@@ -136,7 +137,7 @@ export async function estimateOrbitIn(
     : null;
   return {
     ...base,
-    costUsd: usd === null ? null : roundUsd(usd),
+    costUsd: usd === null ? null : roundUsd4(usd),
     minutes: SIZE_MINUTES + Math.ceil(samples / 5),
     basis: "suite_size",
   };

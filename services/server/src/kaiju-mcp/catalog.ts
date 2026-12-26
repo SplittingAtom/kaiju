@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { makeTextCursorCodec } from "@kaiju/db";
 import type { SitePermission, SkillReviewAction, TeamPermission } from "../authz/permissions.js";
 
 /**
@@ -130,14 +131,21 @@ export const routeCursorSchema = z
   .max(512)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+const offsetCursor = makeTextCursorCodec<number>({
+  format: String,
+  parse: (text) => {
+    const n = Number(text);
+    return Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000 ? n : undefined;
+  },
+});
+
+/** The offset a cursor names; 0 for none or a malformed one. */
 export function decodeCursor(cursor: string | undefined): number {
-  if (cursor === undefined) return 0;
-  const n = Number(Buffer.from(cursor, "base64url").toString("utf8"));
-  return Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000 ? n : 0;
+  return cursor === undefined ? 0 : (offsetCursor.decode(cursor) ?? 0);
 }
 
 export function encodeCursor(offset: number): string {
-  return Buffer.from(String(offset), "utf8").toString("base64url");
+  return offsetCursor.encode(offset);
 }
 
 /** A path segment from a validated value (a domain, an alias): percent-encoded, `*` too. */

@@ -17,6 +17,17 @@ const LONG_SECONDS = [1, 5, 15, 30, 60, 120, 300, 600, 1_800, 3_600, 7_200];
 const WAKE_SECONDS = [0.5, 1, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20, 25, 30, 45, 60, 120, 300];
 /** LISTEN lag (KOBE-1072): milliseconds when healthy, up to the 10 s probe timeout. */
 const LISTEN_SECONDS = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+/**
+ * Field web vitals (KOBE-1082): edges on the budgets (INP 200 ms, TTFB 800 ms, FCP 1.8 s, LCP
+ * 2.5 s; "good" and "poor" thresholds of web.dev) so a budget check reads a bucket, not a guess.
+ */
+const WEB_VITAL_SECONDS = [0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.8, 2.5, 4, 6, 10, 30];
+/** Cumulative layout shift, a unitless score: 0.1 is good, over 0.25 poor. */
+const CLS_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.5, 1, 2];
+/** Send steps (KOBE-1085): single milliseconds to a few seconds, fine around the 300 ms budget. */
+const STEP_SECONDS = [
+  0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 1, 2.5, 5,
+];
 
 export const kaijuMetrics = {
   // ---- every service --------------------------------------------------------------------------
@@ -57,6 +68,33 @@ export const kaijuMetrics = {
     help: "Duration of a background job pass, by task (the job).",
     labels: ["task"],
     buckets: SECONDS_BUCKETS,
+  }),
+  backgroundFailures: metrics.counter({
+    name: "kaiju_background_failures_total",
+    help: "Failed background work (KOBE-1107), by task: a scheduled job's failed pass (sweeps, syncs, reapers, refreshes) or `background` for off-request tasks.",
+    labels: ["task"],
+  }),
+
+  // ---- web (field web vitals, KOBE-1082; server records what browsers report) ---------------
+  webVitalDuration: metrics.histogram({
+    name: "kaiju_web_vital_seconds",
+    help: "Field web vitals the browsers report, by metric (TTFB | FCP | LCP | INP) and web route pattern.",
+    labels: ["metric", "route"],
+    buckets: WEB_VITAL_SECONDS,
+  }),
+  webVitalLayoutShift: metrics.histogram({
+    name: "kaiju_web_vital_cls_ratio",
+    help: "Cumulative layout shift (a unitless score) the browsers report, by web route pattern.",
+    labels: ["route"],
+    buckets: CLS_BUCKETS,
+  }),
+
+  // ---- send (server, KOBE-1085) -------------------------------------------------------------
+  sendStepDuration: metrics.histogram({
+    name: "kaiju_send_step_duration_seconds",
+    help: "Time spent in each step of sending a message (POST /v1/threads/:id/messages), by step.",
+    labels: ["step"],
+    buckets: STEP_SECONDS,
   }),
 
   // ---- runs, tools, approvals (server) -------------------------------------------------------
@@ -111,6 +149,11 @@ export const kaijuMetrics = {
   }),
 
   // ---- sandboxes and teams --------------------------------------------------------------------
+  sandboxWireRefusals: metrics.counter({
+    name: "kaiju_sandbox_wire_refusals_total",
+    help: "Sandbox-wire upgrades, frames and connections the server refused (KOBE-1107), by reason (a closed enum).",
+    labels: ["reason"],
+  }),
   sandboxWakes: metrics.counter({
     name: "kaiju_sandbox_wakes_total",
     help: "Sandbox wakes, by outcome (ok | failed).",
@@ -276,8 +319,17 @@ export async function timeJob<T>(job: string, pass: () => Promise<T>): Promise<T
     return result;
   } catch (err) {
     done("failed");
+    countBackgroundFailure(job);
     throw err;
   }
+}
+
+/**
+ * One failed pass of background work that catches its own errors (KOBE-1107): a job's loop that
+ * logs and goes on, so `timeJob` never sees it. `task` is the job's fixed name.
+ */
+export function countBackgroundFailure(task: string): void {
+  kaijuMetrics.backgroundFailures.inc({ task });
 }
 
 /** Seconds since a `Date` (or epoch ms), for duration histograms; never negative. */

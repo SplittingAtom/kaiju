@@ -104,8 +104,14 @@ jobs:
         run: node --test scripts/deps/parse.test.mjs
       - name: The test-sleep lint rule (KOBE-1104)
         run: node --test scripts/eslint/no-test-sleep.test.mjs
+      - name: The web vitals' page list matches the web app's pages (KOBE-1082)
+        run: node --test scripts/web-routes.test.mjs
       - run: pnpm format:check
       - run: pnpm build
+      # KOBE-1080: each route's gzipped first-load JS from that build against the recorded
+      # baseline; a route more than 5 % over fails (the message says how to record intended growth).
+      - name: First-load JS budget per route (KOBE-1080)
+        run: node --test e2e/browser/perf/budget.test.ts && node e2e/browser/perf/check-budget.ts
       # Saved right after the build, so the entry holds build output only (typecheck and lint
       # results are not cached across runs). Only main writes, at most once a day per lockfile
       # (setup-kaiju's key): pull requests and merge-queue runs read main's entries and spend no
@@ -318,8 +324,12 @@ jobs:
           turbo-cache: restore
       # kaiju backup/restore tests run the real pg_dump, pg_restore and psql (PGDG's 17 client).
       - uses: ./.github/actions/pg17-client
+      # drizzle-kit loads the schema, which imports @kaiju/protocol through dist/: build @kaiju/db's
+      # dependencies first (KOBE-1135; test:db's ^build came only after this step).
       - name: Migrations match the Drizzle schema
-        run: pnpm --filter @kaiju/db exec drizzle-kit check && pnpm db:check
+        run: |
+          pnpm turbo run build --filter='@kaiju/db^...'
+          pnpm --filter @kaiju/db exec drizzle-kit check && pnpm db:check
       - name: RLS catalog check and cross-team probe suite (every package but the server)
         run: pnpm test:db --filter='!@kaiju/server'
       # KOBE-69: an existing install runs only migrations newer than its last one, so also migrate a
