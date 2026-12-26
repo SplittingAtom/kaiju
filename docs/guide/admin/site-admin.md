@@ -589,7 +589,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   form or a page to open, shown on the call's card (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
   **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
-  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your install's ceiling, which
+  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your Site's ceiling, which
   the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
   error instead of its content. Every change is audited (`site.settings.updated`).
   Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
@@ -881,7 +881,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   default 10; a tool call's own shorter time limit wins (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
   **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
-  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your install's ceiling, which
+  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your Site's ceiling, which
   the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
   error instead of its content. Every change is audited (`site.settings.updated`).
 - **Isolation**: whether agents can run. Kaiju refuses to run agents unless the cluster offers a

@@ -17,7 +17,7 @@ function problem(text: string, max: number): string | undefined {
 
 /**
  * The most one connector resource read passes on to an agent (KOBE-1122, CR-6): 4 MiB by
- * default; a Site admin raises or lowers it from 1 MiB to the ceiling the install's chart sets
+ * default; a Site admin raises or lowers it from 1 MiB to the ceiling the Helm chart sets
  * (`mcpProxy.limits.resourceReadCeilingMib`, shown here, not changed). A larger resource gives
  * the agent an error instead of its content. The server validates and audits a change.
  */
@@ -50,7 +50,7 @@ export function ResourceReadCapForm({
       <ChoiceGroup legend="Connector resource reads" stacked className="my-4">
         <Field
           label="Largest resource read (MiB)"
-          hint={`The most one read of a connector resource passes on to an agent; a larger resource gives the agent an error instead. ${MIN} to ${ceilingMib} MiB (this install's ceiling); the default is ${RESOURCE_READ_DEFAULT_MIB}.`}
+          hint={`The most one read of a connector resource passes on to an agent; a larger resource gives the agent an error instead. ${MIN} to ${ceilingMib} MiB (this Site's ceiling); the default is ${RESOURCE_READ_DEFAULT_MIB}.`}
           error={error}
         >
           <TextInput
