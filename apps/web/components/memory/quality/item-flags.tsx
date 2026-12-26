@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../ui/console";
+import { useSettleReport } from "../../ui/settle-gate";
 
 const FILTERS: readonly (readonly [QualityFilter, string])[] = [
   ["all", "All memories"],
@@ -47,6 +48,7 @@ export function ItemFlags({
   const [filter, setFilter] = useState<QualityFilter>("all");
   const [list, setList] = useState<ItemSignalsList | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  useSettleReport(list !== null || error !== null);
 
   useEffect(() => {
     let current = true;

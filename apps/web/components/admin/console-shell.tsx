@@ -26,6 +26,7 @@ import { TeamDeletionBanner } from "./team-deletion-banner";
 import { Brand } from "../shell/brand";
 import { AppName } from "../shell/branding-context";
 import { ChatReturnLink } from "../shell/chat-return-link";
+import { SettleGate } from "../ui/settle-gate";
 import {
   ConsoleLayout,
   ConsoleMain,
@@ -184,23 +185,26 @@ function Console({
         nav={<ConsoleNav kind={kind} sections={visibleSections(access)} current={section} />}
       >
         <ConsoleMain tabIndex={-1} ref={main}>
-          {kind === "site" && <IsolationBanner hidden={section?.id === "isolation"} />}
-          {kind === "site" && <SetupModeBanner hidden={section?.id === "settings"} />}
-          {access.console === "team" && <TeamDeletionBanner team={access.team} />}
-          {allowed ? (
-            // Keyed by team: a page never carries one team's state into another's.
-            <Fragment key={access.console === "team" ? access.team.id : "site"}>
-              {children}
-            </Fragment>
-          ) : (
-            <>
-              <PageHeader title={section.label} />
-              <Notice tone="error">
-                Your role doesn&apos;t include this section.{" "}
-                <Link href={consoleHref(kind)}>Back to the {title.toLowerCase()}</Link>
-              </Notice>
-            </>
-          )}
+          {/* KOBE-1081: each page (and the banners above it) shows once its first loads are in. */}
+          <SettleGate key={pathname}>
+            {kind === "site" && <IsolationBanner hidden={section?.id === "isolation"} />}
+            {kind === "site" && <SetupModeBanner hidden={section?.id === "settings"} />}
+            {access.console === "team" && <TeamDeletionBanner team={access.team} />}
+            {allowed ? (
+              // Keyed by team: a page never carries one team's state into another's.
+              <Fragment key={access.console === "team" ? access.team.id : "site"}>
+                {children}
+              </Fragment>
+            ) : (
+              <>
+                <PageHeader title={section.label} />
+                <Notice tone="error">
+                  Your role doesn&apos;t include this section.{" "}
+                  <Link href={consoleHref(kind)}>Back to the {title.toLowerCase()}</Link>
+                </Notice>
+              </>
+            )}
+          </SettleGate>
         </ConsoleMain>
       </Frame>
     </ConsoleAccessContext.Provider>

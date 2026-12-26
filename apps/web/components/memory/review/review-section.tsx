@@ -19,6 +19,7 @@ import { createProjectNotesApi, type ProjectNotesApi } from "../../../lib/memory
 import { CandidateCard, type CardSeams } from "./candidate-card";
 import { createSuggestionsApi, type SuggestionsApi } from "../../../lib/memory/suggestions-api";
 import { projectNotesSeam, ReviewNotices, SkillHints } from "./review-section-parts";
+import { useSettleReport } from "../../ui/settle-gate";
 
 export const REVIEW_HEADING = "memory-to-review";
 
@@ -82,6 +83,8 @@ export function ReviewSection({
   const [undoable, setUndoable] = useState<Undoable | null>(null);
   const [busy, setBusy] = useState(false);
   const [generation, setGeneration] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  useSettleReport(threadId === undefined || loaded);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const cardsRef = useRef<HTMLUListElement | null>(null);
 
@@ -93,6 +96,7 @@ export function ReviewSection({
       if (res.ok) setList(res.data);
       // Not the author's thread (404) or none: To review stays hidden.
       else setList(null);
+      setLoaded(true);
     });
     return () => {
       current = false;
