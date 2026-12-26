@@ -22,6 +22,7 @@ import { LayoutPreferencesContext, useLayoutPreferences } from "../../lib/shell/
 import { IconActionProvider } from "../shell/icon-action";
 import { OpenPanelContext } from "../shell/panel-close";
 import { ShellBandProvider } from "../shell/shell-band";
+import { KaijuToaster } from "../shell/kaiju-toaster";
 import { ShellSlotsProvider } from "../shell/shell-slots";
 import { InlineLink } from "../shell/text-links";
 import { UtilityBar } from "../shell/utility-bar";
@@ -213,6 +214,8 @@ export function ChatApp({
                 ) : (
                   route.page
                 )}
+                {/* KOBE-1115: the one toaster, over the conversation column above its composer. */}
+                <KaijuToaster />
               </div>
             </ShellSlotsProvider>
           </ShellBandProvider>

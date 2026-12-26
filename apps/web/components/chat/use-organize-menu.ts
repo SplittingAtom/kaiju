@@ -132,8 +132,8 @@ export function useOrganizeMenu(input: OrganizeMenuInput): MenuBindings {
       (res) => {
         if (!res.ok) {
           const full = refusal(change, res.error);
+          // The toast says it, once (KOBE-1115).
           notify({ short: NOT_ORGANIZED[change.action], full });
-          announce(full);
           return;
         }
         announce(organizedMessage(change, title, projectName));

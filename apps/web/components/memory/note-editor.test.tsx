@@ -9,6 +9,7 @@ import type { ApiResult } from "../../lib/api/client";
 import type { MemoryApi, MemoryDocDetail, MemoryTarget } from "../../lib/memory/api";
 import { must } from "../../lib/testing/must";
 import { IconActionProvider } from "../shell/icon-action";
+import { KaijuToaster } from "../shell/kaiju-toaster";
 import { NoteTabContent as Tab } from "./note-tab";
 
 /**
@@ -238,13 +239,26 @@ describe("note editor (MN-3)", () => {
 
   it("Delete removes the note and Undo brings it back", async () => {
     const m = memory(doc());
-    render(<Note {...props(m.api)} />);
+    render(
+      <>
+        <Note {...props(m.api)} />
+        <KaijuToaster />
+      </>,
+    );
     const user = userEvent.setup();
     await screen.findByRole("heading", { name: "Markets" });
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText("Deleted markets.md.")).toBeTruthy();
+    // KOBE-1115: one announcement, the toast; the tab keeps its own Undo.
+    const deleted = await screen.findByText("Deleted markets.md.");
+    expect(deleted.closest("[data-kaiju-toast]")).not.toBeNull();
+    expect(
+      screen.getByText("markets.md is deleted.").closest("[aria-live], [role=status]"),
+    ).toBeNull();
     expect(m.api.remove).toHaveBeenCalledWith(DOC);
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    const undo = within(deleted.closest("[data-kaiju-toast]") as HTMLElement).getByRole("button", {
+      name: "Undo",
+    });
+    await user.click(undo);
     expect(await screen.findByText("Restored version 2 as version 3.")).toBeTruthy();
     expect(m.api.restore).toHaveBeenCalledWith(DOC, 2);
   });

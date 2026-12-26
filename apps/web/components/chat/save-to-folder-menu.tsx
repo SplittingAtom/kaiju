@@ -58,8 +58,8 @@ export function useSaveToFolderMenu(input: SaveToFolderInput): MenuBindings {
     void session.file(threadId, folderId).then((res) => {
       if (!res.ok) {
         const full = refusal(res.error);
+        // The toast says it, once (KOBE-1115).
         notify({ short: "Not saved", full });
-        announce(full);
         return;
       }
       announce(filedMessage(title, name, from));
@@ -72,7 +72,6 @@ export function useSaveToFolderMenu(input: SaveToFolderInput): MenuBindings {
     void session.folders.create(name, null).then((res) => {
       if (!res.ok) {
         notify({ short: "No folder", full: res.error.message });
-        announce(res.error.message);
         return;
       }
       file(res.data.id, res.data.name);

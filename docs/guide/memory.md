@@ -306,8 +306,8 @@ once for each of these, then stays still until the next time; with reduced motio
 system settings it doesn't move at all. The nudge never starts learning: only you do. A site admin
 can turn it off (**Nudge to learn**).
 
-When a pass ends, Kaiju says how many suggestions it found, or why it stopped (try again from the
-same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
+When a pass ends, a notification says how many suggestions it found, or why it stopped (that one
+stays until you close it; try again from the same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
 leaves that one out and keeps the rest. A pass still stops when the model's whole answer can't be
 read or has the wrong overall shape (after one retry), or when the pass runs out of budget or time,
 or the model is unavailable. If it found something while you are on the conversation, a toast
@@ -404,7 +404,9 @@ you.
 When a pass you started finds something while you are on the conversation, a toast appears just
 above the message box: **New memory discovered** (or **3 new memories discovered**), the first
 suggestion on one line, **Review now** and **Close**. There is one toast per pass, and none if you
-have moved to another conversation. Screen readers announce it politely.
+have moved to another conversation. Screen readers announce it politely. It is one of Kaiju's
+[notifications](getting-started/layout.md#notifications), and what **Save** did afterwards is
+another.
 
 The toast stays for 30 seconds, then fades out over about 5 seconds and goes. Pointing at it or
 moving the keyboard focus into it (Tab) holds it, fully visible, for as long as you need; it then
@@ -696,8 +698,9 @@ The note tab is the same editor as your files, with the same toolbar:
   a restore) and when. **Restore** on an earlier version saves its text as the newest version;
   nothing is erased. Save or discard your changes first (**Discard changes** shows while you
   have some).
-- **Delete** removes the note; the tab then shows **Undo**, which brings it back with its
-  history.
+- **Delete** removes the note; a notification says **Deleted _name_** with **Undo** for 8
+  seconds, and the tab keeps its own **Undo** until you close it. Either brings the note back
+  with its history.
 - Unsaved changes stay while you switch tabs or conversations. Closing the note's tab, or
   leaving or reloading the page, asks first, as for a file.
 

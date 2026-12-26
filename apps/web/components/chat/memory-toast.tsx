@@ -1,18 +1,22 @@
 "use client";
 
-import { XIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
-import { toastTitle } from "../../lib/chat/memory-toast";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  MEMORY_TOAST_FADE_MS,
+  MEMORY_TOAST_VISIBLE_MS,
+  toastTitle,
+} from "../../lib/chat/memory-toast";
 import { createProposalsApi, type ProposalsApi } from "../../lib/memory/proposals-api";
 import { createReviewApi, type Candidate, type ReviewApi } from "../../lib/memory/review-api";
 import { visible } from "../../lib/security/visible";
+import { toast } from "../../lib/ui/toast";
 import { onPassCompleted } from "../memory/review/arrival";
-import { Button } from "../ui/button";
 import { MemoryReviewDialog, outcomeText, type ReviewOutcome } from "./memory-review-dialog";
-import { useToastLife } from "./use-toast-life";
 
-/** How long the line after Save ("1 memory saved.") stays. */
-export const MEMORY_OUTCOME_MS = 6_000;
+/** One memory toast per thread (a newer pass replaces it), and one line for what Save did. */
+export const MEMORY_TOAST_ID = "kaiju-memory-toast";
+const toastIdFor = (threadId: string | undefined) => `${MEMORY_TOAST_ID}:${threadId ?? ""}`;
+export const MEMORY_OUTCOME_ID = "kaiju-memory-outcome";
 
 interface Found {
   readonly passId: string;
@@ -20,19 +24,15 @@ interface Found {
   readonly canCurateWorkspace: boolean;
 }
 
-function focusComposer() {
-  document.getElementById("kaiju-composer")?.focus();
-}
-
 /**
- * The new-memory toast just above the composer (KOBE-900). When a learning pass this tab watched
- * ends on the thread on screen with candidates (`use-learn.ts` announces it, `arrival.ts`), the
- * toast says how many the pass found ("New memory discovered", "3 new memories discovered") with
- * the first one on a line, **Review now** (the {@link MemoryReviewDialog} over the chat) and
- * Close. One toast per pass, never for another thread. It stays 30 s, fades over 5 s and is gone
- * (no fade under prefers-reduced-motion); hover or keyboard focus holds it (WCAG 2.2.1), Escape
- * closes it. The region is a polite status. Afterwards the candidates wait as before: the + count
- * and To review.
+ * The new-memory toast (KOBE-900, a sonner toast since KOBE-1115). When a learning pass this tab
+ * watched ends on the thread on screen with candidates (`use-learn.ts` announces it, `arrival.ts`),
+ * the toast says how many the pass found ("New memory discovered", "3 new memories discovered")
+ * with the first one on a line, and **Review now** (the {@link MemoryReviewDialog} over the chat).
+ * One toast per pass, never for another thread. It stays 30 s and fades over 5 s (no fade under
+ * prefers-reduced-motion); hover or keyboard focus holds it (WCAG 2.2.1), Escape and Close close
+ * it (`lib/ui/toast.ts`). Afterwards the candidates wait as before: the + count and To review.
+ * What the dialog's Save did ("1 memory saved.") is a plain confirmation toast.
  */
 export function MemoryToast({
   teamId,
@@ -51,19 +51,14 @@ export function MemoryToast({
     () => givenProposalsApi ?? createProposalsApi(teamId),
     [givenProposalsApi, teamId],
   );
-  const [found, setFound] = useState<Found | null>(null);
   const [reviewing, setReviewing] = useState<Found | null>(null);
-  const [outcome, setOutcome] = useState("");
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const current = useRef(threadId);
   current.current = threadId;
 
   // Another thread on screen: this one's toast and dialog go (its candidates wait on + as before).
   useEffect(() => {
-    setFound(null);
     setReviewing(null);
-    setOutcome("");
+    return () => toast.dismiss(toastIdFor(threadId));
   }, [threadId]);
 
   useEffect(
@@ -73,121 +68,47 @@ export function MemoryToast({
         void api.list(pass.threadId).then((res) => {
           if (!res.ok || current.current !== pass.threadId) return;
           const mine = res.data.candidates.filter((c) => c.passId === pass.passId);
-          if (mine.length === 0) return;
-          setHovered(false);
-          setFocused(false);
-          setFound({
+          const first = mine[0];
+          if (first === undefined) return;
+          const found: Found = {
             passId: pass.passId,
             candidates: mine,
             canCurateWorkspace: res.data.canCurateWorkspace,
+          };
+          toast.info(toastTitle(mine.length), {
+            id: toastIdFor(pass.threadId),
+            description: visible(first.statement),
+            duration: MEMORY_TOAST_VISIBLE_MS,
+            fadeMs: MEMORY_TOAST_FADE_MS,
+            testId: MEMORY_TOAST_ID,
+            action: {
+              label: "Review now",
+              onClick: () => {
+                if (current.current !== pass.threadId) return;
+                setReviewing(found);
+                // The bell's notice for this pass: seen, as when To review opened itself (KOBE-396).
+                void api.seen(pass.threadId);
+              },
+            },
           });
         });
       }),
     [api],
   );
 
-  const phase = useToastLife(found?.passId ?? null, hovered || focused);
-  useEffect(() => {
-    if (phase === "gone") setFound(null);
-  }, [phase]);
-
-  useEffect(() => {
-    if (outcome === "") return undefined;
-    const timer = setTimeout(() => setOutcome(""), MEMORY_OUTCOME_MS);
-    return () => clearTimeout(timer);
-  }, [outcome]);
-
-  const close = () => {
-    setFound(null);
-    focusComposer();
-  };
-  const reviewNow = () => {
-    if (!found || threadId === undefined) return;
-    setReviewing(found);
-    setFound(null);
-    // The bell's notice for this pass: seen, as when To review opened by itself (KOBE-396).
-    void api.seen(threadId);
-  };
   const done = (result: ReviewOutcome | null) => {
     setReviewing(null);
-    if (result) setOutcome(outcomeText(result));
-  };
-  const blur = (e: FocusEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+    if (result) toast.success(outcomeText(result), { id: MEMORY_OUTCOME_ID });
   };
 
-  const shown = found !== null && phase !== "gone";
-  const first = found?.candidates[0];
-  return (
-    <>
-      <div
-        role="status"
-        data-kaiju-memory-toast-region=""
-        className="pointer-events-none absolute start-0 end-0 bottom-full z-30 mb-2 flex justify-center"
-      >
-        {shown && first !== undefined && (
-          <div
-            data-kaiju-memory-toast={phase}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            onFocus={() => setFocused(true)}
-            onBlur={blur}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                close();
-              }
-            }}
-            className={
-              "bg-background text-foreground pointer-events-auto flex w-full max-w-[min(32rem,calc(100vw-2rem))] items-center gap-3 rounded-lg border px-3 py-2 shadow-md motion-reduce:transition-none " +
-              (phase === "fading"
-                ? "opacity-0 transition-opacity duration-[5000ms] ease-linear"
-                : "opacity-100")
-            }
-          >
-            <div className="min-w-0 flex-1">
-              <p className="m-0 text-sm font-medium">{toastTitle(found.candidates.length)}</p>
-              <p
-                className="text-muted-foreground m-0 truncate text-xs"
-                title={visible(first.statement)}
-              >
-                {visible(first.statement)}
-              </p>
-            </div>
-            <Button type="button" size="sm" onClick={reviewNow}>
-              Review now
-            </Button>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Close"
-              title="Close"
-              onClick={close}
-            >
-              <XIcon aria-hidden />
-            </Button>
-          </div>
-        )}
-        {!shown && outcome !== "" && (
-          <p
-            data-kaiju-memory-outcome=""
-            className="bg-background text-foreground m-0 rounded-md border px-2 py-1 text-xs shadow-md"
-          >
-            {outcome}
-          </p>
-        )}
-      </div>
-      {reviewing && threadId !== undefined && (
-        <MemoryReviewDialog
-          threadId={threadId}
-          candidates={reviewing.candidates}
-          canCurateWorkspace={reviewing.canCurateWorkspace}
-          api={api}
-          proposalsApi={proposalsApi}
-          onClose={done}
-        />
-      )}
-    </>
-  );
+  return reviewing && threadId !== undefined ? (
+    <MemoryReviewDialog
+      threadId={threadId}
+      candidates={reviewing.candidates}
+      canCurateWorkspace={reviewing.canCurateWorkspace}
+      api={api}
+      proposalsApi={proposalsApi}
+      onClose={done}
+    />
+  ) : null;
 }
