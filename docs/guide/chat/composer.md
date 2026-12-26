@@ -1,6 +1,6 @@
 ---
 title: Writing messages
-summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation (and the green and red glow on the collapsed conversation's strip) mean, and rate an answer.
+summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation (and the green and red glow on the collapsed conversation's strip) mean, what a failed or stopped run shows on its answer, and rate an answer.
 section: Chat and threads
 order: 1
 audience: member
@@ -77,7 +77,8 @@ The edge of the conversation glows gold while the agent is stopped waiting for y
 to decide ("Waiting for your approval", see [Approvals](../internet-and-approvals/approvals.md)),
 an interrupted answer to **Retry** or **Continue** ("Interrupted"), or a paused queue to resume
 ("Queue paused."). The glow stays until you respond. After a run fails, the edge glows red until
-you send your next message or close the "The run failed" notice. The words always stay on screen
+you send your next message or press **Retry** on the failed answer (see
+[When a run fails or stops](#when-a-run-fails-or-stops)). The words always stay on screen
 too; with reduced motion turned on in your system settings the glow doesn't pulse.
 
 When you collapse the conversation to its strip on the right (Ctrl+Shift+. or Cmd+Shift+.), the
@@ -178,6 +179,29 @@ account first in **Profile → My connectors**.
   includes any approval wait. Older conversations show their durations in tenths too.
 - Answers that include an app show only the app; the rest is behind **Show response**. See
   [Connectors and apps](../connectors-and-apps.md).
+
+## When a run fails or stops
+
+How a run ended shows on the answer it left, under whatever it had written so far: text and tool
+cards stay, and screen readers hear that answer as incomplete. When the run wrote nothing yet, an
+empty answer under your message carries it.
+
+- **The run failed** (the model gave an error or took too long, the sandbox could not start, the
+  agent refused): a red box says what happened in a sentence or two, for example "The run failed:
+  The model took too long to answer." **Retry** asks again as a new version of that answer; the
+  failed version stays, and the arrows switch between them. When the workspace's storage was lost,
+  the box also offers to rebuild it.
+- **A budget stopped the run**: a yellow box, "The run stopped after its last step: …", with
+  **Retry**. **Continue** stays in the status panel above the message box.
+- **You pressed Stop**: a quiet "Stopped." under the answer, without Retry.
+
+**Details** in the box shows the error code, the model and a **Reference** (the run's id): quote
+them to an admin who looks into it. Kaiju never shows technical traces or the model provider's
+raw answers there. Someone you shared the conversation with sees the same box, without Retry.
+
+A lost connection to the live stream ("Reconnecting to the live stream…", "Live updates stopped")
+and a Workspace budget that is nearly or fully used are about the whole conversation, not one
+answer: they stay as boxes above the message box.
 
 ## Rate an answer
 

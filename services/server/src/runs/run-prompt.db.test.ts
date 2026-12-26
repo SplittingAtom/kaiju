@@ -389,7 +389,14 @@ describe("a prompt Pi never received", () => {
     expect(await leaf(w.team, threadId)).toBe(kept[0]);
     const markers = await f.on(0, w.owner).get(`/v1/threads/${threadId}/markers`);
     expect(markers.json.runs).toEqual([
-      { run_id: run, status: "budget_stopped", user_entry_id: kept[0], parent_entry_id: null },
+      {
+        run_id: run,
+        status: "budget_stopped",
+        // KOBE-1117: the stop's own sentence, shown on the answer.
+        message: expect.any(String),
+        user_entry_id: kept[0],
+        parent_entry_id: null,
+      },
     ]);
   });
 });

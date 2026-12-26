@@ -761,15 +761,16 @@ describe("closing notices (KOBE-468)", () => {
     expect(screen.queryByText("Steered: “use a bar chart”")).toBeNull();
   });
 
-  it("closes a failed run's notice", async () => {
+  it("shows a failed run on its answer, not as a closable notice (KOBE-1117)", async () => {
     const { t } = threadWithHistory();
     openApp(fake, t);
-    const { user, runId } = await sendAndStart("go", t);
+    const { runId } = await sendAndStart("go", t);
     fake.agent.fail(runId, "start_failed", "No sandbox.");
-    expect(await screen.findByText(/The run failed: No sandbox./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Close notice about the failed run" }));
+    const text = await screen.findByText(/The run failed: No sandbox./);
+    expect(text.closest('[data-role="assistant"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Close notice about the failed run" })).toBeNull();
     const alerts = screen.queryAllByRole("alert").map((a) => a.textContent);
-    expect(alerts.filter((a) => a?.includes("The run failed"))).toEqual([]);
+    expect(alerts.filter((a) => a?.includes("The run failed"))).toHaveLength(1);
   });
 
   it("offers to rebuild a workspace whose storage was lost (KOBE-739)", async () => {

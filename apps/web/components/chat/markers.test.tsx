@@ -116,7 +116,8 @@ const marker = (kind: string) =>
   must(document.querySelector<HTMLElement>(`[data-kaiju-marker="${kind}"]`));
 
 describe("how a stopped or failed run ended, after a reload (KOBE-290)", () => {
-  it("shows Stopped after the stopped run's answer and Run failed under a prompt without one", async () => {
+  // KOBE-1117: on the answers themselves now, not as marker rows.
+  it("shows Stopped on the stopped run's answer and Run failed on an answer under a prompt without one", async () => {
     const thread = fake.addThread("Ends");
     const u1 = fake.addEntry(thread, null, ask("Long task"));
     const a1 = fake.addEntry(thread, u1, say("Partial answer"));
@@ -130,11 +131,21 @@ describe("how a stopped or failed run ended, after a reload (KOBE-290)", () => {
     });
     openApp(fake, thread);
     await screen.findByText("Try again");
-    await waitFor(() => expect(markers().map(([kind]) => kind)).toContain("failed"));
-    expect(markers()).toEqual([
-      ["stopped", "Stopped"],
-      ["failed", "Run failed: The run could not start."],
+    await waitFor(() =>
+      expect(document.querySelector('[data-kaiju-run-error="failed"]')).not.toBeNull(),
+    );
+    const ends = [...document.querySelectorAll<HTMLElement>("[data-kaiju-run-error]")];
+    expect(
+      ends.map((el) => [
+        el.dataset.kaijuRunError,
+        el.closest("[data-role]")?.getAttribute("data-role"),
+      ]),
+    ).toEqual([
+      ["stopped", "assistant"],
+      ["failed", "assistant"],
     ]);
+    expect(must(ends[1]).textContent).toContain("The run failed: The run could not start.");
+    expect(markers()).toEqual([]);
   });
 });
 
@@ -143,7 +154,9 @@ describe("inline markers on a recorded thread (ac-1, ac-3)", () => {
     const { thread } = recordedThread();
     openApp(fake, thread);
     await screen.findByText("Final version.");
-    await waitFor(() => expect(markers().map(([kind]) => kind)).toContain("budget"));
+    await waitFor(() =>
+      expect(document.querySelector('[data-kaiju-run-error="budget"]')).not.toBeNull(),
+    );
     expect(markers()).toEqual([
       ["model", "Model: kaiju/fast"],
       ["approval", "Approval granted"],
@@ -152,8 +165,14 @@ describe("inline markers on a recorded thread (ac-1, ac-3)", () => {
       ["compaction", "Context compacted"],
       ["model", "Model changed to kaiju/deep"],
       ["fork", expect.stringMatching(/^Forked here · 2 branches/)],
-      ["budget", "Run stopped by the budget"],
     ]);
+    // KOBE-1117: the budget stop shows on the answer it cut short.
+    expect(
+      screen
+        .getByText("Final version.")
+        .closest('[data-role="assistant"]')
+        ?.querySelector('[data-kaiju-run-error="budget"]'),
+    ).not.toBeNull();
     // Grouping is unchanged: three prompts and three answers on the branch shown.
     expect(document.querySelectorAll('[data-role="user"]')).toHaveLength(3);
     expect(document.querySelectorAll('[data-role="assistant"]')).toHaveLength(3);
@@ -289,7 +308,7 @@ describe("fork markers (ac-2)", () => {
     );
     expect(marker("fork").textContent).toContain("Version 1 of 2");
     // The budget stop belonged to the other branch.
-    expect(document.querySelector('[data-kaiju-marker="budget"]')).toBeNull();
+    expect(document.querySelector('[data-kaiju-run-error="budget"]')).toBeNull();
   });
 });
 
@@ -412,7 +431,9 @@ describe("approval and run outcomes (KOBE-209 review)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     openApp(fake, thread);
     await screen.findByText("Final version.");
-    await waitFor(() => expect(markers().map(([kind]) => kind)).toContain("budget"));
+    await waitFor(() =>
+      expect(document.querySelector('[data-kaiju-run-error="budget"]')).not.toBeNull(),
+    );
     expect(markerReads(thread)).toHaveLength(2);
     expect(warn).not.toHaveBeenCalled();
   });
