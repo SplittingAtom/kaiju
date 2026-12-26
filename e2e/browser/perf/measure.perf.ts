@@ -1,16 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readBundleSizes, type BundleSize } from "./bundles.ts";
 import { measureLoad } from "./collect.ts";
 import { listPages, routesFromPages, type PageRoute } from "./routes.ts";
-import { aggregate, renderTable, type Visit } from "./table.ts";
+import { aggregate, clsOverBudget, renderClsBudget, renderTable, type Visit } from "./table.ts";
 
 /**
  * The web measurement run (KOBE-525 ac-1), on demand against a deployment, never in CI:
  * every page under apps/web/app is loaded KAIJU_PERF_RUNS times (signed-out pages without the
  * session), and a markdown table of p50 / p95 per metric and route is written with each route's
  * first-load JS from the local `next build`. See docs/perf-baseline-2026-10-30.md.
+ * KOBE-1081: the report ends with the CLS budget (p95 under 0.1 on every route), and the run
+ * fails, after writing the report, when a route is over it.
  */
 const APP_DIR = resolve(process.env["KAIJU_PERF_APP_DIR"] ?? "../../apps/web");
 const RUNS = Number(process.env["KAIJU_PERF_RUNS"] ?? 5);
@@ -51,9 +53,11 @@ test("web route timings", async ({ page, browser }) => {
     await signedOut.close();
   }
   const unvisited = routes.filter((r) => !visitable(r)).map((r) => r.route);
-  const table = renderTable(aggregate(visits, bundles(), unvisited));
+  const rows = aggregate(visits, bundles(), unvisited);
+  const over = clsOverBudget(rows);
   mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, table);
+  writeFileSync(OUT, renderTable(rows) + renderClsBudget(over));
   writeFileSync(OUT.replace(/\.md$/, ".json"), JSON.stringify(visits, null, 2));
   console.log(`wrote ${OUT} (${visits.length} page loads, ${routes.length} routes)`);
+  expect(over, "routes with CLS p95 at or over 0.1 (see the report)").toEqual([]);
 });

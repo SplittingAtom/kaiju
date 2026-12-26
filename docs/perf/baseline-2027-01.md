@@ -263,6 +263,8 @@ work.
 
 1. `pnpm --filter @kaiju/web... build`; `cd e2e/browser && npm run perf:bundles`.
 2. The coordinator's perf run (`npm run perf:measure` in `e2e/browser`, Playwright container) from a checkout of main.
+   Since KOBE-1081 its report ends with the CLS budget, and the run fails when any route's CLS
+   p95 is at or over 0.1.
 3. On the primary: `pg-table-stats.sql`, `pg-activity-sample.sql`, and a 2-minute
    `pg_stat_database.xact_commit` delta; the slow log is the Postgres container's log
    (`duration:` lines).

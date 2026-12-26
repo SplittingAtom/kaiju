@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { aggregate, renderTable, type Visit } from "./table.ts";
+import { aggregate, clsOverBudget, renderClsBudget, renderTable, type Visit } from "./table.ts";
 
 const visits: Visit[] = [
   { route: "/", metrics: { ttfb: 100, fcp: 300, lcp: 500, cls: 0.01, load: 900 } },
@@ -38,5 +38,34 @@ describe("renderTable", () => {
       "| `/` | 2 | 2051 / 635 | 100 / 120 | 300 / 320 | 500 / 700 | 0.000 / 0.010 | – | 900 / 1000 |",
     );
     assert.equal(lines[3], "| `/threads` | 1 | – | 90 / 90 | – | – | – | – | – |");
+  });
+});
+
+describe("clsBudget (KOBE-1081)", () => {
+  const rows = aggregate(
+    [
+      { route: "/a", metrics: { cls: 0.02 } },
+      { route: "/a", metrics: { cls: 0.05 } },
+      { route: "/b", metrics: { cls: 0.3 } },
+      { route: "/c", metrics: { ttfb: 10 } },
+    ],
+    {},
+    ["/d/[id]"],
+  );
+
+  it("lists the routes whose CLS p95 is at or over the budget, worst first", () => {
+    assert.deepEqual(clsOverBudget(rows), [{ route: "/b", p95: 0.3 }]);
+    assert.deepEqual(clsOverBudget(rows, 0.04), [
+      { route: "/b", p95: 0.3 },
+      { route: "/a", p95: 0.05 },
+    ]);
+  });
+
+  it("reports the budget under the table: pass, or each route over it", () => {
+    assert.equal(renderClsBudget([]), "\nCLS budget: every route's p95 is under 0.1.\n");
+    assert.equal(
+      renderClsBudget(clsOverBudget(rows)),
+      "\n**CLS budget: 1 route at or over p95 0.1.**\n\n- `/b`: 0.300\n",
+    );
   });
 });

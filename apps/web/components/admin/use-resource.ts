@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ApiError, ApiResult } from "../../lib/api/client";
+import { useSettleReport } from "../ui/settle-gate";
 
 /** A failure the client caused (a thrown call), shown with a way out. */
 export const CLIENT_ERROR: ApiError = {
@@ -55,6 +56,8 @@ export function useResource<T>(load: () => Promise<ApiResult<T>>): {
     // `load` is a fresh closure every render on purpose: loads happen on mount and on reload().
   }, [generation]);
 
+  // KOBE-1081: a page behind a SettleGate shows once its first loads are in.
+  useSettleReport(state.status !== "loading");
   const reload = useCallback(() => setGeneration((g) => g + 1), []);
   return { state, reload };
 }

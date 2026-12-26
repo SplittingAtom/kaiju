@@ -71,3 +71,27 @@ export function renderTable(rows: readonly RouteRow[]): string {
   ];
   return `${lines.join("\n")}\n`;
 }
+
+/** Web vitals "good" line for CLS (KOBE-1081): a route's p95 at or over it fails the run. */
+export const CLS_BUDGET = 0.1;
+
+export interface ClsOver {
+  readonly route: string;
+  readonly p95: number;
+}
+
+/** Routes whose CLS p95 is at or over `budget`, worst first (routes without a CLS skipped). */
+export function clsOverBudget(rows: readonly RouteRow[], budget: number = CLS_BUDGET): ClsOver[] {
+  return rows
+    .filter((r) => r.metrics.cls.n > 0 && r.metrics.cls.p95 >= budget)
+    .map((r) => ({ route: r.route, p95: r.metrics.cls.p95 }))
+    .sort((a, b) => b.p95 - a.p95);
+}
+
+/** The budget line written under the table: a pass, or each route over it. */
+export function renderClsBudget(over: readonly ClsOver[], budget: number = CLS_BUDGET): string {
+  if (over.length === 0) return `\nCLS budget: every route's p95 is under ${budget}.\n`;
+  const n = `${over.length} ${over.length === 1 ? "route" : "routes"}`;
+  const lines = over.map((o) => `- \`${o.route}\`: ${o.p95.toFixed(3)}`);
+  return `\n**CLS budget: ${n} at or over p95 ${budget}.**\n\n${lines.join("\n")}\n`;
+}

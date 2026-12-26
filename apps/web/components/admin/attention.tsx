@@ -28,6 +28,7 @@ import {
 import type { ConsoleAccess, ConsoleKind } from "../../lib/admin/nav/types";
 import { Section } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
+import { useSettleReport } from "../ui/settle-gate";
 
 /** How often the counts refresh while the page is open (also on window focus). */
 export const ATTENTION_REFRESH_MS = 60_000;
@@ -174,6 +175,7 @@ export function ConsoleAttention({ kind }: { readonly kind: ConsoleKind }) {
 
 function AttentionArea({ access }: { readonly access: ConsoleAccess }) {
   const state = useAttention(access);
+  useSettleReport(state.status !== "loading");
   return (
     <Section title="Needs your attention">
       {state.status === "loading" && <p className="m-0 text-console-muted">Checking…</p>}

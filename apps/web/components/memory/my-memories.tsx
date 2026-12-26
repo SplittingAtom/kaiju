@@ -22,6 +22,7 @@ import { CheckProblem, itemAnchor, useCheckedSave } from "./item-checks";
 import { ItemEditPanel } from "./item-edit-panel";
 import { ItemRow, type Done, type FocusAfter } from "./item-row";
 import { OpenedMemory } from "./opened-memory";
+import { useSettleReport } from "../ui/settle-gate";
 
 type MyScope = "user" | "portable";
 
@@ -51,6 +52,7 @@ type ListsState =
 function useScopeLists(api: MemoryItemsApi, scope: MyScope) {
   const [state, setState] = useState<ListsState>({ status: "loading" });
   const [pageError, setPageError] = useState<ApiError | null>(null);
+  useSettleReport(state.status !== "loading");
 
   const load = useCallback(async () => {
     const [pinned, others] = await Promise.all([

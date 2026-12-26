@@ -10,6 +10,7 @@ import { visible } from "../../../lib/security/visible";
 import { InlineLink } from "../../shell/text-links";
 import { Badge, Button, Card, Notice, Section } from "../../ui/console";
 import { ProposalLabels, STATE_LABELS } from "./proposal-parts";
+import { useSettleReport } from "../../ui/settle-gate";
 
 /**
  * Your Workspace proposals (KOBE-397), on My memory: each proposal's outcome and the curator's
@@ -32,6 +33,8 @@ export function MyProposals({
   const [generation, setGeneration] = useState(0);
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useSettleReport(loaded);
 
   useEffect(() => {
     let current = true;
@@ -40,6 +43,7 @@ export function MyProposals({
         setList(res.data.proposals);
         setNext(res.data.nextCursor ?? null);
       }
+      if (current) setLoaded(true);
     });
     return () => {
       current = false;
