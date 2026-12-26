@@ -188,8 +188,11 @@ export {
 export {
   DELETION_PLAN,
   DELETION_STEPS,
+  NOT_TEAM_REFERENCES,
   SAME_STATEMENT_EDGES,
   SITE_REFERENCE_PLAN,
+  TEAM_ID_COLUMN_PLAN,
+  teamColumnsToClear,
   deletionPosition,
   deletionRoot,
   deletionSequence,
@@ -197,6 +200,7 @@ export {
   type DeletionStep,
   type SiteReferencePlan,
   type TablePlan,
+  type TeamColumnPlan,
 } from "./deletion-plan.js";
 export * from "./schema/index.js";
 export {

@@ -608,6 +608,107 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     }
   }, 300_000);
 
+  it("settles the team-id columns of the deletion plan: clears builder holds, keeps the rest (KOBE-1096)", async () => {
+    const going = await seed("Going builder", "dw9-builder", false);
+    const fixture = fixtures.team_agent_version_checks;
+    if (!fixture) throw new Error("no probe fixture for team_agent_version_checks");
+    // A team agent's check names the eval's team: its own Workspace.
+    await withTeam(h.deps.database.db, going, (tx) => fixture(tx, going));
+    await asReplica(
+      `UPDATE team_agent_version_checks SET eval_team_id = team_id WHERE team_id = $1`,
+      [going],
+    );
+    const agent = async (slug: string, set: Record<string, string>): Promise<string> => {
+      const cols = Object.keys(set);
+      const { rows } = await h.admin.query<{ id: string }>(
+        `INSERT INTO site_agents (scope, owner_user_id, slug, frontmatter, prompt${cols
+          .map((c) => `, ${c}`)
+          .join("")})
+         VALUES ('personal', $1, $2, '{"name":"B"}', 'x'${cols.map((_, i) => `, $${i + 3}`).join("")})
+         RETURNING id`,
+        [ids.member, slug, ...Object.values(set)],
+      );
+      return rows[0]?.id ?? "";
+    };
+    // A draft held by a run of the going Workspace, one held by a live one's, and a bound fork.
+    const goingRun = randomUUID();
+    const liveRun = randomUUID();
+    const held = await agent("dw9-held", { builder_team_id: going, builder_run_id: goingRun });
+    const liveHeld = await agent("dw9-live-held", {
+      builder_team_id: live,
+      builder_run_id: liveRun,
+    });
+    const bound = await agent("dw9-bound", { bound_team_id: going });
+    // Records and cursors that name it and stay (FKs off: only the column matters here).
+    const check = randomUUID();
+    await asReplica(
+      `INSERT INTO site_agent_version_checks (id, agent_id, version, status, eval_team_id)
+       VALUES ($1, $2, 1, 'not_evaluated', $3)`,
+      [check, bound, going],
+    );
+    const sync = randomUUID();
+    await asReplica(
+      `INSERT INTO connector_skill_syncs (id, connector_id, reason, status, started_at, finished_at, after_team_id)
+       VALUES ($1, $2, 'approved', 'failed', now(), now(), $3)`,
+      [sync, connectorId, going],
+    );
+    const defaultSync = randomUUID();
+    await asReplica(
+      `INSERT INTO skill_default_syncs (id, skill_id, kind, requested_by, status, started_at, finished_at, after_team_id)
+       VALUES ($1, $2, 'remove', $3, 'failed', now(), now(), $4)`,
+      [defaultSync, skillId, ids.admin, going],
+    );
+    await makeDue(going);
+
+    await runUntilDeleted(going);
+
+    const row = await teamRow(going);
+    expect(row.state, JSON.stringify(row.progress)).toBe("deleted");
+    // clear: the hold by a run that is gone is released; another Workspace's stays.
+    const builder = async (id: string) =>
+      one<{
+        builder_team_id: string | null;
+        builder_run_id: string | null;
+        bound_team_id: string | null;
+      }>(`SELECT builder_team_id, builder_run_id, bound_team_id FROM site_agents WHERE id = $1`, [
+        id,
+      ]);
+    expect(await builder(held)).toEqual({
+      builder_team_id: null,
+      builder_run_id: null,
+      bound_team_id: null,
+    });
+    expect(await builder(liveHeld)).toMatchObject({
+      builder_team_id: live,
+      builder_run_id: liveRun,
+    });
+    expect(row.deletion_summary?.settlement).toMatchObject({ pointersCleared: 1 });
+    // delete: the team agent's checks went with the Workspace.
+    expect(
+      (
+        await one<{ n: number }>(
+          `SELECT count(*)::int AS n FROM team_agent_version_checks WHERE eval_team_id = $1`,
+          [going],
+        )
+      ).n,
+    ).toBe(0);
+    // keep: they name the tombstone, which stays.
+    expect((await builder(bound)).bound_team_id).toBe(going);
+    expect(
+      await one(`SELECT eval_team_id FROM site_agent_version_checks WHERE id = $1`, [check]),
+    ).toEqual({ eval_team_id: going });
+    expect(
+      await one(`SELECT after_team_id FROM connector_skill_syncs WHERE id = $1`, [sync]),
+    ).toEqual({ after_team_id: going });
+    expect(
+      await one(`SELECT after_team_id FROM skill_default_syncs WHERE id = $1`, [defaultSync]),
+    ).toEqual({ after_team_id: going });
+    expect(await one(`SELECT id FROM teams WHERE id = $1`, [going])).toEqual({ id: going });
+    await asReplica(`DELETE FROM site_agent_version_checks WHERE id = $1`, [check]);
+    await h.admin.query(`DELETE FROM connector_skill_syncs WHERE id = $1`, [sync]);
+    await h.admin.query(`DELETE FROM skill_default_syncs WHERE id = $1`, [defaultSync]);
+  }, 300_000);
+
   it("settles two Workspaces with several rows of each kind in the same passes (KOBE-1106)", async () => {
     const goingA = await seed("Going two A", "dw9-two-a", false);
     const goingB = await seed("Going two B", "dw9-two-b", false);
