@@ -14,7 +14,13 @@ import {
 } from "../marker-placement";
 import { entryMarker, type BranchModels } from "../markers";
 import type { ThreadEntry } from "../types";
-import { PART_MARKER, type MessagePart, type Node, type ToolResultInfo } from "./types";
+import {
+  PART_MARKER,
+  type MessagePart,
+  type Node,
+  type ToolPartArtifact,
+  type ToolResultInfo,
+} from "./types";
 function isAssistantSide(parsed: ParsedEntry): boolean {
   return parsed.kind === "assistant" || parsed.kind === "toolResult" || parsed.kind === "offloaded";
 }
@@ -152,6 +158,9 @@ function toolCallPart(
     args: args as never,
     argsText: JSON.stringify(args),
     ...(result ? { result: result.text, isError: result.isError } : {}),
+    ...(result?.images && result.images.length > 0
+      ? { artifact: { images: result.images } satisfies ToolPartArtifact }
+      : {}),
     ...(time ? { timing: time } : {}),
   };
 }

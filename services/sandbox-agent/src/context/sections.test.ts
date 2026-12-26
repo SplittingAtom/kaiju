@@ -284,6 +284,62 @@ describe("context sections (KOBE-470)", () => {
     expect(JSON.parse(sections[6]?.text ?? "")).toEqual({ command: "ls" });
   });
 
+  it("shows connector resource tools and reads as ordinary tool sections (KOBE-1123, spec §4.4)", () => {
+    const tool = (name: string) => ({ name, description: name, parameters: { type: "object" } });
+    const sections = sectionsOf([
+      {
+        role: "system",
+        content: "",
+        sections: { preamble: "Pi" },
+        toolsAdded: [tool("list_mcp_resources"), tool("read_mcp_resource")],
+      },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: "c1",
+            name: "read_mcp_resource",
+            arguments: { server: "docs", uri: "docs://a/x" },
+          },
+          {
+            type: "toolCall",
+            id: "c2",
+            name: "read_mcp_resource",
+            arguments: { server: "docs", uri: "docs://a/p.png" },
+          },
+        ],
+      },
+      {
+        role: "toolResult",
+        toolCallId: "c1",
+        toolName: "read_mcp_resource",
+        content: [{ type: "text", text: "# Readme" }],
+        isError: false,
+      },
+      {
+        role: "toolResult",
+        toolCallId: "c2",
+        toolName: "read_mcp_resource",
+        content: [{ type: "image", mimeType: "image/png", data: "iVBORw0KGgo=" }],
+        isError: false,
+      },
+    ]);
+    expect(kinds(sections)).toEqual([
+      "system_prompt:Pi's prompt",
+      "tool_definitions:list_mcp_resources",
+      "tool_definitions:read_mcp_resource",
+      "tool_call:read_mcp_resource",
+      "tool_call:read_mcp_resource",
+      "tool_result:read_mcp_resource",
+      "tool_result:read_mcp_resource",
+    ]);
+    expect(JSON.parse(sections[3]?.text ?? "")).toEqual({ server: "docs", uri: "docs://a/x" });
+    expect(sections[5]).toMatchObject({ text: "# Readme" });
+    // The image counts as an image; its bytes are not text.
+    expect(sections[6]).toMatchObject({ text: "[image image/png]", images: 1 });
+  });
+
   it("labels a picks note before a user message as memory, whether converted or not (KOBE-658)", () => {
     const note = "## What Kaiju knows for this message\n<<<BEGIN UNTRUSTED MEMORY n>>>\n- fact: x";
     const sections = sectionsOf([

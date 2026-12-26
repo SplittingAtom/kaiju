@@ -8,6 +8,7 @@ import { Button, SidePanel } from "../../ui/console";
 import { DateTime } from "../parts";
 import { ViaAgentNote } from "../via-agent";
 import { JsonTree } from "./json-tree";
+import { RESOURCE_URI_ACTIONS, ResourceUriCheck } from "./resource-uri-check";
 import { actorLabel, clientDetailsVisible } from "./event-text";
 import { cleanSearch, type ViewState } from "./view-state";
 
@@ -65,6 +66,12 @@ export function EventDetailPanel({
       )}
     </SidePanel>
   );
+}
+
+/** A resource read's URI hash (CR-9), when the event carries a well-formed one. */
+function uriHashOf(target: Readonly<Record<string, unknown>>): string | undefined {
+  const hash = target.uriSha256;
+  return typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash) ? hash : undefined;
 }
 
 function FilterButton({
@@ -211,6 +218,9 @@ function EventDetail({
           {r.value} {r.note}
         </p>
       ))}
+      {RESOURCE_URI_ACTIONS.has(event.action) && uriHashOf(event.target) !== undefined && (
+        <ResourceUriCheck uriSha256={uriHashOf(event.target) as string} />
+      )}
       <JsonTree value={shown} label="Event as JSON" action={searchable} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => void copy("JSON", json)}>

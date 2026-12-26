@@ -201,6 +201,15 @@ account first in **Profile → My connectors**.
   while the call waits for approval; when it is done, how long the tool ran, without the approval
   wait. A conversation you open again later times each card from the agent's own record, which
   includes any approval wait. Older conversations show their durations in tenths too.
+- When an agent reads a connector's resources (documents, schemas, files the connector publishes),
+  the card says what it did instead of the tool's name: **Read** _name_ from _connector_, or
+  **Listed resources** of _connector_. Open the card to see the resource's URI, and its type, size
+  and last change when a listing earlier in the conversation gave them, and what the model got:
+  all of the text; for a long text, the start and the end (about 20 KB) with the full text saved
+  in the sandbox; a file saved in the sandbox for other binary content; or the image, as a small
+  picture. A listing's card shows how many it found. When the agent reads the same resource again
+  and gets different content, the card says "Changed since an earlier read in this conversation".
+  A read opens nothing else: connector pages are never shown as web pages.
 - Answers that include an app show only the app; the rest is behind **Show response**. See
   [Connectors and apps](../connectors-and-apps.md).
 
