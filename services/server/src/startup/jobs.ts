@@ -23,6 +23,7 @@ import { BreakGlassSweeper, sweepBreakGlass } from "../break-glass/sweeper.js";
 import { notifyDrift } from "../connectors/drift-notify.js";
 import { recheckProtocols, startProtocolRecheck } from "../connectors/protocol-recheck.js";
 import {
+  CONNECTOR_REFRESH_LEASE_KEY,
   CONNECTOR_REFRESH_LOCK,
   refreshAllConnectors,
   connectorRefreshLocks,
@@ -51,6 +52,7 @@ import { MEMORY_REMINDER_LOCK, MemoryReminderJob } from "../notifications/memory
 import { OFFBOARDING_SWEEP_LOCK } from "../offboarding/index.js";
 import { RetentionJob } from "../retention/job.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
+import { withPassLease } from "../pass-lease.js";
 import { defaultSyncOnce, startDefaultSync } from "../skills/default-sync.js";
 import { connectorSyncOnce, startConnectorSync } from "../connectors/skill-sync/run.js";
 import { recomputeOnce, startSkillHashRecompute } from "../skills/hash-checks.js";
@@ -554,7 +556,12 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
           track: track(o, "connector-refresh", o.connectorRefreshSeconds * 1000),
           db,
           prober: deps.connectorProbe,
-          lock: lockFor(o, CONNECTOR_REFRESH_LOCK, "connector refresh"),
+          // One replica refreshes per interval (KOBE-1087, KOBE-528's open item).
+          lock: withPassLease(lockFor(o, CONNECTOR_REFRESH_LOCK, "connector refresh"), {
+            pool: deps.database.pool,
+            key: CONNECTOR_REFRESH_LEASE_KEY,
+            intervalMs: o.connectorRefreshSeconds * 1000,
+          }),
           intervalMs: o.connectorRefreshSeconds * 1000,
           logger: o.logger,
           envelope: deps.envelope,
