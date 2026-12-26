@@ -1,15 +1,27 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { KaijuEventPayload } from "@kaiju/protocol";
+import { ShieldAlertIcon, TriangleAlertIcon } from "lucide-react";
+import type { KaijuEventPayload, RememberScope } from "@kaiju/protocol";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatApi } from "../../lib/chat/api";
+import { approvalVariant, summaryRows } from "../../lib/chat/approval-summary";
 import { visible } from "../../lib/security/visible";
-import { AdminChange, ApprovalTitle, InputPreview } from "./approval-card-parts";
+import { ApprovalCard as ToolUiApprovalCard } from "../tool-ui/approval-card";
+import {
+  AdminChange,
+  ApprovalReasons,
+  ApprovalTitleContent,
+  ApprovedInput,
+  ExactInput,
+  escapedToolName,
+} from "./approval-card-parts";
+import { AllowButton } from "./approval-allow-button";
 import { GitChange } from "./git-approval";
 import { ApprovalViewNote } from "./approval-view-note";
-import { RememberControls, askedForUnattendedRun, type RememberChoice } from "./approval-remember";
+import { ExactPattern, askedForUnattendedRun } from "./approval-remember";
 import { useApprovalInput, useRememberOptions } from "./use-approval-card";
+import { Button } from "../ui/button";
 import styles from "./chat.module.css";
 
 type Requested = KaijuEventPayload<"approval.requested">;
@@ -23,7 +35,7 @@ const EXPIRED_TEXT: Record<Exclude<Resolved["cause"], "user">, string> = {
   run_failed: "The run failed before you answered. The tool did not run.",
 };
 
-/** What the card says once the request is answered (the stream's `approval.resolved`). */
+/** Why the request ended, for the receipt's details (the stream's `approval.resolved`). */
 export function resolvedText(resolved: Resolved): string {
   if (resolved.decision === "allowed") {
     return resolved.remembered
@@ -33,6 +45,14 @@ export function resolvedText(resolved: Resolved): string {
   if (resolved.decision === "denied") return "Denied. The tool did not run.";
   return EXPIRED_TEXT[resolved.cause === "user" ? "run_interrupted" : resolved.cause];
 }
+
+const RECEIPT_LABEL: Record<Resolved["decision"], string> = {
+  allowed: "Allowed",
+  denied: "Denied",
+  expired: "Expired",
+};
+
+const CHOICE = { allowed: "approved", denied: "denied", expired: "expired" } as const;
 
 export { visible };
 export { pretty } from "./approval-card-parts";
@@ -50,11 +70,17 @@ function followsLatest(el: Element): boolean {
   return el.closest("[data-kaiju-follow]")?.getAttribute("data-kaiju-follow") === "pinned";
 }
 
-/** Brings the first approval still waiting into view (the steering panel's Show button). */
+/**
+ * Brings the first approval still waiting into view and moves focus to it (the steering panel's
+ * Show button), so a keyboard or screen-reader user lands on the card.
+ */
 export function scrollToPendingApproval(root: ParentNode = document): void {
-  root
-    .querySelector<HTMLElement>('[data-kaiju-approval="pending"]')
-    ?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  const card = root.querySelector<HTMLElement>('[data-kaiju-approval="pending"]');
+  if (!card) return;
+  if (typeof card.scrollIntoView === "function") {
+    card.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  }
+  card.focus({ preventScroll: true });
 }
 
 function timeOf(iso: string): string {
@@ -64,13 +90,42 @@ function timeOf(iso: string): string {
     : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** The receipt's Show details: why it ended (how to revoke, why it expired) and the input. */
+function ReceiptDetails({
+  tool,
+  input,
+  reason,
+}: {
+  readonly tool: string;
+  readonly input: unknown;
+  readonly reason: string;
+}) {
+  const kept =
+    input !== null && typeof input === "object" && Object.keys(input as object).length > 0;
+  return (
+    <>
+      <p className="m-0">{reason}</p>
+      {kept ? (
+        <div className="bg-muted/40 max-h-48 overflow-auto rounded-md border px-2 py-1 text-xs">
+          <ApprovedInput tool={tool} input={input} />
+        </div>
+      ) : (
+        <p className={styles.hint}>
+          The input isn&apos;t kept in this view. Your approvals are listed in My area, Approvals.
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
- * The approval card (spec U6, D29): tool, the exact input that will run, risk, why it needs
- * approval, when it expires; Allow / Deny, "remember" (a rule for exactly this tool with a scope,
- * optionally only this exact action; KOBE-289) and "Approve all waiting" when several calls of the
- * run wait. The choices come from the server (`GET /v1/approvals/{id}/remember`), which applies the
- * team's limits; the server decides who may answer and signs every approval. This card only asks
- * and then waits for `approval.resolved`.
+ * The approval card (spec U6, D29; look KOBE-1116 from assistant-ui's tool-ui Approval Card): tool,
+ * risk, why it needs approval, a summary of the main arguments, the exact input that will run
+ * (always shown), when it expires; a split Allow (its menu remembers a rule for exactly this tool
+ * with a scope the server offers, optionally only this exact action; KOBE-289) and Deny. Once
+ * answered, a one-line receipt with Show details. The server decides who may answer and signs
+ * every approval over its stored canonical input; this card only asks and then waits for
+ * `approval.resolved`. "Allow all / Deny all" is the batch bar above the cards (approval-batch.tsx).
  */
 export function ApprovalCard({
   requested,
@@ -82,8 +137,7 @@ export function ApprovalCard({
   readonly requested: Requested;
   readonly resolved: Resolved | undefined;
   readonly api:
-    | (Pick<ChatApi, "decideApproval" | "getApproval"> &
-        Partial<Pick<ChatApi, "rememberOptions" | "approveAll">>)
+    | (Pick<ChatApi, "decideApproval" | "getApproval"> & Partial<Pick<ChatApi, "rememberOptions">>)
     | undefined;
   readonly now?: () => number;
   /** The viewer reads a thread shared with them: the run's user decides, not them. */
@@ -93,27 +147,27 @@ export function ApprovalCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [sent, setSent] = useState<"allow" | "deny" | null>(null);
-  const [choice, setChoice] = useState<RememberChoice>({
-    remember: false,
-    scope: undefined,
-    exact: false,
-  });
-  const [confirmAll, setConfirmAll] = useState(false);
+  const [exactChoice, setExactChoice] = useState(false);
+  const [focusReceipt, setFocusReceipt] = useState(false);
   const approvalId = requested.approval_id;
   const card = useRef<HTMLElement>(null);
-  // A Kaiju admin write (KOBE-623): never remembered, never in "Approve all waiting".
+  // A Kaiju admin write (KOBE-623): never remembered, never in "Allow all".
   const admin = requested.admin;
   const expired = Date.parse(requested.expires_at) <= now();
   const askable = resolved === undefined && !expired && !readOnly;
   // A request that arrives is brought into view once (KOBE-301), only while the list follows the
   // latest message: a member reading further up keeps their place (KOBE-288), and the steering
-  // panel's Show brings it when they choose. Never for a reader, who cannot decide it.
+  // panel's Show brings it (and focus) when they choose. Never for a reader, who cannot decide it.
   useEffect(() => {
     const el = card.current;
     if (askable && el !== null && followsLatest(el)) {
       el.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
     }
   }, [approvalId, askable]);
+  // The member's answer replaces the buttons: focus moves to the receipt, not to the page.
+  useEffect(() => {
+    if (focusReceipt) card.current?.focus({ preventScroll: true });
+  }, [focusReceipt, sent, resolved]);
   const options = useRememberOptions(api, approvalId, askable, admin);
   const { input, inputState, retry } = useApprovalInput(
     api,
@@ -121,39 +175,57 @@ export function ApprovalCard({
     requested.input,
     resolved !== undefined,
   );
+  const toolShown = escapedToolName(requested.tool);
+  const variant = approvalVariant(requested);
 
-  if (resolved) {
+  if (resolved || expired || sent) {
+    const decision: Resolved["decision"] = resolved
+      ? resolved.decision
+      : sent === "allow"
+        ? "allowed"
+        : sent === "deny"
+          ? "denied"
+          : "expired";
+    const reason = resolved
+      ? resolvedText(resolved)
+      : sent === "allow"
+        ? "Approved. Waiting for the tool to run…"
+        : sent === "deny"
+          ? "Denied. The tool did not run."
+          : "This approval request expired. The tool did not run.";
     return (
       <>
-        <p className={resolved.decision === "allowed" ? styles.notice : styles.denied} role="note">
-          {resolvedText(resolved)}
-        </p>
-        {resolved.decision === "allowed" && (
+        <ToolUiApprovalCard
+          id={ids}
+          title={toolShown}
+          choice={CHOICE[decision]}
+          receiptLabel={RECEIPT_LABEL[decision]}
+          receiptTags={resolved?.remembered === true ? ["remembered"] : []}
+          receiptDetails={<ReceiptDetails tool={requested.tool} input={input} reason={reason} />}
+          cardRef={card}
+          dataAttributes={{ "data-kaiju-approval": "answered" }}
+        />
+        {resolved?.decision === "allowed" && (
           <ApprovalViewNote requested={requested} resolved={resolved} />
         )}
       </>
     );
   }
-  // Every unicode-escaped character of the name, so lookalikes can't pass for another tool.
-  const toolShown = visible(requested.tool).replace(
-    /[^\x20-\x7e]/gu,
-    (ch) => `\\u${(ch.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`,
-  );
   // Destructive tools are never remembered (the server refuses it as well).
   const canRemember =
+    !readOnly &&
     admin === undefined &&
     requested.risk !== "destructive" &&
     options?.canRemember === true &&
     options.choices.length > 0;
-  const scope = choice.scope ?? options?.choices[0]?.scope;
-  const exact = options?.exactOnly === true || choice.exact;
-  const decide = async (decision: "allow" | "deny") => {
+  const exact = options?.exactOnly === true || exactChoice;
+  const decide = async (decision: "allow" | "deny", scope?: RememberScope) => {
     if (!api) return;
     setBusy(true);
     setError(null);
     const res = await api.decideApproval(approvalId, {
       decision,
-      ...(decision === "allow" && choice.remember && canRemember && scope !== undefined
+      ...(decision === "allow" && canRemember && scope !== undefined
         ? {
             remember: {
               toolGlob: requested.tool,
@@ -164,87 +236,59 @@ export function ApprovalCard({
         : {}),
     });
     setBusy(false);
-    if (res.ok) setSent(decision);
-    else setError(res.error);
+    if (res.ok) {
+      setSent(decision);
+      setFocusReceipt(true);
+    } else setError(res.error);
   };
-  const waiting = admin === undefined ? (options?.approveAll?.approvalIds ?? []) : [];
-  const approveAll = async () => {
-    if (!api?.approveAll || options === undefined || waiting.length < 2) return;
-    setBusy(true);
-    setError(null);
-    const res = await api.approveAll(options.runId, waiting);
-    setBusy(false);
-    setConfirmAll(false);
-    if (res.ok) setSent("allow");
-    else setError(res.error);
-  };
+  const metadata = inputState === "ready" ? summaryRows(input) : [];
 
   return (
-    <section
-      ref={card}
-      className={`${styles.approval} kaiju-panel`}
-      role="group"
-      aria-labelledby={`${ids}-title`}
-      aria-describedby={`${ids}-why`}
-      data-kaiju-approval={expired || sent ? "answered" : "pending"}
-    >
-      <ApprovalTitle ids={ids} requested={requested} toolShown={toolShown} />
-      {admin !== undefined && <AdminChange admin={admin} input={input} />}
-      {requested.git !== undefined && <GitChange git={requested.git} />}
-      <p className={styles.who}>Exactly this input runs if you allow it:</p>
-      <InputPreview tool={requested.tool} input={input} state={inputState} onRetry={retry} />
-      <ApprovalViewNote requested={requested} resolved={undefined} />
-      {expired ? (
-        <p className={styles.denied} role="note">
-          This approval request expired. The tool did not run.
-        </p>
-      ) : sent ? (
-        <p className={styles.notice} role="status">
-          {sent === "allow" ? "Approved. Waiting for the tool to run…" : "Denied."}
-        </p>
-      ) : (
-        <>
-          {options !== undefined && admin === undefined && requested.risk !== "destructive" && (
-            <RememberControls
-              options={options}
-              toolShown={toolShown}
-              value={{ ...choice, scope }}
-              onChange={setChoice}
-              disabled={busy}
-              unattendedSibling={askedForUnattendedRun(requested.reasons)}
-            />
-          )}
-          <div className={styles.approvalActions}>
-            <button
+    <ToolUiApprovalCard
+      id={ids}
+      title={`Approval needed to run ${toolShown}`}
+      titleContent={<ApprovalTitleContent requested={requested} toolShown={toolShown} />}
+      descriptionContent={<ApprovalReasons requested={requested} />}
+      iconComponent={variant === "destructive" ? TriangleAlertIcon : ShieldAlertIcon}
+      variant={variant}
+      metadata={metadata}
+      cardRef={card}
+      className={readOnly ? undefined : "kaiju-panel"}
+      dataAttributes={{ "data-kaiju-approval": "pending" }}
+      actions={
+        readOnly ? (
+          <p className={styles.hint}>Waiting for the person who started the run to answer.</p>
+        ) : (
+          <>
+            <span className={`${styles.hint} me-auto`}>
+              Expires at {timeOf(requested.expires_at)}
+            </span>
+            <Button
               type="button"
-              onClick={() => void decide("allow")}
-              disabled={busy || !api || inputState !== "ready"}
+              variant="outline"
+              size="sm"
+              onClick={() => void decide("deny")}
+              disabled={busy || !api}
             >
-              Allow
-            </button>
-            <button type="button" onClick={() => void decide("deny")} disabled={busy || !api}>
               Deny
-            </button>
-            {waiting.length >= 2 && api?.approveAll && !confirmAll && (
-              <button type="button" onClick={() => setConfirmAll(true)} disabled={busy}>
-                Approve all waiting ({waiting.length})
-              </button>
-            )}
-            <span className={styles.hint}>Expires at {timeOf(requested.expires_at)}</span>
-          </div>
-          {confirmAll && (
-            <div className={styles.approvalRemember} role="group" aria-label="Approve all waiting">
-              <p className={styles.who}>
-                Allow all {waiting.length} calls waiting in this run? Each runs exactly as shown on
-                its own card, and each is signed and recorded separately.
-              </p>
-              <button type="button" onClick={() => void approveAll()} disabled={busy}>
-                Allow all {waiting.length}
-              </button>{" "}
-              <button type="button" onClick={() => setConfirmAll(false)} disabled={busy}>
-                Cancel
-              </button>
-            </div>
+            </Button>
+            <AllowButton
+              variant={variant}
+              disabled={busy || !api || inputState !== "ready"}
+              options={canRemember ? options : undefined}
+              exact={exact}
+              exactForced={options?.exactOnly === true}
+              onAllow={() => void decide("allow")}
+              onRemember={(scope) => void decide("allow", scope)}
+              onExact={setExactChoice}
+            />
+          </>
+        )
+      }
+      footer={
+        <>
+          {!canRemember && options?.reason && !readOnly && (
+            <p className={styles.hint}>{options.reason}</p>
           )}
           {error && (
             <p className={styles.errorText} role="alert">
@@ -252,7 +296,19 @@ export function ApprovalCard({
             </p>
           )}
         </>
+      }
+    >
+      {admin !== undefined && <AdminChange admin={admin} input={input} />}
+      {requested.git !== undefined && <GitChange git={requested.git} />}
+      <ExactInput tool={requested.tool} input={input} state={inputState} onRetry={retry} />
+      {canRemember && askedForUnattendedRun(requested.reasons) && (
+        <p className={styles.hint}>
+          A scheduled or automatic run of yours is going, and it doesn&apos;t use remembered
+          approvals: Kaiju asks again for this tool until it ends.
+        </p>
       )}
-    </section>
+      {canRemember && exact && options.exact !== null && <ExactPattern exact={options.exact} />}
+      <ApprovalViewNote requested={requested} resolved={undefined} />
+    </ToolUiApprovalCard>
   );
 }
