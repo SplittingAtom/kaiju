@@ -107,6 +107,14 @@ const internalApp = createInternalApp(
     registeredUrl,
     reportProtocolMismatch,
   },
+  // Connector resources (KOBE-1120): the refresh's count and templates.
+  {
+    internalKey: config.routesKey,
+    upstream,
+    timeoutMs: config.limits.upstreamTimeoutMs,
+    registeredUrl,
+    reportProtocolMismatch,
+  },
 );
 if (config.routesKeyShared) {
   logger.warn(

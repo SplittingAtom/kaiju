@@ -254,6 +254,23 @@ in npm 12.x (KOBE-1118, Chris 2026-12-24). Each entry is scoped to `pkg:npm/tar@
 CI runs on GitHub-hosted runners (free for public repositories). Deploy `sha-*` image tags or
 published chart versions, never `:main` (pods with `IfNotPresent` would keep a stale `:main`).
 
+### knip (unused files, exports, dependencies)
+
+`ci` runs a `knip` job (knip 5.x pinned in the root `package.json`, config in `knip.jsonc`; knip 6
+needs AVX, which the dev VM lacks). Run it locally with `pnpm knip` (about 40 s, no build or
+database needed). It reports unused files, dead exports and types, unused or unlisted
+dependencies; exports used only inside their own file are not reported.
+
+**Report-only until 2027-01-08** (KOBE-1114): until then a finding only adds a warning to the job;
+from that date it fails. The date is the one variable `KNIP_REPORT_ONLY_UNTIL` at the top of
+`.github/workflows/ci.yml`; change it to move the switch. The job is not part of the required
+`checks` job's needs.
+
+To allowlist, edit `knip.jsonc` and give a reason in a comment: `ignoreIssues` (a file glob and the
+issue kinds, `exports` or `types`) for an intended export, `entry` for a file something loads by
+path (a CLI, a Pi extension, a framework file), `ignoreDependencies` or `ignoreBinaries` for a
+dependency used where knip cannot see. Prefer deleting dead code over allowlisting it.
+
 ### Merging
 
 `main` uses GitHub's merge queue: approve-and-queue a green PR with `gh pr merge <n> --merge` (or

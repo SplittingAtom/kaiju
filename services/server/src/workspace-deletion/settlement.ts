@@ -5,6 +5,7 @@ import {
   eq,
   notifyEgressChanged,
   sql,
+  teamColumnsToClear,
   withTeam,
   type KaijuDb,
   type KaijuTx,
@@ -52,7 +53,8 @@ import {
  *    grant nobody may revoke is left to lapse (it reads nothing; counted, logged), SSO
  *    access mappings naming the Workspace are deleted (`identity.sso.mapping.deleted`), session
  *    pointers are cleared (a session then starts in another of the person's Workspaces, or in
- *    none), its connector skill opt-out summary rows are deleted (KOBE-1027), the egress proxies
+ *    none), the plan's `clear` columns are set to NULL (a draft held by one of its runs is
+ *    released, KOBE-1096), its connector skill opt-out summary rows are deleted (KOBE-1027), the egress proxies
  *    get the team hint, and the step's `step_completed` row is written.
  *
  * Each batch runs under the deletion's lock ({@link lockDeletingTeam}: legal-hold lock shared,
@@ -249,9 +251,12 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
     sql`DELETE FROM session_active_teams WHERE team_id = ${teamId}`,
   );
   const last = await tx.execute(sql`DELETE FROM user_last_teams WHERE team_id = ${teamId}`);
+  // Site-wide columns naming the Workspace that the deletion plan clears (KOBE-1096): today a
+  // personal or gallery draft's hold by a run of this Workspace, which is gone.
+  const cleared = await clearTeamColumns(tx, teamId);
   // The Workspace's line in the Site admin's connector skill opt-out summary (KOBE-1027).
   const optouts = await dropOptoutSummaryOf(tx, teamId);
-  const pointers = (sessions.rowCount ?? 0) + (last.rowCount ?? 0);
+  const pointers = (sessions.rowCount ?? 0) + (last.rowCount ?? 0) + cleared;
   // The egress proxies drop what they cached for the team (the mcp-proxy asks the server).
   await notifyEgressChanged(tx, teamId);
   const next: SettlementProgress = {
@@ -285,6 +290,20 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
     });
   }
   return { s: next, rows, left };
+}
+
+/** Sets every `clear` column of the deletion plan naming `teamId` to NULL; the rows changed. */
+export async function clearTeamColumns(tx: KaijuTx, teamId: string): Promise<number> {
+  let n = 0;
+  for (const c of teamColumnsToClear()) {
+    const set = [c.column, ...c.alsoClears].map((col) => sql`${sql.identifier(col)} = NULL`);
+    const res = await tx.execute(
+      sql`UPDATE ${sql.identifier(c.table)} SET ${sql.join(set, sql`, `)}
+           WHERE ${sql.identifier(c.column)} = ${teamId}`,
+    );
+    n += res.rowCount ?? 0;
+  }
+  return n;
 }
 
 /** Runs the batch for the record's phase under the deletion's lock; undefined when stale. */

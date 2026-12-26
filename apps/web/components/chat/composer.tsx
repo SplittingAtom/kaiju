@@ -207,7 +207,7 @@ export function Composer({
       <ComposerPrimitive.Root
         className="relative flex w-full flex-col gap-2"
         onSubmit={() => {
-          dictation.stop();
+          dictation.cancel();
           // A new thread is created by this send: its title is the message's first line.
           if (remoteId === undefined) session.setNextTitle(text);
         }}

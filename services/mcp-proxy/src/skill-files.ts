@@ -22,7 +22,8 @@ import type { UpstreamClient } from "./upstream.js";
  * it reads nothing: the refresh's check whether a skill missing from a listing is gone
  * (`skill_not_found`) or the listing was partial (KOBE-1017, MS-B). Like the probe
  * and app calls it is served on the internal listener only (KOBE-693), with the routes key;
- * sandboxes cannot reach it, and `/v1/mcp` refuses `skills/*` and `resources/*`.
+ * sandboxes cannot reach it, and `/v1/mcp` refuses `skills/*` (its `resources/*` serve only
+ * decided connector resources, KOBE-1120, never skill files' own path).
  */
 export interface SkillFilesDeps {
   readonly internalKey: string;

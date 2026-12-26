@@ -146,7 +146,7 @@ never the model's words, for example `Change the role of member "Ana Lee": Membe
 a before → after table, and the exact input. Press **Allow** or **Deny**.
 
 - The card asks in every approval mode, Dangerous included. It is never remembered, never part of
-  **Approve all waiting**, and has no Remember controls.
+  **Allow all**, and its **Allow** has no remember menu.
 - In scheduled and auto runs nobody can approve, so admin changes are refused there.
 - The change carries its before-state. If the setting changed between the card and your Allow, Kaiju
   changes nothing and the agent is told `changed_since_approval`; it should read again and ask

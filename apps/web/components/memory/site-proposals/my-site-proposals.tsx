@@ -11,6 +11,7 @@ import {
 } from "../../../lib/memory/site-proposals-api";
 import { Button, Notice, Section } from "../../ui/console";
 import { SiteProposalCard, type SiteAction } from "./site-proposal-card";
+import { useSettleReport } from "../../ui/settle-gate";
 
 /** Every list here is the member's own, filtered on the server (KOBE-960). */
 const MINE = { mine: true } as const;
@@ -50,11 +51,14 @@ export function MySiteProposals({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useSettleReport(loaded);
 
   useEffect(() => {
     let current = true;
     void loadSiteProposals(api, MINE).then((res) => {
       if (!current) return;
+      setLoaded(true);
       if (res.ok) {
         setList(res.data.proposals);
         setCursors(res.data.cursors);

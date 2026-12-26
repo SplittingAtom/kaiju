@@ -29,6 +29,8 @@ export interface UsageReading {
    * (ceil(characters / 4), `estimated`). Never more than the output count.
    */
   readonly reasoning?: { readonly tokens: number; readonly estimated: boolean };
+  /** Audio charged, in milliseconds (KOBE-1070 transcription calls only). */
+  readonly audioMs?: number;
 }
 
 /** Keys whose string values are generated content (deltas and whole messages alike). */

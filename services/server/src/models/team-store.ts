@@ -41,6 +41,8 @@ export async function listTeamModels(db: KaijuDb, teamId: string): Promise<TeamM
       .select({ entry: modelCatalog, kind: modelProviders.kind })
       .from(modelCatalog)
       .innerJoin(modelProviders, eq(modelProviders.id, modelCatalog.providerId))
+      // KOBE-1070: transcription models are the Site's (dictation), never a Workspace's.
+      .where(eq(modelCatalog.capability, "chat"))
       .orderBy(asc(modelCatalog.alias)),
     withTeam(db, teamId, (tx) => tx.select().from(teamModels).where(eq(teamModels.teamId, teamId))),
   ]);
@@ -82,7 +84,8 @@ export async function setTeamModel(
       .from(modelCatalog)
       .where(eq(modelCatalog.alias, alias))
       .for("share");
-    if (!entry) return "not_in_catalog";
+    // KOBE-1070: only chat models (a trigger refuses the rest too).
+    if (!entry || entry.capability !== "chat") return "not_in_catalog";
     const [before] = await tx
       .select()
       .from(teamModels)

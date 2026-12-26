@@ -9,7 +9,7 @@ predates these keys still renders. Keep in sync with values.yaml.
   "allowedInternalCidrs" (list)
   "deniedCidrs" (list)
   "internalKeySecret" ""
-  "limits" (dict "maxRequestBytes" 1048576 "maxResponseBytes" 4194304 "upstreamTimeoutSeconds" 55 "callsPerSandbox" 8 "concurrentCalls" 256 "requestBurst" 60 "requestsPerSecond" 10)
+  "limits" (dict "maxRequestBytes" 1048576 "maxResponseBytes" 4194304 "upstreamTimeoutSeconds" 55 "callsPerSandbox" 8 "concurrentCalls" 256 "requestBurst" 60 "requestsPerSecond" 10 "resourceReadCeilingMib" 16)
   "networkPolicy" (dict "restrictEgress" true "extraEgress" (list)) -}}
 {{- mustMergeOverwrite $defaults (deepCopy (.Values.mcpProxy | default dict)) | toJson -}}
 {{- end -}}
@@ -40,6 +40,9 @@ routes (the pinning probe, KOBE-101, and app calls; their own port and key since
   value: {{ join "," $m.allowedInternalCidrs | quote }}
 - name: KAIJU_MCP_DENIED_CIDRS
   value: {{ join "," $m.deniedCidrs | quote }}
+{{- /* KOBE-1120 (CR-6): the Site's resource read cap stays within this ceiling. */}}
+- name: KAIJU_MCP_RESOURCE_READ_CEILING_MIB
+  value: {{ int $m.limits.resourceReadCeilingMib | quote }}
 - name: KAIJU_INTERNAL_PORT
   value: {{ include "kaiju.serverInternalPort" . | quote }}
 - name: KAIJU_MCP_PROXY_URL
@@ -104,4 +107,6 @@ database: the server decides every call.
   value: {{ int $m.limits.requestBurst | quote }}
 - name: KAIJU_MCP_REQUESTS_PER_SECOND
   value: {{ int $m.limits.requestsPerSecond | quote }}
+- name: KAIJU_MCP_RESOURCE_READ_CEILING_MIB
+  value: {{ int $m.limits.resourceReadCeilingMib | quote }}
 {{- end -}}

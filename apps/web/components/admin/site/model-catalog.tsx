@@ -9,6 +9,7 @@ import {
   type TokenDefaults,
 } from "../../../lib/admin/api/site/models";
 import {
+  Badge,
   Button,
   EmptyState,
   EntityPanel,
@@ -35,6 +36,7 @@ import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
 import { limitsText } from "./model-limits";
 import { PricesCell } from "./model-prices";
 import { thinkingText } from "./model-thinking";
+import { audioPriceText, isTranscription } from "./model-dictation";
 
 export const MODELS_HEADING = "catalog-heading";
 const ADD = "Add a model";
@@ -222,7 +224,7 @@ export function CatalogSection({
 }
 
 const inputText = (m: CatalogModel) =>
-  m.inputModalities.includes("image") ? "Text, images" : "Text";
+  isTranscription(m) ? "Audio" : m.inputModalities.includes("image") ? "Text, images" : "Text";
 
 function CatalogRow({
   model: m,
@@ -251,6 +253,12 @@ function CatalogRow({
           <RowName aria-haspopup="dialog" onClick={(e) => onDetails(e.currentTarget)}>
             <code>{m.alias}</code>
           </RowName>
+          {isTranscription(m) && (
+            <>
+              {" "}
+              <Badge>Dictation</Badge>
+            </>
+          )}
         </TableRowHeader>
         <TableCell>{m.label ?? "—"}</TableCell>
         <TableCell>{providerName}</TableCell>
@@ -263,17 +271,15 @@ function CatalogRow({
         </TableCell>
         <TableCell>{inputText(m)}</TableCell>
         <TableCell>
-          {limitsText(m, tokenDefaults)}
-          {thinkingText(m) !== "" && (
+          {isTranscription(m) ? "—" : limitsText(m, tokenDefaults)}
+          {!isTranscription(m) && thinkingText(m) !== "" && (
             <>
               <br />
               <span className="text-sm text-console-muted">{thinkingText(m)}</span>
             </>
           )}
         </TableCell>
-        <TableCell>
-          <PricesCell model={m} />
-        </TableCell>
+        <TableCell>{isTranscription(m) ? audioPriceText(m) : <PricesCell model={m} />}</TableCell>
         <TableCell>
           <LogoCell logo={m.logo} />
         </TableCell>
@@ -345,6 +351,8 @@ function CatalogDetails({
       <dl className={DL}>
         <dt>Shown as</dt>
         <dd>{m.label ?? "—"}</dd>
+        <dt>Used for</dt>
+        <dd>{isTranscription(m) ? "Dictation (not in Workspace model lists)" : "Chat"}</dd>
         <dt>Provider</dt>
         <dd>{providerName}</dd>
         <dt>Model</dt>
@@ -357,12 +365,21 @@ function CatalogDetails({
         </dd>
         <dt>Input</dt>
         <dd>{inputText(m)}</dd>
-        <dt>Limits</dt>
-        <dd>{limitsText(m, tokenDefaults)}</dd>
-        <dt>Prices per million tokens</dt>
-        <dd>
-          <PricesCell model={m} />
-        </dd>
+        {isTranscription(m) ? (
+          <>
+            <dt>Price</dt>
+            <dd>{audioPriceText(m)}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Limits</dt>
+            <dd>{limitsText(m, tokenDefaults)}</dd>
+            <dt>Prices per million tokens</dt>
+            <dd>
+              <PricesCell model={m} />
+            </dd>
+          </>
+        )}
         {thinking !== "" && (
           <>
             <dt>Thinking</dt>

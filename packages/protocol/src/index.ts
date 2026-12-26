@@ -48,6 +48,7 @@ export * from "./legacy-headers.js";
 export * from "./run-token.js";
 export * from "./server-call.js";
 export * from "./server-call-embeddings.js";
+export * from "./server-call-transcription.js";
 export * from "./tracing.js";
 export * from "./ui-preferences.js";
 export * from "./threads.js";
