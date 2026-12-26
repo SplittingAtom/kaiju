@@ -20,6 +20,7 @@ import { useMutation, useResource } from "../use-resource";
 import { CatalogSection } from "./model-catalog";
 import { PriceListSection } from "./model-price-list";
 import { ProvidersSection } from "./model-providers";
+import { DictationSection } from "./model-dictation";
 
 /** A definition list of label and value pairs, side by side. */
 const DL = "m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 [&_dd]:m-0 [&_dt]:font-medium";
@@ -120,6 +121,7 @@ export function SiteModelsPage() {
                     setFocusProviders(true);
                   }}
                 />
+                <DictationSection catalog={data.catalog} />
               </TabsContent>
               <TabsContent value="providers">
                 <ProvidersSection

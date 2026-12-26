@@ -3,7 +3,7 @@
  * the server's probe may ask for the `ui://` templates the live tools name in
  * `_meta.ui.resourceUri`: the proxy runs `resources/list` and reads each named URI that is listed,
  * and nothing else (no other scheme, no unlisted or unnamed resource). This runs only for the
- * server's internal probe; Pi's `/v1/mcp` keeps answering `resources/*` with "method not found".
+ * server's internal probe; Pi's `/v1/mcp` never reads `ui://` (KOBE-1120 refuses it there).
  *
  * Template problems never fail the tool probe (review MEDIUM-3):
  * - per template, `{uri, error}`: too large, not text or not UTF-8, oversized `_meta`, a refused

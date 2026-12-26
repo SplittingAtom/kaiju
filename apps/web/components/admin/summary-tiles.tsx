@@ -18,6 +18,7 @@ import { Section } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
 import { TrendHeadline, TrendRangeSwitch, useTrendRange } from "./summary-trend";
 import { SystemHealthTile, WorkspacesTile } from "./system-health-tile";
+import { useSettleReport } from "../ui/settle-gate";
 
 /**
  * Health and usage tiles on the console homes (KOBE-852, AO-3), below "Needs your attention" and
@@ -331,6 +332,7 @@ function SummaryArea({ access }: { readonly access: ConsoleAccess }) {
   const [days, setDays, ready] = useTrendRange();
   const { data: answer, failed } = useSummary(access, days, ready);
   const data = answer?.summary ?? null;
+  useSettleReport(data !== null || failed);
   let body: ReactNode = <p className="m-0 text-console-muted">Loading…</p>;
   // A new range is asked for at once; until its answer arrives the last one stays, dimmed.
   const switching = answer !== null && answer.days !== days;

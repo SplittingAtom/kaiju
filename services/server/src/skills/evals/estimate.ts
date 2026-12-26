@@ -1,6 +1,7 @@
 import { currentModelSql, sql, type KaijuTx } from "@kaiju/db";
 import {
   currentModelId,
+  roundUsd,
   skillEvalEstimateSchema,
   type SkillEvalEstimate,
   type SkillEvalPlannedExecution,
@@ -114,7 +115,7 @@ async function judgeCallMean(
   return num(res.rows[0]?.cost);
 }
 
-const roundUsd = (x: number) => Math.round(x * 10_000) / 10_000;
+const roundUsd4 = (x: number): number => roundUsd(x, 4);
 
 /** The estimate of running `plan` on the run model `alias` (inside the team's transaction). */
 /** The run model's catalog prices per million tokens, when it has both. */
@@ -147,7 +148,7 @@ async function suiteSize(tx: KaijuTx, input: EstimateInput): Promise<SkillEvalEs
   const waves = Math.ceil(executions / Math.max(1, input.concurrency));
   return skillEvalEstimateSchema.parse({
     executions,
-    costUsd: prices ? roundUsd(usd) : null,
+    costUsd: prices ? roundUsd4(usd) : null,
     minutes: waves * ESTIMATE_MINUTES,
     basis: "suite_size",
   });
@@ -188,7 +189,7 @@ export async function estimateSkillEvalIn(
   const costUsd =
     means.costUsd === null
       ? null
-      : roundUsd(means.costUsd * executions + (judgeUsd ?? 0) * judgedRuns);
+      : roundUsd4(means.costUsd * executions + (judgeUsd ?? 0) * judgedRuns);
   const waves = Math.ceil(executions / Math.max(1, input.concurrency));
   const minutes = Math.max(1, Math.ceil((waves * means.durationMs) / 60_000));
   return skillEvalEstimateSchema.parse({

@@ -21,7 +21,12 @@ export type UpstreamFailure =
   /** -32022: no protocol version both sides speak. */
   | "unsupported_version"
   /** An `input_required` or `task` result the proxy did not declare support for. */
-  | "unsupported_result";
+  | "unsupported_result"
+  /**
+   * KOBE-1120 (CR-5): a resource URI the 2026-07-28 era would send as its `Mcp-Name` header but
+   * which is no plain header value; refused before anything is sent (never encoded silently).
+   */
+  | "not_header_safe";
 
 /**
  * The protocol era of an upstream (KOBE-1011): `modern` = 2026-07-28 (per-request `_meta`, no
@@ -69,7 +74,7 @@ export type UpstreamResult =
  * prompt requests (KOBE-988). Default:
  * `mcp` for a call, `probe` for a list.
  */
-export type UpstreamKind = "mcp" | "probe" | "app" | "skill" | "task" | "prompt";
+export type UpstreamKind = "mcp" | "probe" | "app" | "skill" | "task" | "prompt" | "resource";
 
 export interface UpstreamBase {
   readonly url: string;
@@ -101,6 +106,11 @@ export interface UpstreamBase {
    * server's own `tasks/get` / `tasks/cancel` requests.
    */
   readonly declareTasks?: boolean;
+  /**
+   * KOBE-1120 (CR-6): the response cap of this session's `resources/read` (instead of the
+   * general cap): the stream is cut past it (`too_large`).
+   */
+  readonly readCapBytes?: number;
 }
 
 export interface UpstreamCall extends UpstreamBase {
@@ -164,6 +174,13 @@ export interface UpstreamClient {
    * (prompts.ts bounds it). Server-mediated only (`/internal/v1/prompts`).
    */
   promptRequest(call: UpstreamBase, request: PromptRequest): Promise<UpstreamResult>;
+  /**
+   * KOBE-1120 (RS-2): one connector resource request in a `resource` session, in either era:
+   * a listing walk (resources.ts bounds it: `{entries, invalid, truncated, nextCursor?}`) or one
+   * `resources/read` (raw result; the caller checks it). A read's URI that the modern era cannot
+   * send as `Mcp-Name` is refused (`not_header_safe`) before it is sent.
+   */
+  resourceRequest(call: UpstreamBase, request: ResourceRequest): Promise<UpstreamResult>;
   /** Session DELETEs still in flight (bounded by `maxPendingDeletes`). */
   readonly pendingDeletes: number;
   close(): Promise<void>;
@@ -196,6 +213,16 @@ export type PromptRequest =
       readonly argument: { readonly name: string; readonly value: string };
       readonly context?: Readonly<Record<string, string>>;
     };
+
+export type ResourceRequest =
+  | {
+      readonly method: "resources/list" | "resources/templates/list";
+      readonly cursor?: string;
+      readonly maxEntries: number;
+      /** Count the valid entries of every page (at most 20); keep none (the refresh's count). */
+      readonly countOnly?: boolean;
+    }
+  | { readonly method: "resources/read"; readonly uri: string };
 
 export interface SkillFilesRequest {
   /** The skill's `SKILL.md` URI. */

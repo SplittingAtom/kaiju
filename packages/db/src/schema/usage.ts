@@ -60,7 +60,9 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * `orbit` (KOBE-1038, Agent builder 5.15, 11 choice 9) is an Orbit eval Job's own model calls,
  * billed to the member who started the eval: the Job presents its eval id as the sandbox, so its
  * row names that (`sandbox_id` = `orbit_evals.id`) and no run, like `run` without a run (before it
- * those calls were written as `run`).
+ * those calls were written as `run`). `dictation` (KOBE-1070) is composer dictation through the
+ * Site's transcription model (`POST /v1/audio/transcriptions`), a member's own request: no sandbox,
+ * no run; its row carries the recording's length in `audio_ms`, priced per minute.
  */
 export const USAGE_KINDS = [
   "run",
@@ -76,6 +78,7 @@ export const USAGE_KINDS = [
   "context_starters",
   "agent_dry_run",
   "orbit",
+  "dictation",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
 export const RUNLESS_USAGE_KINDS = [
@@ -84,6 +87,7 @@ export const RUNLESS_USAGE_KINDS = [
   "skill_trigger_test",
   "context_starters",
   "agent_dry_run",
+  "dictation",
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -143,6 +147,13 @@ export const runUsage = pgTable(
     ttfbMs: integer(),
     /** The sandbox went away (or the upstream failed) before the response finished. */
     aborted: boolean().notNull().default(false),
+    /**
+     * Milliseconds of audio a transcription call (kind `dictation`, KOBE-1070) was charged for:
+     * the provider's reported duration, else the recorder's claim, never below what the
+     * recording's size allows; null for every other call. Priced per minute
+     * (`model_prices.usd_per_audio_minute`).
+     */
+    audioMs: integer(),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.id] }),
@@ -171,6 +182,7 @@ export const runUsage = pgTable(
       sql`${t.inputTokens} >= 0 AND ${t.outputTokens} >= 0 AND ${t.cacheReadTokens} >= 0 AND ${t.cacheWriteTokens} >= 0`,
     ),
     check("run_usage_cost", sql`${t.costUsd} IS NULL OR ${t.costUsd} >= 0`),
+    check("run_usage_audio", sql`${t.audioMs} IS NULL OR ${t.audioMs} >= 0`),
     check(
       "run_usage_timing",
       sql`${t.durationMs} >= 0 AND (${t.ttfbMs} IS NULL OR ${t.ttfbMs} >= 0)`,

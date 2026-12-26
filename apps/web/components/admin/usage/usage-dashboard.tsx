@@ -132,6 +132,7 @@ const KIND_LABELS: Readonly<Record<KindUsage["kind"], string>> = {
   context_starters: "Attachment suggestions",
   agent_dry_run: "Agent dry runs",
   orbit: "Orbit safety checks",
+  dictation: "Dictation",
 };
 
 function agentName(a: UsageReport["byAgent"][number]): string {

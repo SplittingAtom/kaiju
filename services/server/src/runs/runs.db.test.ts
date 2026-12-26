@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runSnapshotSchema, submitMessageResultSchema } from "@kaiju/protocol";
+import { metrics } from "@kaiju/telemetry";
+import { SEND_STEPS } from "../metrics/send-steps.js";
 import { must } from "../testing/event-stream-fixture.js";
 import { threadRunsSchema } from "../openapi/runs.js";
 import { RunFixture, piDelta } from "../testing/run-fixture.js";
@@ -59,6 +61,25 @@ describe("messages start a run or queue behind the active one (D17)", () => {
       user_entry_id: ids.user,
       approval_mode: "ask-on-write",
     });
+  });
+
+  it("times every step of a send that starts a run (KOBE-1085)", async () => {
+    const counts = () =>
+      Promise.all(
+        SEND_STEPS.map((step) => metrics.value("kaiju_send_step_duration_seconds", { step })),
+      );
+    const w = await f.world();
+    const ws = await f.connect(w, 0);
+    const threadId = await f.thread(w.owner);
+    const before = await counts();
+    const res = await f.send(w.owner, threadId, "time me", 1);
+    expect(res.status).toBe(201);
+    expect(submitMessageResultSchema.parse(res.json).queued).toBe(false);
+    const after = await counts();
+    expect(after.map((n, i) => n - (before[i] ?? 0))).toEqual(SEND_STEPS.map(() => 1));
+    const start = await ws.started(res.json.run_id as string);
+    ws.reply(start, "done");
+    await f.until(w.team, res.json.run_id as string, "completed");
   });
 
   it("queues behind the active run in order and promotes the next when it ends", async () => {

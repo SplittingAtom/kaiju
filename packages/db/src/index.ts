@@ -97,7 +97,12 @@ export {
   type RateLimitOptions,
   type RateLimitRule,
 } from "./rate-limit.js";
-export { CURSOR_MAX_LENGTH, makeCursorCodec, type CursorCodec } from "./cursor-codec.js";
+export {
+  CURSOR_MAX_LENGTH,
+  makeCursorCodec,
+  makeTextCursorCodec,
+  type CursorCodec,
+} from "./cursor-codec.js";
 export {
   APP_IDLE_IN_TRANSACTION_TIMEOUT_MS,
   APP_STATEMENT_TIMEOUT_MS,

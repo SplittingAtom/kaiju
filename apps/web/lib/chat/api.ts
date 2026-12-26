@@ -21,6 +21,7 @@ import type { SyncConflictView } from "../files/sync-conflicts";
 import type { FileEntry } from "../files/api";
 import { proposalExtras, type ProposalView } from "../files/editor-state";
 import { apiDownload, apiRequest, apiTextFile, type ApiResult, type TextFile } from "../api/client";
+import type { DictationModeView } from "./dictation";
 import { readThreadContext, type ContextRead } from "./context-viewer";
 import { readThreadContextMemories } from "./context-memories";
 import { readThreadStats } from "./context-stats";
@@ -330,6 +331,10 @@ export interface ChatApi extends FileLinksApi {
   /** The member's own hide of those chips and whether the Site and Workspace have them on. */
   contextStarterMember(): Promise<ApiResult<ContextStarterMember>>;
   putContextStarterHidden(hidden: boolean): Promise<ApiResult<ContextStarterMember>>;
+  /** KOBE-1070: how the composer dictates here (the browser, or the Site's model). */
+  dictationMode(): Promise<ApiResult<DictationModeView>>;
+  /** KOBE-1070: one recording transcribed by the Site's model (`POST /v1/dictation`). */
+  dictate(form: FormData, signal?: AbortSignal): Promise<ApiResult<{ readonly text: string }>>;
   /** The member's budgets and how much is used (KOBE-42: the 80 % warning, the 100 % stop). */
   budgetStatus(): Promise<ApiResult<BudgetStatus>>;
   /** One of your approvals with its full input (KOBE-37). */
@@ -615,6 +620,9 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
       apiRequest("/v1/context-starters", { method: "POST", json: body, teamId, fetchFn, signal }),
     contextStarterMember: () => get("/v1/team/context-starters/hide"),
     putContextStarterHidden: (hidden) => send("PUT", "/v1/team/context-starters/hide", { hidden }),
+    dictationMode: () => get("/v1/dictation"),
+    dictate: (form, signal) =>
+      apiRequest("/v1/dictation", { method: "POST", form, teamId, fetchFn, signal }),
     budgetStatus: () => get("/v1/team/budgets/status"),
     getApproval: (id) => get(`/v1/approvals/${enc(id)}`),
     requestEgressAccess: (domain, threadId, reason) =>
