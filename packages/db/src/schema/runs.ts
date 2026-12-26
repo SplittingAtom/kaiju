@@ -269,11 +269,9 @@ export const runs = pgTable(
     uniqueIndex("runs_client_key_unique")
       .on(t.teamId, t.threadId, t.clientKey)
       .where(sql`${t.clientKey} IS NOT NULL`),
-    // A team's in-flight scheduled runs (KOBE-252, the scheduler's owner sweep):
-    // `runs_schedule_live_idx` on (team_id, thread_id) WHERE trigger = 'schedule' AND status IN
-    // ('queued', 'running', 'waiting_approval'). SQL-only (hand-written migration
-    // `*_events_schedule_latest.sql`, IF NOT EXISTS so large sites can build it CONCURRENTLY
-    // first, docs/install.md); not declared here.
+    // KOBE-252's `runs_schedule_live_idx` (live scheduled runs, migration
+    // `*_events_schedule_latest.sql`) was dropped by KOBE-1089: `runs_live_idx` below serves the
+    // owner sweep and cancelScheduledRuns.
     // Runs that used a skill (KOBE-297, per-skill usage): `runs_skill_uses_idx` on (team_id,
     // created_at) WHERE jsonb_array_length(skills_used) > 0. SQL-only (custom migration
     // `*_runs_skill_uses_idx.sql`, IF NOT EXISTS so large sites can build it CONCURRENTLY first,
@@ -281,7 +279,8 @@ export const runs = pgTable(
     // A team's runs by time (KOBE-852, the console homes' summary tiles): `runs_team_created_idx`
     // on (team_id, created_at). SQL-only (migration `*_admin_summary_indexes.sql`, built
     // CONCURRENTLY); not declared here.
-    // A team's live runs (KOBE-1089, the run sweep's cheap check): `runs_live_idx` on (team_id)
+    // A team's live runs (KOBE-1089, the run sweep's cheap check; also the scheduler's owner sweep
+    // and cancelScheduledRuns, KOBE-252): `runs_live_idx` on (team_id)
     // WHERE status IN ('queued', 'running', 'waiting_approval'). SQL-only (migration
     // `*_runs_live_idx.sql`, built CONCURRENTLY); not declared here.
     // Pending stops the sweep re-sends (few rows at any time).

@@ -3104,6 +3104,9 @@ app.kubernetes.io/instance=<release>`; server, model gateway, MCP proxy and egre
   As above, check `pg_index.indisvalid` for both indexes and `DROP INDEX CONCURRENTLY IF EXISTS`
   an invalid leftover before upgrading.
 
+  A later migration (`*_runs_live_idx`, KOBE-1089) builds `runs_live_idx` concurrently and then
+  drops `runs_schedule_live_idx` concurrently: the new index of all live runs serves the same reads.
+
 - **Skill usage index (KOBE-297, migrations `*_skills_reach` and `*_runs_skill_uses_idx`).** The
   first adds three columns (catalog-only), but its ACCESS EXCLUSIVE lock on `runs` is held until
   the upgrade commits, so while the second builds `runs_skill_uses_idx` with a plain
