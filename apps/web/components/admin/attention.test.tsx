@@ -162,6 +162,7 @@ describe("Site console home", () => {
             queue("team_reconcile_failed", 1, "/admin/site/teams", daysAgo(0)),
             queue("system_health_problems", 2, "/admin/site/health", daysAgo(1)),
             queue("connector_prompts_review", 2, "/admin/site/connectors", daysAgo(2)),
+            queue("connector_resource_templates_review", 3, "/admin/site/connectors", daysAgo(1)),
             queue("something_new", 2, "/admin/site/teams"),
           ],
         },
@@ -181,6 +182,11 @@ describe("Site console home", () => {
       name: /Connector prompts to review: 2/,
     });
     expect(within(prompts).getByRole("link").getAttribute("href")).toBe("/admin/site/connectors");
+    // KOBE-1122: connector resource templates, new or changed, waiting for review.
+    const resources = within(area).getByRole("listitem", {
+      name: /Connector resource templates to review: 3/,
+    });
+    expect(within(resources).getByRole("link").getAttribute("href")).toBe("/admin/site/connectors");
     const result = await axe.run(area, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
       rules: { "color-contrast": { enabled: false } },

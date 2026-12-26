@@ -32,6 +32,12 @@ export interface Connector {
   /** Skills it ships (KOBE-1018), and those waiting for a Site admin's review. */
   readonly skillsCount?: number;
   readonly skillsWaitingCount?: number;
+  /**
+   * Its resource templates (KOBE-1119), and those waiting for a Site admin's review (KOBE-1122):
+   * new ones and changes of approved ones. Absent from an older server.
+   */
+  readonly resourceTemplatesCount?: number;
+  readonly resourceTemplatesWaitingCount?: number;
   /** Why the last periodic refresh was skipped (`auth_required`, `unreachable`, ...; KOBE-431). */
   readonly refreshSkipped: string | null;
   readonly refreshedAt: string | null;

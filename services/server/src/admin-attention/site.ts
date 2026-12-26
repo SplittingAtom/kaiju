@@ -17,6 +17,7 @@ import {
   type SiteAttentionKind,
   type Tally,
 } from "./queues.js";
+import { RESOURCE_TEMPLATE_WAITING } from "../connectors/resource-store.js";
 import { readLatestHealth } from "../system-health/latest.js";
 import { isCurrent, readTeamReconcile } from "./reconcile-state.js";
 
@@ -251,6 +252,21 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
         sql`SELECT count(*)::int AS n, min(p.updated_at) AS oldest
               FROM connector_prompts p JOIN connectors c ON c.id = p.connector_id
              WHERE c.deleted_at IS NULL AND p.state IN ('proposed', 'drifted')`,
+      ),
+  },
+  {
+    kind: "connector_resource_templates_review",
+    category: "approval",
+    allows: role("site.connectors.manage"),
+    href: "/admin/site/connectors",
+    // Connector resource templates new or changed upstream (KOBE-1119, KOBE-1122): agents never
+    // see them until a Site admin approves them in the connector's Review panel.
+    count: ({ db }) =>
+      tally(
+        db,
+        sql`SELECT count(*)::int AS n, min(rt.updated_at) AS oldest
+              FROM connector_resource_templates rt JOIN connectors c ON c.id = rt.connector_id
+             WHERE c.deleted_at IS NULL AND ${RESOURCE_TEMPLATE_WAITING}`,
       ),
   },
   {

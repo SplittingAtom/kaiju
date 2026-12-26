@@ -75,6 +75,8 @@ const connectorView = obj({
   templatesCount: int,
   skillsCount: int,
   skillsWaitingCount: int,
+  resourceTemplatesCount: int,
+  resourceTemplatesWaitingCount: int,
   refreshSkipped: nullable(str),
   refreshedAt: nullable(dateTime),
   templatesSkipped: nullable(str),

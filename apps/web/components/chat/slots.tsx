@@ -18,6 +18,7 @@ import { useContext } from "react";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import type { RunNotice, ToolActivity } from "../../lib/chat/live";
 import { ApprovalCard } from "./approval-card";
+import { ApprovalBatchBar, waitingApprovals } from "./approval-batch";
 import { OpenArtifactButton } from "./canvas-panel";
 import { ClosableNotice } from "./closable-notice";
 import { FileCard } from "./file-card";
@@ -29,17 +30,33 @@ import styles from "./chat.module.css";
 
 export function ApprovalSlot({ tool }: { readonly tool: ToolActivity }) {
   const session = useContext(ChatSessionContext);
-  const readOnly = useKaijuExtras()?.state.summary?.readOnly === true;
+  const extras = useKaijuExtras();
+  const readOnly = extras?.state.summary?.readOnly === true;
+  const live = extras?.state.live;
   const requested = tool.approvalRequested;
   if (!requested) return null;
+  // KOBE-1116 (AC-6): with 2+ of the run's approvals waiting, the bar sits above the first one.
+  const inLiveRun = live?.tools[requested.tool_call_id]?.approvalRequested !== undefined;
+  const waiting = live && inLiveRun && !readOnly ? waitingApprovals(live.tools, Date.now()) : [];
+  const api = session?.api;
   return (
-    <ApprovalCard
-      key={requested.approval_id}
-      requested={requested}
-      resolved={tool.approvalResolved}
-      api={session?.api}
-      readOnly={readOnly}
-    />
+    <>
+      {live && inLiveRun && api && !readOnly && (
+        <ApprovalBatchBar
+          runId={live.runId}
+          waiting={waiting}
+          api={api}
+          first={waiting[0]?.approval_id === requested.approval_id}
+        />
+      )}
+      <ApprovalCard
+        key={requested.approval_id}
+        requested={requested}
+        resolved={tool.approvalResolved}
+        api={api}
+        readOnly={readOnly}
+      />
+    </>
   );
 }
 
