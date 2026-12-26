@@ -1,11 +1,9 @@
 "use client";
 
-import { ShieldAlertIcon } from "lucide-react";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import { changeRows } from "../../lib/chat/admin-change";
 import { visible } from "../../lib/security/visible";
 import { cn } from "../../lib/utils";
-import { toneClass } from "../ui/status";
 import styles from "./chat.module.css";
 
 type Requested = KaijuEventPayload<"approval.requested">;
@@ -18,6 +16,17 @@ const RISK_LABEL: Record<Requested["risk"], string> = {
 
 /** Anything outside printable ASCII in a tool name (lookalike letters, hidden characters). */
 const NON_ASCII = /[^\x20-\x7e]/;
+
+/**
+ * A tool name as the card shows it: every character outside printable ASCII unicode-escaped, so a
+ * lookalike can't pass for another tool.
+ */
+export function escapedToolName(tool: string): string {
+  return visible(tool).replace(
+    /[^\x20-\x7e]/gu,
+    (ch) => `\\u${(ch.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`,
+  );
+}
 
 /** Pretty JSON of the input, with invisible characters escaped (the newlines are formatting). */
 export function pretty(input: unknown): string {
@@ -118,44 +127,69 @@ export function AdminChange({
   );
 }
 
-/**
- * The card's title (tool name escaped, risk), a warning for a non-ASCII tool name, and why the
- * call needs approval.
- */
-export function ApprovalTitle({
-  ids,
+/** The card's title: "Admin change:" for a Kaiju admin write, the tool name escaped, its risk. */
+export function ApprovalTitleContent({
   requested,
   toolShown,
 }: {
-  readonly ids: string;
   readonly requested: Requested;
   readonly toolShown: string;
 }) {
-  const admin = requested.admin;
   return (
     <>
-      <p id={`${ids}-title`} className={styles.approvalTitle}>
-        <ShieldAlertIcon aria-hidden className={cn(styles.approvalIcon, toneClass("attention"))} />
-        {admin !== undefined && (
-          <>
-            <strong>Admin change:</strong>{" "}
-          </>
-        )}
-        <strong>Approval needed</strong> to run <span className={styles.toolName}>{toolShown}</span>{" "}
-        <span className={styles.badge}>{RISK_LABEL[requested.risk]}</span>
-      </p>
+      {requested.admin !== undefined && <>Admin change: </>}
+      Approval needed to run <span className={cn(styles.toolName, "break-all")}>
+        {toolShown}
+      </span>{" "}
+      <span className={cn(styles.badge, "font-normal align-middle")}>
+        {RISK_LABEL[requested.risk]}
+      </span>
+    </>
+  );
+}
+
+/** Why the call needs approval, and a warning for a non-ASCII tool name (the card's description). */
+export function ApprovalReasons({ requested }: { readonly requested: Requested }) {
+  return (
+    <>
       {NON_ASCII.test(requested.tool) && (
-        <p className={styles.denied} role="note">
+        <p className={cn(styles.denied, "m-0")} role="note">
           This tool name contains non-ASCII characters (shown escaped). It may imitate another
           tool&apos;s name.
         </p>
       )}
-      <ul id={`${ids}-why`} className={styles.approvalReasons}>
+      <ul className="m-0 list-none p-0">
         {requested.reasons.map((r) => (
           <li key={`${r.stage}:${r.code}:${r.rule_id ?? ""}`}>{r.message}</li>
         ))}
       </ul>
     </>
+  );
+}
+
+/**
+ * The exact input, always shown and never collapsed (KOBE-1116, AC-2): compact and scrollable,
+ * labelled as what runs if allowed. It is the input the server signs the approval over (its
+ * stored canonical input); `visible()` shows hidden characters as escapes.
+ */
+export function ExactInput({
+  tool,
+  input,
+  state,
+  onRetry,
+}: {
+  readonly tool: string;
+  readonly input: unknown;
+  readonly state: "ready" | "loading" | "failed";
+  onRetry(): void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1" data-kaiju-exact-input="">
+      <p className={styles.who}>Runs exactly as shown if you allow it:</p>
+      <div className="bg-muted/40 max-h-48 min-w-0 overflow-auto rounded-md border px-2 py-1 text-xs">
+        <InputPreview tool={tool} input={input} state={state} onRetry={onRetry} />
+      </div>
+    </div>
   );
 }
 

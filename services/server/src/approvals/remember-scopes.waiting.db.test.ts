@@ -102,6 +102,53 @@ describe("approve all waiting", () => {
   });
 });
 
+describe("deny all waiting (KOBE-1116, AC-6)", () => {
+  it("is the single deny once per approval: each denied, announced and audited on its own, even a destructive one", async () => {
+    const w = await world();
+    const ask = await w.owner.browser.post("/v1/team/policy/rules", {
+      effect: "ask",
+      tool_glob: "bash",
+    });
+    expect(ask.status).toBe(201);
+    const calls = [
+      check(w, w, "share_file", share("a.md")),
+      check(w, w, "bash", { command: "rm -rf build" }),
+      check(w, w, "share_file", share("b.md")),
+    ];
+    const ids: string[] = [];
+    for (const call of calls) ids.push((await call.pending()).approval_id);
+    // The web's Deny all: the ordinary POST /v1/approvals/{id} deny, for each card in turn.
+    for (const [i, id] of ids.entries()) {
+      const res = await w.owner.browser.post(`/v1/approvals/${id}`, { decision: "deny" });
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+      expect(res.json).toMatchObject({ status: "denied", cause: "user", decided_by: w.owner.id });
+      // The run waits until the last one is answered.
+      const { rows } = await fx.admin.query<{ status: string }>(
+        `SELECT status FROM runs WHERE id = $1`,
+        [w.runId],
+      );
+      if (i < ids.length - 1) expect(rows[0]?.status).toBe("waiting_approval");
+    }
+    for (const call of calls) expect((await call.result()).decision).toBe("deny");
+    const { rows } = await fx.admin.query<{ status: string }>(
+      `SELECT status FROM approvals WHERE run_id = $1`,
+      [w.runId],
+    );
+    expect(rows.map((r) => r.status)).toEqual(["denied", "denied", "denied"]);
+    const decided = await audits(w.team, "approval.decided");
+    expect(decided.map((d) => d.approvalId).sort()).toEqual([...ids].sort());
+    for (const d of decided) {
+      expect(d).toMatchObject({ decision: "deny", remember: false });
+      expect(d).not.toHaveProperty("approveAll");
+    }
+    const resolved = (await events(w.team, w.runId)).filter((e) => e.type === "approval.resolved");
+    expect(resolved.map((e) => e.payload.decision)).toEqual(["denied", "denied", "denied"]);
+    // A second Deny all of the same cards changes nothing: each is already answered.
+    const again = await w.owner.browser.post(`/v1/approvals/${ids[0]}`, { decision: "deny" });
+    expect(again).toMatchObject({ status: 409, json: { code: "approval_resolved" } });
+  });
+});
+
 describe("approve all waiting: only what the member saw, only one run (review S7)", () => {
   it("refuses an id from another run of the same member, and leaves a later arrival waiting", async () => {
     const w = await world();
