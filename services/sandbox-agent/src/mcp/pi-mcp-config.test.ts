@@ -3,13 +3,14 @@ import { mkdtemp, readdir, rm, stat, symlink, unlink, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { RunMcpContext } from "@kaiju/protocol/sandbox-wire";
+import type { RunMcpContext, RunMcpServer } from "@kaiju/protocol/sandbox-wire";
 import {
   buildPiMcpConfig,
   MCP_CONFIG_FILE,
   MCP_TOKEN_FILE,
   mcpTokenFileText,
   needsToolSearch,
+  resourceHiddenTools,
   verifyAgentFile,
   writeAgentFile,
 } from "./pi-mcp-config.js";
@@ -56,6 +57,43 @@ describe("buildPiMcpConfig (KOBE-111)", () => {
     const server = config.mcpServers["git-hub"];
     expect(server?.exposure).toBe("hidden");
     expect(server?.toolExposure).toEqual({ get_issue: "direct", search: "direct" });
+  });
+
+  it("KOBE-1121: a resource server is visible to Pi; its tools keep their exposure, the rest hidden", () => {
+    const [gitHub, jira] = mcp.servers as [RunMcpServer, RunMcpServer];
+    const withResources: RunMcpContext = {
+      servers: [
+        { ...gitHub, tool_exposure: "deferred", resources: true },
+        { name: "docs", connector_id: ID_2, tools: [], resources: true },
+      ],
+    };
+    const out = JSON.parse(
+      buildPiMcpConfig({
+        proxyUrl: PROXY,
+        tokenFile: TOKEN_FILE,
+        threadId: THREAD,
+        mcp: withResources,
+      }),
+    ) as typeof config;
+    expect(out.mcpServers["git-hub"]?.exposure).toBe("direct");
+    expect(out.mcpServers["git-hub"]?.toolExposure).toEqual({
+      "*": "hidden",
+      get_issue: "deferred",
+      search: "deferred",
+    });
+    expect(out.mcpServers.docs?.exposure).toBe("direct");
+    expect(out.mcpServers.docs?.toolExposure).toEqual({ "*": "hidden" });
+    // No approved templates anywhere: the template listing is hidden; one template server shows it.
+    expect(resourceHiddenTools(withResources)).toEqual(["list_mcp_resource_templates"]);
+    const templates = {
+      servers: [
+        ...withResources.servers,
+        { ...jira, resources: true as const, resource_templates: true as const },
+      ],
+    };
+    expect(resourceHiddenTools(templates)).toEqual([]);
+    expect(resourceHiddenTools(mcp)).toEqual([]);
+    expect(resourceHiddenTools(undefined)).toEqual([]);
   });
 
   it("KOBE-1067: a deferred server's listed tools are deferred, the rest still hidden", () => {

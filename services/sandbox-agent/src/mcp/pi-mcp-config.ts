@@ -2,7 +2,7 @@ import { constants as FS } from "node:fs";
 import { open } from "node:fs/promises";
 import path from "node:path";
 import { MCP_CALL_TIMEOUT_SECONDS, withLegacyHeaderNames } from "@kaiju/protocol";
-import type { RunMcpContext } from "@kaiju/protocol/sandbox-wire";
+import type { RunMcpContext, RunMcpServer } from "@kaiju/protocol/sandbox-wire";
 import { writeFileAtomic } from "../atomic-file.js";
 import type { ModelTokenSource } from "../models/types.js";
 
@@ -19,6 +19,16 @@ import type { ModelTokenSource } from "../models/types.js";
  * server says so (KOBE-1067, `tool_exposure`): Pi lists the server in the system prompt and the
  * model loads them with `tool_search` (see {@link needsToolSearch}); their calls carry the same
  * names, so kaiju-policy asks the server about each one as before.
+ *
+ * KOBE-1121 (RS-3): Pi offers its resource tools (`list_mcp_resources`, `read_mcp_resource`,
+ * `list_mcp_resource_templates`) only for servers whose own `exposure` is not `hidden`, at the
+ * widest such exposure. A server the run marks `resources` is therefore written `exposure:
+ * "direct"` with a `"*": "hidden"` fallback in `toolExposure` (Pi matches exact names before
+ * patterns): its listed tools keep their direct or deferred exposure and any other tool the proxy
+ * might list stays unreachable, while the resource tools are declared. They pass Pi's `tool_call`
+ * hook like any tool, so kaiju-policy asks the server about each list and read, and mcp-proxy asks
+ * again before each upstream request ({@link resourceHiddenTools} excludes the template listing
+ * when no connector has approved templates).
  *
  * The session token is not in `mcp.json`. The `Authorization` header is a Pi config command
  * (`!cat '<fixed path>'`, the same `!command` values Pi accepts for provider keys) that Pi runs
@@ -78,14 +88,38 @@ export function buildPiMcpConfig(input: {
         // KOBE-986: a call may wait for the member's answer to the connector's input request (up
         // to 30 min); mcp-proxy bounds every call itself, so Pi's own timeout only has to outlast it.
         timeout: MCP_CALL_TIMEOUT_SECONDS,
-        exposure: "hidden",
-        toolExposure: Object.fromEntries(
-          server.tools.map((t) => [t.name, server.tool_exposure ?? "direct"]),
-        ),
+        ...serverExposure(server),
       },
     ]),
   );
   return `${JSON.stringify({ mcpServers, autoEnableCodemode: false }, null, 2)}\n`;
+}
+
+/** What Pi may reach of a server: exactly its listed tools, plus Pi's resource tools if marked. */
+function serverExposure(server: RunMcpServer): {
+  exposure: "hidden" | "direct";
+  toolExposure: Record<string, "direct" | "deferred" | "hidden">;
+} {
+  const listed = Object.fromEntries(
+    server.tools.map((t) => [t.name, server.tool_exposure ?? "direct"] as const),
+  );
+  if (server.resources !== true) return { exposure: "hidden", toolExposure: listed };
+  // A tool literally named `*` is matched exactly first, so it keeps its own entry.
+  return { exposure: "direct", toolExposure: { "*": "hidden", ...listed } };
+}
+
+/** Pi's resource tool that lists resource templates (KOBE-1121). */
+export const LIST_RESOURCE_TEMPLATES_TOOL = "list_mcp_resource_templates";
+
+/**
+ * Pi tools to exclude for the run's connectors (KOBE-1121, spec §4.3; passed as Pi's
+ * `--exclude-tools`): the template listing when some server offers resources but none has an
+ * approved template (it could only list nothing).
+ */
+export function resourceHiddenTools(mcp: RunMcpContext | undefined): string[] {
+  const resources = mcp?.servers.filter((s) => s.resources === true) ?? [];
+  if (resources.length === 0 || resources.some((s) => s.resource_templates === true)) return [];
+  return [LIST_RESOURCE_TEMPLATES_TOOL];
 }
 
 /** Pi's built-in `tool_search` extension (KOBE-1067): needed when any server is deferred. */
