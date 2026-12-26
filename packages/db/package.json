@@ -22,7 +22,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:check": "drizzle-kit generate && if [ -n \"$(git status --porcelain -- drizzle)\" ]; then git status --porcelain -- drizzle; echo \"Schema changed without a committed migration: run pnpm --filter @kaiju/db db:generate\" >&2; exit 1; fi",
+    "db:check": "node scripts/drizzle-generate-strict.mjs && if [ -n \"$(git status --porcelain -- drizzle)\" ]; then git status --porcelain -- drizzle; echo \"Schema changed without a committed migration: run pnpm --filter @kaiju/db db:generate\" >&2; exit 1; fi",
     "db:rebase": "node scripts/rebase-migrations.mjs",
     "audit:doc": "node scripts/audit-doc.mjs",
     "test:lanes": "node scripts/test-lanes.mjs"

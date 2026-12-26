@@ -131,17 +131,46 @@ describe("DbReservations through BudgetGate (KOBE-120)", () => {
 
   it("a crashed replica's reservation expires on its own, even before any sweep (ac-1, ac-2)", async () => {
     const user = randomUUID();
-    const { gate: crashing } = gateOn(300);
-    expect((await crashing.admit(call(user))).ok).toBe(true);
-    expect((await crashing.admit(call(user))).ok).toBe(true);
+    // A long TTL keeps the refusal below deterministic however slow the database is (KOBE-1135:
+    // a 300 ms TTL ran out under load before the refusal was checked). The expiry is then
+    // brought forward on the database clock instead of waiting it out.
+    const { gate: crashing } = gateOn(60_000);
+    const held = [call(user), call(user)];
+    for (const c of held) expect((await crashing.admit(c)).ok).toBe(true);
     // The "replica" never releases. A healthy one is refused until the expiry, then admitted.
     const { gate: healthy } = gateOn(60_000);
     expect(await healthy.admit(call(user))).toMatchObject({ ok: false });
+    // Call ids are UUIDs: a plain Postgres array literal needs no quoting.
+    const ids = `{${held.map((c) => c.callId ?? "").join(",")}}`;
+    const holds = (when: ReturnType<typeof sql>) =>
+      withTeam(app.db, team, (tx) =>
+        tx.execute<{ n: number }>(sql`WITH h AS (${when}) SELECT count(*)::int AS n FROM h`),
+      );
+    // Expire both holds now, as their TTL would: the rows stay, nothing ends or sweeps them.
+    await holds(
+      sql`UPDATE budget_reservations SET expires_at = clock_timestamp()
+          WHERE team_id = ${team}::uuid AND call_id = ANY(${ids}::text[]) RETURNING 1`,
+    );
     expect(
-      await waitFor(async () => (await healthy.admit(call(user))).ok, {
-        description: "the crashed replica's hold to expire",
-      }),
+      await waitFor(
+        async () => {
+          const live = await holds(
+            sql`SELECT 1 FROM budget_reservations WHERE team_id = ${team}::uuid
+                AND call_id = ANY(${ids}::text[]) AND expires_at > clock_timestamp()`,
+          );
+          return live.rows[0]?.n === 0;
+        },
+        {
+          description: "the crashed replica's holds to be past their expiry on the database clock",
+        },
+      ),
     ).toBe(true);
+    expect((await healthy.admit(call(user))).ok).toBe(true);
+    // Admitted while the expired rows are still there: the expiry alone frees them, no sweep.
+    const left = await holds(
+      sql`SELECT 1 FROM budget_reservations WHERE team_id = ${team}::uuid AND call_id = ANY(${ids}::text[])`,
+    );
+    expect(left.rows[0]?.n).toBe(2);
   });
 
   it("holds a Smart Starters call on the Workspace, never on its carrier admin (KOBE-906 ac-2)", async () => {

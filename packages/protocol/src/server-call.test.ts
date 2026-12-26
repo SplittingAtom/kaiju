@@ -140,6 +140,7 @@ describe("server-call token", () => {
       "skill_trigger_test",
       "context_starters",
       "agent_dry_run",
+      "dictation",
     ]);
     expect(parse({ purpose: "eval_judge", max_output_tokens: 512 })).toBe(true);
     expect(
@@ -171,6 +172,7 @@ describe("server-call token", () => {
       "skill_trigger_test",
       "context_starters",
       "agent_dry_run",
+      "dictation",
     ]);
     expect(serverCallBoundToRun("skill_manifest")).toBe(false);
     for (const p of ["title", "followups", "eval_judge"] as const) {

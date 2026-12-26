@@ -8,6 +8,7 @@ import {
   refreshProviderModels,
   updateCatalogModel,
   type CatalogModel,
+  type ModelCapability,
   type ModelProvider,
   type ProviderModels,
   type TokenDefaults,
@@ -19,6 +20,7 @@ import { ALIAS_PATTERN } from "./model-kinds";
 import { LimitsFields, limitsChange, useLimitsChoice } from "./model-limits";
 import { PricesFields, pricesChange, usePricesChoice } from "./model-prices";
 import { ThinkingFields, thinkingChange, useThinkingChoice } from "./model-thinking";
+import { AudioPriceField, audioPriceOf, isTranscription } from "./model-dictation";
 
 /**
  * A catalog model's forms in the Models list's side panel (KOBE-997, LP-1): add one to the
@@ -45,21 +47,33 @@ export function EditCatalogForm({
   const thinking = useThinkingChoice(m);
   const prices = usePricesChoice(m);
   const kind = providers.find((p) => p.id === providerId)?.kind;
+  const transcription = isTranscription(m);
+  const [audioPrice, setAudioPrice] = useState(
+    m.usdPerAudioMinute == null ? "" : String(m.usdPerAudioMinute),
+  );
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const nextLabel = label.trim() === "" ? null : label.trim();
-    const change = {
-      ...(nextLabel !== m.label ? { label: nextLabel } : {}),
-      ...(providerId !== m.providerId ? { providerId } : {}),
-      ...(model.trim() !== m.model ? { model: model.trim() } : {}),
-      ...(images.checked !== m.inputModalities.includes("image")
-        ? { inputModalities: modalitiesOf(images.checked) }
-        : {}),
-      ...limitsChange(limits, m),
-      ...thinkingChange(thinking, limits.reasoning, kind, m, model.trim()),
-      ...pricesChange(prices, m),
-    };
+    const nextAudio = audioPriceOf(audioPrice);
+    const change = transcription
+      ? {
+          ...(nextLabel !== m.label ? { label: nextLabel } : {}),
+          ...(providerId !== m.providerId ? { providerId } : {}),
+          ...(model.trim() !== m.model ? { model: model.trim() } : {}),
+          ...(nextAudio !== (m.usdPerAudioMinute ?? null) ? { usdPerAudioMinute: nextAudio } : {}),
+        }
+      : {
+          ...(nextLabel !== m.label ? { label: nextLabel } : {}),
+          ...(providerId !== m.providerId ? { providerId } : {}),
+          ...(model.trim() !== m.model ? { model: model.trim() } : {}),
+          ...(images.checked !== m.inputModalities.includes("image")
+            ? { inputModalities: modalitiesOf(images.checked) }
+            : {}),
+          ...limitsChange(limits, m),
+          ...thinkingChange(thinking, limits.reasoning, kind, m, model.trim()),
+          ...pricesChange(prices, m),
+        };
     if (Object.keys(change).length === 0) {
       onSaved();
       return;
@@ -83,21 +97,27 @@ export function EditCatalogForm({
           onReportsImages={images.suggest}
         />
       </FormRow>
-      <ImagesField choice={images} />
-      <LimitsFields choice={limits} defaults={tokenDefaults} />
-      <PricesFields
-        choice={prices}
-        providerId={providerId}
-        model={model}
-        limits={limits}
-        prefill={false}
-      />
-      <ThinkingFields
-        choice={thinking}
-        reasoning={limits.reasoning}
-        kind={kind}
-        model={model.trim()}
-      />
+      {transcription ? (
+        <AudioPriceField value={audioPrice} onChange={setAudioPrice} />
+      ) : (
+        <>
+          <ImagesField choice={images} />
+          <LimitsFields choice={limits} defaults={tokenDefaults} />
+          <PricesFields
+            choice={prices}
+            providerId={providerId}
+            model={model}
+            limits={limits}
+            prefill={false}
+          />
+          <ThinkingFields
+            choice={thinking}
+            reasoning={limits.reasoning}
+            kind={kind}
+            model={model.trim()}
+          />
+        </>
+      )}
       {mutation.error && <ErrorNotice error={mutation.error} />}
       <Button type="submit" variant="primary" className="mt-3" loading={mutation.pending}>
         Save {m.alias}
@@ -127,27 +147,46 @@ export function AddCatalogForm({
   const thinking = useThinkingChoice();
   const prices = usePricesChoice();
   const kind = providers.find((p) => p.id === providerId)?.kind;
+  const [capability, setCapability] = useState<ModelCapability>("chat");
+  const [audioPrice, setAudioPrice] = useState("");
+  const transcription = capability === "transcription";
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const base = {
+      alias: alias.trim(),
+      providerId,
+      model: model.trim(),
+      label: label.trim() === "" ? null : label.trim(),
+    };
     const done = await mutation.run(
       () =>
-        addCatalogModel({
-          alias: alias.trim(),
-          providerId,
-          model: model.trim(),
-          label: label.trim() === "" ? null : label.trim(),
-          ...(images.checked ? { inputModalities: modalitiesOf(true) } : {}),
-          ...limitsChange(limits),
-          ...thinkingChange(thinking, limits.reasoning, kind, undefined, model.trim()),
-          ...pricesChange(prices),
-        }),
-      (added) => `Published ${added.alias} (${added.gatewayModel}). Team admins can enable it now.`,
+        addCatalogModel(
+          transcription
+            ? {
+                ...base,
+                capability: "transcription",
+                usdPerAudioMinute: audioPriceOf(audioPrice),
+              }
+            : {
+                ...base,
+                ...(images.checked ? { inputModalities: modalitiesOf(true) } : {}),
+                ...limitsChange(limits),
+                ...thinkingChange(thinking, limits.reasoning, kind, undefined, model.trim()),
+                ...pricesChange(prices),
+              },
+        ),
+      (added) =>
+        isTranscription(added)
+          ? `Added ${added.alias} (${added.gatewayModel}) for dictation. Choose it under Dictation to use it.`
+          : `Published ${added.alias} (${added.gatewayModel}). Team admins can enable it now.`,
     );
     if (done) {
       setAlias("");
       setLabel("");
       setModel("");
+      setCapability("chat");
+      setAudioPrice("");
       images.reset();
       limits.reset();
       thinking.reset();
@@ -171,6 +210,15 @@ export function AddCatalogForm({
           />
         </Field>
         <LabelField value={label} onChange={setLabel} />
+        <Field label="Used for">
+          <Select
+            value={capability}
+            onChange={(e) => setCapability(e.target.value as ModelCapability)}
+          >
+            <option value="chat">Chat</option>
+            <option value="transcription">Dictation (transcription)</option>
+          </Select>
+        </Field>
         <ProviderField providers={providers} value={providerId} onChange={setProviderId} />
         <ModelIdField
           providerId={providerId}
@@ -183,15 +231,33 @@ export function AddCatalogForm({
         Alias: lowercase letters, digits, dots, dashes and underscores, such as <code>fast</code>,{" "}
         <code>smart</code> or <code>kimi-k2.7-code</code>. It can&apos;t be renamed later.
       </p>
-      <ImagesField choice={images} />
-      <LimitsFields choice={limits} defaults={tokenDefaults} />
-      <PricesFields choice={prices} providerId={providerId} model={model} limits={limits} prefill />
-      <ThinkingFields
-        choice={thinking}
-        reasoning={limits.reasoning}
-        kind={kind}
-        model={model.trim()}
-      />
+      {transcription ? (
+        <>
+          <p className="m-0 mb-3 text-sm text-console-muted">
+            A dictation model transcribes the composer&apos;s recordings when the Site setting
+            Dictation is Site model. Workspaces never see it in their model lists. Fixed once added.
+          </p>
+          <AudioPriceField value={audioPrice} onChange={setAudioPrice} />
+        </>
+      ) : (
+        <>
+          <ImagesField choice={images} />
+          <LimitsFields choice={limits} defaults={tokenDefaults} />
+          <PricesFields
+            choice={prices}
+            providerId={providerId}
+            model={model}
+            limits={limits}
+            prefill
+          />
+          <ThinkingFields
+            choice={thinking}
+            reasoning={limits.reasoning}
+            kind={kind}
+            model={model.trim()}
+          />
+        </>
+      )}
       {mutation.error && <ErrorNotice error={mutation.error} />}
       <Button
         type="submit"

@@ -1,4 +1,5 @@
 import { canonicalJson } from "../canonical-json.js";
+import { roundUsd } from "../money.js";
 import {
   catalogSkillEvalScorecardSchema,
   type CatalogSkillEvalScorecard,
@@ -58,7 +59,6 @@ export interface ComputeSkillEvalScorecardInput {
   readonly completedAt: string;
 }
 
-const roundUsd = (x: number) => Math.round(x * 1e6) / 1e6;
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 const rate = (num: number, den: number) => (den === 0 ? null : num / den);
 const key = (caseId: string, withSkill: boolean) => `${caseId}\u0000${withSkill ? 1 : 0}`;

@@ -3,6 +3,10 @@ import {
   decodeCursor as decodeRoster,
   encodeCursor as encodeRoster,
 } from "../agents/roster-list.js";
+import {
+  decodeCursor as decodeCatalog,
+  encodeCursor as encodeCatalog,
+} from "../kaiju-mcp/catalog.js";
 import { itemCursor } from "../memory/items/read.js";
 import {
   decodeCursor as decodeNotice,
@@ -11,6 +15,10 @@ import {
 import { blockCursor, decodeBlockCursor } from "../skills/blocklist.js";
 import { decodeCursor as decodeReview, reviewCursor } from "../skills/review.js";
 import { decodeActivityCursor, encodeActivityCursor } from "../threads/cursor.js";
+import {
+  decodeCursor as decodeDraft,
+  encodeCursor as encodeDraft,
+} from "../routes/skill-drafts/shared.js";
 import {
   decodeCursor as decodeBrowse,
   encodeCursor as encodeBrowse,
@@ -82,5 +90,23 @@ describe("list cursors keep their wire format (KOBE-702)", () => {
     expect(encodeActivityCursor({ micros: "1759370000123456", id: ID })).toBe(old);
     expect(decodeActivityCursor(old)).toEqual({ micros: "1759370000123456", id: ID });
     expect(decodeActivityCursor("e".repeat(257))).toBeNull();
+  });
+
+  it("skill drafts (KOBE-1108: pipe-joined text, not JSON)", () => {
+    const old =
+      "MjAyNi0xMi0wMVQxMDowMDowMC4xMjM0NTZafDNmMmI4YzFlLTRhNWQtNGU2Zi04YTliLTBjMWQyZTNmNGE1Yg";
+    const value = { updatedAt: "2026-12-01T10:00:00.123456Z", id: ID };
+    expect(encodeDraft(value)).toBe(old);
+    expect(decodeDraft(old)).toEqual(value);
+    expect(decodeDraft("garbage!")).toBeUndefined();
+    expect(decodeDraft(oversized)).toBeUndefined();
+  });
+
+  it("MCP catalog offsets (KOBE-1108: the offset as text)", () => {
+    expect(encodeCatalog(42)).toBe("NDI");
+    expect(decodeCatalog("NDI")).toBe(42);
+    expect(decodeCatalog(undefined)).toBe(0);
+    expect(decodeCatalog("garbage!")).toBe(0);
+    expect(decodeCatalog(encodeCatalog(2_000_000))).toBe(0);
   });
 });

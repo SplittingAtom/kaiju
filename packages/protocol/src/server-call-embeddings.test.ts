@@ -61,7 +61,9 @@ describe("memory_embed purpose (KOBE-409)", () => {
   it("uses the embeddings route only; every other purpose the chat route", () => {
     expect(serverCallPathFor("memory_embed")).toBe(SERVER_CALL_EMBEDDINGS_PATH);
     expect(SERVER_CALL_EMBEDDINGS_PATH).toBe("/v1/embeddings");
-    for (const p of SERVER_CALL_TOKEN_PURPOSES.filter((x) => x !== "memory_embed")) {
+    for (const p of SERVER_CALL_TOKEN_PURPOSES.filter(
+      (x) => x !== "memory_embed" && x !== "dictation",
+    )) {
       expect(serverCallPathFor(p)).toBe(SERVER_CALL_PATH);
     }
   });

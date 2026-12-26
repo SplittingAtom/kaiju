@@ -3,7 +3,7 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useNewDraftKey } from "./pane-context";
-import { useDictation, type Dictation } from "../../lib/chat/dictation";
+import { useDictation, type Dictation, type DictationServer } from "../../lib/chat/dictation";
 import { textAfterSend } from "../../lib/chat/after-send";
 import { isBusy } from "../../lib/chat/thread-state";
 import { useDraftFiles } from "./attachment-chips";
@@ -38,7 +38,16 @@ export const INSERT_PENDING = "Edit or confirm the text the app inserted first."
  */
 export function ComposerDictationProvider({ children }: { readonly children: ReactNode }) {
   const aui = useAui();
-  const dictation = useDictation((t) => aui.composer.setText(t));
+  // KOBE-1070: the session says whether the browser or the Site's model transcribes.
+  const session = useChatSession();
+  const server = useMemo<DictationServer>(
+    () => ({
+      mode: () => session.dictationMode(),
+      transcribe: (form, signal) => session.dictate(form, signal),
+    }),
+    [session],
+  );
+  const dictation = useDictation((t) => aui.composer.setText(t), server);
   const [pending, setPending] = useState<PendingInsert | null>(null);
   const gate = useMemo<InsertGate>(() => ({ pending, set: setPending }), [pending]);
   return (
@@ -99,7 +108,7 @@ export function useSteer(extras: KaijuThreadExtras): Steer {
             : undefined;
   const steer = async () => {
     if (!controller || unavailable !== undefined) return;
-    dictation.stop();
+    dictation.cancel();
     const draft = remoteId ?? newDraft;
     const message = session.mentions.contentFor(draft, content);
     const mentions = session.mentions.forText(draft, message);
