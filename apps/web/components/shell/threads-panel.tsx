@@ -53,6 +53,7 @@ import {
   ThreadsSearchBar,
 } from "./threads-panel-parts";
 import { useThreadFileMapValue } from "./use-thread-file-map";
+import { useListedOnce } from "./thread-list-loading";
 import {
   CleanupBar,
   CleanupButton,
@@ -158,6 +159,7 @@ export function ThreadsPanelContent({
   const items = useAuiState((s) => s.threads.threadItems);
   const hasMore = useAuiState((s) => s.threads.hasMore);
   const loading = useAuiState((s) => s.threads.isLoading);
+  const listedOnce = useListedOnce(loading);
   const { groups, projects, listed, trashIds } = useThreadGroups();
   const band = useShellBand();
   const wide = band === "wide" || band === "medium";
@@ -325,28 +327,34 @@ export function ThreadsPanelContent({
               </p>
             </div>
             {threeRails && filesApi && (
-              <FileRailResizeHandle
-                width={railWidth.width}
-                onChange={railWidth.setWidth}
-                onReset={railWidth.resetWidth}
-              />
-            )}
-            {threeRails && filesApi && (
-              <FileMapLayer
-                filesApi={filesApi}
-                linksApi={session.api}
-                workspaceName={workspaceName}
-                links={links}
-                shownThreads={shownThreads}
-                pins={pins}
-                map={fileMap}
-                bodyRef={bodyRef}
-                threadsRef={threadsRef}
-                railRef={railRef}
-                titleOf={titleOf}
-                placeOf={placeOf}
-                openThread={openThread}
-              />
+              // Mounted at once (its reads start), shown once the first list is in (KOBE-1137):
+              // the thread column takes its titles' width first, so the rail does not move.
+              <div
+                className="contents"
+                style={listedOnce ? undefined : { visibility: "hidden" }}
+                data-kaiju-rail-pending={listedOnce ? undefined : ""}
+              >
+                <FileRailResizeHandle
+                  width={railWidth.width}
+                  onChange={railWidth.setWidth}
+                  onReset={railWidth.resetWidth}
+                />
+                <FileMapLayer
+                  filesApi={filesApi}
+                  linksApi={session.api}
+                  workspaceName={workspaceName}
+                  links={links}
+                  shownThreads={shownThreads}
+                  pins={pins}
+                  map={fileMap}
+                  bodyRef={bodyRef}
+                  threadsRef={threadsRef}
+                  railRef={railRef}
+                  titleOf={titleOf}
+                  placeOf={placeOf}
+                  openThread={openThread}
+                />
+              </div>
             )}
           </div>
         </ThreadListPrimitive.Root>

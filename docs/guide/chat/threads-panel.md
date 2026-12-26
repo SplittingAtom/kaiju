@@ -8,7 +8,9 @@ audience: member
 
 Every conversation is a thread. The Threads panel is where you find, organise and clean up
 threads. Open it with **Threads panel** on the rail's top line (on a phone, from the workspace
-drawer). Clicking a thread's title opens it and closes the panel.
+drawer). Clicking a thread's title opens it and closes the panel. While the list loads, grey
+placeholder rows stand in for your threads (and, on wide windows, the workspace rail waits), so
+nothing jumps sideways when the titles arrive.
 
 ## Search and export
 

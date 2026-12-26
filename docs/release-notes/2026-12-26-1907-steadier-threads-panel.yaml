@@ -1,0 +1,5 @@
+title: The Threads panel no longer jumps while it loads
+summary: While your threads load, the Threads panel shows placeholder rows, and on wide windows the workspace rail appears once the list is in, instead of sliding sideways as titles arrive.
+guide: chat/threads-panel.md
+audience: member
+icon: zap
