@@ -585,7 +585,11 @@ describe("app placement (KOBE-531)", () => {
     const card = await screen.findByRole("article", { name: "ui://c/explorer" });
     const select = within(card).getByLabelText(/Placement/) as HTMLSelectElement;
     expect(select.value).toBe("chat");
-    expect([...select.options].map((o) => o.text)).toEqual(["Chat card", "Canvas", "Rail"]);
+    expect([...select.options].map((o) => o.text)).toEqual([
+      "Chat card",
+      "Canvas",
+      "Workspace Rail",
+    ]);
     await userEvent.selectOptions(select, "artifacts");
     expect(await within(card).findByText("Saved.")).toBeTruthy();
     const put = calls.find((c) => c.method === "PUT");

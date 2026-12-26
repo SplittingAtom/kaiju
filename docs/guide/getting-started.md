@@ -37,7 +37,8 @@ when your organization has given you access to Kaiju. With an invitation: the li
 
 A **workspace** is where a team works: its people, conversations, projects, agents and settings.
 Most people belong to one. If you belong to several, the **Workspace** switcher at the top of the
-rail shows the current one with your role (for example "Member"); open it and pick another from
+Workspace Rail shows the current one, with an icon for your role (hover it to read "Member", for
+example); open it and pick another from
 **Your workspaces**. Only one workspace is active at a time, and everything you see (threads,
 files, agents, memory) belongs to it. If Kaiju says "You are not in any team yet", ask an admin to
 add you. See [Workspaces, My files and projects](files/workspaces-and-projects.md).
@@ -49,7 +50,7 @@ downloads your own conversations. See
 
 ## Have your first conversation
 
-1. Press **New conversation** at the top of the rail (or Ctrl+Shift+O, Cmd+Shift+O on a Mac).
+1. Press **New conversation** at the top of the Workspace Rail (or Ctrl+Shift+O, Cmd+Shift+O on a Mac).
 2. Type what you want in the message box at the bottom and press **Enter**. Shift+Enter adds a new
    line. Under the box you may see suggestions to start from: the agent's own starters and, when
    your workspace has them on, [Smart Starters](chat/smart-starters.md).
@@ -67,7 +68,7 @@ you are away. Your files are kept while it sleeps.
 ## Good first things to try
 
 - Attach a spreadsheet with **+** → **Attach files** and ask for a summary and a chart.
-- Ask the agent to write a short note to a file in **My files**, then open it from the Files panel.
+- Ask the agent to write a short note to a file in **My files**, then open it from the Workspace Rail.
 - Pick another model or thinking level in the composer's toolbar. See [Models](models.md).
 - Press Ctrl+K (Cmd+K) to search actions, threads and files.
 
@@ -76,7 +77,7 @@ looked; **Got it** closes it. See [What's new](whats-new.md#the-whats-new-dialog
 
 ## Where to go next
 
-- [The Kaiju screen](getting-started/layout.md): the rail, the conversation and the canvas.
+- [The Kaiju screen](getting-started/layout.md): the Workspace Rail, the conversation and the canvas.
 - [Writing messages](chat/composer.md): slash commands, attachments and mentions.
 - [The Threads panel](chat/threads-panel.md): finding, filing and exporting conversations.
 - [Glossary](glossary.md): the words Kaiju uses.

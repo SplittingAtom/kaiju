@@ -80,7 +80,16 @@ export function NotesSection({
   onCopied,
   api: given,
   filesApi: givenFiles,
+  headed = true,
+  onAvailable,
 }: {
+  /** False in the Workspace Rail's Memory section, whose header names it (KOBE-1129). */
+  readonly headed?: boolean | undefined;
+  /**
+   * Whether there is a Memory section to show (KOBE-1129, WR-1): false once both scopes answered
+   * and neither is on (memory switched off), true once one is; undefined while loading.
+   */
+  readonly onAvailable?: ((available: boolean | undefined) => void) | undefined;
   readonly teamId: string;
   /** The project of the conversation on screen (or the draft's); null: My notes only. */
   readonly activeProjectId: string | null;
@@ -115,15 +124,13 @@ export function NotesSection({
   const shown = [mine.state, project.state].some(
     (s) => s.status === "ready" || s.status === "error",
   );
-  if (!shown) return null;
-  return (
-    <section aria-labelledby="kaiju-files-memory" className="mt-1 flex flex-col gap-0.5">
-      <div className="flex h-6.5 items-center gap-1 ps-0.5 text-xs font-medium">
-        <BrainIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
-        <h4 id="kaiju-files-memory" className="m-0 min-w-0 truncate text-xs font-medium">
-          Memory
-        </h4>
-      </div>
+  const loading = [mine.state, project.state].some((s) => s.status === "loading");
+  const available = shown ? true : loading ? undefined : false;
+  useEffect(() => {
+    onAvailable?.(available);
+  }, [onAvailable, available]);
+  const content = (
+    <>
       <CopyNoteNotice
         state={copy.state}
         onReplace={(path) => void copy.replace(path)}
@@ -150,6 +157,21 @@ export function NotesSection({
         onOpenNote={onOpenNote}
         onCopy={onCopy}
       />
+    </>
+  );
+  if (!shown) return null;
+  if (!headed) {
+    return <div className="flex flex-col gap-0.5 px-2 py-1">{content}</div>;
+  }
+  return (
+    <section aria-labelledby="kaiju-files-memory" className="mt-1 flex flex-col gap-0.5">
+      <div className="flex h-6.5 items-center gap-1 ps-0.5 text-xs font-medium">
+        <BrainIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
+        <h4 id="kaiju-files-memory" className="m-0 min-w-0 truncate text-xs font-medium">
+          Memory
+        </h4>
+      </div>
+      {content}
     </section>
   );
 }

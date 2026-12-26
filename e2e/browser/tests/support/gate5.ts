@@ -82,6 +82,16 @@ export async function preferences(page: Page): Promise<Record<string, unknown>> 
   return r.json.preferences ?? {};
 }
 
+/** The member's Workspace Rail layout here (`GET /v1/team/workspace-rail`, KOBE-1129). */
+export async function railLayout(
+  page: Page,
+): Promise<{ readonly open: readonly string[]; readonly sizes: Record<string, number> }> {
+  const r = await pageApi<{
+    layout?: { open: string[]; sizes: Record<string, number> } | null;
+  }>(page, "GET", "/v1/team/workspace-rail");
+  return r.json.layout ?? { open: ["projects", "my-files"], sizes: {} };
+}
+
 /** Puts preference keys back (`PUT /v1/me/preferences`), e.g. what a test changed. */
 export async function putPreferences(page: Page, values: Record<string, unknown>): Promise<void> {
   await pageApi(page, "PUT", "/v1/me/preferences", values);

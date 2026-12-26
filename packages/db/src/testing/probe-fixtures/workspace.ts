@@ -14,9 +14,11 @@ import {
   projects,
   runs,
   teamMemorySettings,
+  teamMembers,
   teamStorageQuotas,
   threads,
   users,
+  workspaceRailLayouts,
 } from "../../schema/index.js";
 import type { workspace } from "../../tenancy/workspace.js";
 import type { ProbeFixture } from "./types.js";
@@ -203,5 +205,15 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
   project_checkouts: async (tx, teamId) => {
     const { projectId, userId, commitId } = await insertCommit(tx, teamId);
     await tx.insert(projectCheckouts).values({ teamId, projectId, userId, baseCommitId: commitId });
+  },
+  workspace_rail_layouts: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    await tx.insert(workspaceRailLayouts).values({
+      teamId,
+      userId,
+      layout: { open: ["projects", "my-files"], sizes: {} },
+    });
   },
 };

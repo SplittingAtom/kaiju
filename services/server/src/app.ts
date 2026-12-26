@@ -18,6 +18,7 @@ import {
   contextStarterChipsRoutes,
   contextStartersSettingsRoutes,
 } from "./routes/context-starters.js";
+import { workspaceRailRoutes } from "./routes/workspace-rail.js";
 import { teamDefaultAgentRoutes } from "./routes/team-default-agent.js";
 import { siteBudgetRoutes, teamBudgetsRoutes } from "./routes/budgets.js";
 import { artifactRoutes } from "./routes/artifacts.js";
@@ -364,6 +365,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/smart-starters", smartStartersRoutes(deps));
   api.route("/team/context-starters", contextStartersSettingsRoutes(deps));
   api.route("/context-starters", contextStarterChipsRoutes(deps));
+  // The member's own Workspace Rail sections per Workspace (KOBE-1129, WR-3).
+  api.route("/team/workspace-rail", workspaceRailRoutes(deps));
   api.route("/team/storage", teamStorageRoutes(deps));
   api.route("/team/default-agent", teamDefaultAgentRoutes(deps));
   api.route("/team/skill-review", teamSkillReviewRoutes(deps));

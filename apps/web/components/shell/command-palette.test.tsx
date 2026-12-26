@@ -123,7 +123,9 @@ describe("the palette (ac-1)", { timeout: 30_000 }, () => {
     expect(names).toContain(mac ? "New conversation, ⌘N" : "New conversation, Ctrl+N");
     expect(names).toContain("Stop, unavailable: Nothing is running.");
     expect(names).toContain("My memory");
-    expect(names).toContain(mac ? "Collapse the rail, ⌘B" : "Collapse the rail, Ctrl+B");
+    expect(names).toContain(
+      mac ? "Collapse the Workspace Rail, ⌘B" : "Collapse the Workspace Rail, Ctrl+B",
+    );
     // The palette's own command is not listed in it.
     expect(names.some((n) => n?.startsWith("Search actions"))).toBe(false);
   });

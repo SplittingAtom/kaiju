@@ -436,7 +436,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  canvas or the rail). The list (**Registered connectors (4)**) shows each connector's
+  canvas or the Workspace Rail). The list (**Registered connectors (4)**) shows each connector's
   **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
   **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
   The **+** beside the heading (**Register a connector**) opens the form in a panel at the side

@@ -46,7 +46,7 @@ test("the palette runs an action and opens a thread; ? lists twelve shortcuts", 
   await expect(chat.answers.last()).toContainText("ALPHA");
 
   // Chords work from the message box, where the focus usually is: Mod+B folds the rail.
-  const rail = page.locator('aside[aria-label="Workspace"]');
+  const rail = page.locator('aside[aria-label="Workspace Rail"]');
   await chat.composer.focus();
   await chat.composer.press("ControlOrMeta+b");
   await expect(rail).toHaveAttribute("data-collapsed", "");

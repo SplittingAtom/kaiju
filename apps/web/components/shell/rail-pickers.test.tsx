@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
-import { PREFERENCES_PATH } from "../../lib/shell/preferences";
 import { RAIL_WIDTH_VAR } from "../../lib/shell/rail-width";
 import { must } from "../../lib/testing/must";
 import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
@@ -13,11 +12,12 @@ import { chatRequests, composer, openApp } from "../chat/testing";
 import { PICKER_RAIL_PX } from "./rail-pickers";
 
 /**
- * KOBE-460 (spec MA3 as amended 2026-10-20): the Apps tab's Pickers section. A dropdown of the
- * member's live apps a site admin placed in the rail (KOBE-531, MA3 as amended 2026-10-31; the
- * "Picker" name rule is gone) and None, the choice kept per member; the chosen picker
- * runs live in the rail (the cards' frame route and bridge), its `ui/message` fills the draft on
- * screen and never sends, its context is a chip there, and its calls name the thread on screen.
+ * KOBE-460 (spec MA3 as amended 2026-10-20), KOBE-1129 (WR-3, WR-4): one Workspace Rail section
+ * per live app a site admin placed in the rail (KOBE-531), in order; an open section runs its app
+ * live (the cards' frame route and bridge) and a closed one runs nothing. Its `ui/message` fills
+ * the draft on screen and never sends, its context is a chip there, and its calls name the thread
+ * on screen. Which sections are open is kept per member per Workspace on the server; the older
+ * Apps tab and picker preferences decide the first visit.
  */
 let fake: FakeKaiju;
 
@@ -61,13 +61,17 @@ function answered() {
   return t;
 }
 
-async function appsTab(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("tab", { name: "Apps" }));
-  return screen.findByRole("tabpanel", { name: "Apps" });
+/** An app's section header in the Workspace Rail. */
+const header = (title: string) =>
+  screen.findByRole("button", { name: new RegExp(`^${title}`) }, { timeout: 4_000 });
+/** Opens (or closes) an app's section and returns its panel. */
+async function toggleApp(title: string): Promise<HTMLElement> {
+  const button = await header(title);
+  fireEvent.click(button);
+  return must(document.getElementById(must(button.getAttribute("aria-controls"))));
 }
-const pickerSelect = (section: HTMLElement) =>
-  within(section).getByRole("combobox", { name: "Picker" }) as HTMLSelectElement;
-const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
+const layoutPuts = () =>
+  fake.requests.filter((r) => r.method === "PUT" && r.path === "/v1/team/workspace-rail");
 const appCalls = () =>
   fake.requests.filter((r) => r.method === "POST" && /^\/v1\/team\/apps\/.+\/calls$/.test(r.path));
 /** The picker's opening calls (its opening tool with `{}`), and the calls it makes itself. */
@@ -85,7 +89,7 @@ const settled = () =>
   waitFor(
     () =>
       expect(
-        screen.getByRole("complementary", { name: "Workspace" }).hasAttribute("data-settled"),
+        screen.getByRole("complementary", { name: "Workspace Rail" }).hasAttribute("data-settled"),
       ).toBe(true),
     { timeout: 4_000 },
   );
@@ -127,40 +131,36 @@ const uiMessage = (text: string) => ({
   params: { role: "user", content: [{ type: "text", text }] },
 });
 
-describe("the Pickers section (KOBE-460 ac-1, ac-2)", () => {
-  it("is absent when the team has no live picker; the tab lists no apps (KOBE-559)", async () => {
+describe("app sections (KOBE-1129 WR-4)", () => {
+  it("has no app section when no app is placed in the rail (KOBE-531)", async () => {
     fake.teamApps = [EXPLORER, NAMED_PICKER];
     openApp(fake, answered());
-    const section = await appsTab();
-    expect(within(section).queryByRole("combobox", { name: "Picker" })).toBeNull();
-    expect(within(section).queryByRole("button", { name: /^Open / })).toBeNull();
+    await settled();
+    expect(document.querySelector('[data-kaiju-section^="app:"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Lakehouse Explorer/ })).toBeNull();
   });
 
-  it("offers None and the apps placed in the rail; no app list under it (KOBE-559)", async () => {
+  it("lists one section per placed app, in order, closed on a first visit", async () => {
     fake.teamApps = [EXPLORER, PICKER, QUERY_PICKER, NAMED_PICKER];
-    fake.preferences = { rail_picker: null };
     openApp(fake, answered());
-    const section = await appsTab();
-    const select = pickerSelect(section);
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      "None",
-      "Lakehouse Picker",
-      "query picker",
+    await settled();
+    const ids = [...document.querySelectorAll("[data-kaiju-section]")]
+      .filter((el) => !el.hasAttribute("hidden"))
+      .map((el) => el.getAttribute("data-kaiju-section"));
+    expect(ids.filter((id) => id?.startsWith("app:"))).toEqual([
+      `app:${PICKER.appId}`,
+      `app:${QUERY_PICKER.appId}`,
     ]);
-    expect(select.value).toBe("");
-    expect(within(section).queryByRole("button", { name: /^Open / })).toBeNull();
+    expect((await header("Lakehouse Picker")).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
+    expect(appCalls()).toEqual([]);
   });
 
-  it("remembers the choice per member (server-side) and renders it live; None removes it", async () => {
+  it("runs the app while its section is open, saved per member; closing removes the frame", async () => {
     fake.teamApps = [EXPLORER, PICKER];
-    fake.preferences = { rail_picker: null };
     openApp(fake, answered());
-    const section = await appsTab();
-    await userEvent.setup().selectOptions(pickerSelect(section), PICKER.appId);
-    await waitFor(() => expect(fake.preferences["rail_picker"]).toBe(PICKER.appId), {
-      timeout: 3_000,
-    });
+    await settled();
+    await toggleApp("Lakehouse Picker");
     const frame = await waitFor(() => must(screen.queryByTitle(PICKER_FRAME)) as HTMLIFrameElement);
     // The cards' frame route and sandbox (ac-6).
     expect(frame.getAttribute("src")).toBe(
@@ -168,48 +168,35 @@ describe("the Pickers section (KOBE-460 ac-1, ac-2)", () => {
     );
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(must(frame.closest("[data-kaiju-rail-picker]"))).toBeTruthy();
-
-    await userEvent.setup().selectOptions(pickerSelect(section), "");
-    await waitFor(() => expect(screen.queryByTitle(PICKER_FRAME)).toBeNull());
-    await waitFor(() => expect(fake.preferences["rail_picker"]).toBeNull(), { timeout: 3_000 });
-    expect(puts().length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("opens on the stored picker", async () => {
-    fake.teamApps = [EXPLORER, PICKER];
-    fake.preferences = { rail_picker: PICKER.appId, rail_tab: "apps" };
-    openApp(fake, answered());
-    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
-    expect(pickerSelect(await screen.findByRole("tabpanel", { name: "Apps" })).value).toBe(
-      PICKER.appId,
+    await waitFor(
+      () =>
+        expect((fake.railLayout as { open?: string[] } | null)?.open).toContain(
+          `app:${PICKER.appId}`,
+        ),
+      { timeout: 3_000 },
     );
-  });
-
-  it("opens on the first live picker when the member never chose, saving nothing (KOBE-461 ac-1)", async () => {
-    fake.teamApps = [EXPLORER, PICKER, QUERY_PICKER];
-    fake.preferences = { rail_tab: "apps" };
-    openApp(fake, answered());
-    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
-    const section = await screen.findByRole("tabpanel", { name: "Apps" });
-    expect(pickerSelect(section).value).toBe(PICKER.appId);
-    await bridgeUp(PICKER_FRAME);
-    expect(openings()).toHaveLength(1);
+    await toggleApp("Lakehouse Picker");
+    await waitFor(() => expect(screen.queryByTitle(PICKER_FRAME)).toBeNull());
+    await waitFor(
+      () =>
+        expect((fake.railLayout as { open?: string[] } | null)?.open).not.toContain(
+          `app:${PICKER.appId}`,
+        ),
+      { timeout: 3_000 },
+    );
+    expect(layoutPuts().length).toBeGreaterThanOrEqual(1);
+    // The older picker preference is no longer written.
     expect(fake.preferences["rail_picker"]).toBeUndefined();
   });
 
-  it("keeps a remembered None: no picker runs (KOBE-461 ac-1)", async () => {
-    fake.teamApps = [PICKER, QUERY_PICKER];
-    fake.preferences = { rail_picker: null, rail_tab: "apps" };
+  it("opens the stored layout's app sections on load", async () => {
+    fake.teamApps = [EXPLORER, PICKER];
+    fake.railLayout = { open: ["my-files", `app:${PICKER.appId}`], sizes: {} };
     openApp(fake, answered());
-    const section = await screen.findByRole("tabpanel", { name: "Apps" });
-    await within(section).findByRole("combobox", { name: "Picker" });
-    await settled();
-    expect(pickerSelect(section).value).toBe("");
-    expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
-    expect(appCalls()).toEqual([]);
+    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
   });
 
-  it("opens the remembered pick, not the first, with one opening call (KOBE-461 ac-1)", async () => {
+  it("migrates a last tab of Apps: the remembered picker's section opens (WR-3)", async () => {
     const OTHER_FRAME = "query picker (app from Catalyst)";
     fake.teamApps = [PICKER, QUERY_PICKER];
     fake.preferences = { rail_picker: QUERY_PICKER.appId, rail_tab: "apps" };
@@ -218,22 +205,27 @@ describe("the Pickers section (KOBE-460 ac-1, ac-2)", () => {
     await bridgeUp(OTHER_FRAME);
     const tools = appCalls().map((r) => (r.body as { tool: string }).tool);
     expect(tools).toEqual([QUERY_PICKER.tool]);
+    // Nothing is saved until the member changes something.
+    expect(layoutPuts()).toEqual([]);
   });
 
-  it("opens on the first live picker with a note when the stored one is no longer live", async () => {
-    const OTHER_FRAME = "query picker (app from Catalyst)";
-    fake.teamApps = [EXPLORER, QUERY_PICKER];
-    fake.preferences = { rail_picker: PICKER.appId, rail_tab: "apps" };
+  it("migrates a remembered None: no app section opens (WR-3)", async () => {
+    fake.teamApps = [PICKER, QUERY_PICKER];
+    fake.preferences = { rail_picker: null, rail_tab: "apps" };
     openApp(fake, answered());
-    const section = await screen.findByRole("tabpanel", { name: "Apps" });
-    await waitFor(() => expect(pickerSelect(section).value).toBe(QUERY_PICKER.appId));
-    expect(within(section).getByText(/Your picker is no longer available/)).toBeTruthy();
-    expect(await screen.findByTitle(OTHER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
-    // Not the member's choice: the remembered pick stays until they choose again.
-    expect(fake.preferences["rail_picker"]).toBe(PICKER.appId);
-    await userEvent.setup().selectOptions(pickerSelect(section), "");
-    await waitFor(() => expect(fake.preferences["rail_picker"]).toBeNull(), { timeout: 3_000 });
-    expect(within(section).queryByText(/Your picker is no longer available/)).toBeNull();
+    await settled();
+    expect((await header("Lakehouse Picker")).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
+    expect(appCalls()).toEqual([]);
+  });
+
+  it("migrates a last tab of Apps with no choice: the first app opens (KOBE-461)", async () => {
+    fake.teamApps = [EXPLORER, PICKER, QUERY_PICKER];
+    fake.preferences = { rail_tab: "apps" };
+    openApp(fake, answered());
+    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
+    await bridgeUp(PICKER_FRAME);
+    expect(openings()).toHaveLength(1);
   });
 });
 
@@ -384,18 +376,30 @@ describe("the picker's opening tool result (KOBE-460 fix: Loading catalogs…)",
     expect(openings().map((r) => r.body)).toEqual([{ tool: PICKER.tool, arguments: {} }]);
   });
 
-  it("calls once per selection, and again when the picker comes back on screen", async () => {
+  it("calls once per opening, and again when the section opens again", async () => {
     fake.teamApps = [PICKER];
-    fake.preferences = { rail_picker: null };
     openApp(fake, answered());
-    const section = await appsTab();
-    await userEvent.setup().selectOptions(pickerSelect(section), PICKER.appId);
+    await settled();
+    await toggleApp("Lakehouse Picker");
     await pickerWindow();
     await flush();
     expect(openings()).toHaveLength(1);
-    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
+    await toggleApp("Lakehouse Picker");
     await waitFor(() => expect(screen.queryByTitle(PICKER_FRAME)).toBeNull());
-    await appsTab();
+    await toggleApp("Lakehouse Picker");
+    await pickerWindow();
+    await flush();
+    expect(openings()).toHaveLength(2);
+  });
+
+  it("Reload in the section's header loads the app again", async () => {
+    fake.teamApps = [PICKER];
+    fake.railLayout = { open: [`app:${PICKER.appId}`], sizes: {} };
+    openApp(fake, answered());
+    await pickerWindow();
+    await flush();
+    expect(openings()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reload Lakehouse Picker" }));
     await pickerWindow();
     await flush();
     expect(openings()).toHaveLength(2);
@@ -476,72 +480,58 @@ describe("the picker's opening, more cases (review LOW-2)", () => {
     expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
   });
 
-  it("switching pickers fast opens the last one with its own result, once each", async () => {
+  it("two app sections open at once each open with their own result, once each", async () => {
     const OTHER_FRAME = "query picker (app from Catalyst)";
     fake.teamApps = [PICKER, QUERY_PICKER];
-    fake.preferences = { rail_picker: null };
+    fake.railLayout = { open: [`app:${PICKER.appId}`, `app:${QUERY_PICKER.appId}`], sizes: {} };
     openApp(fake, answered());
-    const section = await appsTab();
-    const user = userEvent.setup();
-    await user.selectOptions(pickerSelect(section), PICKER.appId);
-    await user.selectOptions(pickerSelect(section), QUERY_PICKER.appId);
     expect(await screen.findByTitle(OTHER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
-    expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
+    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
     await bridgeUp(OTHER_FRAME);
+    await bridgeUp(PICKER_FRAME);
     const tools = appCalls().map((r) => (r.body as { tool: string }).tool);
     expect(tools.filter((t) => t === QUERY_PICKER.tool)).toHaveLength(1);
-    expect(tools.filter((t) => t === PICKER.tool).length).toBeLessThanOrEqual(1);
+    expect(tools.filter((t) => t === PICKER.tool)).toHaveLength(1);
   });
 });
 
-describe("the rail's width with a picker (KOBE-460 ac-5)", () => {
-  it("widens to at least 400 px while a picker shows, and None restores the member's width", async () => {
+describe("the rail's width with an app section open (KOBE-460 ac-5)", () => {
+  it("widens to at least 400 px while an app section is open, and closing restores it", async () => {
     fake.teamApps = [PICKER];
-    fake.preferences = { rail_picker: null };
     openApp(fake, answered());
-    const section = await appsTab();
+    await settled();
     expect(railVar()).toBe("");
-    await userEvent.setup().selectOptions(pickerSelect(section), PICKER.appId);
+    await toggleApp("Lakehouse Picker");
     await waitFor(() => expect(railVar()).toBe(`${PICKER_RAIL_PX}px`));
     // Not the member's width: nothing about it is saved.
     expect(fake.preferences["rail_width"]).toBeUndefined();
-    await userEvent.setup().selectOptions(pickerSelect(section), "");
+    await toggleApp("Lakehouse Picker");
     await waitFor(() => expect(railVar()).toBe(""));
   });
 
-  it("keeps a member's wider width, and comes back to their own after None", async () => {
+  it("keeps a member's wider width", async () => {
     fake.teamApps = [PICKER];
-    fake.preferences = { rail_width: 480, rail_tab: "apps", rail_picker: null };
+    fake.preferences = { rail_width: 480 };
     openApp(fake, answered());
-    const section = await screen.findByRole("tabpanel", { name: "Apps" });
     await waitFor(() => expect(railVar()).toBe("480px"));
-    await userEvent.setup().selectOptions(pickerSelect(section), PICKER.appId);
-    // The picker shows: the member's wider width stays.
+    await toggleApp("Lakehouse Picker");
     expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
     expect(railVar()).toBe("480px");
-    await userEvent.setup().selectOptions(pickerSelect(section), "");
+    await toggleApp("Lakehouse Picker");
     await waitFor(() => expect(railVar()).toBe("480px"));
   });
 
-  it("is not running while the Files tab is on screen; it comes back on Apps (LOW-2)", async () => {
+  it("does not run nor widen while the rail is collapsed (WR-4)", async () => {
     fake.teamApps = [PICKER];
-    fake.preferences = { rail_picker: PICKER.appId, rail_tab: "apps" };
+    fake.railLayout = { open: [`app:${PICKER.appId}`], sizes: {} };
+    fake.preferences = { rail_collapsed: true };
     openApp(fake, answered());
-    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
-    await waitFor(() => expect(screen.queryByTitle(PICKER_FRAME)).toBeNull());
-    await appsTab();
-    expect(await screen.findByTitle(PICKER_FRAME)).toBeTruthy();
-  });
-
-  it("does not widen while the Files tab is on screen", async () => {
-    fake.teamApps = [PICKER];
-    fake.preferences = { rail_picker: PICKER.appId, rail_tab: "files" };
-    openApp(fake, answered());
-    await screen.findByRole("tab", { name: "Apps" });
     await settled();
+    await flush();
+    expect(screen.queryByTitle(PICKER_FRAME)).toBeNull();
     expect(railVar()).toBe("");
-    await appsTab();
+    fireEvent.click(screen.getByRole("button", { name: "Show Lakehouse Picker" }));
+    expect(await screen.findByTitle(PICKER_FRAME, undefined, { timeout: 4_000 })).toBeTruthy();
     await waitFor(() => expect(railVar()).toBe(`${PICKER_RAIL_PX}px`));
   });
 });

@@ -12,7 +12,7 @@ for you to review. This page covers the editor, saving, and reviewing proposals.
 
 ## Open a file
 
-- Click a file in the Files panel, or use **Open** in its **⋯** menu.
+- Click a file in the Workspace Rail, or use **Open** in its **⋯** menu.
 - Ask the agent to open it: it shows the file in a tab for you ("Opened _file_", with **Open
   again** on the card later).
 - **Edit as file** on a text artifact (Markdown, code, CSV) copies it into My files as
@@ -311,7 +311,7 @@ file has changed; people the conversation is shared with see the copy and its so
 `projects/` (unless you have the project checked out) and `uploads/` are read-only: Save is
 refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
 
-Memory notes opened from the **Memory** section of the Files panel use this editor too, but they
+Memory notes opened from the **Memory** section of the Workspace Rail use this editor too, but they
 are saved to memory, not to your files. A project's notes are read-only for members who can only
 read the project (the editor says so). See
 [Memory: Edit a note beside the chat](../memory.md#edit-a-note-beside-the-chat).

@@ -93,7 +93,7 @@ function mount() {
 async function open() {
   const user = userEvent.setup();
   mount();
-  const panel = await screen.findByRole("region", { name: "Files" });
+  const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
   await within(panel).findByText("report.csv");
   return { user, panel };
 }
@@ -138,7 +138,7 @@ afterEach(() => {
 describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
   it("lists /workspace and wakes once Files is on screen, without Open files (KOBE-461 ac-2)", async () => {
     mount();
-    const panel = await screen.findByRole("region", { name: "Files" });
+    const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
     await within(panel).findByText("report.csv");
     expect(within(panel).queryByRole("button", { name: "Open files" })).toBeNull();
     const folder = (name: string) => within(panel).getByRole("treeitem", { name });
@@ -154,15 +154,15 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     await waitFor(() => expect(wakes()).toBe(1));
     act(() => void pressModShift("F"));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Files" })),
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
     );
     await waitFor(() => expect(syncs()).toBe(1));
     await waitFor(() => expect(rootListings()).toBe(2));
     await user.click(screen.getByRole("button", { name: "Refresh files" }));
     await waitFor(() => expect(syncs()).toBe(2));
     await waitFor(() => expect(rootListings()).toBe(3));
-    await user.click(screen.getByRole("button", { name: "Collapse the rail" }));
-    await user.click(screen.getByRole("button", { name: "Show files" }));
+    await user.click(screen.getByRole("button", { name: "Collapse the Workspace Rail" }));
+    await user.click(screen.getByRole("button", { name: "Show My Files" }));
     await waitFor(() => expect(syncs()).toBe(3));
     expect(wakes()).toBe(1);
   });
@@ -196,7 +196,7 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     await waitFor(() => expect(wakes()).toBe(1));
     await user.click(within(panel).getByRole("treeitem", { name: "notes" }));
     await within(panel).findByText("todo.md");
-    await user.click(screen.getByRole("button", { name: "Collapse the rail" }));
+    await user.click(screen.getByRole("button", { name: "Collapse the Workspace Rail" }));
     expect(screen.getByText("todo.md").closest("[hidden]")).not.toBeNull(); // hidden, still mounted
     // Mod+B expands it again: the kept listing, no new wake or listing.
     act(() => void fireEvent.keyDown(document.body, { key: "b", code: "KeyB", ...MOD() }));
@@ -221,11 +221,11 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     const user = userEvent.setup();
     mount();
     await screen.findByRole("heading", { name: "Finance" });
-    await screen.findByRole("button", { name: "Show files" });
+    await screen.findByRole("button", { name: "Show My Files" });
     await new Promise((r) => setTimeout(r, 50));
     expect(seen).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Show files" }));
-    const panel = await screen.findByRole("region", { name: "Files" });
+    await user.click(screen.getByRole("button", { name: "Show My Files" }));
+    const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
     await within(panel).findByText("report.csv");
     // The ask that brought Files on screen is its one listing.
     await waitFor(() => expect(wakes()).toBe(1));
@@ -234,14 +234,14 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     expect(rootListings()).toBe(1);
   });
 
-  it("puts Refresh files in the file browser's top row (the workspace's), not the section header (KOBE-461 ac-3, FP1)", async () => {
+  it("puts Upload and Refresh files in the My Files header, once each (KOBE-1129 WR-9)", async () => {
     const { user, panel } = await open();
     await waitFor(() => expect(wakes()).toBe(1));
     const upload = within(panel).getByLabelText("Upload a file to My files");
-    expect(upload.closest("[data-kaiju-drop-folder]")).not.toBeNull();
+    expect(upload.closest('[data-kaiju-section-header="my-files"]')).not.toBeNull();
     const refresh = within(panel).getByRole("button", { name: "Refresh files" });
     expect(within(panel).getAllByRole("button", { name: "Refresh files" })).toEqual([refresh]);
-    expect(must(refresh.closest("div")).textContent).toMatch(/^Workspace/);
+    expect(refresh.closest('[data-kaiju-section-header="my-files"]')).not.toBeNull();
     await user.click(refresh);
     await waitFor(() => expect(syncs()).toBe(1));
     await waitFor(() => expect(rootListings()).toBe(2));
@@ -535,7 +535,7 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
         { status: 503 },
       );
     mount();
-    const panel = await screen.findByRole("region", { name: "Files" });
+    const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
     expect((await within(panel).findByRole("alert")).textContent).toMatch(/Workspace storage/);
   });
 });
@@ -559,7 +559,7 @@ describe("sync conflicts no thread wrote (KOBE-492)", () => {
       return new Response(null, { status: 204 });
     };
     mount();
-    const panel = await screen.findByRole("region", { name: "Files" });
+    const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
     expect(
       await within(panel).findByText(
         `The agent's change to report.csv conflicted with your save. Your version was kept; the agent's is in ${COPY}.`,
@@ -588,7 +588,7 @@ describe("sync conflicts no thread wrote (KOBE-492)", () => {
     overrides[`POST /v1/workspace/sync-conflicts/${conflictRow.id}`] = () =>
       new Response(null, { status: 204 });
     mount();
-    const panel = await screen.findByRole("region", { name: "Files" });
+    const panel = await screen.findByRole("group", { name: "Workspace Rail sections" });
     await within(panel).findByText(/conflicted with your save/);
     const user = userEvent.setup();
     await user.click(within(panel).getByRole("button", { name: "Delete the copy" }));

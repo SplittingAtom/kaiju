@@ -87,7 +87,7 @@ Your site may keep each sandbox's My files volume on the disk of one server only
 single copy). If that server stops answering, your next message says so ("the server that holds
 its storage is not answering"): it may come back with your files, so wait and try again later. If
 it stays down for a while (30 minutes by default), Kaiju counts the storage as lost: the message
-says so, and the conversation and the Files panel offer **Rebuild sandbox…**. The dialog shows
+says so, and the conversation and the Workspace Rail offer **Rebuild sandbox…**. The dialog shows
 the time of the **last sync** and what cannot come back: every change made after it, and what the
 backup never copies (`.venv`, `node_modules` and `__pycache__` folders, empty folders, and file
 permissions other than the executable bit). **If that server comes back later, those changes are

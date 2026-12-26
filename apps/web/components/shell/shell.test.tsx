@@ -134,7 +134,7 @@ describe("utility bar", () => {
     expect(
       admin.getAllByRole("link").map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")]),
     ).toEqual([["Site console", "/admin/site"]]);
-    const rail = screen.getByRole("complementary", { name: "Workspace" });
+    const rail = screen.getByRole("complementary", { name: "Workspace Rail" });
     expect(await within(rail).findByRole("link", { name: "Team console" })).toBeTruthy();
   });
 
@@ -162,7 +162,7 @@ describe("utility bar", () => {
   it("gives a team admin with no site role no Administration links in the bar", async () => {
     withAccess(null, "team_admin", ["team.members.manage"]);
     openApp(fake);
-    const rail = await screen.findByRole("complementary", { name: "Workspace" });
+    const rail = await screen.findByRole("complementary", { name: "Workspace Rail" });
     expect(await within(rail).findByRole("link", { name: "Team console" })).toBeTruthy();
     expect(within(row(1)).queryByRole("navigation", { name: "Administration" })).toBeNull();
   });
@@ -180,7 +180,9 @@ describe("grid", () => {
     for (const name of regions) {
       expect(region(must(name)).classList.contains("kaiju-panel"), name ?? "").toBe(true);
     }
-    expect(within(region("rail")).getByRole("complementary", { name: "Workspace" })).toBeTruthy();
+    expect(
+      within(region("rail")).getByRole("complementary", { name: "Workspace Rail" }),
+    ).toBeTruthy();
     expect(region("conversation").querySelector("main#kaiju-chat-main")).toBeTruthy();
     // Empty: the conversation takes the remaining width (the column collapses on `:empty`).
     expect(region("artifact").childElementCount).toBe(0);
@@ -188,8 +190,11 @@ describe("grid", () => {
     // Files live in the rail (KOBE-198): Mod+Shift+F shows them there (the bar's button went in
     // KOBE-418).
     pressModShift("F");
-    const files = within(region("rail")).getByRole("region", { name: "Files" });
-    await waitFor(() => expect(document.activeElement).toBe(files));
+    // KOBE-1129: it opens and focuses the Workspace Rail's My Files section.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
+    );
+    expect(region("rail").contains(document.activeElement)).toBe(true);
     expect(region("artifact").childElementCount).toBe(0);
   });
 });
@@ -354,15 +359,17 @@ describe("thread search in the bar", () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
-    const drawer = within(await screen.findByRole("dialog", { name: "Workspace" }));
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Workspace Rail" }));
     // KOBE-453: Threads in the drawer opens the Threads panel; choosing a thread closes both.
     await user.click(drawer.getByRole("button", { name: "Threads panel" }));
     const panel = within(await screen.findByRole("dialog", { name: "Threads" }));
     await user.click(await panel.findByRole("button", { name: "Quarterly revenue" }));
     await waitFor(() => expect(window.location.search).toBe(`?thread=${t}`));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Threads" })).toBeNull());
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
   });
 });
 
