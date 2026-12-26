@@ -1,4 +1,5 @@
 export * from "./common.js";
+export * from "./money.js";
 export * from "./json-safety.js";
 export * from "./canonical-json.js";
 export * from "./glob.js";

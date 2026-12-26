@@ -39,6 +39,10 @@ describe("the metric catalog (KOBE-854)", () => {
       "kaiju_workspace_deletion_halted",
       "kaiju_workspace_deletion_namespaces_stuck",
       "kaiju_workspace_deletion_rows_total",
+      // KOBE-1082, KOBE-1085
+      "kaiju_web_vital_seconds",
+      "kaiju_web_vital_cls_ratio",
+      "kaiju_send_step_duration_seconds",
     ]) {
       expect(queried.has(name), name).toBe(true);
     }

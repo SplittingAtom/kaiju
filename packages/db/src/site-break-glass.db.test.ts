@@ -8,6 +8,7 @@ import {
   type PortableBreakGlassRead,
 } from "./break-glass/portable-read.js";
 import { createDb } from "./client.js";
+import { withUser } from "./with-user.js";
 
 /**
  * KOBE-648 (SM28; amends D10): reading one person's portable memories under a Site-level grant.
@@ -256,5 +257,19 @@ describe("readPortableWithSiteBreakGlass (KOBE-648)", () => {
         );
       }),
     ).rejects.toThrow(/team context/);
+  });
+
+  it("refuses inside a withUser() scope and writes nothing (KOBE-1098)", async () => {
+    const id = await approved();
+    await expect(
+      withUser(app.db, requester, (tx) =>
+        readPortableWithSiteBreakGlass(
+          tx as never,
+          { grantId: id, adminId: requester },
+          { kind: "items", limit: 5 },
+        ),
+      ),
+    ).rejects.toThrow(/user context/);
+    expect((await audits(id)).filter((a) => a.action.endsWith(".read"))).toEqual([]);
   });
 });

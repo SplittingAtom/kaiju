@@ -15,6 +15,7 @@ import type {
   SubmitMessageResult,
 } from "@kaiju/protocol";
 import type { ScheduledCancelReason, TeamCancelReason } from "../cancel-scheduled.js";
+import type { SendSteps } from "../../metrics/send-steps.js";
 import type { ScheduledSubmit } from "../scheduled-submit.js";
 import type { RunSweepResult } from "../sweeper.js";
 
@@ -31,6 +32,8 @@ export interface ServerRunOrchestrator extends RunOrchestrator {
       readonly scheduled?: ScheduledSubmit;
       /** KOBE-987: the server posts a finished connector task's result (submit.ts). */
       readonly connectorTask?: boolean;
+      /** KOBE-1085: the member's send times its steps (metrics/send-steps.ts). */
+      readonly steps?: SendSteps;
     },
   ): Promise<SubmitMessageResult>;
   /** The run an `interrupted` thread waits on (Retry), or null. */

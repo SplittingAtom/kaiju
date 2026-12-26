@@ -14,6 +14,9 @@ import type { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { isMacPlatform } from "../../lib/shell/shortcuts";
 import { must } from "../../lib/testing/must";
 import { ChatApp } from "./chat-app";
+// ChatApp loads the chat lazily (KOBE-1080); imported here so the first test of a file does not
+// spend its wait on transforming the chat's modules.
+import "./chat-workspace";
 
 /** Renders the chat app over the fake server, optionally on a thread (`?thread=`). */
 export function openApp(

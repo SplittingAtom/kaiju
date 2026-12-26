@@ -13,6 +13,17 @@ function record(method: string | undefined, route: string, status: number, start
   kaijuMetrics.httpRequestDuration.observe({ method: m, route }, seconds);
 }
 
+/** When `honoMetrics` first saw each request (KOBE-1085), for handlers that time their own steps. */
+const startedAtOf = new WeakMap<Request, bigint>();
+
+/**
+ * The `process.hrtime.bigint()` at which `honoMetrics` saw this request, so a handler can tell how
+ * long the middleware in front of it took; undefined when the middleware is not mounted.
+ */
+export function requestStartedAt(request: Request): bigint | undefined {
+  return startedAtOf.get(request);
+}
+
 /**
  * HTTP request count and latency by method, route template and status (KOBE-854). The route is
  * Hono's matched template (never the raw path: ids stay out of labels); unmatched requests are
@@ -21,6 +32,7 @@ function record(method: string | undefined, route: string, status: number, start
 export function honoMetrics(): MiddlewareHandler {
   return async (c, next) => {
     const startedAt = process.hrtime.bigint();
+    startedAtOf.set(c.req.raw, startedAt);
     try {
       await next();
     } catch (error) {
