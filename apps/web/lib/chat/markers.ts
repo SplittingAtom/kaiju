@@ -48,8 +48,12 @@ export type EntryMarker =
 export interface RunMarker {
   readonly runId: string;
   readonly status: "interrupted" | "budget_stopped" | "cancelled" | "failed";
-  /** A failed run's message (the server's text for its failure code). */
+  /** A failed run's message (the server's text for its failure code); a budget stop's sentence. */
   readonly message?: string | undefined;
+  /** A failed run's error code (KOBE-1117: the answer's error Details). */
+  readonly code?: string | undefined;
+  /** The model alias the run used (KOBE-1117), when the server knows it. */
+  readonly model?: string | undefined;
   readonly userEntryId: string | null;
   readonly parentEntryId: string | null;
 }

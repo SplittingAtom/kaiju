@@ -1,0 +1,5 @@
+title: A failed run shows its error on the answer
+summary: When a run fails or a budget stops it, the error now shows on that answer, under what it had written, with Retry and a Details toggle (error code, model, reference). Stop leaves a quiet "Stopped." there.
+guide: chat/composer.md#when-a-run-fails-or-stops
+audience: member
+icon: message
