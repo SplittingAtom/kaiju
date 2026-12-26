@@ -32,6 +32,7 @@ next refresh; the other cards are not affected.
 | **MCP App templates to approve**             | Connectors (templates changed upstream)                                   |
 | **Connector skills to review**               | Connectors (new skills a connector ships, and changes of approved ones)   |
 | **Connector prompts to review**              | Connectors (new prompts a connector offers, and changes of approved ones) |
+| **Connector resource templates to review**   | Connectors (new resource templates, and changes of approved ones)         |
 | **Connectors failing their check**           | Connectors (the last periodic check failed)                               |
 | **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                             |
 | **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began        |
@@ -587,6 +588,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   the connector's server ask the member a question during a tool call: a confirmation, a short
   form or a page to open, shown on the call's card (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
+  **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
+  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your install's ceiling, which
+  the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
+  error instead of its content. Every change is audited (`site.settings.updated`).
   Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
   pages it may ask members to open are https pages on the connector's own domain and the
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,
@@ -622,6 +627,30 @@ whether one stopped (see the install guide's "Workspace deletion").
   are audited (`mcp.connector.prompt_reviewed`), as are the first listing, changes and checks that
   could not run (`mcp.connector.prompts_pinned`, `mcp.connector.prompts_drift`,
   `mcp.connector.prompts_skipped`); no prompt text is recorded.
+- **Resources.** Many MCP servers publish resources: documents, schemas, table descriptions and
+  files, each with an address (a URI). **Resources of** _connector_ in a connector's details shows
+  what the last check saw (**Offers resources (37 listed, 2 templates)**, **No resources**, or
+  **Not checked yet**) and the switch **Let agents read its resources**, off by default. On,
+  agents in every Workspace that enabled the connector can list and read its resources, unless a
+  Workspace admin turns them off there; turning it on or off is audited
+  (`mcp.connector.resources_set`). Reads are read-only, use the member's own access to the
+  connector (or the organization's key), and need no approval unless a Workspace rule asks for
+  one. Kaiju keeps no copy of what an agent reads, and the audit log records only a hash of each
+  address, never the address or the content (`mcp.resource_read`, `mcp.resource_list`).
+  Listed resources are data, often different for each member, so they are counted, not
+  approved. **Resource templates** (patterns such as `db://tables/{table}` that tell an agent
+  which addresses exist) are pinned like tools and listed under **Resource templates** in the
+  row's **Review**: a new one shows **New, awaiting review** and agents cannot list it until you
+  **Approve** it; one you approved that the server then changed shows **Changed, awaiting
+  review** and is held until you approve it again. **View diff** on a changed template opens a
+  side panel with its definition (address pattern, name, title, type and description) as a red
+  and green diff against the one you approved, with **Approve** and **Turn off** in the panel.
+  **Turn off** keeps a template from agents even if its server lists it again. Templates waiting
+  for review count in the row's **Review** dot and on the home page's **Connector resource
+  templates to review** card. Reviews are audited (`mcp.connector.resource_template_reviewed`),
+  as are the first listing, changes and checks that could not run
+  (`mcp.connector.resource_templates_pinned`, `mcp.connector.resource_templates_drift`,
+  `mcp.connector.resource_templates_skipped`). The largest read is a setting (below).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
   own connected account, so until someone connects, a new one shows 0 tools and a **Connect your
   account** icon with a dot ("no tools yet") in its row. The server is reached through Kaiju's connector policy like any other.
@@ -851,6 +880,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   question a connector asks a member during a tool call waits before Kaiju declines it, 1 to 30,
   default 10; a tool call's own shorter time limit wins (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
+  **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
+  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your install's ceiling, which
+  the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
+  error instead of its content. Every change is audited (`site.settings.updated`).
 - **Isolation**: whether agents can run. Kaiju refuses to run agents unless the cluster offers a
   gVisor or Kata sandbox runtime; this page shows the check and how to fix it.
 - **Backup and restore**: how to back up and restore the site, and the last restore.

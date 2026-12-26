@@ -1,0 +1,6 @@
+title: Let agents read connector resources
+summary: Site admins can let agents read the documents, schemas and files a connector publishes, approve its resource templates with View diff and set the largest read; Workspace admins can turn resources off.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+area: Site admin
+icon: plug

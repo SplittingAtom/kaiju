@@ -57,6 +57,14 @@ export async function loadTemplates(
   }));
 }
 
+/**
+ * Which rows of `connector_resource_templates rt` wait for a Site admin (KOBE-1122): new ones
+ * (`pending`) and approvals the server changed since (`disabled` with a proposal, once approved).
+ * One a Site admin turned off waits for nobody, even when its server changed it. Shared by the
+ * registry's count and the Site's "Needs your attention".
+ */
+export const RESOURCE_TEMPLATE_WAITING = sql`(rt.state = 'pending' OR (rt.state = 'disabled' AND rt.proposed IS NOT NULL AND rt.approved_at IS NOT NULL))`;
+
 /** Writes a drift pass: inserts, updates, deletes; moves `listed_at` of every listed row. */
 export async function writeTemplateDrift(
   tx: KaijuTx,
