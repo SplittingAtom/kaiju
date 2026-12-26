@@ -151,10 +151,11 @@ describe("Rendered and Raw (ac-1)", () => {
     const confirm = answerConfirm(false);
     await user.click(screen.getByRole("button", { name: /^Close todo\.txt/ }));
     expect(confirm).toHaveBeenCalledWith("Discard your unsaved changes to todo.txt?");
-    expect(screen.getByRole("tab", { name: "todo.txt" })).toBeTruthy();
+    // KOBE-1132 (CT-4): an unsaved tab is named so.
+    expect(screen.getByRole("tab", { name: "todo.txt, unsaved" })).toBeTruthy();
     answerConfirm(true);
     await user.click(screen.getByRole("button", { name: /^Close todo\.txt/ }));
-    await waitFor(() => expect(screen.queryByRole("tab", { name: "todo.txt" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /^todo\.txt/ })).toBeNull());
   });
 
   it("project files open read-only, with the reason", async () => {

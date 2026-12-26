@@ -33,6 +33,17 @@ describe("unsaved edits (KOBE-463)", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it("gives one snapshot of every draft until one changes (the tabs' unsaved dots, KOBE-1132)", () => {
+    const store = new EditDraftStore();
+    const empty = store.snapshot();
+    expect(store.snapshot()).toBe(empty);
+    store.set("notes.md", { text: "x", baseSha256: SHA });
+    const one = store.snapshot();
+    expect(one).not.toBe(empty);
+    expect([...one.keys()]).toEqual(["notes.md"]);
+    expect(store.snapshot()).toBe(one);
+  });
+
   it("moves a draft with its file (rename) and drops it when the file is gone", () => {
     const store = new EditDraftStore();
     store.set("a/notes.md", { text: "x", baseSha256: SHA });

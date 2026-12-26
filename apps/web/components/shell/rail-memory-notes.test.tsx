@@ -155,7 +155,8 @@ describe("Memory in the Files panel", () => {
     Object.defineProperty(window, "confirm", { value: refuse, configurable: true, writable: true });
     await user.click(screen.getByRole("button", { name: /^Close prefs\.md/ }));
     expect(refuse).toHaveBeenCalledWith("Discard your unsaved changes to prefs.md?");
-    expect(screen.getByRole("tab", { name: "prefs.md" })).toBeTruthy();
+    // KOBE-1132 (CT-4): an unsaved tab is named so.
+    expect(screen.getByRole("tab", { name: "prefs.md, unsaved" })).toBeTruthy();
     expect(view.state.doc.toString()).toBe("coffee\n");
 
     // Confirm discards: the tab closes, nothing is saved, and the page no longer asks.
@@ -165,7 +166,7 @@ describe("Memory in the Files panel", () => {
       writable: true,
     });
     await user.click(screen.getByRole("button", { name: /^Close prefs\.md/ }));
-    await waitFor(() => expect(screen.queryByRole("tab", { name: "prefs.md" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /^prefs\.md/ })).toBeNull());
     expect(fake.requests.some((r) => r.method === "PUT")).toBe(false);
     const again = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(again);

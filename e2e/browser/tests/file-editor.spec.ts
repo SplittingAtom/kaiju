@@ -114,8 +114,11 @@ test("file editor: raw edit and save, conflict notice, viewing chip, proposal co
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("edited in raw\n");
     await expect(tab.getByText("Unsaved changes.")).toBeVisible();
+    // KOBE-1132 (CT-4): the file's tab says "unsaved" until it is saved.
+    await expect(page.getByRole("tab", { name: "notes.md, unsaved" })).toBeVisible();
     await tab.getByRole("button", { name: "Save", exact: true }).click();
     await expect(tab.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "notes.md", exact: true })).toBeVisible();
     expect((await workspace(page, "read", path)).text).toBe(`${BASE}edited in raw\n`);
 
     // Someone else saves meanwhile: this save is refused with the choices; Take theirs shows it.

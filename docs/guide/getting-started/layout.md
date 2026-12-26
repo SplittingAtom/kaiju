@@ -167,6 +167,19 @@ top and, under them, one row of tools for the open file (icon buttons; the less-
 a **⋯** menu when the column is narrow); see [Editing files](../files/file-editor.md) and
 [The file toolbar](../files/file-editor.md#the-file-toolbar).
 
+The tabs look like folder cards, each slightly behind its neighbour; the selected one sits in front,
+a little higher, in bold, and joins the content below it. Each shows an icon for what it holds (a
+file's type, a note, an HTML artifact, a PDF, an image, a skill or agent builder) before its name;
+hover to see the full path or name. The close icon (×) shows when you point at or focus a tab, and
+always on the selected one (on a touch screen, only on the selected one). A tab with unsaved
+changes shows a dot in its place, and screen readers call it "unsaved"; pointing at the dot turns
+it into the close icon, and closing still asks before your changes are lost. A middle-click or
+Delete on the focused tab also closes it. Right-click a tab, or press and hold it on a touch
+screen, for **Close**, **Close others**, **Close to the right** and, for a file, **Copy path**.
+When many tabs are open they overlap more closely, down to an icon and a few letters each; beyond
+that the row scrolls sideways, keeping the selected tab in view, and **… N more** lists every
+open tab. With two conversations at once, each pane's canvas has its own row of tabs.
+
 A skill draft opens as the
 [skill builder](../agents/skills.md#the-skill-builder-beside-the-chat): a tab named after the
 draft (a wand on the collapsed strip) where you edit, test and run evals of the skill while you

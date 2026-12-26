@@ -1,0 +1,6 @@
+title: Canvas tabs are now cards, with a tab menu
+summary: The canvas's tabs look like folder cards with the selected one in front. Each shows its kind's icon, a dot for unsaved changes and its close icon on hover. Right-click a tab to close others or copy a file's path.
+guide: getting-started/layout.md#the-canvas
+audience: member
+area: Getting started
+icon: folder

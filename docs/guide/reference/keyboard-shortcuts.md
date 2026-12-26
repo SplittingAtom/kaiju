@@ -101,6 +101,9 @@ completion](../files/file-editor.md#code-completion).
   and Page Up/Down; Home and End go to the ends and Enter goes back to the default.
 - A Python file's run pane (Run Output, Log, Variables) is a set of tabs: Left and Right move
   between them, Home and End go to the first and last.
+- The canvas's tabs are one stop: Left and Right move between them, Home and End go to the first
+  and last, Delete closes the focused tab and Shift+F10 (or the Menu key) opens its menu (Close,
+  Close others, Close to the right, Copy path). See [The canvas](../getting-started/layout.md#the-canvas).
 - Menus and tabs follow the usual arrow-key navigation.
 - In the PDF viewer, with the pages focused: Mod+F finds in the document (Enter and Shift+Enter
   step through the matches, Escape closes the search), Mod+= and Mod+- zoom, Mod+0 fits the width.
