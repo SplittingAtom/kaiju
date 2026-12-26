@@ -49,6 +49,9 @@ npm:
     - pattern: "@next/safe-image-optimization-*"
       license: MIT
       link: https://github.com/vercel-labs/next-safe-image-optimization
+    - pattern: "@oxc-resolver/binding-*"
+      license: MIT
+      link: https://github.com/oxc-project/oxc-resolver/blob/main/LICENSE
     - pattern: "@rolldown/binding-*"
       license: MIT
       link: https://github.com/rolldown/rolldown/blob/main/LICENSE

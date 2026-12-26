@@ -1,0 +1,148 @@
+// knip 5.x (KOBE-1114), pinned in the root package.json: knip 6 needs AVX, which the dev VM lacks.
+// Run `pnpm knip` (docs/development.md). Setup follows docs/reviews/dead-code-2027-01.md
+// (KOBE-1049): whole pnpm workspace, no build needed.
+//
+// Allowlist: every entry below says why. Add an entry only for an intended export, entry point or
+// dependency, never to hide dead code; `exports used only in their own file` are not reported
+// (ignoreExportsUsedInFile), as the review decided.
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.{mjs,js,ts}", "e2e/**/*.{ts,mjs,js}"],
+      "project": ["scripts/**/*.{mjs,js,ts}", "e2e/**/*.{ts,mjs,js}"],
+      // e2e/ has no package.json of its own (Playwright and the S3/jose clients are installed by
+      // the e2e scripts and the browser runner image, not by the workspace).
+      "ignoreDependencies": ["@playwright/test", "@aws-sdk/client-s3", "jose"],
+    },
+    "apps/web": {
+      "entry": [
+        // Next.js app router: files the framework loads by name.
+        "app/**/{page,layout,route,loading,error,not-found,default,template,global-error}.{ts,tsx}",
+        "app/**/opengraph-image.{ts,tsx}",
+        "proxy.ts",
+        "instrumentation.ts",
+        "next.config.ts",
+        "scripts/**/*.{ts,mjs,js}",
+        "**/*.{test,spec}.{ts,tsx}",
+        "vitest.{config,setup}.ts",
+      ],
+      "project": ["**/*.{ts,tsx}"],
+      // Imported from CSS (@import "tailwindcss"; "tw-animate-css"), which knip does not follow.
+      "ignoreDependencies": ["tailwindcss", "tw-animate-css"],
+    },
+    "services/*": {
+      "entry": [
+        "src/index.ts",
+        "src/main.ts",
+        "src/cli/*.ts",
+        "src/**/*.{test,db.test}.ts",
+        "vitest*.config.ts",
+        "scripts/**/*.{ts,mjs,js}",
+        // Loaded by path or run by hand, not imported (the review's "entry points knip cannot see").
+        "src/kaiju-exec/index.ts",
+        "src/kaiju-tools/index.ts",
+        "src/testing/**/*.{ts,mjs}",
+        "src/**/*.eval.ts",
+      ],
+      "project": ["src/**/*.{ts,mjs}", "scripts/**/*.{ts,mjs,js}", "vitest*.config.ts"],
+    },
+    "services/server": {
+      "entry": [
+        "src/index.ts",
+        "src/main.ts",
+        "src/cli/*.ts",
+        "src/**/*.{test,db.test}.ts",
+        "vitest*.config.ts",
+        "scripts/**/*.{ts,mjs,js}",
+        // Loaded by path or run by hand, not imported (the review's "entry points knip cannot see").
+        "src/kaiju-exec/index.ts",
+        "src/kaiju-tools/index.ts",
+        "src/testing/**/*.{ts,mjs}",
+        "src/**/*.eval.ts",
+      ],
+      "project": ["src/**/*.{ts,mjs}", "scripts/**/*.{ts,mjs,js}", "vitest*.config.ts"],
+      "ignoreDependencies": [
+        // Loaded at run time by name (JSON schema validation of connector manifests).
+        "@cfworker/json-schema",
+      ],
+      "ignoreBinaries": ["scripts/openapi-diff.sh"],
+    },
+    "services/sandbox-agent": {
+      "entry": [
+        "src/index.ts",
+        "src/main.ts",
+        "src/cli/*.ts",
+        "src/**/*.{test,db.test}.ts",
+        "vitest*.config.ts",
+        "scripts/**/*.{ts,mjs,js}",
+        // Loaded by path or run by hand, not imported (the review's "entry points knip cannot see").
+        "src/kaiju-exec/index.ts",
+        "src/kaiju-tools/index.ts",
+        "src/testing/**/*.{ts,mjs}",
+        "src/**/*.eval.ts",
+      ],
+      "project": ["src/**/*.{ts,mjs}", "scripts/**/*.{ts,mjs,js}", "vitest*.config.ts"],
+      // Provided by Pi in the sandbox image (global install), not installed in the workspace.
+      "ignoreDependencies": ["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent"],
+    },
+    "packages/*": {
+      "entry": [
+        "src/index.ts",
+        "src/cli/*.ts",
+        "src/**/*.{test,db.test}.ts",
+        "scripts/**/*.{ts,mjs,js}",
+      ],
+      "project": ["src/**/*.ts", "scripts/**/*.{ts,mjs,js}"],
+    },
+    "tools/*": {
+      "entry": ["src/**/*.{ts,mjs,js}", "lib/**/*.js", "**/*.test.{ts,mjs}"],
+      "project": ["**/*.{ts,mjs,js}"],
+    },
+    "charts/*": {
+      "entry": ["tests/**/*.{ts,mjs,js}", "**/*.test.{ts,mjs}"],
+      "project": ["**/*.{ts,mjs,js}"],
+      // Declared so turbo and the affected plan follow the tests' relative imports of their sources.
+      "ignoreDependencies": [
+        "@kaiju/egress-proxy",
+        "@kaiju/mcp-proxy",
+        "@kaiju/model-gateway",
+        "@kaiju/server",
+      ],
+      "ignoreBinaries": ["helm"],
+    },
+  },
+  "ignoreBinaries": ["playwright", "scripts/.*"],
+  // Intentional aliases (the same value under two names) are not duplicates to merge.
+  "rules": { "duplicates": "off" },
+  "ignoreIssues": {
+    // Contract of the sandbox policy channel, a security boundary: kept as written.
+    "services/sandbox-agent/src/kaiju-policy/protocol.ts": ["types"],
+    // First-run findings (KOBE-1114): single dead exports, listed in docs/ledger/KOBE-1114.md for a
+    // clean-up ticket. Remove an entry when its export goes.
+    "services/sandbox-agent/src/kaiju-exec/protocol.ts": ["exports"],
+    "services/sandbox-agent/src/kaiju-tools/{extension,protocol}.ts": ["exports"],
+    "services/server/src/**/*.test-helpers.ts": ["exports"],
+    "services/server/src/agents/orbit/orbit-schema.ts": ["exports"],
+    "services/server/src/models/price-list.ts": ["exports"],
+    "services/server/src/runs/errors.ts": ["exports"],
+    "services/server/src/workspace-sync/keys.ts": ["exports"],
+    "services/server/src/threads/schemas.ts": ["exports", "types"],
+    "services/server/src/memory/review/rules.ts": ["exports"],
+    "services/server/src/testing/memory-eval/**/*.ts": ["exports"],
+    "services/server/src/agents/scenarios/resolver.ts": ["exports"],
+    "services/server/src/skills/materialize.ts": ["exports"],
+    "services/server/src/runs/queue-order.ts": ["types"],
+    "services/server/src/git/team-git-settings.ts": ["types"],
+    "services/server/src/skills/registry/review-problems.ts": ["types"],
+    "services/egress-proxy/src/git/decisions.ts": ["types"],
+    "services/model-gateway/src/seams.ts": ["exports"],
+    "services/model-gateway/src/testing/gateway-harness.ts": ["exports"],
+    "apps/web/lib/admin/nav/types.ts": ["exports"],
+    "apps/web/lib/skills/evals-api.ts": ["exports"],
+    "apps/web/lib/chat/tree-badges.ts": ["exports"],
+    "apps/web/components/ui/console/button.tsx": ["types"],
+    "packages/protocol/src/sandbox-wire/frames/wire.ts": ["exports"],
+  },
+}

@@ -27,6 +27,9 @@ defaults:
 # explicitly because Turbo picks another default inside git worktrees.
 env:
   TURBO_CACHE_DIR: .turbo/cache
+  # KOBE-1114: the knip job only reports until this date (Chris, 2026-12-24: two weeks), then fails
+  # on any finding that knip.jsonc does not allowlist. This is the one variable to change.
+  KNIP_REPORT_ONLY_UNTIL: "2027-01-08"
 
 jobs:
   # KOBE-927: what this push can affect. A push to a branch runs unit tests for the packages its
@@ -122,6 +125,31 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm license:check
+
+  # KOBE-1114: unused files, exports and dependencies (knip 5.x, config in knip.jsonc). No build and
+  # no database needed. Not in `checks`' needs: it reports (a warning annotation) until
+  # KNIP_REPORT_ONLY_UNTIL, then a finding fails this job.
+  knip:
+    runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-kaiju
+        with:
+          turbo-cache: none
+      - name: knip (report-only until KNIP_REPORT_ONLY_UNTIL)
+        run: |
+          status=0
+          pnpm knip --no-config-hints || status=$?
+          if [ "${status}" -ne 0 ]; then
+            if [[ "$(date -u +%F)" < "${KNIP_REPORT_ONLY_UNTIL}" ]]; then
+              echo "::warning title=knip::findings above; report-only until ${KNIP_REPORT_ONLY_UNTIL}, then this job fails"
+            else
+              exit "${status}"
+            fi
+          fi
 
   # KOBE-1066: the chart on Helm 4 as well as Helm 3 (the jobs above use Helm 3.22). Same lint
   # script and render tests (they run the binary in HELM_BIN); only the chart's dependants are
