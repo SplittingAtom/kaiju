@@ -281,6 +281,9 @@ export const runs = pgTable(
     // A team's runs by time (KOBE-852, the console homes' summary tiles): `runs_team_created_idx`
     // on (team_id, created_at). SQL-only (migration `*_admin_summary_indexes.sql`, built
     // CONCURRENTLY); not declared here.
+    // A team's live runs (KOBE-1089, the run sweep's cheap check): `runs_live_idx` on (team_id)
+    // WHERE status IN ('queued', 'running', 'waiting_approval'). SQL-only (migration
+    // `*_runs_live_idx.sql`, built CONCURRENTLY); not declared here.
     // Pending stops the sweep re-sends (few rows at any time).
     index("runs_stop_pending_idx")
       .on(t.teamId, t.stopRequestedAt)

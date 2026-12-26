@@ -19,7 +19,12 @@ import { checkTeamNamespacePrefixAtStart } from "../sandbox/namespace-prefix.js"
 import { createSandboxRuntime, type SandboxRuntime } from "../sandbox/runtime.js";
 import { createDeferredWaker, createSandboxLifecycle } from "../sandbox-lifecycle/index.js";
 import { SkillEvalHub } from "../skills/evals/events.js";
-import { SKILL_EVAL_REAPER_LOCK } from "../skills/evals/reaper.js";
+import {
+  SKILL_EVAL_REAPER_LEASE_KEY,
+  SKILL_EVAL_REAPER_LOCK,
+  SKILL_EVAL_REAPER_MS,
+} from "../skills/evals/reaper.js";
+import { withPassLease } from "../pass-lease.js";
 import { SkillEvalRunner } from "../skills/evals/runner.js";
 import { AgentScenarioRunner } from "../agents/scenarios/runner.js";
 import { egressProxyUrl, loadSkillMirrorConfig } from "../skills/mirror/config.js";
@@ -467,10 +472,18 @@ export async function startServer(
     kickSkillEvals,
     skillEvalReaperLock:
       skills.skillEvalRunner && deps && sandbox
-        ? createPgReconcileLock(
-            deps.database.pool,
-            (err) => log.warn({ err }, "skill eval reaper lock connection problem"),
-            SKILL_EVAL_REAPER_LOCK,
+        ? withPassLease(
+            createPgReconcileLock(
+              deps.database.pool,
+              (err) => log.warn({ err }, "skill eval reaper lock connection problem"),
+              SKILL_EVAL_REAPER_LOCK,
+            ),
+            // One replica reaps per interval (KOBE-1086).
+            {
+              pool: deps.database.pool,
+              key: SKILL_EVAL_REAPER_LEASE_KEY,
+              intervalMs: SKILL_EVAL_REAPER_MS,
+            },
           )
         : undefined,
   };

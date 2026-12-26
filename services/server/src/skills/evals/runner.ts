@@ -68,6 +68,9 @@ export interface SkillEvalRunnerTuning {
   readonly maxActive: number;
 }
 
+/** The timer sweep's pass lease (KOBE-1089): one replica walks the Workspaces per interval. */
+export const SKILL_EVAL_SWEEP_LEASE_KEY = "skill_eval.sweep.last_pass_at";
+
 export const SKILL_EVAL_RUNNER_TUNING: SkillEvalRunnerTuning = {
   podWaitMs: 3 * 60_000,
   connectWaitMs: 3 * 60_000,
@@ -128,6 +131,11 @@ export class SkillEvalRunner {
   /** Executions running on this replica. */
   get active(): number {
     return this.#running.size;
+  }
+
+  /** This replica could start an execution now (the timer's leased sweep, KOBE-1089). */
+  get canStart(): boolean {
+    return !this.#closed && this.#running.size < this.#t.maxActive;
   }
 
   /** Claims and starts what the caps allow, in every team; resolves with how many started. */

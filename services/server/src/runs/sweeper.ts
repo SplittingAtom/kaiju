@@ -219,6 +219,24 @@ async function stalledThreads(tx: KaijuTx, teamId: string, stallMs: number) {
 }
 
 /**
+ * Whether this team's run sweep has anything to look at (KOBE-1089, perf P10). Every replica and
+ * the scheduler sweep every Workspace, and almost none has a live run: every finding needs a
+ * queued, running or approval-waiting run (`runs_live_idx`), a stop in flight
+ * (`runs_stop_pending_idx`) or a queued app card, so one cheap statement on those partial indexes
+ * replaces the five finding queries for an idle Workspace.
+ */
+export async function runWorkOf(tx: KaijuTx, teamId: string): Promise<boolean> {
+  const res = await tx.execute<{ work: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM runs
+                    WHERE team_id = ${teamId}
+                      AND status IN ('queued', 'running', 'waiting_approval'))
+        OR EXISTS (SELECT 1 FROM runs WHERE team_id = ${teamId} AND stop_mode IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM thread_app_results
+                    WHERE team_id = ${teamId} AND queued_at IS NOT NULL) AS work`);
+  return res.rows[0]?.work === true;
+}
+
+/**
  * Finds work a replica dropped (crash between commit and the next step): lost starts, unsent or
  * unanswered stops, stalled queues, runs with no progress (KOBE-994). Read-only; the orchestrator acts on each finding with a
  * re-check under the thread lock, so concurrent sweeps on every replica are harmless. Per team
@@ -246,6 +264,8 @@ export async function sweepRuns(
   for (const { id: teamId, state } of all) {
     try {
       await withTeam(db, teamId, async (tx) => {
+        // Most Workspaces have no live run: one cheap check instead of the finding queries.
+        if (!(await runWorkOf(tx, teamId))) return;
         stops.push(...(await pendingStops(tx, teamId, tuning.stopResendMs)));
         // Ending a stalled run is safe in a Workspace pending deletion too (like a stop); its
         // queue then waits for the deletion, which cancels it (KOBE-994).

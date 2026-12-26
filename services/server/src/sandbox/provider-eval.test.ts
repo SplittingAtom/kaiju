@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { TEAM, USER, must } from "../testing/sandbox-fixtures.js";
-import { BOOTSTRAP_TOKEN_AUDIENCE } from "./constants.js";
+import { describe, expect, it, vi } from "vitest";
+import { OTHER_TEAM, TEAM, USER, must } from "../testing/sandbox-fixtures.js";
+import { BOOTSTRAP_TOKEN_AUDIENCE, LABEL_SKILL_EVAL, LABEL_TEAM_NAMESPACE } from "./constants.js";
 import { NS, objectAt, setup } from "../testing/provider-setup.js";
 
 /** Skill eval sandboxes (KOBE-325; split out of provider.test.ts by KOBE-710). */
@@ -35,6 +35,34 @@ describe("skill eval sandboxes (KOBE-325)", () => {
     expect(await provider.listEvalSandboxes()).toMatchObject([
       { teamId: TEAM.id, threadId: THREAD, userId: USER, evalRunId: RUN },
     ]);
+  });
+
+  it("lists eval claims in each team namespace by label, never cluster-wide (KOBE-1086, RBAC)", async () => {
+    // The server may list SandboxClaims only through the sandbox manager role bound per team
+    // namespace (charts/kaiju/templates/sandbox-rbac.yaml): one Namespace list, then one
+    // label-selected claim list per team namespace; a cluster-scoped claim list would be refused.
+    const { kube, provider } = setup();
+    await provider.createEvalSandbox(TEAM, spec);
+    await provider.ensureSandbox(OTHER_TEAM, USER);
+    const list = vi.spyOn(kube, "list");
+    const found = await provider.listEvalSandboxes();
+    expect(found.map((c) => c.teamId)).toEqual([TEAM.id]);
+    const calls = list.mock.calls.map(([, kind, namespace, selector]) => ({
+      kind,
+      namespace,
+      selector,
+    }));
+    expect(calls[0]).toEqual({
+      kind: "Namespace",
+      namespace: undefined,
+      selector: `${LABEL_TEAM_NAMESPACE}=true`,
+    });
+    const claimLists = calls.slice(1);
+    expect(claimLists.length).toBe(2);
+    expect(claimLists.every((c) => c.kind === "SandboxClaim")).toBe(true);
+    expect(claimLists.every((c) => c.selector === `${LABEL_SKILL_EVAL}=true`)).toBe(true);
+    expect(claimLists.every((c) => typeof c.namespace === "string")).toBe(true);
+    expect(new Set(claimLists.map((c) => c.namespace)).size).toBe(2);
   });
 
   it("is live only as its own claim, never as the member's, and identifies its pod as the eval thread's", async () => {
