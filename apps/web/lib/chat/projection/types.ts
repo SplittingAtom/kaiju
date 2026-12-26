@@ -2,7 +2,7 @@
 import type { ItemReference } from "@kaiju/protocol";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SentFile } from "../attachments";
-import type { ParsedEntry } from "../entries";
+import type { ParsedEntry, ResultImage } from "../entries";
 import type { EntryMarker } from "../markers";
 import type { LiveRun } from "../live";
 import type { ThreadEntry } from "../types";
@@ -104,6 +104,13 @@ export interface LiveOverlay {
 export interface ToolResultInfo {
   readonly text: string;
   readonly isError: boolean;
+  /** Small images the result carried (KOBE-1123), set on the part as {@link ToolPartArtifact}. */
+  readonly images?: readonly ResultImage[] | undefined;
+}
+
+/** The UI-only `artifact` of a tool-call part: what the card draws besides the text. */
+export interface ToolPartArtifact {
+  readonly images: readonly ResultImage[];
 }
 
 export interface Node {
