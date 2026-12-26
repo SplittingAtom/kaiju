@@ -1,4 +1,5 @@
 import { sql, type KaijuTx } from "@kaiju/db";
+import { roundUsd } from "@kaiju/protocol";
 
 /**
  * Daily series for the console homes' sparklines (KOBE-978, SP-1..SP-3). Each numeric tile gets
@@ -139,7 +140,6 @@ export function sumTrends(
 
 type Row = Record<string, unknown>;
 const n = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
-export const roundUsd = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 /** The start of the previous period, as an instant: local midnight of its first day. */
 const since = (t: TrendWindow) =>

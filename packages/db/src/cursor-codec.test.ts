@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CURSOR_MAX_LENGTH, makeCursorCodec } from "./cursor-codec.js";
+import { CURSOR_MAX_LENGTH, makeCursorCodec, makeTextCursorCodec } from "./cursor-codec.js";
 
 const codec = makeCursorCodec(z.strictObject({ a: z.string(), i: z.number().int() }));
 const raw = (text: string) => Buffer.from(text, "utf8").toString("base64url");
@@ -40,5 +40,28 @@ describe("makeCursorCodec", () => {
   it("decodes through the schema's transforms", () => {
     const lower = makeCursorCodec(z.object({ i: z.string().transform((s) => s.toLowerCase()) }));
     expect(lower.decode(lower.encode({ i: "AB" }))).toEqual({ i: "ab" });
+  });
+});
+
+describe("makeTextCursorCodec", () => {
+  const pair = makeTextCursorCodec<{ at: string; id: string }>({
+    format: (c) => `${c.at}|${c.id}`,
+    parse: (text) => {
+      const [at, id, extra] = text.split("|");
+      return at && id && extra === undefined ? { at, id } : undefined;
+    },
+  });
+
+  it("round-trips plain text as base64url", () => {
+    const token = pair.encode({ at: "a", id: "b" });
+    expect(token).toBe(raw("a|b"));
+    expect(pair.decode(token)).toEqual({ at: "a", id: "b" });
+  });
+
+  it("returns undefined for malformed, oversized or wrong-shape text", () => {
+    expect(pair.decode("")).toBeUndefined();
+    expect(pair.decode("garbage!")).toBeUndefined();
+    expect(pair.decode(raw("a|b|c"))).toBeUndefined();
+    expect(pair.decode(raw("x".repeat(CURSOR_MAX_LENGTH)))).toBeUndefined();
   });
 });

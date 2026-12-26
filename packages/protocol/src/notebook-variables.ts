@@ -70,13 +70,13 @@ export const notebookVariableSchema = z.strictObject({
   repr: short(NOTEBOOK_REPR_MAX_CHARS),
   /**
    * `not_read` (KOBE-816): a type whose value would need the member's code to show (its own
-   * class, a subclass, another library's object); `raised`: reading a library object failed;
-   * `timeout`: from agents before KOBE-816 (a member's repr took too long). Any other short
+   * class, a subclass, another library's object); `raised`: reading a library object failed
+   * (`timeout`, from agents before KOBE-816, went with KOBE-1112's support rule). Any other short
    * lowercase code is accepted too (a newer agent's reason; shown as "not shown"), so a server
    * never refuses a snapshot over a reason it does not know yet.
    */
   repr_error: z
-    .union([z.enum(["raised", "timeout", "not_read"]), z.string().regex(/^[a-z_]{1,32}$/)])
+    .union([z.enum(["raised", "not_read"]), z.string().regex(/^[a-z_]{1,32}$/)])
     .optional(),
   /**
    * KOBE-816: the value was withheld in the sandbox: `name` (a credential-like name: no value at

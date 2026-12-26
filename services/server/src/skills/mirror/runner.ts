@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,7 +90,10 @@ export class SkillMirror {
       this.again = true;
       return;
     }
-    void this.sweep().catch((err: unknown) => logger.warn({ err }, "skill mirror sweep failed"));
+    void this.sweep().catch((err: unknown) => {
+      countBackgroundFailure("skill-mirror-sweep");
+      logger.warn({ err }, "skill mirror sweep failed");
+    });
   }
 
   /** Resolves once the sweep in flight (if any) has ended; never rejects (KOBE-709). */

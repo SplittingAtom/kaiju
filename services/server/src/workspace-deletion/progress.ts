@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { deletionSequence, type DeletionStep, type TeamTable } from "@kaiju/db";
+import { errorClassOf } from "../system-health/job-runs.js";
+import { KubeApiError } from "../sandbox/kube.js";
 
 /**
  * The deletion job's progress (KOBE-793, spec delete-workspace §5.7, §5.16), stored in
@@ -358,10 +360,51 @@ export class StepError extends Error {
 
 const MESSAGE_MAX = 300;
 
+const SAFE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,39}$/;
+
+/** The first of `pick` along the cause chain (at most 5 deep). */
+function alongCauses<T>(err: unknown, pick: (e: object) => T | undefined): T | undefined {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 5; depth += 1) {
+    const found = pick(e);
+    if (found !== undefined) return found;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/**
+ * Why an unexpected error happened, from fixed fields only (KOBE-1107): its class, its kind
+ * (`timeout`, `network`, `kubernetes`, `database`), a system error code such as `ECONNREFUSED`
+ * and an HTTP status (Kubernetes, object storage). Never its message, which can name internal
+ * hosts, addresses, buckets or row content.
+ */
+function unexpectedDetail(err: unknown): string {
+  if (!(err instanceof Error)) return typeof err;
+  const name = SAFE_NAME.test(err.name) ? err.name : "Error";
+  const parts: string[] = [];
+  const kind = errorClassOf(err);
+  if (kind !== "other") parts.push(kind);
+  const code = alongCauses(err, (e) => {
+    const c = (e as { code?: unknown }).code;
+    return typeof c === "string" && SAFE_CODE.test(c) ? c : undefined;
+  });
+  if (code !== undefined) parts.push(code);
+  const status = alongCauses(err, (e) => {
+    const s =
+      e instanceof KubeApiError
+        ? e.status
+        : (e as { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode;
+    return typeof s === "number" && Number.isInteger(s) && s >= 100 && s <= 599 ? s : undefined;
+  });
+  if (status !== undefined) parts.push(`HTTP ${status}`);
+  return parts.length > 0 ? `${name}: ${parts.join(", ")}` : name;
+}
+
 /**
  * The error as the progress keeps it: the Postgres SQLSTATE and message (never its detail, which
  * can quote row values, nor Drizzle's wrapper, which quotes the query's parameters), our own
- * step errors' text, and only the class of anything else.
+ * step errors' text, and for anything else only fixed fields ({@link unexpectedDetail}).
  */
 export function errorSummary(err: unknown): ErrorSummary {
   for (let e: unknown = err, depth = 0; e && depth < 5; depth += 1) {
@@ -372,8 +415,7 @@ export function errorSummary(err: unknown): ErrorSummary {
     e = (e as { cause?: unknown }).cause;
   }
   if (err instanceof StepError) return { code: null, message: err.message.slice(0, MESSAGE_MAX) };
-  const kind = err instanceof Error ? err.name : typeof err;
-  return { code: null, message: `unexpected error (${kind})` };
+  return { code: null, message: `unexpected error (${unexpectedDetail(err)})` };
 }
 
 /**

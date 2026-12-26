@@ -23,6 +23,7 @@ import { BreakGlassSweeper, sweepBreakGlass } from "../break-glass/sweeper.js";
 import { notifyDrift } from "../connectors/drift-notify.js";
 import { recheckProtocols, startProtocolRecheck } from "../connectors/protocol-recheck.js";
 import {
+  CONNECTOR_REFRESH_LEASE_KEY,
   CONNECTOR_REFRESH_LOCK,
   refreshAllConnectors,
   connectorRefreshLocks,
@@ -51,6 +52,7 @@ import { MEMORY_REMINDER_LOCK, MemoryReminderJob } from "../notifications/memory
 import { OFFBOARDING_SWEEP_LOCK } from "../offboarding/index.js";
 import { RetentionJob } from "../retention/job.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
+import { withPassLease } from "../pass-lease.js";
 import { defaultSyncOnce, startDefaultSync } from "../skills/default-sync.js";
 import { connectorSyncOnce, startConnectorSync } from "../connectors/skill-sync/run.js";
 import { recomputeOnce, startSkillHashRecompute } from "../skills/hash-checks.js";
@@ -58,7 +60,7 @@ import { startKaijuSeed } from "../skills/kaiju-seed.js";
 import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
 import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapshot.js";
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
-import { timeJob } from "@kaiju/telemetry";
+import { countBackgroundFailure, timeJob } from "@kaiju/telemetry";
 import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
 import { SMART_STARTERS_LOCK, SmartStartersJob } from "../smart-starters/job.js";
 import { kubernetesStep } from "../workspace-deletion/kubernetes.js";
@@ -424,9 +426,10 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
       "elicitations",
       () => {
         const timer = setInterval(() => {
-          sweepStrandedElicitations(deps.database.db).catch((err: unknown) =>
-            o.logger.error({ err }, "connector input request sweep failed"),
-          );
+          sweepStrandedElicitations(deps.database.db).catch((err: unknown) => {
+            countBackgroundFailure("elicitations");
+            o.logger.error({ err }, "connector input request sweep failed");
+          });
         }, ELICITATION_SWEEP_MS);
         timer.unref();
         return () => clearInterval(timer);
@@ -553,7 +556,12 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
           track: track(o, "connector-refresh", o.connectorRefreshSeconds * 1000),
           db,
           prober: deps.connectorProbe,
-          lock: lockFor(o, CONNECTOR_REFRESH_LOCK, "connector refresh"),
+          // One replica refreshes per interval (KOBE-1087, KOBE-528's open item).
+          lock: withPassLease(lockFor(o, CONNECTOR_REFRESH_LOCK, "connector refresh"), {
+            pool: deps.database.pool,
+            key: CONNECTOR_REFRESH_LEASE_KEY,
+            intervalMs: o.connectorRefreshSeconds * 1000,
+          }),
           intervalMs: o.connectorRefreshSeconds * 1000,
           logger: o.logger,
           envelope: deps.envelope,
@@ -645,7 +653,10 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
         .then((n) => {
           if (n > 0) o.logger.info({ domains: n }, "egress header values re-sealed");
         })
-        .catch((err: unknown) => o.logger.error({ err }, "egress header re-seal failed"));
+        .catch((err: unknown) => {
+          countBackgroundFailure("egress-header-reseal");
+          o.logger.error({ err }, "egress header re-seal failed");
+        });
     jobs.push(
       job(
         "egress-header-reseal",
@@ -725,9 +736,10 @@ function skillJobs(o: ServerJobsOptions): ServerJob[] {
       () => {
         let current: Promise<unknown> = Promise.resolve();
         const sweep = () => {
-          current = expireSetupMode(deps.database.db).catch((err: unknown) =>
-            log.warn({ err }, "skills setup mode expiry failed"),
-          );
+          current = expireSetupMode(deps.database.db).catch((err: unknown) => {
+            countBackgroundFailure("skills-setup-mode-expiry");
+            log.warn({ err }, "skills setup mode expiry failed");
+          });
         };
         sweep();
         const timer = setInterval(sweep, SETUP_MODE_SWEEP_MS);

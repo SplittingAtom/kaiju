@@ -46,6 +46,12 @@ are app code (828 KB raw, the chat and panels), the assistant runtime (445 KB) a
 229 KB). CodeMirror, pdf.js and mermaid's renderer are already lazy; the `yaml` package is in the
 first load (via the context viewer).
 
+**After KOBE-1080** (ledger `docs/ledger/KOBE-1080.md`): the chat loads lazily under the
+workspace and not at all outside it: 243–447 KB gz per route (mean 435; sign-in 264, `/` 386).
+CI now fails a route more than 5 % over `e2e/browser/perf/bundle-baseline.json`
+(`node e2e/browser/perf/check-budget.ts`; `--update` records intended growth). From then on
+the bundle measure counts the `next/dynamic` chunks a route preloads.
+
 ### Web: lab run (p50 / p95, 5 loads per route, 75 routes, 375 loads)
 
 Across routes: TTFB median p95 41 ms (max 130), FCP 104 ms (max 184), **LCP median p95 296 ms,

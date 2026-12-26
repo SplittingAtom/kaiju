@@ -1,7 +1,7 @@
 import { asc, sql } from "drizzle-orm";
 import type { KaijuDb, KaijuTx } from "./client.js";
 import { teams, type TeamState } from "./schema/index.js";
-import { TEAM_ID_SETTING } from "./settings.js";
+import { TEAM_ID_SETTING, USER_ID_SETTING } from "./settings.js";
 import { teamStateIn } from "./team-states.js";
 
 export interface ScannedTeam {
@@ -21,7 +21,8 @@ export interface ScannedTeam {
  * visited by name; `visit` returns a result to keep or undefined. Cost: one query per team.
  * `states` names the Workspace states visited (KOBE-789): there is no default, so every caller
  * decides whether a Workspace in deletion counts (`WORKING_TEAM_STATES`, `VISIBLE_TEAM_STATES`,
- * `LIVE_TEAM_STATES` in `team-states.ts`). An
+ * `LIVE_TEAM_STATES` in `team-states.ts`). Refused inside a team transaction or a `withUser()`
+ * scope (KOBE-1098), as withTeam() and withUser() refuse each other. An
  * accepted exception to "only withTeam() sets the team" (KOBE-697, CLAUDE.md; team-setters.test.ts).
  */
 export async function scanTeams<T>(
@@ -31,11 +32,15 @@ export async function scanTeams<T>(
   visit: (tx: KaijuTx, team: ScannedTeam) => Promise<T | undefined>,
 ): Promise<T[]> {
   return db.transaction(async (tx) => {
-    const current = await tx.execute<{ team: string | null }>(
-      sql`SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team`,
+    const current = await tx.execute<{ team: string | null; member: string | null }>(
+      sql`SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team,
+                 NULLIF(current_setting(${USER_ID_SETTING}, true), '') AS member`,
     );
     if (current.rows[0]?.team) {
       throw new Error(`${caller}: cannot run inside a team transaction`);
+    }
+    if (current.rows[0]?.member) {
+      throw new Error(`${caller}: cannot run inside a user transaction`);
     }
     const all = await tx
       .select({

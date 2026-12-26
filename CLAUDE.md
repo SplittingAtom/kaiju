@@ -94,12 +94,13 @@ this repository is public, so infrastructure details never go into tracked files
     friends) set the team themselves to stay one round trip; they are invoker-rights (never
     `SECURITY DEFINER`), pin `search_path`, and refuse when a different team is already in force.
   - (KOBE-697, user-approved 2026-11-20) `scanTeams()` in `packages/db/src/team-scan.ts` visits
-    every team in its own transaction: refuses when a team is already set, takes team ids only from
-    `teams` (bound parameters), clears the setting before it returns.
+    every team in one transaction of its own, setting each team in turn: refuses when a team or a
+    user scope is already set, takes team ids only from `teams` (bound parameters), clears the
+    setting before it returns.
   - (KOBE-697) the Site break-glass Workspace lookup in `packages/db/src/break-glass/portable-read.ts`
     (`workspacesOf`), inside `readPortableWithSiteBreakGlass()`'s own transaction, which refuses
-    when a team is already set: team ids only from `teams` (bound parameters), membership reads
-    only, cleared before the audit writes.
+    when a team or a user scope is already set: team ids only from `teams` (bound parameters),
+    membership reads only, cleared before the audit writes.
   - (KOBE-697) the event-stream reader `inTeam()` in `services/server/src/event-stream/read.ts`, on
     its own pool, sends `BEGIN READ ONLY` and `set_config` as one simple query to save a round
     trip: the team id is interpolated only after an anchored UUID check and lowercasing, every call
@@ -141,7 +142,8 @@ this repository is public, so infrastructure details never go into tracked files
     at migration time (KOBE-42).
 - (KOBE-934, user-approved 2026-12-09; spec `docs/specs/site-member-credentials.md`) **User
   tables** are a second documented exception to the every-team-table rule: a member's own rows
-  (today only `member_connector_credentials`, their Site-level connector credentials), listed under
+  (today `member_connector_credentials`, their Site-level connector credentials, and
+  `agent_suggestion_state`, their agent-suggestion throttle and opt-out, KOBE-1097), listed under
   `user` in `packages/db/src/tenancy/<area>.ts`. Each has `user_id uuid NOT NULL`, `ENABLE` +
   `FORCE ROW LEVEL SECURITY` and exactly the policy `user_isolation` on
   `current_setting('kaiju.user_id')`, no break-glass policy, and a fixture in the cross-user

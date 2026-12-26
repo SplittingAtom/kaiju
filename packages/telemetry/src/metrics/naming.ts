@@ -38,6 +38,8 @@ export const ALLOWED_LABELS = [
   "listener", // LISTEN client name (fixed in code)
   "process", // server | scheduler
   "phase", // closed enum
+  "metric", // web vital name (KOBE-1082): a fixed set in the web-vitals route
+  "step", // closed enum per metric (send steps, KOBE-1085)
   "team", // opaque team uuid, only behind metrics.teamLabel (added by the helper)
 ] as const;
 

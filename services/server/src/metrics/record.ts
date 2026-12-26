@@ -1,5 +1,5 @@
 import { isTerminalRunStatus, type RunTransition } from "@kaiju/protocol";
-import { kaijuMetrics, secondsSince } from "@kaiju/telemetry";
+import { countBackgroundFailure, kaijuMetrics, secondsSince } from "@kaiju/telemetry";
 
 /**
  * The server's domain metrics (KOBE-854), recorded from facts the code already has. Labels are
@@ -61,5 +61,6 @@ export function recordTeamReconcile(s: {
   kaijuMetrics.teamReconcileRuns.inc({ outcome: s.failed > 0 ? "failed" : "ok" });
   kaijuMetrics.teamReconcileFailures.inc({}, s.failed);
   kaijuMetrics.jobRuns.inc({ task: "team-reconcile", outcome: s.failed > 0 ? "failed" : "ok" });
+  if (s.failed > 0) countBackgroundFailure("team-reconcile");
   kaijuMetrics.jobDuration.observe({ task: "team-reconcile" }, s.durationMs / 1000);
 }

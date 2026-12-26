@@ -35,6 +35,15 @@ bundler drops modules nothing uses.
 
 ## Version skew on the sandbox wire
 
+**Supported images (KOBE-1112):** the server talks only to sandbox agents whose hello names a Pi
+with the pinned minor or one in `PI_PREVIOUS_MINORS` (`src/sandbox-wire/pi-rpc.ts`; today 1.10
+and 1.6); any other hello is refused with `unsupported_version`, and the sandbox moves to the
+current image on its next wake (KOBE-904). So compatibility code for agents may assume an image
+at least as new as the oldest accepted minor: a shim for anything older is dead and is removed
+(KOBE-1112 removed the retired `web_search` frames, the server's app card fallbacks for agents
+without `app_cards`/`kaiju_names`, and the `timeout` variables reason). Capabilities a current
+agent announces only under some conditions (`files`, `run_token`, `mcp`, ...) stay negotiated.
+
 After an upgrade the server is newer than the sandboxes still running. So **server→sandbox
 informational enums are open; add codes freely; decisions are closed**. Reason codes and stages
 in `policy.result`, `error` codes, `run.stop.reason` and `shutdown.reason` decode as any string

@@ -342,3 +342,69 @@ describe("accessibility (ac-5)", () => {
     expect(open).toHaveBeenCalledWith(tid(8));
   });
 });
+
+/** KOBE-1113 (TL3): the chip names where the thread forked, as a short plain excerpt. */
+describe("the fork-point excerpt (KOBE-1113)", () => {
+  const forked = lineageOf({ ancestors: [ancestor(1, "Budget 2027")] });
+
+  it("shows the excerpt after the parent's title", () => {
+    render(
+      <div data-kaiju-chat>
+        <LineageStripView lineage={forked} excerpt="Redo Q3 numbers" />
+      </div>,
+    );
+    expect(chip().textContent).toContain("Budget 2027");
+    expect(chip().textContent).toContain("at “Redo Q3 numbers”");
+  });
+
+  it("shows no excerpt when there is none", () => {
+    render(
+      <div data-kaiju-chat>
+        <LineageStripView lineage={forked} excerpt={null} />
+      </div>,
+    );
+    expect(chip().textContent).not.toContain("at “");
+  });
+
+  it("renders markup in the excerpt as text", () => {
+    render(
+      <div data-kaiju-chat>
+        <LineageStripView lineage={forked} excerpt="<img src=x onerror=alert(1)>" />
+      </div>,
+    );
+    expect(chip().querySelector("img")).toBeNull();
+    expect(chip().textContent).toContain("<img src=x");
+  });
+
+  it("the connected strip takes it from the thread's own projection, cut to 48 characters", async () => {
+    const entry = "entry-1";
+    const long = "Redo the third quarter numbers with the new marketing budget and headcount";
+    const { source } = fakeSource([
+      lineageOf({ ancestors: [ancestor(1, "Budget 2027")], forkedAt: entry }),
+    ]);
+    const projection = {
+      items: [{ parentId: null, message: { id: "m1", role: "user", content: long }, deps: [] }],
+      headId: "m1",
+      nodeOfEntry: new Map([[entry, "m1"]]),
+      lastEntryOfNode: new Map(),
+      loaded: new Set(),
+    } as unknown as Projection;
+    const extras: KaijuThreadExtras = {
+      controller: null,
+      state: initialThreadState(SELF),
+      projection,
+    };
+    render(
+      <div data-kaiju-chat>
+        <ChatSessionContext.Provider value={source as unknown as ChatSession}>
+          <LineageStrip extras={extras} />
+        </ChatSessionContext.Provider>
+      </div>,
+    );
+    const button = await screen.findByRole("button", { name: /^Forked from Budget 2027/ });
+    const text = button.textContent ?? "";
+    expect(text).toContain("at “Redo the third quarter");
+    expect(text).toContain("…”");
+    expect(text).not.toContain("headcount");
+  });
+});

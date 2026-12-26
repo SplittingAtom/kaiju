@@ -24,7 +24,6 @@ import {
   type ThreadMessage,
 } from "@assistant-ui/react";
 import {
-  createContext,
   useContext,
   type ReactNode,
   useEffect,
@@ -37,6 +36,7 @@ import type { ApiError } from "../../lib/api/client";
 import { NEW_DRAFT } from "../../lib/chat/attachments";
 import { headOf, isBrowsing } from "../../lib/chat/head";
 import type { ChatSession } from "../../lib/chat/session";
+import { ChatSessionContext } from "./chat-session-context";
 import type { ThreadController } from "../../lib/chat/thread-controller";
 import type { ViewingChoice } from "../../lib/chat/viewing";
 import {
@@ -52,7 +52,7 @@ import {
   type ProjectedItem,
 } from "../../lib/chat/tree";
 
-export const ChatSessionContext = createContext<ChatSession | null>(null);
+export { ChatSessionContext };
 
 export function useChatSession(): ChatSession {
   const session = useContext(ChatSessionContext);

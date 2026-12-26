@@ -41,6 +41,13 @@ import {
   storeContextStartersAllowed,
 } from "../context-starters/settings.js";
 import { readJson } from "../http/request.js";
+import { dictationProviderSchema } from "@kaiju/protocol";
+import {
+  dictationSettingsProblem,
+  readDictationSettings,
+  storeDictationSettings,
+} from "../dictation/settings.js";
+import { aliasSchema } from "../models/schemas.js";
 import { currentSetupMode, storeSetupMode } from "../skills/quick-setup/mode.js";
 import {
   elicitationTimeoutMinutesSchema,
@@ -112,6 +119,13 @@ export const settingsSchema = z
      */
     agentsPublishMinOrbitScore: publishMinOrbitScoreSchema.optional(),
     /**
+     * Where composer dictation is transcribed (KOBE-1070): `browser` (default) or `site_model`
+     * (the catalog transcription model `dictationModelAlias`, which `site_model` needs).
+     * Audited as `site.settings.updated`.
+     */
+    dictationProvider: dictationProviderSchema.optional(),
+    dictationModelAlias: aliasSchema.nullable().optional(),
+    /**
      * The most one connector resource read passes on, MiB (KOBE-1119, CR-6): 1 to the chart's
      * ceiling (`mcpResourceReadCeilingMib`), default 4. Audited as `site.settings.updated`.
      */
@@ -139,6 +153,8 @@ export const settingsSchema = z
       v.skillsSetupMode !== undefined ||
       v.mcpElicitationTimeoutMinutes !== undefined ||
       v.agentsPublishMinOrbitScore !== undefined ||
+      v.dictationProvider !== undefined ||
+      v.dictationModelAlias !== undefined ||
       v.mcpResourceReadMaxMib !== undefined,
     { message: "Change at least one setting." },
   );
@@ -163,6 +179,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
     const kaijuMcpMode = await readKaijuMode(db);
     const fileVersions = await readFileVersionRetention(db);
     const setupMode = await currentSetupMode(db);
+    const dictation = await readDictationSettings(db);
     return {
       requireTwoFactor: await readRequireTwoFactor(deps),
       auditPiiRetentionHours: await readAuditPiiRetentionHours(db),
@@ -180,6 +197,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupModeUntil: setupMode.until,
       mcpElicitationTimeoutMinutes: await readElicitationTimeoutMinutes(db),
       agentsPublishMinOrbitScore: await readPublishMinOrbitScore(db),
+      dictationProvider: dictation.provider,
+      dictationModelAlias: dictation.modelAlias,
       mcpResourceReadMaxMib: await readResourceReadMaxMib(db, deps.mcpResourceReadCeilingMib),
       mcpResourceReadCeilingMib: deps.mcpResourceReadCeilingMib,
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
@@ -205,8 +224,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
             "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false), and/or " +
-            "mcpElicitationTimeoutMinutes (1-30), agentsPublishMinOrbitScore (0-100), and/or " +
-            "mcpResourceReadMaxMib (1 to the chart's ceiling).",
+            "mcpElicitationTimeoutMinutes (1-30), agentsPublishMinOrbitScore (0-100), " +
+            "mcpResourceReadMaxMib (1 to the chart's ceiling), and/or dictationProvider (browser or site_model) " +
+            "and dictationModelAlias (a transcription model's alias, or null).",
         },
         400,
       );
@@ -224,6 +244,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupMode,
       mcpElicitationTimeoutMinutes,
       agentsPublishMinOrbitScore,
+      dictationProvider,
+      dictationModelAlias,
       mcpResourceReadMaxMib,
     } = parsed.data;
     if (
@@ -261,8 +283,18 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         403,
       );
     }
+    const dictationChange = {
+      ...(dictationProvider === undefined ? {} : { provider: dictationProvider }),
+      ...(dictationModelAlias === undefined ? {} : { modelAlias: dictationModelAlias }),
+    };
+    const dictating = dictationProvider !== undefined || dictationModelAlias !== undefined;
     try {
-      await db.transaction(async (tx) => {
+      const problem = await db.transaction(async (tx) => {
+        // KOBE-1070: checked first, so a refused dictation change stores nothing else either.
+        if (dictating) {
+          const why = await dictationSettingsProblem(tx, dictationChange);
+          if (why !== undefined) return why;
+        }
         // Audit last: every write first, then one event per submitted setting.
         if (requireTwoFactor !== undefined) {
           await store(tx, REQUIRE_TWO_FACTOR, String(requireTwoFactor));
@@ -313,6 +345,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         if (agentsPublishMinOrbitScore !== undefined) {
           await storePublishMinOrbitScore(tx, agentsPublishMinOrbitScore);
         }
+        if (dictating) await storeDictationSettings(tx, dictationChange);
         if (mcpResourceReadMaxMib !== undefined) {
           await storeResourceReadMaxMib(tx, mcpResourceReadMaxMib, deps.mcpResourceReadCeilingMib);
         }
@@ -328,7 +361,20 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             });
           }
         }
+        return undefined;
       });
+      if (problem !== undefined) {
+        return c.json(
+          {
+            code: problem,
+            message:
+              problem === "model_required"
+                ? "Choose the transcription model before turning on Site model dictation."
+                : "That alias is not a transcription model in the catalog. Add it under Site → Models first.",
+          },
+          400,
+        );
+      }
     } catch (err) {
       // The owner lost the role between the check above and the write.
       if (!(err instanceof WorkspaceDeletionRuleError)) throw err;

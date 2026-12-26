@@ -18,10 +18,18 @@ import {
 // event, never the skill's result); and (2) deletes every eval sandbox claim (by label, in every
 // team namespace) whose execution no longer runs: done, gone, cancelled or without a heartbeat.
 // The claim's own shutdownTime is the cluster-side backstop. It needs the sandbox provider, so it
-// is a job in `startup/process-jobs.ts` beside the Orbit sweep.
+// is a job in `startup/process-jobs.ts` beside the Orbit sweep. One pass per interval across
+// replicas (KOBE-1086): the lock carries a pass lease (`withPassLease`, key below).
+//
+// The claims are listed namespace by namespace, not with one cluster-wide list (perf P7): the
+// server may list SandboxClaims only through the per-team-namespace RoleBinding of the sandbox
+// manager role (charts/kaiju/templates/sandbox-rbac.yaml); a cluster-scoped list would need a
+// wider grant.
 
 export const SKILL_EVAL_REAPER_LOCK = "kobe.skill-eval.reaper";
 export const SKILL_EVAL_REAPER_MS = 30_000;
+/** The reaper's pass lease (`site_settings`, listed in `JOB_SETTING_KEYS`). */
+export const SKILL_EVAL_REAPER_LEASE_KEY = "skill_eval.reaper.last_pass_at";
 /** An execution without a heartbeat for this long has no live runner. */
 export const SKILL_EVAL_HEARTBEAT_TIMEOUT_MS = 60_000;
 /** Takeovers requeued without using the attempt; the next one records an error attempt. */

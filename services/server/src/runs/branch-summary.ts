@@ -147,7 +147,7 @@ async function lockForSummary(tx: KaijuTx, viewer: Viewer, threadId: string): Pr
 /**
  * The target must be a tree node Pi's session has; the old leaf is the thread's leaf, or, when that
  * is a server-written row Pi never had (an app card `ka-`, a kept unsent prompt `ku-`), its nearest
- * ancestor Pi has (as `withoutAppCards` does for `run.start`). Null: no such entry.
+ * ancestor Pi has. Null: no such entry.
  */
 async function checkTarget(
   tx: KaijuTx,

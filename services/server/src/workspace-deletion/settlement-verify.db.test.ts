@@ -185,10 +185,10 @@ async function mapping(team: string): Promise<string> {
   return rows[0]?.id ?? "";
 }
 
-async function pointers(team: string): Promise<void> {
+async function pointers(team: string, user: string = ids.member as string): Promise<void> {
   const { rows } = await h.admin.query<{ id: string }>(
     `SELECT id FROM sessions WHERE user_id = $1 LIMIT 1`,
-    [ids.member],
+    [user],
   );
   await h.admin.query(
     `INSERT INTO session_active_teams (session_id, team_id) VALUES ($1, $2)
@@ -198,7 +198,7 @@ async function pointers(team: string): Promise<void> {
   await h.admin.query(
     `INSERT INTO user_last_teams (user_id, team_id) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET team_id = EXCLUDED.team_id`,
-    [ids.member, team],
+    [user, team],
   );
 }
 
@@ -606,6 +606,84 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
       );
       expect(g.status).toBe("revoked");
     }
+  }, 300_000);
+
+  it("settles two Workspaces with several rows of each kind in the same passes (KOBE-1106)", async () => {
+    const goingA = await seed("Going two A", "dw9-two-a", false);
+    const goingB = await seed("Going two B", "dw9-two-b", false);
+    const second = await one<{ id: string }>(
+      `INSERT INTO registry_skills (name, summary) VALUES ('dw9-skill-2', 'S.') RETURNING id`,
+      [],
+    );
+    const going = [goingA, goingB];
+    const open: string[] = [];
+    const pending: string[] = [];
+    const maps: string[] = [];
+    for (const t of going) {
+      open.push(await proposal(t, "awaiting_team"), await proposal(t, "changes_requested"));
+      pending.push(await submission(t, "submitted"), await submission(t, "in_review"));
+      maps.push(await mapping(t), await mapping(t));
+      await optoutSummary(t);
+      await h.admin.query(
+        `INSERT INTO connector_skill_optout_summary (skill_id, team_id, connector_id, workspace_name)
+         VALUES ($1, $2, $3, 'A Workspace')`,
+        [second.id, t, connectorId],
+      );
+    }
+    await pointers(goingA, ids.member as string);
+    await pointers(goingB, ids.admin as string);
+    const grants = [
+      await grant(goingA, true),
+      await grant(goingA, false),
+      await grant(goingB, true),
+    ];
+    // The live Workspace's rows stay.
+    await proposal(live, "awaiting_site");
+    await mapping(live);
+    const liveBefore = await siteRows(live);
+    for (const t of going) await makeDue(t);
+
+    for (let n = 0; n < 20; n++) {
+      await runDeletionPass(deps());
+      const states = await Promise.all(going.map(async (t) => (await teamRow(t)).state));
+      if (states.every((st) => st === "deleted")) break;
+      clock += 2 * 60 * 60_000;
+    }
+
+    for (const t of going) {
+      const row = await teamRow(t);
+      expect(row.state, JSON.stringify(row.progress)).toBe("deleted");
+      expect(row.deletion_summary?.settlement).toMatchObject({
+        proposalsWithdrawn: 2,
+        submissionsWithdrawn: 2,
+        mappingsDeleted: 2,
+        pointersCleared: 2,
+      });
+      const rows = await siteRows(t);
+      expect(rows.mappings).toEqual([]);
+      expect(rows.optouts).toEqual([]);
+      expect(rows.proposals.map((p) => p.state)).toEqual(["withdrawn", "withdrawn"]);
+    }
+    for (const id of pending) {
+      const v = await one<{ state: string }>(`SELECT state FROM registry_versions WHERE id = $1`, [
+        id,
+      ]);
+      expect(v.state).toBe("retracted");
+    }
+    for (const id of grants) {
+      const g = await one<{ status: string }>(
+        `SELECT status FROM break_glass_grants WHERE id = $1`,
+        [id],
+      );
+      expect(g.status).toBe("revoked");
+    }
+    const audited = await one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'memory.site_proposal.withdrawn'
+          AND team_id = ANY($1)`,
+      [going],
+    );
+    expect(audited.n).toBe(4);
+    expect(await siteRows(live)).toEqual(liveBefore);
   }, 300_000);
 
   it("leaves a failing check named in deleting, sends the job back to its step, then deletes (ac-2)", async () => {

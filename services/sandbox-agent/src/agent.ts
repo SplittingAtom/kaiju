@@ -496,9 +496,6 @@ export class Agent {
         this.#traces.noteDecision(frame.run_id, frame.tool_call_id, frame.decision);
         this.#broker.onResult(frame);
         return;
-      case "web_search.result":
-        // Retired (KOBE-606): this agent never sends `web_search.query`, so nothing waits for it.
-        return;
       case "ack":
         this.#outbox.ack(frame.run_id, frame.seq);
         return;

@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { untracked, type PassTracker } from "../../system-health/job-runs.js";
 import { listAuditEvents, type KaijuDb } from "@kaiju/db";
 import type { ReconcileLock } from "../../sandbox/reconcile-lock.js";
@@ -142,7 +143,10 @@ export class AuditForwarder {
         () => this.runOnce(),
         (ran) => !ran,
       )
-        .catch((err: unknown) => this.o.log.error({ err }, "audit forwarding run failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("audit-forwarding");
+          this.o.log.error({ err }, "audit forwarding run failed");
+        })
         .finally(() => {
           this.running = false;
         });

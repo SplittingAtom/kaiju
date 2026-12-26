@@ -77,7 +77,9 @@ describe("fork to a new thread from a message (ac-1)", () => {
     // The new thread's lineage chip names its source, without a reload (KOBE-535 ac-4; the chip
     // since the TL3 amendment of 2026-11-06).
     const origin = await screen.findByRole("navigation", { name: "Thread lineage" });
-    expect(within(origin).getByRole("button", { name: "Forked from Quarterly plan" })).toBeTruthy();
+    expect(
+      within(origin).getByRole("button", { name: /^Forked from Quarterly plan/ }),
+    ).toBeTruthy();
   });
 
   it("keeps the dialog open with the server's refusal", async () => {
@@ -134,7 +136,7 @@ describe("the fork's origin (ac-1, ac-3, ac-6; the lineage chip since KOBE-535)"
     openApp(fake, fork);
     const origin = await screen.findByRole("navigation", { name: "Thread lineage" });
     const user = userEvent.setup();
-    await user.click(within(origin).getByRole("button", { name: "Forked from Quarterly plan" }));
+    await user.click(within(origin).getByRole("button", { name: /^Forked from Quarterly plan/ }));
     const menu = await screen.findByRole("menu");
     expect(
       within(menu)
@@ -152,7 +154,7 @@ describe("the fork's origin (ac-1, ac-3, ac-6; the lineage chip since KOBE-535)"
     openApp(fake, fork);
     const origin = await screen.findByRole("navigation", { name: "Thread lineage" });
     expect(
-      within(origin).getByRole("button", { name: "Forked from a thread you can't open" }),
+      within(origin).getByRole("button", { name: /^Forked from a thread you can't open/ }),
     ).toBeTruthy();
     expect(within(origin).queryByRole("link")).toBeNull();
   });

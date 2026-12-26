@@ -20,6 +20,8 @@ export interface Route {
  */
 const SERVER_CALL_ONLY: Readonly<Record<string, readonly [string, RouteKind]>> = {
   "/v1/embeddings": ["POST", "openai"],
+  // KOBE-1070: composer dictation through the Site's transcription model.
+  "/v1/audio/transcriptions": ["POST", "openai"],
 };
 
 const GEMINI =

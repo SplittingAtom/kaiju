@@ -10,6 +10,7 @@ import {
   MEMORY_LEARN_SCHEMA_RETRIES,
 } from "./semantic-memory/learning.js";
 import { SKILL_EVAL_JUDGE_RESPONSE_SCHEMA } from "./skill-evals/judge.js";
+import { SERVER_CALL_TRANSCRIPTION_PATH } from "./server-call-transcription.js";
 import { CONTEXT_STARTERS_REPLY_SCHEMA } from "./context-starters.js";
 
 /**
@@ -68,7 +69,10 @@ export type ServerCallPurpose = z.infer<typeof serverCallPurposeSchema>;
  * new conversation and the server writes starters for them; run-less, on the member's own
  * budget, spec smart-starters CS-3), and the Agent builder's dry run (`agent_dry_run`, KOBE-1034:
  * one call that lists the tool calls a draft would make for a sample request, none run; run-less,
- * on the member's own budget, spec agent-builder 5.8). Append
+ * on the member's own budget, spec agent-builder 5.8), and composer dictation's (`dictation`,
+ * KOBE-1070: a member's recording transcribed by the Site's transcription model, `POST
+ * /v1/audio/transcriptions` only, server-call-transcription.ts; run-less, on the member's own
+ * budget). Append
  * new purposes at the end, each
  * with its `SERVER_CALL_LIMITS` entry (the compiler insists) and, if it asks for structured output,
  * a `SERVER_CALL_RESPONSE_FORMATS` entry.
@@ -83,6 +87,7 @@ export const SERVER_CALL_TOKEN_PURPOSES = [
   "skill_trigger_test",
   "context_starters",
   "agent_dry_run",
+  "dictation",
 ] as const;
 export const serverCallTokenPurposeSchema = z.enum(SERVER_CALL_TOKEN_PURPOSES);
 export type ServerCallTokenPurpose = z.infer<typeof serverCallTokenPurposeSchema>;
@@ -99,6 +104,7 @@ export const RUNLESS_SERVER_CALL_PURPOSES = [
   "skill_trigger_test",
   "context_starters",
   "agent_dry_run",
+  "dictation",
 ] as const;
 export type RunlessServerCallPurpose = (typeof RUNLESS_SERVER_CALL_PURPOSES)[number];
 
@@ -162,9 +168,14 @@ export const MAX_SERVER_CALL_TOKEN_TTL_SECONDS = 30;
 /** The gateway route of every chat server call (Bifrost translates it for every provider). */
 export const SERVER_CALL_PATH = "/v1/chat/completions";
 
-/** The one route a purpose's token may use: embeddings for `memory_embed`, chat for the rest. */
+/**
+ * The one route a purpose's token may use: embeddings for `memory_embed`, transcriptions for
+ * `dictation` (KOBE-1070), chat for the rest.
+ */
 export function serverCallPathFor(purpose: ServerCallTokenPurpose): string {
-  return purpose === "memory_embed" ? SERVER_CALL_EMBEDDINGS_PATH : SERVER_CALL_PATH;
+  if (purpose === "memory_embed") return SERVER_CALL_EMBEDDINGS_PATH;
+  if (purpose === "dictation") return SERVER_CALL_TRANSCRIPTION_PATH;
+  return SERVER_CALL_PATH;
 }
 /** Largest request body the gateway accepts on an epilogue call (`SERVER_CALL_LIMITS` per purpose). */
 export const SERVER_CALL_MAX_BODY_BYTES = 64 * 1024;
@@ -320,6 +331,20 @@ export const SERVER_CALL_LIMITS = {
     skip_at_percent: 100,
     max_message_chars: 160_000,
     max_body_bytes: 512 * 1024,
+    temperature: 0,
+  },
+  // KOBE-1070: composer dictation. The body is the recording as base64 (at most 4 MiB of audio,
+  // server-call-transcription.ts) in a small JSON object; no messages. The output cap is the
+  // transcript's token allowance for models that bill text tokens (two minutes of speech is a few
+  // hundred tokens). The member waits for the text, so the timeout is a minute; the member asked,
+  // so skipped only at 100 % of a budget line.
+  dictation: {
+    max_output_tokens: 2048,
+    reasoning_max_output_tokens: 2048,
+    timeout_ms: 60_000,
+    skip_at_percent: 100,
+    max_message_chars: 1,
+    max_body_bytes: 6 * 1024 * 1024,
     temperature: 0,
   },
 } as const satisfies Record<ServerCallTokenPurpose, ServerCallLimit>;

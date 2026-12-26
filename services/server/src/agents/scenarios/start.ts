@@ -9,7 +9,7 @@ import {
   type KaijuTx,
   type TeamRole,
 } from "@kaiju/db";
-import { currentModelId } from "@kaiju/protocol";
+import { currentModelId, roundUsd } from "@kaiju/protocol";
 import { teamRoleAllows } from "../../authz/permissions.js";
 import { recordAudit } from "../../audit/record.js";
 import { gatewayModelOf, resolveRunModel } from "../../runs/models.js";
@@ -148,7 +148,7 @@ async function prepare(
 
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-const roundUsd = (x: number) => Math.round(x * 10_000) / 10_000;
+const roundUsd4 = (x: number): number => roundUsd(x, 4);
 
 interface Means {
   readonly costUsd: number | null;
@@ -265,7 +265,7 @@ export async function estimateScenarioRunIn(
     : Math.max(1, Math.ceil((waves * durationMs) / 60_000));
   return {
     executions,
-    costUsd: cost === null ? null : roundUsd(cost),
+    costUsd: cost === null ? null : roundUsd4(cost),
     minutes,
     basis: sized ? "suite_size" : teamWide ? "team_history" : "own_history",
   };
