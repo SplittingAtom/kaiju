@@ -1,6 +1,7 @@
 import {
   contextStarterMemberSchema,
   contextStartersResponseSchema,
+  dictationModeSchema,
   listNotificationsResponseSchema,
   listSchedulesResponseSchema,
   markNotificationsReadResponseSchema,
@@ -28,6 +29,17 @@ describe("fake account area: answers parse with the protocol (KOBE-717)", () => 
     );
     await expectContract(fake, listSchedulesResponseSchema, "GET", "/v1/schedules");
     await expectContract(fake, projectCheckoutsResponseSchema, "GET", "/v1/me/checkouts");
+  });
+
+  it("the composer's dictation mode (KOBE-1070)", async () => {
+    const fake = new FakeKaiju();
+    await expectContract(fake, dictationModeSchema, "GET", "/v1/dictation");
+    fake.dictationMode = {
+      ...(fake.dictationMode as object),
+      provider: "site_model",
+      model_label: "Whisper",
+    };
+    await expectContract(fake, dictationModeSchema, "GET", "/v1/dictation");
   });
 
   it("context starters and the member's hide (KOBE-1002)", async () => {

@@ -43,6 +43,19 @@ describe("loadConfig", () => {
     ).toThrow(/KAIJU_MCP_GRANT_TIMEOUT_MS/);
   });
 
+  it("holds resource reads to the chart's ceiling, 16 MiB by default, 1..64 (KOBE-1120)", () => {
+    expect(loadConfig(ENV).limits.resourceReadCeilingBytes).toBe(16 * 1024 * 1024);
+    expect(
+      loadConfig({ ...ENV, KAIJU_MCP_RESOURCE_READ_CEILING_MIB: "32" }).limits
+        .resourceReadCeilingBytes,
+    ).toBe(32 * 1024 * 1024);
+    for (const bad of ["0", "65", "x"]) {
+      expect(() => loadConfig({ ...ENV, KAIJU_MCP_RESOURCE_READ_CEILING_MIB: bad })).toThrow(
+        /KAIJU_MCP_RESOURCE_READ_CEILING_MIB/,
+      );
+    }
+  });
+
   it("serves the server's routes on their own port with their own key (KOBE-693)", () => {
     const config = loadConfig({ ...ENV, KAIJU_MCP_ROUTES_KEY: "r".repeat(32) });
     expect(config.internalPort).toBe(8081);

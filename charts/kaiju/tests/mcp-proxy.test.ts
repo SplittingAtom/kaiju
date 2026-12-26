@@ -197,6 +197,42 @@ describe("server -> proxy routes (KOBE-693)", () => {
   });
 });
 
+describe("connector resource read ceiling (KOBE-1120)", () => {
+  const serverEnv = (ms: Manifest[]) => {
+    const env: Record<string, string> = {};
+    for (const e of envOf(ms, "kaiju-server")) {
+      const ref = e.valueFrom?.secretKeyRef;
+      env[e.name] = e.value ?? (ref ? `${ref.name}/${ref.key}`.padEnd(48, "x") : "x".repeat(48));
+    }
+    return loadServerConfig({
+      ...env,
+      KAIJU_DATABASE_URL: "postgres://app@db:5432/kobe",
+      KAIJU_DATABASE_MIGRATE_URL: "postgres://owner@db:5432/kobe",
+    });
+  };
+  const proxyConfig = (ms: Manifest[]) =>
+    loadConfig({
+      ...plain(envOf(ms, "kaiju-mcp-proxy")),
+      KAIJU_SESSION_VERIFY_KEY_MCP_PROXY: generateSessionKeyPair().publicPem,
+      KAIJU_MCP_INTERNAL_KEY: "i".repeat(48),
+    });
+
+  it("gives the server and the proxy the same ceiling, 16 MiB by default", () => {
+    const ms = render();
+    expect(serverEnv(ms).mcpResourceReadCeilingMib).toBe(16);
+    expect(proxyConfig(ms).limits.resourceReadCeilingBytes).toBe(16 * 1024 * 1024);
+    const tuned = render({ "mcpProxy.limits.resourceReadCeilingMib": "32" });
+    expect(serverEnv(tuned).mcpResourceReadCeilingMib).toBe(32);
+    expect(proxyConfig(tuned).limits.resourceReadCeilingBytes).toBe(32 * 1024 * 1024);
+  });
+
+  it("refuses a ceiling outside 1..64 MiB (schema)", () => {
+    for (const bad of ["0", "65"]) {
+      expect(() => render({ "mcpProxy.limits.resourceReadCeilingMib": bad })).toThrow();
+    }
+  });
+});
+
 describe("MCP proxy NetworkPolicy", () => {
   it("admits team namespaces on the proxy port and server pods on the internal port only (KOBE-693)", () => {
     expect(policy(render())?.ingress).toEqual([

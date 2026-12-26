@@ -131,6 +131,13 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     }
     return json(200, k.contextStarterMember);
   }
+  if (url.pathname === "/v1/dictation") {
+    if (method === "GET") return json(200, k.dictationMode);
+    if (method === "POST") {
+      if (req.raw instanceof FormData) k.dictations.push(req.raw);
+      return json(k.dictationAnswer[0], k.dictationAnswer[1]);
+    }
+  }
   if (url.pathname === "/v1/context-starters" && method === "POST") {
     if (k.contextStartersAnswer !== null) {
       const [status, answer] = k.contextStartersAnswer(req.body as Json);

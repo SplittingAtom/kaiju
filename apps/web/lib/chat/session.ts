@@ -14,6 +14,7 @@ import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
 import type { ContextStarterMember, SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
+import type { DictationModeView } from "./dictation";
 import type { ApiResult } from "../api/client";
 import type { TeamModels } from "../admin/api/team/models";
 import type { ChatApi } from "./api";
@@ -214,6 +215,8 @@ export class ChatSession {
     | undefined;
   #contextMember:
     { readonly at: number; readonly result: Promise<ContextStarterMember | null> } | undefined;
+  #dictationMode:
+    { readonly at: number; readonly result: Promise<DictationModeView | null> } | undefined;
   readonly #contextListeners = new Set<() => void>();
   #models:
     | {
@@ -526,6 +529,30 @@ export class ChatSession {
     );
     this.#smartStarters = { at: now, result };
     return result;
+  }
+
+  /**
+   * How the composer dictates in this team (KOBE-1070): the browser, or the Site's transcription
+   * model; reused for a minute. Null when the request fails (then the browser dictates, as before).
+   */
+  dictationMode(): Promise<DictationModeView | null> {
+    const now = Date.now();
+    const cached = this.#dictationMode;
+    if (cached && now - cached.at < CONTEXT_STARTERS_TTL_MS) return cached.result;
+    const result = this.api.dictationMode().then(
+      (res) => (res.ok ? res.data : null),
+      () => null,
+    );
+    this.#dictationMode = { at: now, result };
+    void result.then((mode) => {
+      if (mode === null && this.#dictationMode?.result === result) this.#dictationMode = undefined;
+    });
+    return result;
+  }
+
+  /** One recording transcribed by the Site's model (KOBE-1070); the answer is not kept. */
+  dictate(form: FormData, signal?: AbortSignal): Promise<ApiResult<{ readonly text: string }>> {
+    return this.api.dictate(form, signal);
   }
 
   /**

@@ -10,6 +10,11 @@ import { forwardRequestHeaders, forwardResponseHeaders } from "../headers.js";
 import { MODEL_LIST_MAX_BYTES, filterModelList } from "../model-list.js";
 import type { RouteKind } from "../routes.js";
 import { UsageMeter, type UsageReading } from "../usage/meter.js";
+import {
+  TRANSCRIPTION_REPLY_MAX_BYTES,
+  transcriptionReading,
+  type TranscriptionCall,
+} from "../transcription.js";
 import { sendError } from "./errors.js";
 import type { GatewayOptions } from "./options.js";
 import { NO_TOKENS, unanswered } from "./usage.js";
@@ -53,6 +58,12 @@ export interface ForwardCall {
   readonly embeddings: boolean;
   /** `GET /v1/models`: keep only these ids in the listing (`model-list.ts`). */
   readonly listModels?: ReadonlySet<string>;
+  /**
+   * A transcription call (KOBE-1070): the body is the multipart request the gateway built, sent
+   * with this content type; its answer (a small JSON transcript) is read for the audio and tokens
+   * it reports, and a call without an answer is charged the estimate, never its body size.
+   */
+  readonly transcription?: TranscriptionCall & { readonly contentType: string };
 }
 
 /** One forwarding attempt's running state, shared by the request's and the response's handlers. */
@@ -62,6 +73,9 @@ interface Attempt {
   readonly call: ForwardCall;
   bytesOut: number;
   meter: UsageMeter | undefined;
+  /** A transcription answer's bytes (capped), read for its usage once it ended. */
+  reply: Buffer[] | undefined;
+  replyBytes: number;
   ttfbMs: number | undefined;
   errorAnswer: boolean;
   requestSent: boolean;
@@ -88,6 +102,8 @@ export function forward(
       call,
       bytesOut: 0,
       meter: undefined,
+      reply: undefined,
+      replyBytes: 0,
       ttfbMs: undefined,
       errorAnswer: false,
       requestSent: false,
@@ -99,15 +115,17 @@ export function forward(
         // charged its input: the provider may already have it.
         // A 4xx is a refusal (nothing consumed); a 5xx or a call that never answered may have
         // been processed upstream, so it is charged like a call cut short (usage/charge.ts).
-        const usage = attempt.meter
-          ? attempt.meter.finish(!o.aborted, body.length, call.outputAllowance)
-          : attempt.errorAnswer
-            ? o.status >= 500
-              ? unanswered(body.length, call.outputAllowance)
-              : NO_TOKENS
-            : attempt.requestSent
-              ? unanswered(body.length, call.outputAllowance)
-              : undefined;
+        const usage = call.transcription
+          ? transcriptionUsage(attempt, o, call.transcription)
+          : attempt.meter
+            ? attempt.meter.finish(!o.aborted, body.length, call.outputAllowance)
+            : attempt.errorAnswer
+              ? o.status >= 500
+                ? unanswered(body.length, call.outputAllowance)
+                : NO_TOKENS
+              : attempt.requestSent
+                ? unanswered(body.length, call.outputAllowance)
+                : undefined;
         resolve({ ...o, bytesOut: attempt.bytesOut, usage, ttfbMs: attempt.ttfbMs });
       },
     };
@@ -122,6 +140,7 @@ export function forward(
         agent,
         headers: {
           ...forwardRequestHeaders(req.headers, virtualKey, body.length),
+          ...(call.transcription ? { "content-type": call.transcription.contentType } : {}),
           ...(traceContext === undefined ? {} : injectTraceHeaders({}, traceContext)),
         },
       },
@@ -159,6 +178,24 @@ export function forward(
   });
 }
 
+/**
+ * A transcription call's usage (KOBE-1070): its answer's report, or the estimate when it was cut
+ * short or never answered; a refusal (4xx) consumed nothing.
+ */
+function transcriptionUsage(
+  attempt: Attempt,
+  o: Settled,
+  call: TranscriptionCall,
+): UsageReading | undefined {
+  if (attempt.reply) {
+    return transcriptionReading(Buffer.concat(attempt.reply), !o.aborted, call);
+  }
+  if (attempt.errorAnswer) {
+    return o.status >= 500 ? transcriptionReading(undefined, false, call) : NO_TOKENS;
+  }
+  return attempt.requestSent ? transcriptionReading(undefined, false, call) : undefined;
+}
+
 /** Bifrost answered: relay its response (error bodies buffered, listings filtered, else streamed). */
 function relayResponse(attempt: Attempt, up: IncomingMessage): void {
   const { res, call, done } = attempt;
@@ -179,7 +216,9 @@ function relayResponse(attempt: Attempt, up: IncomingMessage): void {
   }
   res.writeHead(upStatus, forwardResponseHeaders(up.headers));
   res.flushHeaders();
-  if (!attempt.errorAnswer) {
+  if (!attempt.errorAnswer && call.transcription) {
+    attempt.reply = [];
+  } else if (!attempt.errorAnswer) {
     attempt.meter = new UsageMeter({
       kind: call.kind,
       embeddings: call.embeddings,
@@ -190,6 +229,10 @@ function relayResponse(attempt: Attempt, up: IncomingMessage): void {
   up.on("data", (chunk: Buffer) => {
     attempt.bytesOut += chunk.length;
     attempt.meter?.write(chunk);
+    if (attempt.reply && attempt.replyBytes + chunk.length <= TRANSCRIPTION_REPLY_MAX_BYTES) {
+      attempt.reply.push(chunk);
+      attempt.replyBytes += chunk.length;
+    }
     if (!res.write(chunk)) up.pause();
   });
   res.on("drain", () => up.resume());

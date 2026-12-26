@@ -788,6 +788,12 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 10000
+            },
+            "resourceReadCeilingMib": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64,
+              "description": "Hard ceiling on one connector resource read, MiB (KOBE-1120); the Site's read limit stays within it."
             }
           }
         },

@@ -1,0 +1,5 @@
+title: Dictation through your Site's transcription model
+summary: Site admins can have composer dictation transcribed by a transcription model in the Site catalog instead of the browser. Off by default; Kaiju keeps no audio, and each minute is charged to the member's model budget.
+guide: chat/composer.md#dictate-a-message
+audience: member
+icon: message

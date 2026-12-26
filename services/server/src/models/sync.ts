@@ -36,6 +36,7 @@ import {
 } from "./desired.js";
 import type { LocalEmbeddingConfig } from "./config.js";
 import { withLocalEmbedding } from "./local-embedding.js";
+import { activeDictationModel } from "../dictation/settings.js";
 import { readMemorySiteSettings } from "../memory/site-settings.js";
 import { reconcile } from "./reconcile.js";
 import { SessionLeaderLock } from "./leader-lock.js";
@@ -395,7 +396,14 @@ export class ModelGatewaySync {
     // KOBE-409: the Site embedding model is allowed on every member's key (server calls only:
     // the gateway takes it on memory_embed tokens alone).
     const embedding = (await readMemorySiteSettings(db)).embedding_model;
-    return { providers, catalog, teams, unreadable, siteModels: embedding ? [embedding] : [] };
+    // KOBE-1070: the Site's transcription model too, while dictation uses it (server calls only:
+    // the gateway takes it on dictation tokens alone, and no Workspace can enable it).
+    const dictation = await activeDictationModel(db);
+    const siteModels = [
+      ...(embedding ? [embedding] : []),
+      ...(dictation ? [dictation.gatewayModel] : []),
+    ];
+    return { providers, catalog, teams, unreadable, siteModels };
   }
 
   /**

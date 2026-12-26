@@ -422,6 +422,23 @@ whether one stopped (see the install guide's "Workspace deletion").
   calls already recorded keep the price they were charged, and each call records the price it
   used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
   `models.prices.refreshed` for a refresh).
+- **Dictation** (on the **Models** tab): where the composer's mic turns speech into text, for
+  every member. **Composer dictation** is **Browser (default)**: each member's browser
+  recognizes the speech itself (Chrome and Edge send the audio to their vendor; Kaiju never gets
+  it). **Site model** sends each recording through Kaiju's model gateway to the **Transcription
+  model** you choose instead, so the audio stays with a provider your Site picked; **Save
+  dictation** applies it. Only a catalog model **Used for** **Dictation (transcription)** can be
+  chosen: add one with **Add a model** (for example OpenAI's `whisper-1` or
+  `gpt-4o-mini-transcribe`, or a Whisper server behind an OpenAI-compatible provider that offers
+  `/v1/audio/transcriptions`) and give it a **Price per minute of audio (USD)**. Such a model shows
+  a **Dictation** badge, is in no Workspace's model list and cannot be enabled there or used by
+  agents; what it is used for cannot change once added. Each recording (at most 2 minutes and
+  4 MiB, 20 a minute per member) is charged to the dictating member's model budget by the minute
+  (the duration the provider reports, else the recording's length), with any token prices the
+  model also has, and shows as **Dictation** in **Usage and spend**; a member whose budget is used
+  up is told so. Kaiju stores neither the audio nor the text. Changes are in the audit log
+  (`site.settings.updated` with `dictation_provider` or `dictation_model_alias`). See
+  [Dictate a message](../chat/composer.md#dictate-a-message).
 - **Gateway prompt caching** (Anthropic providers only, off by default). Anthropic charges less
   for the part of a prompt it has cached, but only when the call marks where that part ends.
   Agents mark their own prompts already, so most of an agent's input is read from the cache. With

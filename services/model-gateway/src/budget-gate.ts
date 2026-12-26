@@ -122,6 +122,7 @@ const SKIPPED: Record<ServerCallTokenPurpose, string> = {
   skill_trigger_test: "trigger tests",
   context_starters: "attachment suggestions",
   agent_dry_run: "agent dry runs",
+  dictation: "dictations",
 };
 
 /** KOBE-234: a server call skipped at its purpose's soft limit (follow-ups at 80 %). */
@@ -395,9 +396,11 @@ export class BudgetGate implements CallGate {
     const input = call.inputEstimate ?? 0;
     const output = call.outputAllowance ?? chargedOutput(undefined);
     const price = call.model ? prices.get(call.model) : undefined;
+    // KOBE-1070: a transcription call also holds its audio at the per-minute price.
+    const audio = ((call.audioAllowanceMs ?? 0) / 60_000) * (price?.perAudioMinute ?? 0);
     return {
       tokens: input + output,
-      usd: price ? (input * price.input + output * price.output) / 1_000_000 : 0,
+      usd: (price ? (input * price.input + output * price.output) / 1_000_000 : 0) + audio,
     };
   }
 

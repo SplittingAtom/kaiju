@@ -1,4 +1,5 @@
 import {
+  roundUsd,
   skillEvalExecutionSchema,
   type SkillEvalCheckResult,
   type SkillEvalExecution,
@@ -27,8 +28,6 @@ export interface EvalAttempt {
 /** Whether an attempt gets the one automatic retry. */
 export const retries = (attempt: EvalAttempt, attemptNo: number): boolean =>
   attemptNo === 1 && attempt.status !== "passed";
-
-const roundUsd = (x: number) => Math.round(x * 1e6) / 1e6;
 
 /**
  * The execution of `attempts` (one or two, final last), validated against the contract. It

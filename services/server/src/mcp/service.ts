@@ -25,6 +25,7 @@ import type { RunPolicyContextSource } from "../sandbox-wire/types.js";
 import { DENY_UNVERIFIED_APPROVALS, type McpApprovalVerifier } from "./approvals.js";
 import { exposedTools, loadTeamConnector } from "./catalog.js";
 import { loadActiveRuns, runHasConnector } from "./run-context.js";
+import { loadResourceConnectors } from "./resources/state.js";
 import type { PolicySources } from "./fan-out.js";
 import {
   decideMcpCall,
@@ -42,7 +43,15 @@ export interface McpService {
   listTools(
     principal: McpPrincipal,
     connectorId: string,
-  ): Promise<{ connector: { id: string; name: string }; tools: PinnedTool[] } | undefined>;
+  ): Promise<
+    | {
+        connector: { id: string; name: string };
+        tools: PinnedTool[];
+        /** KOBE-1120 (RS-2): resources are on for it here (CR-1 + CR-3); the proxy declares them. */
+        resources?: true;
+      }
+    | undefined
+  >;
   decide(principal: McpPrincipal, request: McpCallRequest): Promise<McpCallDecision>;
   /**
    * KOBE-1119 (RS-1): a decision before an upstream `resources/list`, `resources/templates/list`
@@ -236,9 +245,15 @@ export function createMcpService(options: McpServiceOptions): McpService {
         );
         return undefined;
       }
+      const withResources = await loadResourceConnectors(
+        options.db,
+        principal.teamId,
+        connector.id,
+      );
       return {
         connector: { id: connector.id, name: connector.name },
         tools: exposedTools(connector),
+        ...(withResources.length > 0 ? { resources: true as const } : {}),
       };
     },
     decide: (principal, request) => decideMcpCall(deps, principal, request),

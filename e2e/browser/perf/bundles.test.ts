@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bundleSizes, parseRouteBundleStats } from "./bundles.ts";
+import { addPreloaded, bundleSizes, parseRouteBundleStats } from "./bundles.ts";
 
 const stats = [
   {
@@ -49,5 +49,22 @@ describe("bundleSizes", () => {
   it("leaves the gzip size out when a chunk is missing", () => {
     const sizes = bundleSizes(parseRouteBundleStats(stats), () => undefined);
     assert.deepEqual(sizes["/"], { rawBytes: 1000 });
+  });
+});
+
+describe("addPreloaded", () => {
+  it("adds the next/dynamic chunks a route preloads, once each, to its chunks and raw size", () => {
+    const raw: Record<string, number> = { ".next/static/chunks/c.js": 700 };
+    const out = addPreloaded(
+      parseRouteBundleStats(stats),
+      (route) => (route === "/" ? [".next/static/chunks/a.js", ".next/static/chunks/c.js"] : []),
+      (p) => raw[p],
+    );
+    assert.deepEqual(out[1], {
+      route: "/",
+      rawBytes: 1700,
+      chunks: [".next/static/chunks/a.js", ".next/static/chunks/c.js"],
+    });
+    assert.deepEqual(out[0]?.chunks, [".next/static/chunks/a.js", ".next/static/chunks/b.js"]);
   });
 });

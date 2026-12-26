@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { LICENSE_PATTERN } from "@kaiju/protocol";
-import type { KaijuDb } from "@kaiju/db";
+import { makeTextCursorCodec, type KaijuDb } from "@kaiju/db";
 import type { TeamVariables } from "../../authz/middleware.js";
 import { teamRoleAllows } from "../../authz/permissions.js";
 import type { ServerDeps } from "../../deps.js";
@@ -225,20 +225,24 @@ export async function readBounded(req: Request, max: number): Promise<Uint8Array
   return out;
 }
 
-export const encodeCursor = (c: DraftCursor): string =>
-  Buffer.from(`${c.updatedAt}|${c.id}`).toString("base64url");
+const draftCursor = makeTextCursorCodec<DraftCursor>({
+  format: (c) => `${c.updatedAt}|${c.id}`,
+  parse: (text) => {
+    const [at, id, extra] = text.split("|");
+    const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+    if (
+      extra !== undefined ||
+      !at ||
+      !instant.test(at) ||
+      Number.isNaN(Date.parse(at)) ||
+      !idSchema.safeParse(id).success
+    )
+      return undefined;
+    return { updatedAt: at, id: id as string };
+  },
+});
+
+export const encodeCursor = (c: DraftCursor): string => draftCursor.encode(c);
 
 /** The cursor of `GET /?cursor=`; undefined when malformed. */
-export function decodeCursor(raw: string): DraftCursor | undefined {
-  const [at, id, extra] = Buffer.from(raw, "base64url").toString("utf8").split("|");
-  const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
-  if (
-    extra !== undefined ||
-    !at ||
-    !instant.test(at) ||
-    Number.isNaN(Date.parse(at)) ||
-    !idSchema.safeParse(id).success
-  )
-    return undefined;
-  return { updatedAt: at, id: id as string };
-}
+export const decodeCursor = (raw: string): DraftCursor | undefined => draftCursor.decode(raw);
