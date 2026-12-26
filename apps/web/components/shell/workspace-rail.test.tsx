@@ -55,10 +55,12 @@ describe("rail (ac-1)", () => {
       ),
     ).toBeTruthy();
     // KOBE-1129: Projects and My Files open on a first visit (Memory waits for /v1/memory).
+    // Only the rail's own sections: a section may hold sections of its own once it has loaded.
     await waitFor(() =>
       expect(
         within(rail())
           .getAllByRole("region")
+          .filter((r) => r.parentElement?.closest("section") === null)
           .map((r) => r.getAttribute("id")),
       ).toEqual(["kaiju-rail-section-projects", "kaiju-rail-section-my-files"]),
     );

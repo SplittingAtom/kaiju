@@ -24,6 +24,7 @@ import type { StagedFile } from "../../uploads/attach.js";
 import { isInternalPath } from "../../workspace-files/paths.js";
 import { lockOwnedThread, ownedRun } from "../access.js";
 import { effectiveSkillNames } from "../effective-skills.js";
+import { NO_SEND_STEPS, type SendSteps } from "../../metrics/send-steps.js";
 import { RunError } from "../errors.js";
 import { failedEvent } from "../lifecycle.js";
 import { checkMentionPaths, rewriteMentions } from "../mentions.js";
@@ -58,6 +59,8 @@ export interface SubmitOptions {
    * only text that may carry it); the thread owner's run continues the conversation.
    */
   readonly connectorTask?: boolean;
+  /** KOBE-1085: the member's send times its steps; other submits record none. */
+  readonly steps?: SendSteps;
 }
 
 /** The workspace a thread's runs use: its owner's, in its team (D11). */
@@ -105,6 +108,8 @@ export async function submitMessage(
   const clientKey = options.clientKey ?? null;
   const attach =
     fileIds.length > 0 ? await stageAttachments(core, actor, command, clientKey) : undefined;
+  const steps = options.steps ?? NO_SEND_STEPS;
+  steps.mark("prepare");
   if (attach === undefined) {
     return submitInTx(
       core,
@@ -115,6 +120,7 @@ export async function submitMessage(
       () => {},
       options.scheduled,
       appContext,
+      steps,
     );
   }
   // The copies stay only when the run row (and the files' claim) committed with them.
@@ -132,6 +138,7 @@ export async function submitMessage(
       },
       undefined,
       appContext,
+      steps,
     );
     committed = claimed;
     return result;
@@ -239,11 +246,13 @@ async function submitInTx(
   onAttached: () => void,
   scheduled?: ScheduledSubmit,
   appContext: readonly ResolvedAppContext[] = [],
+  steps: SendSteps = NO_SEND_STEPS,
 ): Promise<SubmitMessageResult> {
   const teamId = actor.team_id;
   const out = await core.threadTx(actor, async (tx, viewer) => {
     await scheduled?.before(tx);
     const thread = await lockOwnedThread(tx, viewer, command.thread_id, "thread_not_found");
+    steps.mark("lock");
     if (clientKey !== null) {
       // A repeated submission (same key, same thread) answers with the run it created.
       const seen = await runByClientKey(tx, teamId, thread.id, clientKey);
@@ -309,6 +318,7 @@ async function submitInTx(
     const requested: ApprovalMode =
       command.trigger === "schedule" ? "auto" : (command.approval_mode ?? "ask-on-write");
     const approvalMode = clampApprovalMode(requested, await readApprovalFloor(tx));
+    steps.mark("policy");
     const id = await insertQueuedRun(tx, {
       teamId,
       threadId: thread.id,
@@ -344,12 +354,18 @@ async function submitInTx(
     // A user's new message releases a queue paused by Stop: it joins the end, earlier ones go
     // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it.
     if (command.trigger === "user") await setQueuePaused(tx, teamId, thread.id, false);
+    steps.mark("insert");
     const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id);
     await scheduled?.after(tx, { runId: id, budgetBlocked });
+    steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };
   });
+  steps.mark("commit");
   if ("transitions" in out && out.transitions) core.emit(teamId, out.transitions);
-  if ("promotion" in out && out.promotion) core.afterCommit(teamId, out.promotion);
+  if ("promotion" in out && out.promotion) {
+    core.afterCommit(teamId, out.promotion);
+    steps.mark("dispatch");
+  }
   return out.result;
 }
 

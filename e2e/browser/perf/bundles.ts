@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -54,8 +54,54 @@ export function bundleSizes(
   return out;
 }
 
-/** Reads a built app (`apps/web` after `next build`). */
-export function readBundleSizes(appDir: string): Record<string, BundleSize> {
+/**
+ * Adds the chunks of the `next/dynamic` components a route server-renders (Next preloads them
+ * with the page, so they are first-load JS too, KOBE-1080), each once, to its chunks and raw size.
+ */
+export function addPreloaded(
+  bundles: readonly RouteBundle[],
+  preloadedOf: (route: string) => readonly string[],
+  rawOf: (chunk: string) => number | undefined,
+): RouteBundle[] {
+  return bundles.map((b) => {
+    const extra = [...new Set(preloadedOf(b.route))].filter((c) => !b.chunks.includes(c));
+    return {
+      route: b.route,
+      rawBytes: extra.reduce((sum, c) => sum + (rawOf(c) ?? 0), b.rawBytes),
+      chunks: [...b.chunks, ...extra],
+    };
+  });
+}
+
+/** The JS chunks of every `next/dynamic` import in a route's module graph (its loadable manifest). */
+function loadableChunks(appDir: string, route: string): string[] {
+  const manifest = join(
+    appDir,
+    ".next/server/app",
+    route === "/" ? "" : route,
+    "page/react-loadable-manifest.json",
+  );
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(manifest, "utf8"));
+  } catch {
+    return [];
+  }
+  const files = Object.values(parsed as Record<string, { files?: unknown }>).flatMap((e) =>
+    Array.isArray(e.files) ? e.files.filter((f): f is string => typeof f === "string") : [],
+  );
+  return files.filter((f) => f.endsWith(".js")).map((f) => `.next/${f}`);
+}
+
+/**
+ * Reads a built app (`apps/web` after `next build`). `preloads` says which routes server-render
+ * their `next/dynamic` components (the workspace's chat frame renders on workspace routes only);
+ * their chunks count as that route's first load.
+ */
+export function readBundleSizes(
+  appDir: string,
+  preloads: (route: string) => boolean = () => false,
+): Record<string, BundleSize> {
   const stats = JSON.parse(
     readFileSync(join(appDir, ".next/diagnostics/route-bundle-stats.json"), "utf8"),
   ) as unknown;
@@ -70,5 +116,17 @@ export function readBundleSizes(appDir: string): Record<string, BundleSize> {
     }
     return cache.get(chunk);
   };
-  return bundleSizes(parseRouteBundleStats(stats), gzipOf);
+  const rawOf = (chunk: string) => {
+    try {
+      return statSync(join(appDir, chunk)).size;
+    } catch {
+      return undefined;
+    }
+  };
+  const bundles = addPreloaded(
+    parseRouteBundleStats(stats),
+    (route) => (preloads(route) ? loadableChunks(appDir, route) : []),
+    rawOf,
+  );
+  return bundleSizes(bundles, gzipOf);
 }

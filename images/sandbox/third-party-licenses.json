@@ -497,7 +497,7 @@
     {
       "name": "pyarrow",
       "versions": [
-        "26.0.1"
+        "27.0.0"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -989,7 +989,7 @@
     {
       "name": "pypdf",
       "versions": [
-        "7.4.0"
+        "7.4.2"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -1009,7 +1009,7 @@
     {
       "name": "reportlab",
       "versions": [
-        "5.1.3"
+        "5.2.0"
       ],
       "ecosystem": "pypi",
       "locations": [
