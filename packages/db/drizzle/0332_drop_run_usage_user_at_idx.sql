@@ -1,0 +1,1 @@
+DROP INDEX "run_usage_user_at_idx";

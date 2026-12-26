@@ -138,6 +138,18 @@ async function expireCommands(tx: KaijuTx, bus: SandboxBus, teamId: string): Pro
 }
 
 /**
+ * Whether this team's sandbox sweep has anything to do (KOBE-1089, perf P10): command expiry needs
+ * a command row and the lost-run check a run lease. Most Workspaces have neither, so one cheap
+ * statement on the two primary keys replaces the expiry update, the two deletes and the lease query.
+ */
+export async function wireWorkOf(tx: KaijuTx, teamId: string): Promise<boolean> {
+  const res = await tx.execute<{ work: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM sandbox_commands WHERE team_id = ${teamId})
+        OR EXISTS (SELECT 1 FROM sandbox_run_leases WHERE team_id = ${teamId}) AS work`);
+  return res.rows[0]?.work === true;
+}
+
+/**
  * Lost-sandbox sweep (D14) and command expiry, per team (team tables are only readable inside
  * withTeam). Idempotent: every replica runs it and guarded updates make concurrent sweeps harmless.
  * A failing team is logged and skipped, never blocks the others.
@@ -155,6 +167,8 @@ export async function sweepOnce(
   for (const { id: teamId } of all) {
     try {
       const lost = await withTeam(db, teamId, async (tx) => {
+        // Most Workspaces have no command and no lease: one cheap check instead of four statements.
+        if (!(await wireWorkOf(tx, teamId))) return [];
         expired += await expireCommands(tx, bus, teamId);
         return lostRuns(tx, teamId, tuning);
       });
