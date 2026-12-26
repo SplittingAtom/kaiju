@@ -85,7 +85,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-pyarrow 26.0.1 (sandbox image)
+pyarrow 27.0.0 (sandbox image)
 --------------------------------------------------------------------------------
 
 Apache Arrow
@@ -574,7 +574,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-uriparser (statically linked into pyarrow's libarrow) 1.0.2, as shipped in pyarrow 26.0.1 (sandbox image)
+uriparser (statically linked into pyarrow's libarrow) 1.0.2, as shipped in pyarrow 27.0.0 (sandbox image)
 --------------------------------------------------------------------------------
 
 uriparser - RFC 3986 URI parsing library

@@ -3,7 +3,7 @@ import pg from "pg";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
-import { sql } from "@kaiju/db";
+import { sql, withTeam, withUser } from "@kaiju/db";
 import { createApp } from "../../app.js";
 import { createServerDeps, type ServerDeps } from "../../deps.js";
 import { delegationEnv } from "../../kaiju-mcp/delegation.js";
@@ -17,8 +17,8 @@ import { MemoryMailer } from "../../testing/mailer.js";
  * through `/v1/me/agent-suggestions`: the signal from the member's own memories only, the weekly
  * cap, Not now and Don't suggest again, the My memory switch, memory off (Site, Workspace, agent),
  * no offer for scheduled, test, eval or someone else's runs, Build it handing back only the
- * member's own notes, an audit without memory text, member sessions only, and the site-wide
- * table's grants. Own throwaway database.
+ * member's own notes, an audit without memory text, member sessions only, and the user table's row
+ * security (KOBE-1097). Own throwaway database.
  */
 const PUBLIC_URL = "http://kaiju.test";
 const PASSWORD = "a long enough password";
@@ -445,13 +445,54 @@ describe("who may call", () => {
   });
 });
 
-describe("agent_suggestion_state (site-wide, per member)", () => {
-  it("gives the app role no DELETE and holds no text columns", async () => {
-    const denied = await deps.database.db.execute(sql`DELETE FROM agent_suggestion_state`).then(
+describe("agent_suggestion_state (a user table, KOBE-1097)", () => {
+  it("shows the app role no member's row outside withUser, in a Workspace or another's scope", async () => {
+    await repeatedSetup();
+    expect(await check("erin", await freshRun())).not.toBeNull();
+    expect((await as.dana.put(`${URL}/settings`, { enabled: false })).status).toBe(200);
+    const stored = await admin.query(`SELECT count(*)::int AS n FROM agent_suggestion_state`);
+    expect(stored.rows[0]).toEqual({ n: 2 });
+    const bare = await deps.database.db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM agent_suggestion_state`,
+    );
+    expect(bare.rows[0]).toEqual({ n: 0 });
+    const inTeam = await withTeam(deps.database.db, ops, (tx) =>
+      tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM agent_suggestion_state`),
+    );
+    expect(inTeam.rows[0]).toEqual({ n: 0 });
+    const asDana = await withUser(deps.database.db, ids.dana, async (tx) => {
+      const seen = await tx.execute<{ user_id: string }>(
+        sql`SELECT user_id FROM agent_suggestion_state`,
+      );
+      const changed = await tx.execute(
+        sql`UPDATE agent_suggestion_state SET opted_out_at = now() WHERE user_id = ${ids.erin}`,
+      );
+      const deleted = await tx.execute(
+        sql`DELETE FROM agent_suggestion_state WHERE user_id = ${ids.erin}`,
+      );
+      return {
+        seen: seen.rows.map((r) => r.user_id),
+        changed: changed.rowCount,
+        deleted: deleted.rowCount,
+      };
+    });
+    expect(asDana).toEqual({ seen: [ids.dana], changed: 0, deleted: 0 });
+    // Erin's state is untouched: still offered recently, still opted in.
+    expect((await as.erin.get(`${URL}/settings`)).json).toEqual({ enabled: true });
+    expect(await check("erin", await freshRun())).toBeNull();
+  });
+
+  it("refuses a row for another member, even from inside their own scope", async () => {
+    const code = await withUser(deps.database.db, ids.dana, (tx) =>
+      tx.execute(sql`INSERT INTO agent_suggestion_state (user_id) VALUES (${ids.erin})`),
+    ).then(
       () => null,
       (err: unknown) => (err as { cause?: { code?: string } }).cause?.code,
     );
-    expect(denied).toBe("42501");
+    expect(code).toBe("42501");
+  });
+
+  it("holds no text columns", async () => {
     const cols = await admin.query<{ column_name: string; data_type: string }>(
       `SELECT column_name, data_type FROM information_schema.columns
         WHERE table_name = 'agent_suggestion_state' ORDER BY ordinal_position`,

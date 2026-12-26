@@ -12,7 +12,7 @@ import {
 import { siteBreakGlassGrants } from "../schema/site-break-glass.js";
 import { teamMembers } from "../schema/team-members.js";
 import { teams } from "../schema/teams.js";
-import { TEAM_ID_SETTING } from "../settings.js";
+import { TEAM_ID_SETTING, USER_ID_SETTING } from "../settings.js";
 import { LIVE_TEAM_STATES, teamStateIn } from "../team-states.js";
 
 /**
@@ -286,11 +286,16 @@ export async function readPortableWithSiteBreakGlass(
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true),
                                 set_config('lock_timeout', ${LOCK_TIMEOUT}, true)`);
-    const team = await tx.execute<{ team: string | null }>(
-      sql`SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team`,
+    const current = await tx.execute<{ team: string | null; member: string | null }>(
+      sql`SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team,
+                 NULLIF(current_setting(${USER_ID_SETTING}, true), '') AS member`,
     );
-    if (team.rows[0]?.team) {
+    if (current.rows[0]?.team) {
       throw new Error("readPortableWithSiteBreakGlass: already inside a team context");
+    }
+    // KOBE-1098: nor inside a withUser() scope, as withTeam() and withUser() refuse each other.
+    if (current.rows[0]?.member) {
+      throw new Error("readPortableWithSiteBreakGlass: already inside a user context");
     }
     const locked = await lockActiveGrant(tx, access);
     const workspaces = await workspacesOf(tx, locked.subjectUserId);

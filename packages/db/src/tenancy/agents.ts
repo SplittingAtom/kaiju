@@ -94,10 +94,11 @@ export const agents = defineDomain({
     "site_agent_draft_held_changes",
     // Agent builder (KOBE-1033): the Orbit check of each personal and gallery agent version.
     "site_agent_version_checks",
-    // Agent suggestions from memory (KOBE-1036): one row per member, the offer throttle and
-    // opt-out only (no memory text).
-    "agent_suggestion_state",
   ],
+  // Agent suggestions from memory (KOBE-1036): one row per member, the offer throttle and opt-out
+  // only (no memory text, no team data). A user table since KOBE-1097 (review CR-7): only the
+  // member's own row, under withUser().
+  user: ["agent_suggestion_state"],
   grants: {
     // Personal and gallery agents (KOBE-45): the server confines personal rows to their owner and
     // gallery writes to site admins. Only `agent_transfers` references them with a cascade
@@ -158,9 +159,6 @@ export const agents = defineDomain({
     // Orbit checks of versions (KOBE-1033): appended, never changed (a trigger refuses UPDATE too);
     // deleted only with their version.
     site_agent_version_checks: ["SELECT", "INSERT", "DELETE"],
-    // Agent suggestions (KOBE-1036, spec 5.13): the server reads and writes only the signed-in
-    // member's own row (last offered at, opted out at); rows are kept (no DELETE), as users are.
-    agent_suggestion_state: ["SELECT", "INSERT", "UPDATE"],
   },
   teamReferencing: {
     site_skill_settings:

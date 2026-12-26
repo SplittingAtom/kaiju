@@ -1,6 +1,6 @@
 ---
 title: Monitoring with Prometheus
-summary: What Kaiju's Prometheus metrics cover (runs, tool calls, approvals, models and tokens, sandboxes, proxies, background jobs), what they never contain, and who sets up scraping and the starter Grafana dashboard.
+summary: What Kaiju's Prometheus metrics cover (runs, tool calls, approvals, models and tokens, sandboxes, proxies, background jobs, page speed in members' browsers, where the time of sending a message goes), what they never contain, and who sets up scraping and the starter Grafana dashboard.
 section: Site admin
 order: 3
 audience: admin
@@ -18,13 +18,19 @@ deployment setting, chosen by whoever installed Kaiju.
   waiting right now.
 - **Models**: calls, errors and tokens in and out per model in your catalog, and latency.
 - **Sandboxes**: wakes and how long they took, hibernations, and how many are awake.
+- **Page speed in members' browsers**: how long pages take to show their content (LCP), to
+  answer a click or key press (INP), and how much they jump while loading (CLS), per page of the
+  app, as members' own browsers measured them.
+- **Sending a message**: how long each step of sending takes (sign-in check, limits, permissions
+  and budget, saving the message, starting the agent), to see where a slow send spends its time.
 - **Platform health**: request rates and latency, team namespace reconcile failures, database
   connections, background jobs (retention, the audit address sweep, schedules, memory jobs),
   internet access allowed and blocked by the egress proxy, and connector calls.
 - **Build**: which version of each part of Kaiju is running.
 
 The numbers are site-wide. They never contain a person, a conversation, a prompt, a file, an email
-address or anything a member or an agent wrote. Workspaces appear only as an opaque id, and only
+address or anything a member or an agent wrote. Page speed names only the kind of page
+(for example "a conversation" or "an agent's page"), never which one. Workspaces appear only as an opaque id, and only
 when the installation turns that on for run and token counts.
 
 ## Who can read them
