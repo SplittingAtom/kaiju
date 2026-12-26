@@ -103,6 +103,11 @@ const configSchema = z.object({
   /** Requests per sandbox: a burst, then this many per second. */
   KAIJU_MCP_REQUEST_BURST: int("KAIJU_MCP_REQUEST_BURST", 1, 10_000, 60),
   KAIJU_MCP_REQUESTS_PER_SECOND: int("KAIJU_MCP_REQUESTS_PER_SECOND", 1, 10_000, 10),
+  /**
+   * KOBE-1120 (CR-6): the chart's hard ceiling on one connector resource read, MiB (the server
+   * holds the Site setting under the same value); reads are buffered, so it bounds memory too.
+   */
+  KAIJU_MCP_RESOURCE_READ_CEILING_MIB: int("KAIJU_MCP_RESOURCE_READ_CEILING_MIB", 1, 64, 16),
 });
 
 export interface Limits {
@@ -116,6 +121,8 @@ export interface Limits {
   readonly maxConcurrentCalls: number;
   readonly requestBurst: number;
   readonly requestsPerSecond: number;
+  /** KOBE-1120: the most decoded content one resource read passes on, whatever the Site says. */
+  readonly resourceReadCeilingBytes: number;
 }
 
 export interface UpstreamPolicy {
@@ -155,6 +162,7 @@ export const DEFAULT_LIMITS: Limits = {
   maxConcurrentCalls: 256,
   requestBurst: 60,
   requestsPerSecond: 10,
+  resourceReadCeilingBytes: 16 * 1024 * 1024,
 };
 
 function ports(values: readonly string[]): number[] {
@@ -239,6 +247,7 @@ export function loadConfig(
       maxConcurrentCalls: d.KAIJU_MCP_MAX_CONCURRENT_CALLS,
       requestBurst: d.KAIJU_MCP_REQUEST_BURST,
       requestsPerSecond: d.KAIJU_MCP_REQUESTS_PER_SECOND,
+      resourceReadCeilingBytes: d.KAIJU_MCP_RESOURCE_READ_CEILING_MIB * 1024 * 1024,
     },
   };
 }

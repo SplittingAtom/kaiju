@@ -106,6 +106,7 @@ import { siteRolesRoutes } from "./routes/site-roles.js";
 import { siteSsoMappingRoutes } from "./routes/site-sso-mappings.js";
 import { siteBrandingPublicRoutes, siteBrandingRoutes } from "./routes/site-branding.js";
 import { siteSettingsRoutes } from "./routes/site-settings.js";
+import { dictationRoutes } from "./routes/dictation.js";
 import { threadFileLinkRoutes, workspaceFileThreadRoutes } from "./routes/thread-file-links.js";
 import { siteTeamsRoutes } from "./routes/site-teams.js";
 import { siteUsersRoutes } from "./routes/site-users.js";
@@ -365,6 +366,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/smart-starters", smartStartersRoutes(deps));
   api.route("/team/context-starters", contextStartersSettingsRoutes(deps));
   api.route("/context-starters", contextStarterChipsRoutes(deps));
+  api.route("/dictation", dictationRoutes(deps));
   // The member's own Workspace Rail sections per Workspace (KOBE-1129, WR-3).
   api.route("/team/workspace-rail", workspaceRailRoutes(deps));
   api.route("/team/storage", teamStorageRoutes(deps));

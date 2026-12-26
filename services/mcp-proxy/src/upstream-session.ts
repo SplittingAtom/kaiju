@@ -217,6 +217,8 @@ export function inSession(
     | "tools/call"
     | "tools/list"
     | "resources/read"
+    | "resources/list"
+    | "resources/templates/list"
     | "tasks/get"
     | "tasks/cancel"
     | "prompts/list"

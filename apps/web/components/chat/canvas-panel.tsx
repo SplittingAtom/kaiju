@@ -58,6 +58,8 @@ import { IconAction } from "../shell/icon-action";
 import { useShellBand } from "../shell/shell-band";
 import { useModalLayer } from "../shell/use-modal-layer";
 import { CanvasTabStrip, artifactTabId, artifactTabpanelId } from "./canvas-tab-strip";
+import stripStyles from "./canvas-tab-strip.module.css";
+import { useCanvasTabViews } from "./canvas-tab-views";
 import { CanvasRequest, useCanvas } from "./canvas-state";
 import { ArtifactBody } from "./artifact-views";
 import { ArtifactCompare } from "./artifact-compare";
@@ -627,6 +629,7 @@ export function CanvasPanel({
   const active = panel?.openId ?? null;
   const { editDrafts: drafts, viewing } = useChatSession();
   useUnsavedGuard(drafts);
+  const tabViews = useCanvasTabViews(tabs, panel?.artifacts, drafts);
   // KOBE-913: collapsed to its strip (a column only, never the sheet).
   const columns = useColumns();
   const collapsed = !sheet && (columns?.canvasCollapsed ?? false);
@@ -694,11 +697,14 @@ export function CanvasPanel({
           }}
         />
       )}
-      <div className="flex shrink-0 items-center border-b [&[hidden]]:hidden" hidden={collapsed}>
+      <div
+        className={cn("flex shrink-0 items-center [&[hidden]]:hidden", stripStyles.header)}
+        hidden={collapsed}
+      >
         {sheet && <IconAction command="artifact-back" onClick={panel.hideSheet} />}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 self-end">
           <CanvasTabStrip
-            tabs={tabs}
+            tabs={tabViews}
             active={active}
             onSelect={panel.activate}
             onClose={(id) => {

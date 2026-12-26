@@ -56,7 +56,15 @@ export interface SiteSettings {
    * default 80. Absent on older servers.
    */
   readonly agentsPublishMinOrbitScore?: number;
+  /**
+   * Where composer dictation is transcribed (KOBE-1070): `browser` (default) or `site_model`
+   * (the catalog transcription model `dictationModelAlias`). Absent on older servers.
+   */
+  readonly dictationProvider?: DictationProvider;
+  readonly dictationModelAlias?: string | null;
 }
+
+export type DictationProvider = "browser" | "site_model";
 
 /** Bounds and defaults of file version retention (the server validates them again). */
 export const FILE_VERSION_RETENTION = {

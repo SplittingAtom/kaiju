@@ -1,8 +1,10 @@
 import {
   INPUT_MODALITIES,
   LONG_PROMPT_TOKENS_RANGE,
+  MAX_USD_PER_AUDIO_MINUTE,
   MAX_USD_PER_MTOK,
   MODEL_ALIAS_PATTERN,
+  MODEL_CAPABILITIES,
   MODEL_CONTEXT_WINDOW_RANGE,
   MODEL_OUTPUT_TOKENS_RANGE,
   MODEL_PROVIDER_KINDS,
@@ -152,6 +154,16 @@ const priceFields = {
   cache_read_usd_per_mtok: priceSchema.optional(),
   cache_write_usd_per_mtok: priceSchema.optional(),
   long_prompt: longPromptSchema.optional(),
+  /** KOBE-1070: a transcription model's price in dollars per minute of audio; null clears it. */
+  usd_per_audio_minute: z
+    .number({ error: "the audio price is a number (dollars per minute)" })
+    .min(0, "prices cannot be negative")
+    .max(
+      MAX_USD_PER_AUDIO_MINUTE,
+      `the audio price is at most ${MAX_USD_PER_AUDIO_MINUTE} dollars per minute`,
+    )
+    .nullable()
+    .optional(),
 };
 
 /**
@@ -189,6 +201,13 @@ export const addCatalogSchema = z.strictObject({
   model: modelSchema,
   label: labelSchema.optional(),
   input_modalities: inputModalitiesSchema.optional(),
+  /**
+   * KOBE-1070: `chat` (default) or `transcription` (composer dictation's model, chosen in the
+   * Site settings; never in a picker or a Workspace). Fixed once added.
+   */
+  capability: z
+    .enum(MODEL_CAPABILITIES, { error: "capability is chat or transcription" })
+    .optional(),
   ...priceFields,
   ...tokenLimitFields,
 });

@@ -124,6 +124,12 @@ test("Memory notes: edit, conflict and Keep mine, History restore, Delete and Un
     await editor.click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("- never saved\n");
+    // KOBE-1132 (CT-4): the tab says "unsaved" and shows a dot in the close icon's place.
+    const unsaved = page.getByRole("tab", { name: "packing.md, unsaved" });
+    await expect(unsaved).toBeVisible();
+    await expect(
+      unsaved.locator("xpath=ancestor::*[@data-kaiju-tab-card][1]").locator("[data-unsaved-dot]"),
+    ).toBeVisible();
     const close = page.getByRole("button", { name: /^Close packing\.md/ });
     page.once("dialog", (dialog) => void dialog.dismiss());
     await close.click();

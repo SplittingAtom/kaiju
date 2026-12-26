@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { getSiteHealth, type SiteHealthCheck } from "../../../lib/admin/api/site/health";
 import { Notice } from "../../ui/console";
+import { useSettleReport } from "../../ui/settle-gate";
 
 /** The guide's section on it (the install guide itself is for operators, outside the app). */
 const GUIDE_HREF = "/docs/admin/site-admin#ingress-rate-limit";
@@ -17,6 +18,8 @@ type InfoCheck = Extract<SiteHealthCheck, { level: "info" }>;
  */
 export function SiteHealthNotices() {
   const [checks, setChecks] = useState<readonly InfoCheck[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  useSettleReport(loaded);
 
   useEffect(() => {
     let current = true;
@@ -25,8 +28,11 @@ export function SiteHealthNotices() {
         if (current && res.ok) {
           setChecks(res.data.checks.filter((c): c is InfoCheck => c.level === "info"));
         }
+        if (current) setLoaded(true);
       },
-      () => undefined,
+      () => {
+        if (current) setLoaded(true);
+      },
     );
     return () => {
       current = false;
