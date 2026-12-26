@@ -158,10 +158,11 @@ export const gatewayProviderOf = (model: string): string => model.slice(0, model
 
 async function inCatalog(db: KaijuDb | KaijuTx, alias: string): Promise<boolean> {
   const [m] = await db
-    .select({ alias: modelCatalog.alias })
+    .select({ alias: modelCatalog.alias, capability: modelCatalog.capability })
     .from(modelCatalog)
     .where(eq(modelCatalog.alias, alias));
-  return m !== undefined;
+  // KOBE-1070: a transcription model writes no memories.
+  return m !== undefined && m.capability === "chat";
 }
 
 /** Whether `model` (`<gateway provider>/<model>`) is a chat model of the catalog (review L3). */

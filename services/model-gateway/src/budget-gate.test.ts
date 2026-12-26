@@ -826,3 +826,38 @@ describe("BudgetGate: the member per-minute rate's store (KOBE-810)", () => {
     expect(giveBack).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("BudgetGate: dictation (KOBE-1070)", () => {
+  it("reserves the longest recording at the model's per-minute price", async () => {
+    const reserved: unknown[] = [];
+    const store: ReservationStore = {
+      reserve: async (r) => {
+        reserved.push(r);
+        return parseVerdict("ok");
+      },
+      extend: async () => undefined,
+      end: async () => undefined,
+    };
+    const g = new BudgetGate(
+      {
+        load: async () => ({ lines: [line({ limit: 10, spent: 0 })], requestsPerMinute: 1_000 }),
+        prices: async () =>
+          new Map([["openai/whisper-1", { input: 0, output: 0, perAudioMinute: 0.5 }]]),
+      },
+      { ttlMs: 60_000, reservations: store },
+    );
+    const decision = await g.admit({
+      ...call(randomUUID()),
+      sandboxId: undefined,
+      runId: undefined,
+      purpose: "dictation",
+      model: "openai/whisper-1",
+      inputEstimate: 3000,
+      outputAllowance: 2048,
+      audioAllowanceMs: 120_000,
+    });
+    expect(decision.ok).toBe(true);
+    // Two minutes at $0.50 a minute; the tokens at no token price.
+    expect(reserved[0]).toMatchObject({ cost: { usd: 1, tokens: 5048 } });
+  });
+});

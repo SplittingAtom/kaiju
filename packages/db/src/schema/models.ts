@@ -104,6 +104,21 @@ const ts = () => timestamp({ withTimezone: true }).notNull().defaultNow();
  * enough that a slip of the keyboard cannot overflow the ledger's cost column.
  */
 export const MAX_USD_PER_MTOK = 10_000;
+/**
+ * Highest price per minute of audio an admin may set (KOBE-1070): far above any real
+ * transcription model (cents a minute), low enough that a slip cannot overflow the ledger.
+ */
+export const MAX_USD_PER_AUDIO_MINUTE = 100;
+
+/**
+ * What a catalog model is for (KOBE-1070): `chat` (every model before it: pickers, team
+ * enablement, runs) or `transcription` (composer dictation through the Site's model, chosen in
+ * the Site setting Dictation; never in a picker, never enabled by a Workspace). Set when the
+ * entry is added and never changed (migration trigger).
+ */
+export const MODEL_CAPABILITIES = ["chat", "transcription"] as const;
+export type ModelCapability = (typeof MODEL_CAPABILITIES)[number];
+
 /** A catalog price: dollars per million tokens, up to six decimals. */
 const price = () => numeric({ precision: 14, scale: 6, mode: "number" });
 
@@ -129,6 +144,11 @@ const priceColumns = () => ({
   longOutputUsdPerMtok: price(),
   longCacheReadUsdPerMtok: price(),
   longCacheWriteUsdPerMtok: price(),
+  /**
+   * Dollars per minute of audio (KOBE-1070): a transcription model's price, charged on the
+   * usage row's `audio_ms`; on top of any token prices the model also has. Null: none.
+   */
+  usdPerAudioMinute: price(),
 });
 
 type PriceTable = {
@@ -152,6 +172,10 @@ const priceChecks = (name: string, t: PriceTable) => [
       ].map((c) => sql`(${c} IS NULL OR ${c} BETWEEN 0 AND ${sql.raw(String(MAX_USD_PER_MTOK))})`),
       sql` AND `,
     )}`,
+  ),
+  check(
+    `${name}_audio_price`,
+    sql`${t.usdPerAudioMinute} IS NULL OR ${t.usdPerAudioMinute} BETWEEN 0 AND ${sql.raw(String(MAX_USD_PER_AUDIO_MINUTE))}`,
   ),
   // KOBE-43 review: prices come as a set (input and output together; cache only with them).
   check(
@@ -266,6 +290,8 @@ export const modelCatalog = pgTable(
      * the higher default output limit, as its hidden reasoning spends the same allowance.
      */
     reasoning: boolean().notNull().default(false),
+    /** What the model is for (KOBE-1070, {@link MODEL_CAPABILITIES}): `chat` unless set. */
+    capability: text().$type<ModelCapability>().notNull().default("chat"),
     /**
      * How the gateway sets this model's thinking (KOBE-260; `THINKING_CONTROLS`), chosen by an
      * admin for the provider, never guessed from the model name. `none`: Kaiju sends nothing.
@@ -290,6 +316,7 @@ export const modelCatalog = pgTable(
   },
   (t) => [
     ...priceChecks("model_catalog", t),
+    check("model_catalog_capability", sql`${t.capability} IN (${sqlList(MODEL_CAPABILITIES)})`),
     check(
       "model_catalog_input_modalities",
       sql`${t.inputModalities} <@ ${sql.raw(`ARRAY[${INPUT_MODALITIES.map((m) => `'${m}'`).join(",")}]::text[]`)}
@@ -371,7 +398,7 @@ export const modelPrices = pgTable(
     ...priceChecks("model_prices", t),
     check(
       "model_prices_retired",
-      sql`NOT ${t.retired} OR (${t.inputUsdPerMtok} IS NULL AND ${t.longPromptTokens} IS NULL)`,
+      sql`NOT ${t.retired} OR (${t.inputUsdPerMtok} IS NULL AND ${t.longPromptTokens} IS NULL AND ${t.usdPerAudioMinute} IS NULL)`,
     ),
   ],
 );

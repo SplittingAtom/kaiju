@@ -107,6 +107,13 @@ export function ComposerHint({
         </span>
       ) : dictation.error ? (
         <span role="alert">{dictation.error}</span>
+      ) : dictation.transcribing ? (
+        <span role="status">Transcribing with the Site&apos;s model…</span>
+      ) : dictation.listening && dictation.siteModel !== null ? (
+        <span role="status">
+          Recording… press the mic again to stop. The audio goes to the Site&apos;s model (
+          {dictation.siteModel}).
+        </span>
       ) : dictation.listening ? (
         "Listening… speak your prompt, then press the mic again to stop"
       ) : running ? (
@@ -193,6 +200,12 @@ export function ComposerToolbar({
           variant={dictation.listening ? "destructive" : "ghost"}
           className="size-7 shrink-0 rounded-full"
           aria-pressed={dictation.listening}
+          disabled={dictation.transcribing}
+          description={
+            dictation.siteModel !== null
+              ? `The Site's model (${dictation.siteModel}) transcribes; Kaiju keeps no audio.`
+              : undefined
+          }
           onClick={() => (dictation.listening ? dictation.stop() : dictation.start(text))}
         >
           <MicIcon

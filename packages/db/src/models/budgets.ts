@@ -312,9 +312,11 @@ export async function loadEvalCapLines(
 }
 
 export interface ModelPrice {
-  /** Dollars per million input / output tokens. */
+  /** Dollars per million input / output tokens (0 for a model priced per audio minute only). */
   readonly input: number;
   readonly output: number;
+  /** Dollars per minute of audio (KOBE-1070 transcription models); absent: none. */
+  readonly perAudioMinute?: number;
 }
 
 /**
@@ -329,11 +331,20 @@ export async function loadGatewayPrices(
   const res = await db.execute<Row>(sql`
     SELECT ${GATEWAY_MODEL_SQL} AS model,
            max(GREATEST(c.input_usd_per_mtok, c.long_input_usd_per_mtok)) AS input,
-           max(GREATEST(c.output_usd_per_mtok, c.long_output_usd_per_mtok)) AS output
+           max(GREATEST(c.output_usd_per_mtok, c.long_output_usd_per_mtok)) AS output,
+           max(c.usd_per_audio_minute) AS per_audio_minute
       FROM model_catalog c JOIN model_providers p ON p.id = c.provider_id
-     WHERE c.input_usd_per_mtok IS NOT NULL AND c.output_usd_per_mtok IS NOT NULL
+     WHERE (c.input_usd_per_mtok IS NOT NULL AND c.output_usd_per_mtok IS NOT NULL)
+        OR c.usd_per_audio_minute IS NOT NULL
      GROUP BY 1`);
   return new Map(
-    res.rows.map((r) => [String(r.model), { input: Number(r.input), output: Number(r.output) }]),
+    res.rows.map((r) => [
+      String(r.model),
+      {
+        input: Number(r.input ?? 0),
+        output: Number(r.output ?? 0),
+        ...(r.per_audio_minute == null ? {} : { perAudioMinute: Number(r.per_audio_minute) }),
+      },
+    ]),
   );
 }

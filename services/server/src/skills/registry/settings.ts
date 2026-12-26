@@ -160,10 +160,11 @@ export async function updateRegistrySettings(
   return db.transaction(async (tx) => {
     if (update.judgeAlias) {
       const [model] = await tx
-        .select({ alias: modelCatalog.alias })
+        .select({ alias: modelCatalog.alias, capability: modelCatalog.capability })
         .from(modelCatalog)
         .where(eq(modelCatalog.alias, update.judgeAlias));
-      if (!model)
+      // KOBE-1070: a transcription model judges nothing.
+      if (!model || model.capability !== "chat")
         return {
           ok: false,
           code: "unknown_alias",
