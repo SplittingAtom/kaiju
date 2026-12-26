@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createAgentSuggestionApi, type AgentSuggestionApi } from "../../lib/agents/suggestion-api";
 import { Section, Switch } from "../ui/console";
+import { useSettleReport } from "../ui/settle-gate";
 
 /**
  * My memory › Settings › **Suggest agents from my memory** (KOBE-1036, Agent builder 5.13): on
@@ -20,6 +21,7 @@ export function AgentSuggestionSetting({
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  useSettleReport(enabled !== null || error !== "");
 
   useEffect(() => {
     let current = true;

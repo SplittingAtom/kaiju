@@ -62,7 +62,17 @@ export interface SiteSettings {
    */
   readonly dictationProvider?: DictationProvider;
   readonly dictationModelAlias?: string | null;
+  /**
+   * The most one connector resource read passes on, MiB (KOBE-1119, CR-6): 1 to
+   * `mcpResourceReadCeilingMib` (the chart's ceiling, read-only here), default 4. Absent on
+   * older servers.
+   */
+  readonly mcpResourceReadMaxMib?: number;
+  readonly mcpResourceReadCeilingMib?: number;
 }
+
+/** The read cap's default (CR-6); the server holds the bounds and validates them again. */
+export const RESOURCE_READ_DEFAULT_MIB = 4;
 
 export type DictationProvider = "browser" | "site_model";
 
