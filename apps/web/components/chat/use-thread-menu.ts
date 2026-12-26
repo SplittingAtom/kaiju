@@ -11,6 +11,7 @@ import { lastAnswerPoint, regenerateBlocker } from "../../lib/chat/thread-menu";
 import type { ThreadState } from "../../lib/chat/thread-state";
 import { projectThread } from "../../lib/chat/tree";
 import type { MenuBindings, MenuChoice } from "../../lib/shell/menu";
+import { toast } from "../../lib/ui/toast";
 import { useChatSession } from "./kaiju-runtime";
 import { useThreadTeamModels, type TeamModelsLoad } from "./use-team-models";
 import { useOrganizeMenu } from "./use-organize-menu";
@@ -66,10 +67,20 @@ const NOT_SENT = {
 } as const;
 
 export interface Notice {
-  /** Shown beside the menu button. */
+  /** A label for it ("Copied", "Not shared"): a refusal starts with Not or No. */
   readonly short: string;
-  /** For screen readers. */
+  /** The sentence the toast shows. */
   readonly full: string;
+}
+
+/** One toast for a thread action's outcome, replaced by the next (KOBE-1115). */
+export const THREAD_NOTICE_ID = "kaiju-thread-notice";
+
+/** Shows a menu action's outcome as a toast: a refusal as a warning, the rest as done. */
+export function toastNotice(notice: Notice): void {
+  const refused = /^(Not|No)\b/u.test(notice.short);
+  const kind = refused ? "warning" : notice.short.endsWith("…") ? "info" : "success";
+  toast[kind](notice.full, { id: THREAD_NOTICE_ID });
 }
 
 export interface ThreadMenuInput {
@@ -178,13 +189,28 @@ export function useThreadMenuBindings(input: ThreadMenuInput): MenuBindings {
     }).catch(() => session.peek(threadId)?.reportError(NOT_SENT));
   };
 
-  // Undoable from Trash, so no confirm (only Delete forever asks). The list shows a refusal.
+  // Undoable from Trash, so no confirm (only Delete forever asks); a toast offers Undo for 8 s
+  // (KOBE-1115 TS-5: Trash's own restore). The list shows a refusal.
   const trash = () => {
+    const item = aui.threadListItem.getState().id;
     // Typed void, but the remote list's archive is the adapter's promise: wrap it to catch.
     Promise.resolve()
       .then(() => aui.threadListItem.archive())
-      .catch(() =>
-        notify({ short: "Not deleted", full: `“${title}” could not be moved to Trash.` }),
+      .then(
+        () =>
+          toast.success(`Moved “${title}” to Trash.`, {
+            id: `kaiju-trash:${threadId}`,
+            action: {
+              label: "Undo",
+              onClick: () =>
+                void Promise.resolve()
+                  .then(() => aui.threads.item({ id: item }).unarchive())
+                  .catch(() =>
+                    notify({ short: "Not restored", full: `“${title}” could not be restored.` }),
+                  ),
+            },
+          }),
+        () => notify({ short: "Not deleted", full: `“${title}” could not be moved to Trash.` }),
       );
   };
 

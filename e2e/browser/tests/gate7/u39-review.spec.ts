@@ -29,7 +29,7 @@ test("U39/U40: Mod+Shift+L learns; the quote; nothing saved until Save; Save and
 
   // The pass found the preference: the toast above the composer (KOBE-900); Review now's dialog
   // leads to To review's full card.
-  const toast = page.locator("[data-kaiju-memory-toast]");
+  const toast = page.getByTestId("kaiju-memory-toast"); // a sonner toast (KOBE-1115)
   await expect(toast).toBeVisible({ timeout: PASS_TIMEOUT_MS });
   await toast.getByRole("button", { name: "Review now", exact: true }).click();
   await page

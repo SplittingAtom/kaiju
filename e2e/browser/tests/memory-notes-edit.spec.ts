@@ -111,9 +111,12 @@ test("Memory notes: edit, conflict and Keep mine, History restore, Delete and Un
     expect(await read()).toMatchObject({ current_version: 5, content: FIRST });
     await column.getByRole("button", { name: "Close History" }).click();
 
-    // Delete, then Undo brings the note back.
+    // Delete, then Undo brings the note back: a toast says so (KOBE-1115), the tab keeps Undo.
     await column.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(column.getByText("Deleted packing.md.")).toBeVisible();
+    await expect(
+      page.locator("[data-sonner-toast]", { hasText: "Deleted packing.md." }),
+    ).toBeVisible();
+    await expect(column.getByText("packing.md is deleted.")).toBeVisible();
     expect((await memory(page, "GET", `/v1/memory/${id}`)).status).toBe(404);
     await column.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(column.getByText("Restored version 5 as version 6.")).toBeVisible();

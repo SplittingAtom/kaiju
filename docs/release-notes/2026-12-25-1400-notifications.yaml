@@ -1,0 +1,5 @@
+title: Notifications in one place, with Undo where it already existed
+summary: Confirmations and background events (Copied, moved to Trash, a deleted note, Learn from this chat, new memories) now show as notifications above the message box, top of the screen on a phone.
+guide: getting-started/layout.md#notifications
+audience: member
+icon: bell

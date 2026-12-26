@@ -28,7 +28,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-916 packages, 642 of them shipped in an image.
+917 packages, 643 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -865,6 +865,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | socks-proxy-agent | 10.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/socks-proxy-agent@10.1.0/LICENSE) |
 | socks | 2.8.10 | MIT | linked, bundled | server | [license](https://unpkg.com/socks@2.8.10/LICENSE) |
 | sonic-boom | 4.2.1 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/sonic-boom@4.2.1/LICENSE) |
+| sonner | 2.0.8 | MIT | linked, bundled | web | [license](https://unpkg.com/sonner@2.0.8/LICENSE.md) |
 | source-map-js | 1.2.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/source-map-js@1.2.2/LICENSE) |
 | source-map-support | 0.5.21 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/source-map-support@0.5.21/LICENSE.md) |
 | source-map | 0.6.1 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/source-map@0.6.1/LICENSE) |

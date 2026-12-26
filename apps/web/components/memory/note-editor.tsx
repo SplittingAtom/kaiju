@@ -170,7 +170,10 @@ export function NoteEditor({
   );
 }
 
-/** What a deleted note's tab shows until it is closed: Undo brings the note back. */
+/**
+ * What a deleted note's tab shows until it is closed: Undo brings the note back. The deletion
+ * itself is announced once, by its toast (KOBE-1115), so this is not a live region.
+ */
 export function DeletedNote({
   name,
   busy,
@@ -181,8 +184,8 @@ export function DeletedNote({
   onUndo(): void;
 }) {
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
-      <p className="m-0">{`Deleted ${name}.`}</p>
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <p className="m-0">{`${name} is deleted.`}</p>
       <button type="button" className={BUTTON} disabled={busy} onClick={onUndo}>
         Undo
       </button>

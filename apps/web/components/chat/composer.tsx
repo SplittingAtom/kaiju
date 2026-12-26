@@ -283,7 +283,7 @@ export function Composer({
           />
           {picker && <ModelWarning picker={picker} />}
         </div>
-        {/* A learning pass found memories (KOBE-900): the toast floats just above the composer. */}
+        {/* A learning pass found memories (KOBE-900): a toast, Review now opens its dialog. */}
         <MemoryToast teamId={session.teamId} threadId={remoteId} />
         <ComposerFooterRow
           footer={footer}

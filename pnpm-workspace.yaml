@@ -44,3 +44,5 @@ overrides:
   # Apache-2.0 stub takes its place (KOBE-861); re-check mermaid's import path on each bump.
   # `file:`, not `link:`: pnpm 12.30 refuses a registry package snapshot that links to a host path.
   elkjs: "file:./tools/elkjs-stub"
+patchedDependencies:
+  sonner@2.0.8: patches/sonner@2.0.8.patch

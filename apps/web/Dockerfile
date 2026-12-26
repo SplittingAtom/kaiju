@@ -12,6 +12,8 @@ RUN npm install -g pnpm@${PNPM_VERSION}
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+# pnpm patches (patchedDependencies in pnpm-workspace.yaml, KOBE-1115).
+COPY patches ./patches
 RUN pnpm fetch
 COPY . .
 # KOBE-487: the build id open tabs compare with /api/build (e.g. local-<sha12>); empty = a fresh

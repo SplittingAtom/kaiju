@@ -81,7 +81,9 @@ thread you have not seen.
 ## Archive, delete and restore
 
 - **Archive** moves a thread out of Current into Archived; **Unarchive** brings it back.
-- **Delete** moves a thread to Trash (the **Deleted** folder) at once, without asking. In Trash,
+- **Delete** moves a thread to Trash (the **Deleted** folder) at once, without asking; a
+  notification offers **Undo** for 8 seconds (see
+  [Notifications](../getting-started/layout.md#notifications)). In Trash,
   **Restore** puts it back where it was, folder included, and **Delete forever** asks first, then
   removes it. Threads in Trash are deleted for good after 30 days.
 
