@@ -96,6 +96,9 @@ export class EditDraftStore extends Snapshots<EditDraft> {
     return this.map.size > 0;
   }
 
+  /** Every draft, by key: the same map until a draft changes (for `useSyncExternalStore`). */
+  snapshot = (): ReadonlyMap<string, EditDraft> => this.map;
+
   /** A file or folder moved (`from` -> `to`): its drafts follow. */
   move(from: string, to: string): void {
     const rename = (path: string) =>
