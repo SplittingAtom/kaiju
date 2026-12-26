@@ -39,6 +39,8 @@ export const SITE_ATTENTION_KINDS = [
   "connector_skills_review",
   // KOBE-1026: connector prompts (proposed or drifted) waiting for a Site admin's review.
   "connector_prompts_review",
+  // KOBE-1122: connector resource templates (new, or changed since approved) to review.
+  "connector_resource_templates_review",
   "connectors_failing",
   "budget_over_warning",
   "team_reconcile_failed",

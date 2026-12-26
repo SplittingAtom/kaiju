@@ -191,7 +191,17 @@ describe("pin, review and drift (KOBE-1119)", () => {
     expect(await audits("mcp.connector.resource_templates_drift", id)).toMatchObject([
       { target: { changed: 1, added: 0, removed: 0 } },
     ]);
+    // KOBE-1122 (RS-4): the registry row says it waits, so the row's Review shows it.
+    const waiting = async () => (await root.get(`${SITE}/${id}`)).json.connector;
+    expect(await waiting()).toMatchObject({
+      resourceTemplatesCount: 1,
+      resourceTemplatesWaitingCount: 1,
+    });
     expect((await approve(id)).json).toMatchObject({ state: "approved" });
+    expect(await waiting()).toMatchObject({
+      resourceTemplatesCount: 1,
+      resourceTemplatesWaitingCount: 0,
+    });
     expect((await review(id)).templates[0]).toMatchObject({
       state: "approved",
       definition: { description: "Now different" },

@@ -22,7 +22,7 @@ import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
 import { dropPrompts } from "./prompt-store.js";
-import { dropResourceTemplates } from "./resource-store.js";
+import { dropResourceTemplates, RESOURCE_TEMPLATE_WAITING } from "./resource-store.js";
 import { dropSkills } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { dropTemplates } from "./template-store.js";
@@ -120,6 +120,12 @@ export interface ConnectorView {
   /** Skills it lists (KOBE-1018), any state, and those waiting for a Site admin's review. */
   readonly skillsCount: number;
   readonly skillsWaitingCount: number;
+  /**
+   * Its resource templates (KOBE-1119), and those waiting for a Site admin (KOBE-1122): new ones
+   * and changes of approved ones (not one a Site admin turned off).
+   */
+  readonly resourceTemplatesCount: number;
+  readonly resourceTemplatesWaitingCount: number;
   /** Why the last periodic refresh was skipped (e.g. `auth_required`, KOBE-431); null when it ran. */
   readonly refreshSkipped: string | null;
   /** When the periodic refresh last probed it; null before the first pass. */
@@ -175,6 +181,15 @@ const columns = {
   /** Connector skills to review (KOBE-1018): new ones and changes of approved ones. */
   skillsWaitingCount:
     sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND (cs.state = 'proposed' OR (cs.state = 'drifted' AND cs.proposed ? 'manifest_hash')))`.mapWith(
+      Number,
+    ),
+  resourceTemplatesCount:
+    sql<number>`(SELECT count(*) FROM connector_resource_templates rt WHERE rt.connector_id = "connectors"."id")`.mapWith(
+      Number,
+    ),
+  /** Resource templates to review (KOBE-1122): pending ones and drifted approvals. */
+  resourceTemplatesWaitingCount:
+    sql<number>`(SELECT count(*) FROM connector_resource_templates rt WHERE rt.connector_id = "connectors"."id" AND ${RESOURCE_TEMPLATE_WAITING})`.mapWith(
       Number,
     ),
   refreshSkipped: connectors.refreshSkipped,
