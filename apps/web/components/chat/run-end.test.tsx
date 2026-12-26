@@ -230,9 +230,10 @@ describe("after a reload, the prompt of a run that ended before Pi's first turn 
       expect(screen.queryByText(WAITING)).toBeNull();
       expect(screen.queryByText(/^Version/)).toBeNull();
       expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
-      // The run's end state, on an empty answer under the prompt (KOBE-1117).
+      // The run's end state, on an empty answer under the prompt (KOBE-1117); a Stop that left
+      // no answer keeps its marker row under the prompt, with no empty answer.
       const rows: Record<string, string> = {
-        cancelled: "Stopped.",
+        cancelled: "Stopped",
         failed: "The run failed: The run could not start.",
         budget_stopped: "The run stopped after its last step: a budget ran out.",
       };

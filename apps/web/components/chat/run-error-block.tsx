@@ -130,6 +130,8 @@ function StoppedReceipt() {
   return (
     <p
       data-kaiju-run-error="stopped"
+      // The stopped run's marker (KOBE-209), on its answer instead of a row of its own.
+      data-kaiju-marker="stopped"
       className="text-muted-foreground mx-2 mt-1 flex items-center gap-1.5 text-xs"
     >
       <CircleStopIcon aria-hidden className="size-3.5" />

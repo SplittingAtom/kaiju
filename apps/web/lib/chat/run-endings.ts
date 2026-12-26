@@ -191,8 +191,9 @@ function liveTarget(projection: Projection, run: LiveRun): ProjectedItem | undef
 const NO_SHOWN: ReadonlySet<string> = new Set();
 
 /**
- * The projection with each ended run's status on its answer; a run that left no answer gets an
- * empty answer under its prompt to carry it (as assistant-ui shows an error before any output).
+ * The projection with each ended run's status on its answer; a failed or budget-stopped run that
+ * left no answer gets an empty answer under its prompt to carry it (as assistant-ui shows an error
+ * before any output); a stopped one keeps its marker row instead.
  * Runs placed elsewhere (a prompt that never reached the tree, an interrupted run) keep their
  * marker row. Returns new items; `projection` is left as it was.
  */
@@ -210,7 +211,10 @@ export function withRunEndings(
     if (meta?.kind === "assistant" && meta.appCard !== true) {
       at.set(item.message.id, e);
       shown.add(e.runId);
-    } else if (meta?.kind === "user" && !parents.has(item.message.id)) {
+    } else if (meta?.kind === "user" && e.kind !== "stopped" && !parents.has(item.message.id)) {
+      // A Stop before the first token left no answer: no empty answer for it (it would carry
+      // answer actions, Regenerate among them, and no footer); the run keeps its Stopped marker
+      // row under the prompt, the quiet receipt, as before KOBE-1117.
       at.set(item.message.id, e);
       shown.add(e.runId);
     }

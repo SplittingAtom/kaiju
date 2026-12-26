@@ -145,7 +145,32 @@ describe("how a stopped or failed run ended, after a reload (KOBE-290)", () => {
       ["failed", "assistant"],
     ]);
     expect(must(ends[1]).textContent).toContain("The run failed: The run could not start.");
-    expect(markers()).toEqual([]);
+    // A stopped answer keeps its hover footer: a Stop is no error.
+    const stoppedAnswer = must(must(ends[0]).closest<HTMLElement>('[data-role="assistant"]'));
+    expect(within(stoppedAnswer).getByRole("group", { name: "Answer details" })).toBeTruthy();
+    // The Stopped receipt is the stopped run's marker; no marker rows of their own.
+    expect(markers()).toEqual([["stopped", "Stopped."]]);
+  });
+
+  it("a Stop before the first token keeps its Stopped row; the last answer keeps its footer", async () => {
+    const thread = fake.addThread("Stopped early");
+    const u1 = fake.addEntry(thread, null, ask("Write a story"));
+    const a1 = fake.addEntry(thread, u1, say("Once upon a time."));
+    const u2 = fake.addEntry(thread, a1, ask("A longer one"));
+    fake.threadMarkers.set(thread, {
+      runs: [run("r-1", "cancelled", u2, a1)],
+      approvals: [],
+    });
+    openApp(fake, thread);
+    await screen.findByText("A longer one");
+    await waitFor(() => expect(markers()).toEqual([["stopped", "Stopped"]]));
+    // No empty answer stands in for the stopped run: the last answer is the one before it.
+    const answers = [...document.querySelectorAll<HTMLElement>('[data-role="assistant"]')];
+    expect(answers).toHaveLength(1);
+    const last = must(answers.at(-1));
+    expect(last.textContent).toContain("Once upon a time.");
+    expect(within(last).getByRole("group", { name: "Answer details" })).toBeTruthy();
+    expect(last.querySelector("[data-kaiju-run-error]")).toBeNull();
   });
 });
 

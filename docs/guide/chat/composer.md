@@ -217,7 +217,8 @@ empty answer under your message carries it.
   the box also offers to rebuild it.
 - **A budget stopped the run**: a yellow box, "The run stopped after its last step: …", with
   **Retry**. **Continue** stays in the status panel above the message box.
-- **You pressed Stop**: a quiet "Stopped." under the answer, without Retry.
+- **You pressed Stop**: a quiet "Stopped." under the answer, without Retry. When you stopped the
+  run before it wrote anything, a thin **Stopped** line sits under your message instead.
 
 **Details** in the box shows the error code, the model and a **Reference** (the run's id): quote
 them to an admin who looks into it. Kaiju never shows technical traces or the model provider's
