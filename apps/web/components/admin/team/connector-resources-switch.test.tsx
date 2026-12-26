@@ -81,7 +81,7 @@ describe("Workspace resources switch (CR-3)", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
     expect(JSON.parse(String(put?.body))).toEqual({ enabled: false });
-    expect(put?.headers.get("x-kaiju-team") ?? put?.headers.get("x-kobe-team")).toBe("t-1");
+    expect(put?.headers.get("x-kaiju-team")).toBe("t-1");
     expect(await screen.findByText(/no longer read the resources of jira/)).toBeTruthy();
     await waitFor(() => expect(toggle().getAttribute("aria-checked")).toBe("false"));
   });
