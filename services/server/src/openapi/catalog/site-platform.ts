@@ -1,5 +1,5 @@
 import type { CatalogArea } from "./build.js";
-import { sitePlatformDetails } from "./details/site-platform.js";
+import { sitePlatformDetails } from "./details/site-platform/index.js";
 
 const CONNECTORS = "Site admins (`site.connectors.manage`).";
 const EGRESS = "Site admins (`site.egress.manage`).";

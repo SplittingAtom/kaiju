@@ -1,5 +1,5 @@
 import type { CatalogArea } from "./build.js";
-import { teamSkillsDetails } from "./details/team-skills.js";
+import { teamSkillsDetails } from "./details/team-skills/index.js";
 
 /** OpenAPI catalog: the team's skill administration (KOBE-727; routes in `routes/team-skill-*.ts`, `skill-promotions.ts`, `skill-usage.ts`). */
 export const teamSkillsAreas: readonly CatalogArea[] = [
