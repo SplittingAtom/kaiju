@@ -126,11 +126,16 @@ describe("approval card", () => {
     const item = within(menu).getByRole("menuitem", { name: /Allow in this conversation/ });
     expect(item.textContent).toContain("Ends with this conversation.");
     await user.click(item);
-    const receipt = await details(user, /^Allowed:/);
-    expect(receipt.textContent).toContain("remembered");
-    expect(receipt.textContent).toMatch(
-      /Approved and remembered\. You can revoke it in My area, Approvals\./,
-    );
+    await details(user, /^Allowed:/);
+    // The receipt shows as soon as the POST succeeds; it says "remembered" only once the
+    // stream's approval.resolved (remembered: true) arrives, so wait for that settled state.
+    await waitFor(() => {
+      const receipt = screen.getByRole("group", { name: /^Allowed:/ });
+      expect(receipt.textContent).toContain("remembered");
+      expect(receipt.textContent).toMatch(
+        /Approved and remembered\. You can revoke it in My area, Approvals\./,
+      );
+    });
     expect(decisions()).toEqual([
       expect.objectContaining({
         path: `/v1/approvals/${APPROVAL}`,
