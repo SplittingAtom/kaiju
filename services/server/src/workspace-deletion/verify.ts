@@ -3,6 +3,7 @@ import {
   TEAM_TABLES,
   bumpModelsConfig,
   sql,
+  teamColumnsToClear,
   withTeam,
   type KaijuDb,
   type KaijuTx,
@@ -178,6 +179,13 @@ const SITE_CHECKS: readonly {
   },
 ];
 
+/** The deletion plan's `clear` columns (KOBE-1096), still naming the Workspace. */
+const CLEARED_COLUMN_CHECKS = teamColumnsToClear().map((c) => ({
+  check: `site:${c.table}.${c.column}` as VerifyCheck,
+  exists: (t: string) =>
+    sql`SELECT 1 FROM ${sql.identifier(c.table)} WHERE ${sql.identifier(c.column)} = ${t}`,
+}));
+
 /** The first table or site-wide check that still finds something, or undefined. */
 async function rowsLeft(tx: KaijuTx, teamId: string): Promise<VerifyCheck | undefined> {
   const checks: { check: VerifyCheck; exists: ReturnType<typeof sql> }[] = [
@@ -185,7 +193,10 @@ async function rowsLeft(tx: KaijuTx, teamId: string): Promise<VerifyCheck | unde
       check: `table:${t}` as VerifyCheck,
       exists: sql`SELECT 1 FROM ${sql.identifier(t)} WHERE team_id = ${teamId}`,
     })),
-    ...SITE_CHECKS.map((c) => ({ check: c.check, exists: c.exists(teamId) })),
+    ...[...SITE_CHECKS, ...CLEARED_COLUMN_CHECKS].map((c) => ({
+      check: c.check,
+      exists: c.exists(teamId),
+    })),
   ];
   // One round trip: the names of the checks that found a row, in order.
   const res = await tx.execute<{ found: string[] | null }>(sql`

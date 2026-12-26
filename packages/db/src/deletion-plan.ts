@@ -378,6 +378,75 @@ export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteRef
   },
 };
 
+/**
+ * How the deletion settles a uuid column naming a Workspace under another name than a team
+ * table's own `team_id` (KOBE-1096, review CR-6): such columns carry no key to `teams`, so
+ * neither the FK graph nor the site-reference check sees them. `catalog.db.test.ts` fails on any
+ * uuid column ending in `team_id` that is neither here nor in {@link NOT_TEAM_REFERENCES}.
+ *
+ * - `delete`: a team table's column that names the row's own Workspace; the row goes with it.
+ * - `clear`: set to NULL (with `alsoClears`) by the site-level settlement, and checked by the
+ *   verification, so no live row keeps pointing at the deleted Workspace.
+ * - `keep`: left as is. It then names the tombstone (the `teams` row is never deleted, D3), and
+ *   the note says why that is right.
+ */
+export interface TeamColumnPlan {
+  readonly settlement: "delete" | "clear" | "keep";
+  /** Columns of the same row set to NULL with it (`clear` only). */
+  readonly alsoClears?: readonly string[];
+  readonly note: string;
+}
+
+export const TEAM_ID_COLUMN_PLAN: Readonly<Record<`${string}.${string}`, TeamColumnPlan>> = {
+  "team_agent_version_checks.eval_team_id": {
+    settlement: "delete",
+    note: "a team agent's eval runs in the agent's own Workspace: the check goes with its version",
+  },
+  "site_agents.builder_team_id": {
+    settlement: "clear",
+    alsoClears: ["builder_run_id"],
+    note: "the team of the run holding a personal or gallery draft (KOBE-1030); that run is gone, so the hold is released",
+  },
+  "site_agents.bound_team_id": {
+    settlement: "keep",
+    note: "a fork of team content stays bound to its Workspace (AR8): clearing it would make the fork runnable anywhere; bound to the tombstone it runs nowhere",
+  },
+  "site_agent_version_checks.eval_team_id": {
+    settlement: "keep",
+    note: "an immutable record of how a version was let out (KOBE-1033), never read to reach the eval; it names the tombstone, as the audit log does",
+  },
+  "site_memory_proposals.from_team_id": {
+    settlement: "keep",
+    note: "the proposing Workspace; open proposals are withdrawn, every row kept (SITE_REFERENCE_PLAN)",
+  },
+  "site_skill_settings.registry_team_id": {
+    settlement: "keep",
+    note: "names the Registry team, which cannot be deleted (D18)",
+  },
+};
+
+/** uuid columns ending in `team_id` that name no Workspace to settle, each with the reason. */
+export const NOT_TEAM_REFERENCES: Readonly<Record<`${string}.${string}`, string>> = {
+  "skill_default_syncs.after_team_id":
+    "a cursor: a position in team id order, never looked up; a tombstone's id is still a valid position",
+  "connector_skill_syncs.after_team_id":
+    "a cursor: a position in team id order, never looked up; a tombstone's id is still a valid position",
+};
+
+/** The `clear` entries of {@link TEAM_ID_COLUMN_PLAN}, as table, column and companions. */
+export function teamColumnsToClear(): readonly {
+  readonly table: string;
+  readonly column: string;
+  readonly alsoClears: readonly string[];
+}[] {
+  return Object.entries(TEAM_ID_COLUMN_PLAN)
+    .filter(([, p]) => p.settlement === "clear")
+    .map(([key, p]) => {
+      const [table = "", column = ""] = key.split(".");
+      return { table, column, alsoClears: p.alsoClears ?? [] };
+    });
+}
+
 /** The table whose deletion removes `table` (itself unless purged-by). */
 export function deletionRoot(table: TeamTable): TeamTable {
   const seen = new Set<TeamTable>();
