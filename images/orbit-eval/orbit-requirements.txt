@@ -1,5 +1,6 @@
-# Orbit v1.0.3 itself (KOBE-90 pin; commit 588b3035f9..., release-manifest.json of the release).
+# Orbit v2.2.0 itself (KOBE-1065; commit 6713ff3a31..., release-manifest.json of the release).
 # The wheel's sha256 is from the release's SHA256SUMS. Its dependencies are the hashed lock in
-# ci/orbit/requirements.txt (shared with the CI loader job), installed first with --no-deps.
-orbit @ https://github.com/wlanderson0/orbit/releases/download/v1.0.3/orbit-1.0.3-py3-none-any.whl \
-    --hash=sha256:4be987cbc9ac3ed068fdf8208b3e20012ee8dd3d325547bf7b07afa9ffe2e642
+# ci/orbit/requirements.txt (shared with the CI loader job), installed first with --no-deps: the
+# wheel's own git pins of inspect-ai and inspect-swarm are not used (see that file's header).
+orbit @ https://github.com/wlanderson0/orbit/releases/download/v2.2.0/orbit-2.2.0-py3-none-any.whl \
+    --hash=sha256:7f4b4b602e66a6343e0cc7460032ffaaa8193a5f41da739633d88e459ff615c8

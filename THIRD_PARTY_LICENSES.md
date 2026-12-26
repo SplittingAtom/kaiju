@@ -1328,16 +1328,14 @@ Documented exceptions (`images/sandbox/license-exceptions.json`):
 
 ## Orbit eval image: Python packages
 
-What the same script finds in the Orbit eval image (`kaiju-orbit-eval`, KOBE-92): Orbit v1.0.3 and Inspect AI with their dependencies (`ci/orbit/requirements.txt`, `images/orbit-eval/orbit-requirements.txt`). The committed report is `images/orbit-eval/third-party-licenses.json`; CI `orbit-eval-image` compares it with the built image.
+What the same script finds in the Orbit eval image (`kaiju-orbit-eval`, KOBE-92): Orbit v2.2.0, Inspect AI and inspect-swarm with their dependencies (`ci/orbit/requirements.txt`, `images/orbit-eval/orbit-requirements.txt`). The committed report is `images/orbit-eval/third-party-licenses.json`; CI `orbit-eval-image` compares it with the built image.
 
-88 packages, 88 of them shipped in an image.
+87 packages, 87 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
 | agent-client-protocol | 0.12.1 | UNKNOWN (exception) | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/agent-client-protocol/0.12.1/) |
-| aioboto3 | 15.5.0 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aioboto3/15.5.0/) |
 | aiobotocore | 2.25.1 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aiobotocore/2.25.1/) |
-| aiofiles | 25.1.0 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aiofiles/25.1.0/) |
 | aiohappyeyeballs | 2.7.1 | Python-2.0 (exception) | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aiohappyeyeballs/2.7.1/) |
 | aiohttp | 3.14.4 | Apache-2.0 AND MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aiohttp/3.14.4/) |
 | aioitertools | 0.13.0 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/aioitertools/0.13.0/) |
@@ -1364,7 +1362,8 @@ What the same script finds in the Orbit eval image (`kaiju-orbit-eval`, KOBE-92)
 | httpx2 | 2.12.0 | BSD-3-Clause | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/httpx2/2.12.0/) |
 | idna | 3.18 | BSD-3-Clause | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/idna/3.18/) |
 | ijson | 3.5.1 | BSD-3-Clause AND ISC | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/ijson/3.5.1/) |
-| inspect_ai | 0.3.263 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/inspect_ai/0.3.263/) |
+| inspect_ai | 0.3.298 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/inspect_ai/0.3.298/) |
+| inspect_swarm | 0.4.1 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/inspect_swarm/0.4.1/) |
 | jiter | 0.16.0 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/jiter/0.16.0/) |
 | jmespath | 1.1.0 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/jmespath/1.1.0/) |
 | jsonlines | 4.0.0 | BSD-3-Clause | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/jsonlines/4.0.0/) |
@@ -1380,10 +1379,10 @@ What the same script finds in the Orbit eval image (`kaiju-orbit-eval`, KOBE-92)
 | mdurl | 0.1.2 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/mdurl/0.1.2/) |
 | mmh3 | 5.2.1 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/mmh3/5.2.1/) |
 | multidict | 6.9.1 | Apache License 2.0 (exception) | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/multidict/6.9.1/) |
-| nest-asyncio2 | 1.7.2 | BSD-3-Clause | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/nest-asyncio2/1.7.2/) |
+| nest-asyncio2 | 1.7.4 | BSD-3-Clause | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/nest-asyncio2/1.7.4/) |
 | numpy | 2.5.1 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/numpy/2.5.1/) |
 | openai | 3.13.0 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/openai/3.13.0/) |
-| orbit | 1.0.3 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/orbit/1.0.3/) |
+| orbit | 2.2.0 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/orbit/2.2.0/) |
 | pathlib_abc | 0.5.2 | Python-2.0 (exception) | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/pathlib_abc/0.5.2/) |
 | platformdirs | 4.10.0 | MIT | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/platformdirs/4.10.0/) |
 | propcache | 0.5.2 | Apache-2.0 | bundled (Python package) | orbit-eval: Python site-packages | [license](https://pypi.org/project/propcache/0.5.2/) |
@@ -1618,7 +1617,7 @@ Used to develop, test and run CI for Kaiju; never shipped in an image or install
 | Distribution registry (`registry`) | 3, digest-pinned | Apache-2.0 | test-only (Docker Hub pull-through cache for CI) | ci/runners/dockerhub-mirror.yaml | [license](https://github.com/distribution/distribution/blob/main/LICENSE) |  |
 | BuildKit (`moby/buildkit`) | buildx-stable-1 | Apache-2.0 | test-only (CI image builds) | .github/workflows/e2e.yml, publish.yml | [license](https://github.com/moby/buildkit/blob/master/LICENSE) |  |
 | Trivy (aquasecurity/trivy-action) | action v0.36.0 | Apache-2.0 | test-only (CI vulnerability scan) | .github/workflows/sandbox-image.yml, orbit-eval-image.yml | [license](https://github.com/aquasecurity/trivy/blob/main/LICENSE) |  |
-| Orbit (loader check in CI) | v1.0.3 (commit pinned in .github/workflows/ci.yml) | Apache-2.0 | test-only (CI `orbit-loader`; the same Python dependencies as the Orbit eval image) | ci/orbit | [license](https://github.com/wlanderson0/orbit/blob/main/LICENSE) |  |
+| Orbit (loader check in CI) | v2.2.0 (release wheel hash-pinned in images/orbit-eval/orbit-requirements.txt) | Apache-2.0 | test-only (CI `orbit-loader`; the same Python dependencies as the Orbit eval image) | ci/orbit | [license](https://github.com/wlanderson0/orbit/blob/main/LICENSE) |  |
 | pnpm | 12.30.1 (packageManager) | MIT | dev-only (package manager; also runs in the image build stages) | repository root, Dockerfile build stages | [license](https://github.com/pnpm/pnpm/blob/main/LICENSE) |  |
 
 ### Playwright browser suite: npm packages

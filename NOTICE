@@ -171,13 +171,6 @@ its NOTICE file:
   (c) Copyright [2014-2015] Hewlett-Packard Development Company, L.P
 
 --------------------------------------------------------------------------------
-aiofiles 25.1.0 (orbit-eval image)
---------------------------------------------------------------------------------
-
-Asyncio support for files
-Copyright 2016 Tin Tvrtkovic
-
---------------------------------------------------------------------------------
 boto3 1.40.61 (orbit-eval image)
 --------------------------------------------------------------------------------
 
@@ -250,7 +243,7 @@ one at http://mozilla.org/MPL/2.0/.
 ***** END LICENSE BLOCK *****
 
 --------------------------------------------------------------------------------
-orbit 1.0.3 (orbit-eval image)
+orbit 2.2.0 (orbit-eval image)
 --------------------------------------------------------------------------------
 
 Orbit — Multi-Agent Security Benchmarking Framework

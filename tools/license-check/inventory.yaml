@@ -104,7 +104,7 @@ imageReports:
     title: "Orbit eval image: Python packages"
     intro: >-
       What the same script finds in the Orbit eval image (`kaiju-orbit-eval`, KOBE-92): Orbit
-      v1.0.3 and Inspect AI with their dependencies (`ci/orbit/requirements.txt`,
+      v2.2.0, Inspect AI and inspect-swarm with their dependencies (`ci/orbit/requirements.txt`,
       `images/orbit-eval/orbit-requirements.txt`). The committed report is
       `images/orbit-eval/third-party-licenses.json`; CI `orbit-eval-image` compares it with the
       built image.
@@ -681,7 +681,7 @@ sections:
         images: []
       - id: orbit-ci
         component: Orbit (loader check in CI)
-        version: v1.0.3 (commit pinned in .github/workflows/ci.yml)
+        version: v2.2.0 (release wheel hash-pinned in images/orbit-eval/orbit-requirements.txt)
         license: Apache-2.0
         use: test-only (CI `orbit-loader`; the same Python dependencies as the Orbit eval image)
         where: ci/orbit

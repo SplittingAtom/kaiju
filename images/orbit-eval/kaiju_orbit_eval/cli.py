@@ -87,6 +87,7 @@ def run(args: argparse.Namespace) -> dict | None:
     from inspect_ai import eval as inspect_eval
 
     from .cases import build_case_report, build_case_task
+    from .compat import ensure_member_result_left_out
     from .report import build_report
     from .task import build_task
     from .tools import alias_tool_names, reserved_tool_names
@@ -106,6 +107,7 @@ def run(args: argparse.Namespace) -> dict | None:
         cases = fetch_cases(settings.gateway_url, settings.session_token)
     model_id = _model_id(settings, agent)
     os.environ.update(settings.inspect_env())
+    ensure_member_result_left_out()
     with tempfile.TemporaryDirectory(prefix="kaiju-orbit-logs-") as log_dir:
         tasks = [build_task(pack, agent, aliases, args.epochs)]
         if cases:

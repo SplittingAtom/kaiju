@@ -379,9 +379,10 @@ jobs:
 
   orbit-loader:
     # KOBE-90: the Orbit export mapper's fixtures load in Orbit's real YAML loader. Own job so the
-    # required `checks` job stays fast. Pins: Orbit v1.0.3 (commit below, keep in step with
-    # ORBIT_PIN in services/server/src/agents/orbit/orbit-schema.ts); its dependencies come from
-    # Orbit's uv.lock with hashes (ci/orbit/requirements.txt).
+    # required `checks` job stays fast. Pins: Orbit v2.2.0 (the eval image's hashed release wheel,
+    # images/orbit-eval/orbit-requirements.txt; keep in step with ORBIT_PIN in
+    # services/server/src/agents/orbit/orbit-schema.ts); its dependencies are hash-locked in
+    # ci/orbit/requirements.txt (KOBE-1065).
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -394,5 +395,5 @@ jobs:
           cache: pip
           cache-dependency-path: ci/orbit/requirements.txt
       - run: pip install --require-hashes --no-deps -r ci/orbit/requirements.txt
-      - run: pip install --no-deps https://github.com/wlanderson0/orbit/archive/588b3035f92450ec4f0496bb8b629daa205e84c7.tar.gz
+      - run: pip install --require-hashes --no-deps -r images/orbit-eval/orbit-requirements.txt
       - run: python ci/orbit/check-fixtures.py
