@@ -13,8 +13,8 @@ import { isObject, UpstreamError } from "./upstream-wire.js";
  * The proxy's skills client (KOBE-1016, MS-A; spec docs/specs/mcp-skills.md §7): server-mediated
  * only, inside an upstream session the server's internal routes start, modern era only (the
  * extension has no legacy form), and only when the upstream's `server/discover` declared the
- * extension. Sandboxes never reach any of it: `/v1/mcp` answers `skills/*` and `resources/*`
- * with "method not found".
+ * extension. Sandboxes never reach any of it: `/v1/mcp` answers `skills/*` with "method not
+ * found" (its `resources/*` are decided connector resources only, KOBE-1120).
  *
  * - {@link listSkills}: the probe's skills part (`skills: true`): every `skills/list` page up to
  *   {@link MAX_SKILL_PAGES} pages and {@link MAX_SKILLS_LISTED} entries (MS-7), each entry

@@ -1072,6 +1072,16 @@ Limits per proxy replica: `mcpProxy.limits.callsPerSandbox` (8 concurrent), `req
 `requestsPerSecond` (60, then 10/s), `maxRequestBytes` (1 MiB), `maxResponseBytes` (4 MiB),
 `upstreamTimeoutSeconds` (55).
 
+**Connector resources** (KOBE-1119/1120): when a Site admin turns resources on for a connector,
+agents can list and read its MCP resources through the same proxy endpoint (each request decided
+by the server; `ui://` and malformed URIs refused; nothing cached; the proxy sends a URI only to
+that connector's own server). One read passes on at most the Site's read limit (default 4 MiB),
+which can never exceed `mcpProxy.limits.resourceReadCeilingMib` (default 16, 1..64; given to the
+server and the proxy alike). Reads are buffered in the proxy, so the ceiling also bounds its
+memory per read in flight: raise `mcpProxy.resources.limits.memory` (512 MiB) before raising the
+ceiling far. A larger answer is cut while it streams, and the agent is
+told the limit.
+
 **Credentials.** An `api_key` connector uses either **each member's own key** (the default:
 members add it at My connectors) or one **site-wide key** (KOBE-303): in Site console →
 Connectors choose "Whose key: Site-wide key", then "Site key" to enter, replace or remove it.

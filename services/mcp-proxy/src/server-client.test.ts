@@ -181,3 +181,57 @@ describe("connector input requests (KOBE-986)", () => {
     expect(sent[1]?.body).toEqual({ ticket: "t" });
   });
 });
+
+describe("resource decisions (KOBE-1120)", () => {
+  it("posts the op, URI, thread and tool call id and reads the allow's cap and templates", async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async (url: unknown, init?: RequestInit) => {
+        sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return Response.json({
+          decision: "allow",
+          op: "resource_read",
+          connector: { id: "c", name: "docs", url: "https://x.example/mcp", auth_kind: "none" },
+          tool: { pi_name: "read_mcp_resource" },
+          input_sha256: "0".repeat(64),
+          reason: "risk_read",
+          max_bytes: 4194304,
+        });
+      }) as typeof fetch,
+    });
+    const answer = await server.decideResource?.("tok", {
+      connectorId: "c",
+      op: "resource_read",
+      uri: "docs://a",
+      threadId: "t",
+      toolCallId: "tc",
+    });
+    expect(answer).toMatchObject({ ok: true, value: { decision: "allow", max_bytes: 4194304 } });
+    expect(new URL(sent[0]?.url ?? "").pathname).toBe("/internal/v1/mcp/connectors/c/resources");
+    expect(sent[0]?.body).toEqual({
+      op: "resource_read",
+      uri: "docs://a",
+      thread_id: "t",
+      tool_call_id: "tc",
+    });
+  });
+
+  it("fails closed on an answer it cannot read", async () => {
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async () =>
+        Response.json({ decision: "allow", op: "resource_write" })) as typeof fetch,
+    });
+    expect(await server.decideResource?.("tok", { connectorId: "c", op: "resource_list" })).toEqual(
+      {
+        ok: false,
+        failure: "unavailable",
+      },
+    );
+  });
+});

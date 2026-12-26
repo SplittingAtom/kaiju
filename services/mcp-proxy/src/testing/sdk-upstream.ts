@@ -6,6 +6,7 @@ import {
   inputRequired,
   legacyStatelessFallback,
   McpServer,
+  ResourceTemplate,
 } from "@modelcontextprotocol/server";
 import type { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
@@ -43,9 +44,64 @@ export interface InputLog {
   readonly rounds: { readonly responses: unknown; readonly state: unknown }[];
 }
 
-function mcpServer(skills: SkillsExtension | undefined, slow: SlowLog, input: InputLog): McpServer {
+/**
+ * KOBE-1120: resources to serve: `docs://readme` (text), `data://pixel` (blob), `docs://big`
+ * (`bigBytes` of text), an MCP Apps `ui://app/view`, and the templates `docs://{path}` and
+ * `ui://app/{id}`. Every read is recorded in `reads` (with its `Mcp-Name` header via `received`).
+ */
+export interface SdkResources {
+  readonly bigBytes: number;
+  readonly reads: string[];
+}
+
+function registerResources(server: McpServer, resources: SdkResources): void {
+  const text = (uri: URL, value: string) => ({
+    contents: [{ uri: uri.href, mimeType: "text/plain", text: value }],
+  });
+  server.registerResource("readme", "docs://readme", { mimeType: "text/plain" }, (uri) => {
+    resources.reads.push(uri.href);
+    return text(uri, "Read me.");
+  });
+  server.registerResource("pixel", "data://pixel", { mimeType: "image/png" }, (uri) => {
+    resources.reads.push(uri.href);
+    return { contents: [{ uri: uri.href, mimeType: "image/png", blob: "iVBORw0KGgo=" }] };
+  });
+  server.registerResource("big", "docs://big", { mimeType: "text/plain" }, (uri) => {
+    resources.reads.push(uri.href);
+    return text(uri, "x".repeat(resources.bigBytes));
+  });
+  server.registerResource(
+    "view",
+    "ui://app/view",
+    { mimeType: "text/html;profile=mcp-app" },
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/html", text: "<p>app</p>" }] }),
+  );
+  server.registerResource(
+    "doc",
+    new ResourceTemplate("docs://{path}", { list: undefined }),
+    { description: "A document by path", mimeType: "text/plain" },
+    (uri) => {
+      resources.reads.push(uri.href);
+      return text(uri, `doc:${uri.href}`);
+    },
+  );
+  server.registerResource(
+    "app",
+    new ResourceTemplate("ui://app/{id}", { list: undefined }),
+    { mimeType: "text/html;profile=mcp-app" },
+    (uri) => text(uri, "app"),
+  );
+}
+
+function mcpServer(
+  skills: SkillsExtension | undefined,
+  slow: SlowLog,
+  input: InputLog,
+  resources?: SdkResources,
+): McpServer {
   const server = new McpServer({ name: "sdk-upstream", version: "1.0.0" });
   skills?.attach(server);
+  if (resources !== undefined) registerResources(server, resources);
   server.registerTool(
     "echo",
     { description: "Echoes its arguments.", inputSchema: z.object({ id: z.number().optional() }) },
@@ -140,6 +196,8 @@ export class SdkUpstream {
   readonly input: InputLog = { rounds: [] };
   /** A skills catalog to serve (KOBE-1016); set before the first request. */
   skills?: SkillsExtension;
+  /** Resources to serve (KOBE-1120); set before the first request. */
+  resources?: SdkResources;
   /** Answer every POST with this HTTP status instead (e.g. 401), before the SDK sees it. */
   status?: number;
   private server?: Server;
@@ -147,7 +205,7 @@ export class SdkUpstream {
   private readonly close: () => Promise<void>;
 
   constructor(readonly mode: SdkUpstreamMode) {
-    const factory = () => mcpServer(this.skills, this.slow, this.input);
+    const factory = () => mcpServer(this.skills, this.slow, this.input, this.resources);
     const silent = {};
     if (mode === "legacy") {
       const legacy = legacyStatelessFallback(factory, () => undefined);
