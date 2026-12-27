@@ -35,7 +35,7 @@ export function NewFolderButton({
     <button
       type="button"
       className={cn(
-        "hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md",
+        "hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md p-0",
         busy && "pointer-events-none opacity-50",
       )}
       title={label}
