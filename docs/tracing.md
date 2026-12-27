@@ -128,7 +128,8 @@ recorded them. better-auth's own spans are turned off.
 
 Spans: `<METHOD> <route>` for each HTTP listener, `sandbox.ws.upgrade`, `sandbox.command` (run
 start, steer, stop, compaction), `mcp.tools/call`, `model_gateway.request` (GenAI attributes),
-`egress.connection`, `server_call.<purpose>` (titles and follow-ups), the run root `kaiju.run`, and
+`egress.connection`, `server_call.<purpose>` (titles and follow-ups), `app_call.decide`, `app_call.credential`, `app_call.audit` and `app_call.proxy` (the steps of an app
+call, children of the route's span; `mcp.upstream` is the proxy's share of `app_call.proxy`), the run root `kaiju.run`, and
 the sandbox's `sandbox.run`, `sandbox.turn`, `sandbox.tool`, `sandbox.compaction` and
 `sandbox.workspace_sync` (relayed, below). Tool spans carry the tool's name only as the server's
 policy decision knows it (`unknown` otherwise) and the outcome; error codes are closed enums.

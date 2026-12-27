@@ -47,7 +47,7 @@ Tilt, Node 24 and pnpm 12.
 
 ```bash
 scripts/dev-cluster.sh   # k3d cluster "kaiju": gVisor, agent-sandbox, local registry on :5005
-tilt up                  # builds web/server/mcp-proxy/egress-proxy, deploys the chart + a dev Postgres
+tilt up                  # builds web/server/mcp-proxy/egress-proxy/model-gateway, deploys the chart + a dev Postgres
 ```
 
 Tilt rebuilds an image when its sources change and redeploys it; the web app is port-forwarded to
@@ -127,7 +127,10 @@ CI splits the k3d suite into shards that run in parallel, each on its own cluste
 `KAIJU_E2E_SHARD=suite` (every section but the KOBE-25 cold-start trials), `cold-start` (the
 sections up to KOBE-25, with its trials), `gate1-prep` followed by `e2e/gate1.sh` (the install
 plus the KOBE-40 model setup Gate 1 needs) and `gate1-prep` followed by `e2e/gate2.sh` (the same
-install, for the Gate 2 safety checks; see [gates/gate-2.md](gates/gate-2.md)). Unset, `e2e/run.sh` runs every section, as before. A
+install, for the Gate 2 safety checks; see [gates/gate-2.md](gates/gate-2.md)). The same install
+also feeds the later gate shards (`gate3`, `gate4`, `gate5-a`/`gate5-b`, `gate7-a`/`gate7-b`,
+`gate-apps`, `gate-sso`), and `executor` and `restore` have their own; the shard list is the
+`e2e` job matrix in `.github/workflows/e2e.yml`. Unset, `e2e/run.sh` runs every section, as before. A
 new section needs no shard change: it runs in `suite`. `e2e/run.sh` is the entry point (settings, shard
 dispatch); the helpers are in `e2e/lib/run-common.sh` and the sections in `e2e/run/NN-*.sh`, sourced in
 numeric order (a new section is a new file plus a `source` line in `run.sh`). The required `k3d` check passes only when

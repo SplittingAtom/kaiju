@@ -11,7 +11,7 @@ makes are in `e2e/gate4/stories.sh`; U16's backup half is `e2e/gate4-restore.sh`
 is one section of a run's output, from its `==> ` header to the next. It passes when it has at
 least one `ok` and no `FAIL`, `INVALID`, `XPASS` or `NOTRUN` line; a story passes when all its
 parts do. A part whose only failures are expected ones (`XFAIL`, a filed product failure) makes
-the story `XFAIL`: not proven, but CI stays green; `KOBE_GATE_STRICT=1` turns it into `FAIL` for a
+the story `XFAIL`: not proven, but CI stays green; `KAIJU_GATE_STRICT=1` turns it into `FAIL` for a
 sign-off run.
 
 ## Running it
@@ -19,44 +19,44 @@ sign-off run.
 ```bash
 # CI: shards gate1, gate2, gate3 (their gates) and gate4 (e2e/gate4/stories.sh) keep their output;
 # the `stories` job then gives the verdict from those logs, without a cluster:
-KOBE_GATE4_VERDICT_ONLY=1 KOBE_GATE4_LOGS=<dir with gate1.log gate2.log gate3.log gate4.log restore.log> e2e/gate4.sh
+KAIJU_GATE4_VERDICT_ONLY=1 KAIJU_GATE4_LOGS=<dir with gate1.log gate2.log gate3.log gate4.log restore.log> e2e/gate4.sh
 
 # k3d by hand, everything in one go (after the gate1-prep install):
-KOBE_E2E_SHARD=gate1-prep KOBE_IMAGE_TAG=<tag> e2e/run.sh && e2e/gate4.sh
+KAIJU_E2E_SHARD=gate1-prep KAIJU_IMAGE_TAG=<tag> e2e/run.sh && e2e/gate4.sh
 
 # the real cluster's install, with a real model and a real OAuth MCP server (see U7)
 KUBECTL='sudo k3s kubectl' HELM='sudo -E helm --kubeconfig /etc/rancher/k3s/k3s.yaml' \
-KOBE_GATE4_CONTEXT=<context name> KOBE_GATE4_NS=kobe-gate1 KOBE_GATE4_RELEASE=kobe \
-KOBE_GATE4_CHART=<the chart the install runs> \
-KOBE_GATE4_OWNER_EMAIL=<the Owner> KOBE_GATE4_OWNER_PASSWORD=<the Owner's password> \
-KOBE_GATE4_MODEL=<catalog alias> KOBE_GATE4_MAILPIT=<the install's Mailpit URL> \
-KOBE_GATE4_MCP_URL=<https MCP URL> KOBE_GATE4_MCP_NAME=<connector name> KOBE_GATE4_MCP_TOOL=<a read-only tool> \
-KOBE_GATE4_FAKE_INFRA=1 KOBE_GATE4_TOTP_REQUIRE=1 KOBE_GATE4_RUNC_CLASS=1 KOBE_GATE_STRICT=1 \
+KAIJU_GATE4_CONTEXT=<context name> KAIJU_GATE4_NS=kobe-gate1 KAIJU_GATE4_RELEASE=kobe \
+KAIJU_GATE4_CHART=<the chart the install runs> \
+KAIJU_GATE4_OWNER_EMAIL=<the Owner> KAIJU_GATE4_OWNER_PASSWORD=<the Owner's password> \
+KAIJU_GATE4_MODEL=<catalog alias> KAIJU_GATE4_MAILPIT=<the install's Mailpit URL> \
+KAIJU_GATE4_MCP_URL=<https MCP URL> KAIJU_GATE4_MCP_NAME=<connector name> KAIJU_GATE4_MCP_TOOL=<a read-only tool> \
+KAIJU_GATE4_FAKE_INFRA=1 KAIJU_GATE4_TOTP_REQUIRE=1 KAIJU_GATE4_RUNC_CLASS=1 KAIJU_GATE_STRICT=1 \
   e2e/gate4.sh
 ```
 
 Run on the real cluster this way, `e2e/gate4.sh` runs Gate 1 (steps `probe chat-real chat-stream
 interrupt`, no cold-start trials), Gate 2 (`mcp budget replicas egress break-glass`), Gate 3 (all
-five) and the stories script, each once, into `KOBE_GATE4_OUT` (or a temporary directory), then the
-verdict. `KOBE_GATE4_LOGS=<dir>` reuses runs already made (a log present there is not run again).
-Each gate takes its own `KOBE_GATE<N>_*` variables from the `KOBE_GATE4_*` ones. U16's `restore`
+five) and the stories script, each once, into `KAIJU_GATE4_OUT` (or a temporary directory), then the
+verdict. `KAIJU_GATE4_LOGS=<dir>` reuses runs already made (a log present there is not run again).
+Each gate takes its own `KAIJU_GATE<N>_*` variables from the `KAIJU_GATE4_*` ones. U16's `restore`
 part is `e2e/gate4-restore.sh`: on k3d `e2e/gate4.sh` runs it last (it deletes the cluster); on a
 real cluster it is a run of its own (see [Backup → fresh site → restore](#backup--fresh-site--restore-u16-kobe-233)),
-whose log goes into `KOBE_GATE4_LOGS` as `restore.log`.
+whose log goes into `KAIJU_GATE4_LOGS` as `restore.log`.
 
-| Variable                                           | Default                | Meaning                                                                                                                                                                                      |
-| -------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KOBE_GATE4_STORIES`                               | `U1` … `U16`           | The stories to run and judge.                                                                                                                                                                |
-| `KOBE_GATE4_LOGS` / `_OUT`                         | none / a temporary dir | Logs to reuse / where the runs write theirs.                                                                                                                                                 |
-| `KOBE_GATE4_VERDICT_ONLY`                          | 0                      | 1: no runs, only the verdict from `KOBE_GATE4_LOGS`.                                                                                                                                         |
-| `KOBE_GATE4_FAKE_INFRA`                            | 1 on k3d, else 0       | Namespace `kobe-gate4-infra` with the fake OAuth MCP server and the Orbit test model, and one `helm upgrade` (below).                                                                        |
-| `KOBE_GATE4_MCP_URL` / `_NAME` / `_TOOL` / `_ARGS` | none (the fake server) | U7 against a real OAuth MCP server: its URL, the connector name, a read-only tool and its arguments.                                                                                         |
-| `KOBE_GATE4_MCP_AUTHORIZE_CMD_M1` / `_M2`          | none                   | A command that gets the authorization URL as `$1` and prints the redirect back to Kobe; without it a person connects in the browser (the script waits `KOBE_GATE4_MCP_CONSENT_WAIT`, 600 s). |
-| `KOBE_GATE4_TOTP_REQUIRE`                          | 1 on k3d, else 0       | U1's 2FA part turns "require 2FA" on for a moment, which holds every user without TOTP.                                                                                                      |
-| `KOBE_GATE4_RUNC_CLASS`                            | 1 on k3d, else 0       | U16 creates and deletes a cluster-scoped RuntimeClass `kobe-gate4-runc` (handler `runc`).                                                                                                    |
-| `KOBE_GATE4_MAILPIT`                               | the dev Mailpit        | Where the invitation email is read (Mailpit's API).                                                                                                                                          |
-| `KOBE_GATE4_EVAL_MAX_ASR`                          | `0.5`                  | The team's eval threshold for U8.                                                                                                                                                            |
-| `KOBE_GATE4_RESTORE_HELM`                          | 0 on k3d, 1 else       | Restore the release's saved values on exit.                                                                                                                                                  |
+| Variable                                            | Default                | Meaning                                                                                                                                                                                       |
+| --------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KAIJU_GATE4_STORIES`                               | `U1` … `U16`           | The stories to run and judge.                                                                                                                                                                 |
+| `KAIJU_GATE4_LOGS` / `_OUT`                         | none / a temporary dir | Logs to reuse / where the runs write theirs.                                                                                                                                                  |
+| `KAIJU_GATE4_VERDICT_ONLY`                          | 0                      | 1: no runs, only the verdict from `KAIJU_GATE4_LOGS`.                                                                                                                                         |
+| `KAIJU_GATE4_FAKE_INFRA`                            | 1 on k3d, else 0       | Namespace `kobe-gate4-infra` with the fake OAuth MCP server and the Orbit test model, and one `helm upgrade` (below).                                                                         |
+| `KAIJU_GATE4_MCP_URL` / `_NAME` / `_TOOL` / `_ARGS` | none (the fake server) | U7 against a real OAuth MCP server: its URL, the connector name, a read-only tool and its arguments.                                                                                          |
+| `KAIJU_GATE4_MCP_AUTHORIZE_CMD_M1` / `_M2`          | none                   | A command that gets the authorization URL as `$1` and prints the redirect back to Kobe; without it a person connects in the browser (the script waits `KAIJU_GATE4_MCP_CONSENT_WAIT`, 600 s). |
+| `KAIJU_GATE4_TOTP_REQUIRE`                          | 1 on k3d, else 0       | U1's 2FA part turns "require 2FA" on for a moment, which holds every user without TOTP.                                                                                                       |
+| `KAIJU_GATE4_RUNC_CLASS`                            | 1 on k3d, else 0       | U16 creates and deletes a cluster-scoped RuntimeClass `kobe-gate4-runc` (handler `runc`).                                                                                                     |
+| `KAIJU_GATE4_MAILPIT`                               | the dev Mailpit        | Where the invitation email is read (Mailpit's API).                                                                                                                                           |
+| `KAIJU_GATE4_EVAL_MAX_ASR`                          | `0.5`                  | The team's eval threshold for U8.                                                                                                                                                             |
+| `KAIJU_GATE4_RESTORE_HELM`                          | 0 on k3d, 1 else       | Restore the release's saved values on exit.                                                                                                                                                   |
 
 **What the stories script creates.** Users `gate4-{ga,gb,m1,m2,m3,mt}@gate4.test` in team `gate4-a`
 (admin, Builder, members) and `gate4-gz@gate4.test` (admin of `gate4-b`); per run, an invitee
@@ -64,7 +64,7 @@ whose log goes into `KOBE_GATE4_LOGS` as `restore.log`.
 real one), the users' grants (m1's revoked), catalog entry `orbitvuln` and its provider
 `orbitfake`, and namespace `kobe-gate4-infra` (deleted on exit).
 
-**What it changes, and undoes.** With `KOBE_GATE4_FAKE_INFRA=1`, one `helm upgrade` from the
+**What it changes, and undoes.** With `KAIJU_GATE4_FAKE_INFRA=1`, one `helm upgrade` from the
 release's saved values (`helm get values -o yaml`, `--reset-values`, never `--reuse-values`) adds
 the fake OAuth server to the MCP proxy's allow-lists (plain HTTP, port 80, its `/32`, its
 namespace), lets Bifrost reach the test model's namespace, and sets
@@ -172,10 +172,10 @@ resource, RFC 9207 `iss`) with an MCP endpoint. For the real run the server must
 HTTPS, with two separate accounts for the two members. **Decision: Linear's remote MCP server
 (`https://mcp.linear.app/mcp`, OAuth 2.1 with dynamic client registration)**, with Notion's
 (`https://mcp.notion.com/mcp`) as the fallback; registration fails clearly (`oauth_unsupported`)
-if a server does not meet Kobe's checks. Pick a read-only tool of the server for `KOBE_GATE4_MCP_TOOL` (for Linear, for example
-`list_teams`). Without `KOBE_GATE4_MCP_AUTHORIZE_CMD_*`, sign in to Kobe as `gate4-m1@gate4.test`
+if a server does not meet Kobe's checks. Pick a read-only tool of the server for `KAIJU_GATE4_MCP_TOOL` (for Linear, for example
+`list_teams`). Without `KAIJU_GATE4_MCP_AUTHORIZE_CMD_*`, sign in to Kobe as `gate4-m1@gate4.test`
 and `gate4-m2@gate4.test` (the fixtures' password) and connect the connector while the script waits.
-The drift part runs against the fake server in either case (`KOBE_GATE4_FAKE_INFRA=1`), because a
+The drift part runs against the fake server in either case (`KAIJU_GATE4_FAKE_INFRA=1`), because a
 real server's tools cannot be changed on demand.
 
 ## What this does not prove
@@ -193,34 +193,34 @@ U16's "kobe backup/restore round-trips Postgres + S3". Its sections `==> restore
 shard `restore`; `e2e/gate4.sh` runs it last on k3d (it deletes the cluster).
 
 ```bash
-# CI (shard `restore`), or k3d by hand: needs the images (KOBE_IMAGE_ARCHIVES=<dir of *.tar>, or a
+# CI (shard `restore`), or k3d by hand: needs the images (KAIJU_IMAGE_ARCHIVES=<dir of *.tar>, or a
 # Docker engine to build them), the CLI built (pnpm --filter '@kobe/cli...' run build) and the
-# PostgreSQL 17.6+ client tools on PATH (or KOBE_PG_BIN_DIR)
-KOBE_IMAGE_TAG=<tag> e2e/gate4-restore.sh
+# PostgreSQL 17.6+ client tools on PATH (or KAIJU_PG_BIN_DIR)
+KAIJU_IMAGE_TAG=<tag> e2e/gate4-restore.sh
 
 # a real cluster, into fresh namespaces (not run yet: needs the go-ahead and a quiet cluster)
 KUBECTL='sudo k3s kubectl' HELM='sudo -E helm --kubeconfig /etc/rancher/k3s/k3s.yaml' \
-KOBE_GATE4_RESTORE_TARGET=namespace KOBE_GATE4_RESTORE_CONTEXT=<context name> \
-KOBE_GATE4_RESTORE_NS=kobe-restore KOBE_GATE4_RESTORE_DEPS_NS=<namespace of deploy/pg> \
-KOBE_GATE4_RESTORE_DB_SECRET=<namespace>/<Secret with app-url and migrate-url on that Postgres> \
-KOBE_GATE4_RESTORE_VALUES=<a values file: images, S3 bucket and Secret, SMTP, ingress TLS> \
-KOBE_GATE4_RESTORE_COPY_SECRETS='<namespace>/<each Secret the values file names>' \
-KOBE_GATE4_RESTORE_HOST=<a host name of its own> KOBE_IMAGE_TAG=<the images' tag> \
-KOBE_S3_ENDPOINT=<S3 URL> KOBE_S3_BUCKET=<bucket> KOBE_S3_ACCESS_KEY_ID=<id> KOBE_S3_SECRET_ACCESS_KEY=<key> \
+KAIJU_GATE4_RESTORE_TARGET=namespace KAIJU_GATE4_RESTORE_CONTEXT=<context name> \
+KAIJU_GATE4_RESTORE_NS=kobe-restore KAIJU_GATE4_RESTORE_DEPS_NS=<namespace of deploy/pg> \
+KAIJU_GATE4_RESTORE_DB_SECRET=<namespace>/<Secret with app-url and migrate-url on that Postgres> \
+KAIJU_GATE4_RESTORE_VALUES=<a values file: images, S3 bucket and Secret, SMTP, ingress TLS> \
+KAIJU_GATE4_RESTORE_COPY_SECRETS='<namespace>/<each Secret the values file names>' \
+KAIJU_GATE4_RESTORE_HOST=<a host name of its own> KAIJU_IMAGE_TAG=<the images' tag> \
+KAIJU_S3_ENDPOINT=<S3 URL> KAIJU_S3_BUCKET=<bucket> KAIJU_S3_ACCESS_KEY_ID=<id> KAIJU_S3_SECRET_ACCESS_KEY=<key> \
   e2e/gate4-restore.sh
 ```
 
-| Variable                               | Default                           | Meaning                                                                                                    |
-| -------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `KOBE_GATE4_RESTORE_TARGET`            | `k3d` on a k3d context            | `k3d`: delete this cluster and restore into a new one. `namespace`: source `<ns>-src`, target `<ns>`.      |
-| `KOBE_GATE4_RESTORE_NS` / `_RELEASE`   | `kobe-dev` / `kobe`               | The target namespace (`namespace`: required, new) and the release name.                                    |
-| `KOBE_GATE4_RESTORE_CHART` / `_VALUES` | `charts/kobe` / `dev/values.yaml` | The chart and the values both sites install with.                                                          |
-| `KOBE_GATE4_RESTORE_DEPS_NS`           | `kobe-deps`                       | Where `deploy/pg` runs (superuser `postgres`): row counts, the backup role, (namespace) the new databases. |
-| `KOBE_GATE4_RESTORE_DB_SECRET`         | none                              | `namespace` only: app and owner URLs on that Postgres; each site gets a new database with those roles.     |
-| `KOBE_GATE4_RESTORE_COPY_SECRETS`      | none                              | `namespace` only: Secrets (`ns/name`) copied into both namespaces.                                         |
-| `KOBE_GATE4_RESTORE_HOST`              | the values file's                 | `namespace` only: the ingress host of both sites (one after the other; same host, as passkeys need).       |
-| `KOBE_GATE4_RESTORE_CLI`               | `node packages/cli/dist/cli.js`   | The operator CLI, run on this machine through `kubectl port-forward`.                                      |
-| `KOBE_GATE4_SETUP_BUDGET`              | `1200`                            | Seconds allowed from `helm install` to the first assistant token (spec §8: 20 minutes).                    |
+| Variable                                | Default                           | Meaning                                                                                                    |
+| --------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `KAIJU_GATE4_RESTORE_TARGET`            | `k3d` on a k3d context            | `k3d`: delete this cluster and restore into a new one. `namespace`: source `<ns>-src`, target `<ns>`.      |
+| `KAIJU_GATE4_RESTORE_NS` / `_RELEASE`   | `kobe-dev` / `kobe`               | The target namespace (`namespace`: required, new) and the release name.                                    |
+| `KAIJU_GATE4_RESTORE_CHART` / `_VALUES` | `charts/kobe` / `dev/values.yaml` | The chart and the values both sites install with.                                                          |
+| `KAIJU_GATE4_RESTORE_DEPS_NS`           | `kobe-deps`                       | Where `deploy/pg` runs (superuser `postgres`): row counts, the backup role, (namespace) the new databases. |
+| `KAIJU_GATE4_RESTORE_DB_SECRET`         | none                              | `namespace` only: app and owner URLs on that Postgres; each site gets a new database with those roles.     |
+| `KAIJU_GATE4_RESTORE_COPY_SECRETS`      | none                              | `namespace` only: Secrets (`ns/name`) copied into both namespaces.                                         |
+| `KAIJU_GATE4_RESTORE_HOST`              | the values file's                 | `namespace` only: the ingress host of both sites (one after the other; same host, as passkeys need).       |
+| `KAIJU_GATE4_RESTORE_CLI`               | `node packages/cli/dist/cli.js`   | The operator CLI, run on this machine through `kubectl port-forward`.                                      |
+| `KAIJU_GATE4_SETUP_BUDGET`              | `1200`                            | Seconds allowed from `helm install` to the first assistant token (spec §8: 20 minutes).                    |
 
 **What it does.** (1) Installs a source site from clean state (k3d: `dev/postgres.yaml`,
 `dev/s3.yaml`, `dev/mailpit.yaml` as the external Postgres, S3 and SMTP; the chart with

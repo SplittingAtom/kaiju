@@ -763,8 +763,12 @@ await withTeam(db, teamId, async (tx) => {
 
 ### What later tickets must record
 
-These tickets are not on `main` yet. Each must call `recordAudit` in the transaction that performs
-the action, adding its actions to `AUDIT_EVENTS`:
+History of what each ticket was to record, kept for context (the work is on `main`). The names
+are the ones suggested when the tickets were written: where one differs from the table above
+(`tool.called` is `mcp.tool_call`; `skill.published`, `skill.blocked` and
+`sandbox.volume_purged` have no event of that name), the table above is authoritative. A new
+feature records its actions in the transaction that performs them, as under
+[Recording events](#recording-events-developers).
 
 | Ticket                        | Actions to add (suggested names)                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1015,7 +1019,8 @@ mac }` at startup and every 5 minutes (all replicas; the lines are the same apar
   Before each line it verifies the rows appended since its previous head and that the previous head
   is unchanged; a break is logged at error level as `audit chain verification failed`. **Ship the
   server log off the cluster** (log collector) and alert on that error. SIEM forwarding (KOBE-19)
-  will carry the same anchors.
+  sends no anchor lines of its own: forwarded events carry `hash` and `prev_hash`, so the head is
+  the last event's.
 - **MAC.** `mac` is HMAC-SHA256 over `seq:hash` under a key derived from the auth secret (a
   Kubernetes Secret, never in the database), so a database-only attacker can't mint an anchor for
   a head they invented. Verify one with `anchorMac(anchorKey(authSecret), seq, hash)`.

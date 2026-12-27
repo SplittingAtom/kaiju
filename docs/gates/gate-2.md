@@ -13,30 +13,30 @@ the check stays and the failure is filed; nothing here is weakened to pass.
 
 ```bash
 # k3d (CI shard `gate2`): the install and model setup first, then the suite
-KOBE_E2E_SHARD=gate1-prep KOBE_IMAGE_TAG=<tag> e2e/run.sh && e2e/gate2.sh
+KAIJU_E2E_SHARD=gate1-prep KAIJU_IMAGE_TAG=<tag> e2e/run.sh && e2e/gate2.sh
 
 # the real cluster's throwaway install (run where kubectl and helm reach it, e.g. on compute1)
 KUBECTL='sudo k3s kubectl' HELM='sudo -E helm' KUBECONFIG=/etc/rancher/k3s/k3s.yaml \
-KOBE_GATE2_CONTEXT=<context name> KOBE_GATE2_NS=kobe-gate1 KOBE_GATE2_RELEASE=kobe \
-KOBE_GATE2_CHART=~/kobe-gate1/repo/charts/kobe \
-KOBE_GATE2_OWNER_EMAIL=owner@gate1.test KOBE_GATE2_OWNER_PASSWORD=<OWNERPW from creds.env> \
-KOBE_GATE2_MODEL=<catalog alias enabled on the install> \
-KOBE_GATE2_EXTRA_SECRETS_FILE=~/kobe-gate1/ollama.key \
+KAIJU_GATE2_CONTEXT=<context name> KAIJU_GATE2_NS=kobe-gate1 KAIJU_GATE2_RELEASE=kobe \
+KAIJU_GATE2_CHART=~/kobe-gate1/repo/charts/kobe \
+KAIJU_GATE2_OWNER_EMAIL=owner@gate1.test KAIJU_GATE2_OWNER_PASSWORD=<OWNERPW from creds.env> \
+KAIJU_GATE2_MODEL=<catalog alias enabled on the install> \
+KAIJU_GATE2_EXTRA_SECRETS_FILE=~/kobe-gate1/ollama.key \
   e2e/gate2.sh
 ```
 
-| Variable                                      | Default             | Meaning                                                                                                    |
-| --------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `KOBE_GATE2_NS` / `KOBE_GATE2_RELEASE`        | `kobe-dev` / `kobe` | Release namespace and name.                                                                                |
-| `KOBE_GATE2_CONTEXT`                          | none                | Required for anything but a `k3d-*` kube context: the script signs sandbox tokens with the install's keys. |
-| `KOBE_GATE2_CHART`                            | `charts/kobe`       | Chart for the one `helm upgrade` (proxy allow-lists). Use the chart the install runs.                      |
-| `KOBE_GATE2_STEPS`                            | all five            | Subset of `budget egress mcp break-glass scan`.                                                            |
-| `KOBE_GATE2_MODEL`                            | `fast`              | Catalog alias the team uses. `fast` is CI's scripted model; see "Real models" below.                       |
-| `KOBE_GATE2_BUDGET_PROMPT` / `_EGRESS_PROMPT` | scripted            | Prompts that make a real model run a tool (the egress one runs the curl of the check).                     |
-| `KOBE_GATE2_EXTRA_SECRETS_FILE`               | none                | Extra values to scan for, one per line: a provider key kept outside the cluster, connector tokens.         |
-| `KOBE_GATE2_RESTORE_HELM`                     | 0 on k3d, 1 else    | Restore the release's saved values on exit.                                                                |
-| `KOBE_GATE2_OWNER_EMAIL` / `_PASSWORD`        | CI owner            | The install Owner (first-run setup runs only on a fresh install).                                          |
-| `KOBE_GATE2_SANDBOX_WAIT`                     | `180`               | Seconds t2's sandbox pod may take to be Running and Ready before the steps that need it are skipped.       |
+| Variable                                       | Default             | Meaning                                                                                                    |
+| ---------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `KAIJU_GATE2_NS` / `KAIJU_GATE2_RELEASE`       | `kobe-dev` / `kobe` | Release namespace and name.                                                                                |
+| `KAIJU_GATE2_CONTEXT`                          | none                | Required for anything but a `k3d-*` kube context: the script signs sandbox tokens with the install's keys. |
+| `KAIJU_GATE2_CHART`                            | `charts/kobe`       | Chart for the one `helm upgrade` (proxy allow-lists). Use the chart the install runs.                      |
+| `KAIJU_GATE2_STEPS`                            | all five            | Subset of `budget egress mcp break-glass scan`.                                                            |
+| `KAIJU_GATE2_MODEL`                            | `fast`              | Catalog alias the team uses. `fast` is CI's scripted model; see "Real models" below.                       |
+| `KAIJU_GATE2_BUDGET_PROMPT` / `_EGRESS_PROMPT` | scripted            | Prompts that make a real model run a tool (the egress one runs the curl of the check).                     |
+| `KAIJU_GATE2_EXTRA_SECRETS_FILE`               | none                | Extra values to scan for, one per line: a provider key kept outside the cluster, connector tokens.         |
+| `KAIJU_GATE2_RESTORE_HELM`                     | 0 on k3d, 1 else    | Restore the release's saved values on exit.                                                                |
+| `KAIJU_GATE2_OWNER_EMAIL` / `_PASSWORD`        | CI owner            | The install Owner (first-run setup runs only on a fresh install).                                          |
+| `KAIJU_GATE2_SANDBOX_WAIT`                     | `180`               | Seconds t2's sandbox pod may take to be Running and Ready before the steps that need it are skipped.       |
 
 **What it creates.** Users `gate2-{t1,t2,ia}@gate2.test`, team `gate2-a` (namespace
 `kobe-team-gate2-a`, t2's sandbox), namespace `kobe-gate2-infra` (a TLS upstream pod and a
@@ -55,7 +55,7 @@ cluster, run it on a throwaway install, not on one with users.
 
 **When t2's sandbox does not start (KOBE-193).** ac-1, replicas, ac-2, ac-3 and ac-5 need t2's
 sandbox pod. After the fixtures (and again before each of those steps) the script waits up to
-`KOBE_GATE2_SANDBOX_WAIT` seconds for it to be Running and Ready. If it is not, it prints one
+`KAIJU_GATE2_SANDBOX_WAIT` seconds for it to be Running and Ready. If it is not, it prints one
 `FAIL t2's sandbox pod is not Running and Ready ...` with the pod's phase and its containers' waiting
 reasons (for example `phase=Pending ready=False (agent:ContainerCreating)`), then the pod's last
 events, and skips every step that needs the sandbox (`skip ac-3 (mcp): ...`) and the proxy
@@ -70,7 +70,7 @@ _Filled in from the CI run and the real-cluster run; see the end of this file._
 
 ## ac-1 Budget at 100%: the step in flight finishes, then `run.budget_stopped`
 
-**Scenario.** The team admin sets a $1,000 monthly budget (`KOBE_GATE2_BUDGET_USD`; above the cost of
+**Scenario.** The team admin sets a $1,000 monthly budget (`KAIJU_GATE2_BUDGET_USD`; above the cost of
 Pi's prompt as input, since a request whose input exceeds the budget is refused outright, KOBE-259); the member sends a
 prompt that makes the model call `bash` (`sleep 3; echo step-done`). The fake model reports a
 1,000,000-token prompt for that call, so that one model call costs more than the budget.
@@ -106,7 +106,7 @@ enabled for the team. The member's sandbox runs `curl https://upstream/` through
 **Does not prove.** That a member cannot approve (`egress-requests.db.test.ts`); that the ceiling
 cannot be exceeded (`not_in_ceiling`, KOBE-38/39 tests); header injection (the KOBE-39 section of
 `e2e/run.sh`). Pi's tool needs a model that runs the given command: with a real model set
-`KOBE_GATE2_EGRESS_PROMPT` to a prompt that does.
+`KAIJU_GATE2_EGRESS_PROMPT` to a prompt that does.
 
 ## ac-3 Tampered `kobe-policy` cannot execute an MCP write without a valid signed approval
 
@@ -157,7 +157,7 @@ Every value (12+ characters, per line) of every Kubernetes Secret in the release
 its dependencies' namespaces (internal signing, sealing and approval keys, database and S3
 credentials, the Bifrost admin password, the setup token, ...); every provider API key, opened from
 the sealed store in a server pod with the install's own key; and the lines of
-`KOBE_GATE2_EXTRA_SECRETS_FILE`. Hits are reported by the secret's label and the file, never the
+`KAIJU_GATE2_EXTRA_SECRETS_FILE`. Hits are reported by the secret's label and the file, never the
 value. Also generic key shapes: `sk-...`, AWS, GitHub, Slack and Google keys, PEM private keys,
 `Bearer` credentials and `scheme://user:password@` URLs.
 
@@ -197,7 +197,7 @@ and the jwt.io sample token), and Node's compiled-code cache in `/tmp/node-compi
 (other identities are covered only through Pi's bash tool, which needs the scripted model; with a
 real model the scan covers the agent user's view and says so); the sandbox image's own layers
 (Trivy and the image tests); secrets the install does not hold in the cluster or its sealed store
-(add them with `KOBE_GATE2_EXTRA_SECRETS_FILE`); connector credentials, which have no store yet
+(add them with `KAIJU_GATE2_EXTRA_SECRETS_FILE`); connector credentials, which have no store yet
 (KOBE-59/100 only pin tools); values held only in memory of a process (not in its environ or
 files); a secret that is shorter than 12 characters or whose encoding differs (base64 of a key).
 
@@ -205,7 +205,7 @@ files); a secret that is shorter than 12 characters or whose encoding differs (b
 
 CI uses the scripted model (`fast`): `kobe-tool-step ...` makes one `bash` tool call and
 `bash: <command>` runs a command, which makes ac-1, ac-2 and the Pi-side half of ac-5
-deterministic. On a real install, set `KOBE_GATE2_MODEL` to an enabled catalog alias and the two
+deterministic. On a real install, set `KAIJU_GATE2_MODEL` to an enabled catalog alias and the two
 prompt variables so that the model runs a tool; the Pi-side scan is skipped (it needs the scripted
 model to run a command).
 
@@ -229,8 +229,8 @@ Gate 2 holds on both. Sign-off is the user's (KOBE-2).
 |          | k3d (CI)                                                                                                                                                                                                                | Real cluster                                                                                                                                                              |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Where    | GitHub-hosted runner, `e2e` workflow, shard `gate2` (12–13 min, in parallel with the other shards)                                                                                                                      | k3s 1.34, 4 nodes, gVisor (`runsc`), agent-sandbox v1.0.4, Longhorn (`strict-local` workspaces)                                                                           |
-| Install  | `KOBE_E2E_SHARD=gate1-prep e2e/run.sh`, then `e2e/gate2.sh`                                                                                                                                                             | Release `kobe` in `kobe-gate1`, 2 server replicas; images built from `main` at `2f185f551ec7` and imported into every node                                                |
-| Model    | scripted `fast` (deterministic tool calls)                                                                                                                                                                              | `glm-5.3` through the model gateway; `KOBE_GATE2_BUDGET_PROMPT` / `_EGRESS_PROMPT` ask it to run the check's `bash` / `curl`                                              |
+| Install  | `KAIJU_E2E_SHARD=gate1-prep e2e/run.sh`, then `e2e/gate2.sh`                                                                                                                                                            | Release `kobe` in `kobe-gate1`, 2 server replicas; images built from `main` at `2f185f551ec7` and imported into every node                                                |
+| Model    | scripted `fast` (deterministic tool calls)                                                                                                                                                                              | `glm-5.3` through the model gateway; `KAIJU_GATE2_BUDGET_PROMPT` / `_EGRESS_PROMPT` ask it to run the check's `bash` / `curl`                                             |
 | Evidence | merge-queue e2e run [37961102555](https://github.com/SplittingAtom/kobe/actions/runs/37961102555) (`main` + queue at `e91c00f5c9dd`): `Gate 2 suite: all checks passed`; the shard has run green on every PR since #131 | `e2e/gate2.sh` from `main` at `6a6c7f31a8a3`, 2026-10-09 17:10: **81 checks ok, 0 FAIL**, `Gate 2 suite: all checks passed` (log kept with the install's other gate logs) |
 
 ### Real-cluster notes

@@ -142,7 +142,7 @@ first with history intact"; `e2e/run.sh` "interrupted runs and Retry (KOBE-26)";
 
 The e2e checks (`e2e/gate1.sh`, `e2e/run.sh`, `e2e/executor/trials.sh`) gate on **p95 ≤ 20 s** since
 2026-10-12 (Chris's decision, after p95 8.0–8.3 s near-misses on hosted runners ejected PRs from the
-merge queue; KOBE-264). Override with `KOBE_GATE1_P95_MS` / `KOBE_COLD_START_P95_MS`. The D14 target
+merge queue; KOBE-264). Override with `KAIJU_GATE1_P95_MS` / `KAIJU_COLD_START_P95_MS`. The D14 target
 below is unchanged.
 
 **Not measurable as specified until KOBE-40/41.** Two proxies, both lower bounds of first token:
@@ -184,19 +184,19 @@ model called the `bash` tool (`ls -la /workspace`), the result came back, and th
 (`reasoning.delta`, `tool.call`, `tool.result`, `text.delta`, `run.completed`). glm-5.3 (a team
 whose default was switched to it for the test, then back) did the same with its own tool call.
 
-**`e2e/gate1.sh` against the real model** (`KOBE_GATE1_MODEL=kimi-k2.7-code`): 82 checks ok, 1
+**`e2e/gate1.sh` against the real model** (`KAIJU_GATE1_MODEL=kimi-k2.7-code`): 82 checks ok, 1
 FAIL (cold start). Ten users chatting at once all got streamed model answers; the retry after
 the kill was answered by the model.
 
 **Cold start** (`cold` step; strict-local Longhorn workspace; first token = the run's first
 `text.delta` or `reasoning.delta`, timed from `POST /messages`):
 
-| Set                                              | n   | p50       | p95        | min / max     |
-| ------------------------------------------------ | --- | --------- | ---------- | ------------- |
-| Hibernated, back-to-back (full suite run)        | 20  | 15.2 s    | **17.5 s** | 4.8 / 17.9 s  |
-| Hibernated, back-to-back (separate run)          | 20  | 15.5 s    | 17.8 s     | 7.5 / 17.8 s  |
-| Hibernated, spaced 30 s (volume fully detached)  | 10  | 15.7 s    | 16.6 s     | 15.3 / 16.6 s |
-| **Awake sandbox** (no wake; `KOBE_GATE1_WARM=1`) | 20  | **1.5 s** | **1.8 s**  | 1.4 / 1.9 s   |
+| Set                                               | n   | p50       | p95        | min / max     |
+| ------------------------------------------------- | --- | --------- | ---------- | ------------- |
+| Hibernated, back-to-back (full suite run)         | 20  | 15.2 s    | **17.5 s** | 4.8 / 17.9 s  |
+| Hibernated, back-to-back (separate run)           | 20  | 15.5 s    | 17.8 s     | 7.5 / 17.8 s  |
+| Hibernated, spaced 30 s (volume fully detached)   | 10  | 15.7 s    | 16.6 s     | 15.3 / 16.6 s |
+| **Awake sandbox** (no wake; `KAIJU_GATE1_WARM=1`) | 20  | **1.5 s** | **1.8 s**  | 1.4 / 1.9 s   |
 
 **The model's share.** With the sandbox awake and Pi running, first token takes 1.5 s (p95
 1.8 s): the server, the model-gateway shim, Bifrost and the provider's own time to first token
@@ -305,13 +305,13 @@ The miss on the real cluster is accepted for now (Chris, 2026-10-04); storage st
 ## Reproduce
 
 ```bash
-# CI: the e2e workflow's gate1 shard runs KOBE_E2E_SHARD=gate1-prep e2e/run.sh, then e2e/gate1.sh
+# CI: the e2e workflow's gate1 shard runs KAIJU_E2E_SHARD=gate1-prep e2e/run.sh, then e2e/gate1.sh
 # (k3d contexts only).
 # Any install you own (throwaway: it signs sandbox wire tokens with the install's keys):
-KOBE_GATE1_CONTEXT=<context> KOBE_GATE1_NS=<release namespace> KOBE_GATE1_RELEASE=<release> \
-  KOBE_GATE1_OWNER_EMAIL=<owner> KOBE_GATE1_OWNER_PASSWORD=<password> e2e/gate1.sh
-# Steps: KOBE_GATE1_STEPS="chat-real chat-stream probe interrupt cold"; KOBE_GATE1_TRIALS (20),
-# KOBE_GATE1_P95_MS (20000), KOBE_GATE1_COLD_USER (c1), KOBE_GATE1_SPACING_S (0).
+KAIJU_GATE1_CONTEXT=<context> KAIJU_GATE1_NS=<release namespace> KAIJU_GATE1_RELEASE=<release> \
+  KAIJU_GATE1_OWNER_EMAIL=<owner> KAIJU_GATE1_OWNER_PASSWORD=<password> e2e/gate1.sh
+# Steps: KAIJU_GATE1_STEPS="chat-real chat-stream probe interrupt cold"; KAIJU_GATE1_TRIALS (20),
+# KAIJU_GATE1_P95_MS (20000), KAIJU_GATE1_COLD_USER (c1), KAIJU_GATE1_SPACING_S (0).
 # Pi-ready harness (KOBE-25):
 kubectl -n <ns> exec deploy/<release>-server -c server -- node dist/cli/cold-start.js \
   --team-id <team> --user-id <user> --probe pi --trials 20 [--spacing-ms 30000] --p95-max-ms 20000

@@ -42,7 +42,7 @@ p95 81 ms (CPU, measured through the port-forward from the dev VM). Same numbers
 (`ee806045`): Phase C and D2 did not move retrieval. The harness's closing line ("Phase D vectors
 not indicated") applies the Gate A rule to the hybrid number; it is not a separate verdict.
 
-**Without vectors** (`services/server/src/memory-vectors.db.test.ts`): "Build vectors is
+**Without vectors** (`services/server/src/memory/memory-vectors.db.test.ts`): "Build vectors is
 unavailable without a model"; "hybrid selection finds a similar item with no shared word; late
 vectors mean keywords only"; "embeds on save …; a budget refusal keeps the save"; an embedding
 model must be a gateway provider's (an unknown one is refused, no fallback); vector writes stay

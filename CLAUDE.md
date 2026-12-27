@@ -14,7 +14,8 @@ that existing installs persist keep the old name on purpose (ticket ids, Postgre
 and functions, signed and stored identifiers); `scripts/rename/allowlist.txt` lists every one, and
 `node scripts/rename/guard.mjs` fails on any other.
 
-Work is tracked in Hadron (project `kobe`, tickets KOBE-1..65, four phases each closed by a gate ticket).
+Work is tracked in Hadron (project `kobe`, tickets KOBE-n; v1 was KOBE-1..65, four phases each closed
+by a gate ticket).
 Start each session by reading `docs/RUN-LEDGER.md` and running `scripts/hadron.sh ignite`; keep the ledger current.
 Hand tickets to agents as in `docs/agent-prompt.md` (brief, model per job, short reports).
 Several agents work in parallel: follow `docs/parallel-work.md` (worktree per ticket, per-ticket
@@ -53,6 +54,10 @@ pnpm --filter @kaiju/server test                              # one package
 pnpm --filter @kaiju/server exec vitest run src/core/app.test.ts   # one file
 pnpm --filter @kaiju/server exec vitest run -t "healthz"      # one test by name
 
+pnpm verify         # ticket agents: format + checks for what the branch changed (docs/parallel-work.md)
+pnpm verify:full    # every package; DB suites too when KAIJU_TEST_DATABASE_URL is set
+pnpm test:db        # Postgres suites (*.db.test.ts), need KAIJU_TEST_DATABASE_URL
+
 pnpm images:check   # build every service image, assert non-root (needs Docker)
 ```
 
@@ -62,9 +67,12 @@ this repository is public, so infrastructure details never go into tracked files
 
 ## Architecture
 
-- **Workspaces:** `apps/web` (Next.js 16 + assistant-ui), `services/{server,sandbox-agent,mcp-proxy,egress-proxy}`
-  (Node 24, Hono), `packages/protocol` (Kaiju Event Stream types shared by server and web),
-  `packages/db` (Drizzle, RLS, cross-team probe suite), `tools/license-check`, `charts/kaiju` (Helm).
+- **Workspaces:** `apps/web` (Next.js 16 + assistant-ui),
+  `services/{server,sandbox-agent,mcp-proxy,egress-proxy,model-gateway}` (Node 24; server and
+  mcp-proxy on Hono), `packages/protocol` (Kaiju Event Stream and other contracts shared by server
+  and web), `packages/db` (Drizzle, RLS, cross-team probe suite), `packages/{cli,guide,telemetry,
+session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, `charts/kaiju` (Helm).
+  `model-gateway` verifies sandbox session tokens and forwards inference to Bifrost.
 - **Internal packages compile to `dist/`** and are consumed through `exports` → `dist`, so tests and
   typechecks of dependents need `^build` first (turbo handles this).
 - **ESM everywhere**, TS `NodeNext` resolution: relative imports in services/packages use `.js` extensions.
@@ -75,8 +83,10 @@ this repository is public, so infrastructure details never go into tracked files
   `images/sandbox/test-image.sh <image>`; built, tested and Trivy-scanned by
   `.github/workflows/sandbox-image.yml` (fails on fixable CRITICAL).
 - **Images:** one multi-stage Dockerfile per image, built from the repo root; the four Node services
-  share `services/Dockerfile` (`docker build -f services/Dockerfile --build-arg SERVICE=<svc> .`),
-  web uses `apps/web/Dockerfile`. Runtime `USER 1000:1000` (numeric, for `runAsNonRoot`). Node services
+  `server`, `mcp-proxy`, `egress-proxy` and `model-gateway` share `services/Dockerfile`
+  (`docker build -f services/Dockerfile --build-arg SERVICE=<svc> .`; `sandbox-agent` ships in the
+  sandbox image), web uses `apps/web/Dockerfile`, and `images/{orbit-eval,skill-scan}` have their own;
+  `images/bifrost/Dockerfile` is not built (it only lets Dependabot track the Bifrost pin). Runtime `USER 1000:1000` (numeric, for `runAsNonRoot`). Node services
   ship via `pnpm deploy --prod --legacy`; web ships Next.js `standalone` output.
 
 ### Non-negotiables (enforced in review)
