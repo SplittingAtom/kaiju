@@ -45,7 +45,7 @@ Workspace Rail), check the last sync time it shows, and confirm; then send your 
 Changes made after the last sync are not recovered, even if that server comes back later. See [Storage limits](../files/storage-limits.md#when-your-sandboxs-storage-is-lost).
 
 **The agent seems stuck.** Look for an approval card waiting for you higher up in the answer. If
-there is none, press **Stop** and send your message again, or **Retry** an interrupted answer.
+there is none, press **Stop** and send your message again, or press **Retry from last entry** on an interrupted answer.
 An answer that shows nothing new for an hour (not counting a wait for your approval) is ended for
 you with "The run stopped making progress, so Kaiju ended it."; send your message again.
 

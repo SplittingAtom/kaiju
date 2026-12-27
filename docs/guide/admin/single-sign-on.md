@@ -32,7 +32,7 @@ right, over the list. **Add a provider** asks for:
 - **Directory (tenant) ID** for Entra, or the exact **Issuer** for another provider. A provider
   that admits any organization (`common`, `organizations`, `consumers`) is refused.
 - **Client ID** and **Client secret** from the app registration. The secret is stored encrypted
-  and never shown again (the list says **Set**); enter a new one to replace it.
+  and never shown again (the list says **Set**, or **Missing** when none is stored); enter a new one to replace it.
 - **Access from**: **App roles (recommended)** or **Groups**.
 
 The form shows the **redirect URI** to paste into the app registration:

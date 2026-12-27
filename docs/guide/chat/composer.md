@@ -19,6 +19,12 @@ working, the **Send** button gives way to two buttons in the message box:
 - **Steer** (Ctrl+Shift+Enter, Cmd+Shift+Enter on a Mac) passes your message into the running
   agent at its next safe point, without waiting for the run to end.
 
+Queued messages show as chips in the status panel, in the order they will be sent. Click a chip to
+edit its text, its **×** (**Delete queued message** _N_) removes it, and its grip (**Move queued
+message** _N_) reorders it by dragging or with the arrow keys, Home and End. **Pause the queue**
+holds the queued messages after the current run; **Resume queue** sends them again. Stop also
+pauses the queue ("Queue paused.").
+
 **Stop** (Ctrl+. or Cmd+.), in the status panel above the message box, stops the run. The panel
 is one line tall until queued messages need room below it, and shows what the run is doing: the agent's icon (hover over it or Tab to it for the agent's name),
 the time since the run started and what the agent is doing now, such as "Thinking" or "Running
@@ -75,7 +81,8 @@ about what you attached; remove the last attachment and the usual ones come back
 
 The edge of the conversation glows gold while the agent is stopped waiting for you: an approval
 to decide ("Waiting for your approval", see [Approvals](../internet-and-approvals/approvals.md)),
-an interrupted answer to **Retry** or **Continue** ("Interrupted"), or a paused queue to resume
+an interrupted answer to **Retry from last entry** or **Continue without retry**
+("Interrupted"), or a paused queue to resume
 ("Queue paused."). The glow stays until you respond. After a run fails, the edge glows red until
 you send your next message or press **Retry** on the failed answer (see
 [When a run fails or stops](#when-a-run-fails-or-stops)). The words always stay on screen
@@ -154,24 +161,33 @@ for you to review instead of writing it directly. See [Editing files](../files/f
 Type **/** at the start of the message box. A command that cannot run says why and is never sent
 as a message.
 
-| Command                                       | What it does                                    |
-| --------------------------------------------- | ----------------------------------------------- |
-| `/new`                                        | New conversation                                |
-| `/files`                                      | Show the files                                  |
-| `/model <model>`, `/thinking <level>`         | Change the model or thinking level              |
-| `/compact`                                    | Compact this thread (summarise older turns)     |
-| `/session`                                    | This conversation's details and usage           |
-| `/export`                                     | Download this conversation as Markdown          |
-| `/copy`                                       | Copy the branch on screen as Markdown           |
-| `/regenerate`, `/regenerate-with <model>`     | Regenerate the last answer                      |
-| `/fork`                                       | Fork to a new thread                            |
-| `/move <project>`, `/folder <folder>`         | Move to a project, save to a folder             |
-| `/archive`, `/unarchive`, `/share <with>`     | Archive, unarchive or share the thread          |
-| `/skill`, `/saveskill <skill>`                | Make a skill from this conversation, or save it |
-| `/learn`, `/learn all`                        | Learn from this chat (new messages, or rescan)  |
-| `/stop`                                       | Stop the run                                    |
-| `/search`, `/shortcuts`                       | Open search or the keyboard shortcuts           |
-| `/memory`, `/schedules`, `/agents`, `/skills` | Open My memory, My schedules, Agents or Skills  |
+| Command                                       | What it does                                       |
+| --------------------------------------------- | -------------------------------------------------- |
+| `/new`                                        | New conversation                                   |
+| `/files`                                      | Open My Files in the Workspace Rail                |
+| `/model <model>`, `/thinking <level>`         | Change the model or thinking level                 |
+| `/compact`                                    | Compact this thread (summarise older turns)        |
+| `/session`                                    | This conversation's details and usage              |
+| `/export`                                     | Download this conversation as Markdown             |
+| `/copy`                                       | Copy the branch on screen as Markdown              |
+| `/regenerate`, `/regenerate-with <model>`     | Regenerate the last answer                         |
+| `/fork`                                       | Fork to a new thread                               |
+| `/rename`                                     | Rename the conversation                            |
+| `/pin`, `/unpin`                              | Pin or unpin the thread in the Threads panel       |
+| `/move <project>`, `/folder <folder>`         | Move to a project, save to a folder                |
+| `/archive`, `/unarchive`, `/share <with>`     | Archive, unarchive or share the thread             |
+| `/skill`, `/saveskill <skill>`                | Make a skill from this conversation, or save it    |
+| `/agent`, `/agentfromthis`                    | Build an agent, or make one from this conversation |
+| `/learn`, `/learn all`                        | Learn from this chat (new messages, or rescan)     |
+| `/stop`                                       | Stop the run                                       |
+| `/search`, `/shortcuts`                       | Open search or the keyboard shortcuts              |
+| `/memory`, `/schedules`, `/agents`, `/skills` | Open My memory, My schedules, Agents or Skills     |
+
+The agent's own software (Pi) has commands of its own; Kaiju never passes one to it. Some of its
+words open the Kaiju command they match (`/name` renames, `/clone` forks, `/hotkeys` shows the keyboard shortcuts,
+`/resume` opens the command palette); the others (such as `/settings`, `/tree`, `/login` or
+`/reload`) show in the **/** menu as one unavailable row that says why Kaiju does not offer them.
+Start a message with a space to send such a word as text.
 
 ### Connector prompts
 
@@ -202,11 +218,12 @@ account first in **Profile → My connectors**.
   wait. A conversation you open again later times each card from the agent's own record, which
   includes any approval wait. Older conversations show their durations in tenths too.
 - When an agent reads a connector's resources (documents, schemas, files the connector publishes),
-  the card says what it did instead of the tool's name: **Read** _name_ from _connector_, or
-  **Listed resources** of _connector_. Open the card to see the resource's URI, and its type, size
+  the card says what it did instead of the tool's name: **Read** _name_ from _connector_,
+  **Listed resources** of _connector_ or **Listed resource templates** of _connector_. Open the card to see the resource's URI, and its type, size
   and last change when a listing earlier in the conversation gave them, and what the model got:
   all of the text; for a long text, the start and the end (about 20 KB) with the full text saved
-  in the sandbox; a file saved in the sandbox for other binary content; or the image, as a small
+  in the sandbox; a file saved in the sandbox for other binary content (or, when the sandbox could not
+  save it, "Not sent" with the reason); or the image, as a small
   picture. A listing's card shows how many it found. When the agent reads the same resource again
   and gets different content, the card says "Changed since an earlier read in this conversation".
   A read opens nothing else: connector pages are never shown as web pages.

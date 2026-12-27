@@ -25,12 +25,17 @@ logo, titled **Sign in to Kaiju** (your site may show its own name instead of Ka
   - **Sign in with a passkey**, if you have saved one (shown when your browser supports passkeys).
 
 If your account has two-factor sign-in turned on, the panel then asks for your **Authenticator
-code** (six digits) and **Verify**. Forgot your password? Use **Forgot your password?** and follow
-the link Kaiju emails you. Messages about a failed sign-in show at the top of the panel.
+code** (six digits) and **Verify**. Forgot your password? **Forgot your password?** opens **Reset your password**: enter your
+**Email** and press **Send reset link**. If the address has an account, a link is on its way (it
+works for 30 minutes); it opens **Choose a new password** (**New password**, **Confirm password**,
+**Change password**) and then **Password changed** signs you out everywhere so you sign in again with the new
+password. A link missing its code shows **Link not valid** with a link to request a new one. Messages about a failed sign-in show at the top of the panel.
 
 There is no open sign-up. You join through an invitation, or through your organization's sign-in
 when your organization has given you access to Kaiju. With an invitation: the link in the invitation email opens
-**Join Kaiju**, where you choose a password and press **Create account**. If the page says
+**Join Kaiju**, where you enter your **Name**, a **Password** (at least 12 characters) and
+**Confirm password**, then press **Create account**; you can add a passkey after signing in. When
+your site requires single sign-on, the page offers your organization's sign-in instead. If the page says
 **Invitation not valid**, ask whoever invited you to send a new one.
 
 ## Pick your workspace

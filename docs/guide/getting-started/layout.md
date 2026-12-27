@@ -27,10 +27,13 @@ From left to right:
   page from its contents; **Close** or Escape takes you back to the conversation as you left it.
   Each page has its own address (`/docs/<page>`), so you can share a link to it.
 - **Dark theme**: switches between light and dark. See [Appearance](../appearance.md).
-- **Profile** (the person icon at the right end): **Projects**, **My memory** (its **Memories** and
-  **Notes** tabs), **My schedules**, **My connectors**, **My approvals**, **My shared cases**,
-  **Sign-in methods** (your organization's sign-ins linked to your account, with **Unlink**; shown
-  when your site uses single sign-on) and **Sign out**, each with its icon. `/memory` and
+- **Profile** (the person icon at the right end): **Projects**, **My memory** (its **Memories**,
+  **Notes** and **Workbench** tabs), **My schedules**, **My connectors**, **My approvals**, **My
+  shared cases**, **Sign-in methods** (your organization's sign-ins linked to your account, with
+  **Unlink**; without single sign-on the page says it is not set up on this site), **My settings**
+  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md)),
+  **What's new** (the release notes, see [What's new](../whats-new.md)) and **Sign out**, each with
+  its icon. `/memory` and
   `/schedules` in the message box, and the command palette, open My memory and My schedules too.
 
 ## The Workspace Rail
@@ -62,7 +65,8 @@ or close it:
   in the header) opens the projects page.
 - **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
   **New folder** opens a name field above your files and creates the folder in the folder you are
-  in (Enter creates it, Escape closes the field).
+  in (Enter or **Create** creates it, Escape or **Cancel** closes the field); it is not offered in
+  `uploads/` or in a project you have not checked out.
 - **Memory**: your notes and, in a project conversation, the project's notes (see
   [Memory](../memory.md)). Hidden when memory is switched off for you.
 - One section for each picker app a site admin placed in the Workspace Rail, in the order they
@@ -246,8 +250,8 @@ While something is open in the canvas, either column can fold to a slim strip so
 other gets the room:
 
 - **Collapse the canvas**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
-  Mac). The column becomes a strip on its left edge, beside the Workspace Rail, with **Expand the artifact
-  column** at the top and an icon for each open tab below it (point at one to see its name).
+  Mac). The column becomes a strip on its left edge, beside the Workspace Rail, with **Expand the
+  canvas** at the top and an icon for each open tab below it (point at one to see its name).
   Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
 - **Collapse the conversation**, at the left of the conversation's title line, or
   Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
@@ -268,7 +272,7 @@ word as well as a glow:
 
 - **Running**: a steady green glow while the agent works.
 - **Approval**, **Interrupted** or **Queue paused**: a pulsing green glow while the agent waits
-  for you: an approval to decide, an interrupted answer to **Retry** or **Continue**, or a paused
+  for you: an approval to decide, an interrupted answer to **Retry from last entry** or **Continue without retry**, or a paused
   queue. Screen readers hear the same, for example "Conversation collapsed: waiting for your
   approval".
 - **Failed**: a red glow that flashes for three seconds (twice a second) and then stays red until
