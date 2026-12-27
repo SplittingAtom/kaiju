@@ -60,7 +60,8 @@ const focusedPane = () =>
   document.querySelector<HTMLElement>("[data-kaiju-pane-focused]")?.dataset.kaijuPane;
 const split = () => must(document.querySelector<HTMLElement>("[data-kaiju-split]"));
 const statusText = () =>
-  (document.querySelector("[data-kaiju-shortcut-status]")?.textContent ?? "").trim();
+  // The refused shortcut's toast (KOBE-1115).
+  document.querySelector('[data-testid="kaiju-shortcut"] [data-kaiju-toast] p')?.textContent ?? "";
 
 function threads() {
   const a = fake.addThread("Quarterly report");

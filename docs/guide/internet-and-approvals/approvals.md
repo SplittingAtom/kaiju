@@ -1,6 +1,6 @@
 ---
 title: Approvals
-summary: When Kaiju asks before a tool call runs, how to allow or deny it, View note on a project note's approval, how remembered approvals work and where to revoke them.
+summary: When Kaiju asks before a tool call runs, the approval card and its receipt, Allow all and Deny all, View note on a project note's approval, how remembered approvals work and where to revoke them.
 section: Internet access and approvals
 order: 2
 audience: member
@@ -53,14 +53,27 @@ use remembered approvals, and the card says so. A team allow rule does (team adm
 ## The approval card
 
 The card reads "Approval needed to run _tool_" with a badge: **Reads data**, **Changes data** or
-**Can delete or overwrite**. It shows "Exactly this input runs if you allow it:" with the input.
-Press **Allow** or **Deny**. Only you, the conversation's owner, can decide; people you shared the
-thread with cannot.
+**Can delete or overwrite**, and why it asks. Below that, a short list sums up the call's main
+arguments (long values are cut), and under it "Runs exactly as shown if you allow it:" shows the
+complete input in a small scrolling box. That box is always there and never folds away: it is
+exactly what runs. Press **Allow** or **Deny**; the card says when it expires. Only you, the
+conversation's owner, can decide; people you shared the thread with see "Waiting for the person
+who started the run to answer."
 
 - Kaiju signs the exact input you allowed, so only that call runs, once.
 - An approval waits up to one hour, then expires and the run stops.
 - Stopping the run expires its waiting approvals.
-- After deciding, the card says "Denied. The tool did not run." or shows the result.
+- Cards for risky actions have a red outline, a warning icon and a red **Allow**: connector tools
+  that can delete or overwrite, and admin changes that remove, revoke or turn something off.
+  Everything else uses the usual style.
+
+### After you decide
+
+The card shrinks to one line: **Allowed**, **Denied** or **Expired**, the tool, and a
+**remembered** tag when you remembered it. **Show details** opens the input and the reason: how to
+revoke a remembered approval, or why a request expired (after one hour, because the run stopped,
+or because the budget ran out). People you shared the thread with see the same line.
+
 - While an approval waits, "Waiting for your approval" shows above the composer and the edge of
   the conversation glows gold until you decide. See
   [Writing messages](../chat/composer.md#when-the-conversation-waits-for-you).
@@ -72,9 +85,19 @@ note: nothing saved yet."). Once you allow it, the card shows **Saved note: _pat
 note** opens the saved version. View note only reads: what you allow is still exactly the input on
 the card. See [Open a note from the conversation](../memory.md#open-a-note-from-the-conversation).
 
-When several calls of one run wait, **Approve all waiting (N)** allows them together after a
-confirmation (**Allow all N**). It is not offered when any of them could delete or overwrite,
-writes project memory or commits to a project, or when your team turned it off.
+### Several approvals at once
+
+When two or more calls of one run wait, a bar above the first card says "_N_ approvals waiting"
+with **Allow all** and **Deny all**. Each card keeps its own buttons. Either button first lists the
+waiting tools and asks you to confirm (**Allow all _N_** or **Deny all _N_**).
+
+- **Allow all** allows them together, each signed on its own. It is off, with the reason, when any
+  of them could delete or overwrite, reaches outside Kaiju in ways that need their own decision,
+  writes project memory, commits to a project or is an admin change, or when your team turned it
+  off.
+- **Deny all** denies each one exactly as its own **Deny** would, one after another; each denial is
+  recorded on its own. If one can't be denied (it was answered meanwhile), the bar says how many
+  were denied.
 
 A connector can also ask you a question during a tool call it is already running (a
 confirmation, a short form or a page to open). That card works like an approval card: the run
@@ -89,7 +112,7 @@ member's role, a budget or a team connector), the card starts with **Admin chang
 model's words), a **Before and after** table, and the exact input.
 
 - It asks every time, in every approval mode, Dangerous included.
-- It has no Remember controls and is never part of **Approve all waiting**.
+- **Allow** has no menu (it can't be remembered), and it is never part of **Allow all**.
 - If the setting changed before you allowed it, nothing is changed and the agent has to ask again.
 
 See [Admin from a conversation](../admin/admin-from-a-conversation.md).
@@ -106,7 +129,7 @@ The exact input is below.
 - Once posted, the text is on the git host, outside Kaiju: Kaiju cannot take it back.
 - Creating a branch and reading do not ask, unless your team's policy says so (in scheduled runs
   and auto mode creating a branch is refused unless your team allow-lists it).
-- These cards are never part of **Approve all waiting**. You can remember them like other tools;
+- These cards are never part of **Allow all**. You can remember them like other tools;
   prefer remembering exactly this input, since a broader one also allows other repositories and
   texts.
 
@@ -119,10 +142,13 @@ See [Git organizations](../admin/git-organizations.md).
 
 ## Remember an approval
 
-Tick **Remember: allow _tool_** before pressing Allow, and pick how long under **Remember for**:
-**this conversation**, **until end of today**, **this run only**, **for 1 day**, **for 30 days** or
-**until revoked**. For file tools, **Only this path** limits it to that one file; for other tools it
-can be limited to exactly this input. Your team may offer fewer choices.
+Open the arrow next to **Allow** (**More ways to allow**) and pick how long: **Allow in this
+conversation**, **Allow until end of today**, **Allow this run only**, **Allow for 1 day**, **Allow
+for 30 days** or **Always allow** (until you revoke it). Each choice says when it ends. Your team
+may offer fewer choices, and the arrow is missing when the call can't be remembered (the card then
+says why). For file tools, **Only this path** in the same menu limits it to that one file; for
+other tools **Only this exact action** limits it to exactly this input, and the card lists what
+will be matched before you pick.
 
 Exactly this input means the same values of the same kind: the number `5` and the text `"5"` are
 different inputs, as are a list and the same list written out as text (the order of the fields

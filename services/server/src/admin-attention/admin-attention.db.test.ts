@@ -298,6 +298,55 @@ describe("GET /v1/site/attention", () => {
     }
   });
 
+  // KOBE-1122 (RS-4): connector resource templates new, or changed since a Site admin approved
+  // them; one a Site admin turned off waits for nobody.
+  it("counts connector resource templates awaiting review", async () => {
+    const owner = { userId: ids.owner, siteRole: "owner" as const, grants: [] };
+    const count = async () =>
+      byKind(
+        (await siteAttention(h.deps.database.db, owner, { onError: () => undefined })) as Queue[],
+        "connector_resource_templates_review",
+      );
+    const def = (uri: string) => JSON.stringify({ uriTemplate: uri, name: uri });
+    const { rows } = await h.admin.query(
+      `INSERT INTO connectors (name, url, auth_kind) VALUES ('resources-attn', 'https://mcp.example.test/mcp', 'api_key') RETURNING id`,
+    );
+    const cid = (rows[0] as { id: string }).id;
+    const add = (uri: string, state: string, approved: boolean, proposed: boolean) =>
+      h.admin.query(
+        `INSERT INTO connector_resource_templates
+           (connector_id, uri_template, definition, pinned_hash, state, proposed, approved_at)
+         VALUES ($1, $2, $3::jsonb, $4, $5, $6::jsonb, $7)`,
+        [
+          cid,
+          uri,
+          def(uri),
+          "a".repeat(64),
+          state,
+          proposed
+            ? JSON.stringify({ definition: JSON.parse(def(uri)), hash: "b".repeat(64) })
+            : null,
+          approved ? new Date() : null,
+        ],
+      );
+    try {
+      await add("db://ok/{id}", "approved", true, false);
+      await add("db://off/{id}", "disabled", false, false);
+      // Turned off by a Site admin, then changed upstream: still off, nobody waits.
+      await add("db://off-changed/{id}", "disabled", false, true);
+      expect(await count()).toMatchObject({ count: 0, oldestAt: null });
+      await add("db://new/{id}", "pending", false, false);
+      await add("db://changed/{id}", "disabled", true, true);
+      expect(await count()).toMatchObject({
+        category: "approval",
+        count: 2,
+        href: "/admin/site/connectors",
+      });
+    } finally {
+      await h.admin.query(`DELETE FROM connectors WHERE id = $1`, [cid]);
+    }
+  });
+
   // KOBE-931 (system-health §7, D5): red rows of the System health page, the oldest's age.
   it("counts System health problems: current red rows only, aged by when they turned red", async () => {
     const owner = { userId: ids.owner, siteRole: "owner" as const, grants: [] };

@@ -31,15 +31,20 @@ import type { Mutation } from "../use-resource";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 import { ReprobeButton } from "./connector-reprobe";
 
-/** What awaits approval: "2 tools, 1 app template and 1 skill awaiting approval", or null. */
+/**
+ * What awaits approval: "2 tools, 1 app template, 1 skill and 1 resource template awaiting
+ * approval", or null.
+ */
 export function awaitingText(c: Connector): string | null {
   const tools = c.driftedCount;
   const apps = c.templatesDriftedCount ?? 0;
   const skills = c.skillsWaitingCount ?? 0;
+  const resources = c.resourceTemplatesWaitingCount ?? 0;
   const parts = [
     tools > 0 ? `${tools} tool${tools === 1 ? "" : "s"}` : null,
     apps > 0 ? `${apps} app template${apps === 1 ? "" : "s"}` : null,
     skills > 0 ? `${skills} skill${skills === 1 ? "" : "s"}` : null,
+    resources > 0 ? `${resources} resource template${resources === 1 ? "" : "s"}` : null,
   ].filter((p) => p !== null);
   if (parts.length === 0) return null;
   const joined =
@@ -167,6 +172,12 @@ function ConnectorRow({
             <IconButton
               icon={AppWindowIcon}
               label={`Apps of ${c.name}`}
+              onClick={() => h.onReview(c)}
+            />
+          ) : (c.resourceTemplatesCount ?? 0) > 0 ? (
+            <IconButton
+              icon={ListChecksIcon}
+              label={`Resource templates of ${c.name}`}
               onClick={() => h.onReview(c)}
             />
           ) : null}

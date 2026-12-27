@@ -175,12 +175,13 @@ describe("move to project (ac-2)", () => {
     const sub = await submenu("Actions for Budget", "Move to project");
     within(sub).getByRole("menuitem", { name: "Q4" }).focus();
     await userEvent.setup().keyboard("{Enter}");
-    await waitFor(() =>
-      expect(status()).toBe(
+    // KOBE-1115: the refusal is a toast, announced once (not also in the rail's status line).
+    expect(
+      await screen.findByText(
         "You can't start conversations in that project, so this one can't move there.",
       ),
-    );
-    expect(await screen.findByText("Not moved")).toBeTruthy();
+    ).toBeTruthy();
+    expect(status()).toBe("");
     expect(groups()).toEqual([["ungrouped", ["Budget"]]]);
   });
 

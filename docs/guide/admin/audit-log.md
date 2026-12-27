@@ -41,6 +41,11 @@ Click a line, or press **Enter** on it, to open its details beside the list:
 - **Filter** next to the actor, the action and (Site log) the workspace, and **Search** next to
   each detail value, narrow the log to it and close the panel.
 
+An agent's read of a connector resource (`mcp.resource_read`) records the resource's URI only as
+its SHA-256 (`uriSha256`) and scheme, never the URI itself, which can name a customer or a
+document. To check whether an event read a URI you know, type it in **URI to compare** in the
+event's details and press **Compare**: the URI is hashed in your browser and never sent.
+
 **Escape** or **Close** closes the panel and puts you back on the list.
 
 ## Search and filters

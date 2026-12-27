@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
-import { claimPassLease, withPassLease } from "./pass-lease.js";
+import { claimPassLease, sweepOnLease, withPassLease } from "./pass-lease.js";
 import { createPgReconcileLock } from "./sandbox/reconcile-lock.js";
 import { waitForAppSessionsToClose } from "./testing/app-sessions.js";
 
@@ -94,5 +94,40 @@ describe("withPassLease", () => {
     });
     const inner = await a.runExclusive(() => b.runExclusive(() => Promise.resolve("never")));
     expect(inner).toEqual({ ran: true, value: { ran: false } });
+  });
+});
+
+describe("sweepOnLease (KOBE-1089: the eval and scenario timer sweeps)", () => {
+  /** A replica's runner: counts its Workspace walks. */
+  const runner = (canStart = true) => {
+    const r = {
+      canStart,
+      walks: 0,
+      sweep: () => Promise.resolve((r.walks += 1)),
+    };
+    return r;
+  };
+
+  it("walks the Workspaces once per interval across two replicas ticking together", async () => {
+    const a = runner();
+    const b = runner();
+    await Promise.all([sweepOnLease(pool, KEY, 5_000, a), sweepOnLease(pool, KEY, 5_000, b)]);
+    expect(a.walks + b.walks).toBe(1);
+    // Later ticks in the same interval walk nothing (one cheap lease statement each).
+    expect(await sweepOnLease(pool, KEY, 5_000, a)).toBeUndefined();
+    expect(await sweepOnLease(pool, KEY, 5_000, b)).toBeUndefined();
+    expect(a.walks + b.walks).toBe(1);
+    // The next interval is swept again: queued work is still found.
+    await age(5);
+    expect(await sweepOnLease(pool, KEY, 5_000, a)).toBeDefined();
+    expect(a.walks + b.walks).toBe(2);
+  });
+
+  it("a replica with no room leaves the interval to one that has room", async () => {
+    const full = runner(false);
+    const free = runner();
+    expect(await sweepOnLease(pool, KEY, 5_000, full)).toBeUndefined();
+    expect(await sweepOnLease(pool, KEY, 5_000, free)).toBe(1);
+    expect(full.walks).toBe(0);
   });
 });

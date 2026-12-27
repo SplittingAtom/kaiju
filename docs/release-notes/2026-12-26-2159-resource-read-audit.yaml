@@ -1,0 +1,5 @@
+title: Check a resource read in the audit log against a URI
+summary: Resource reads are logged with the URI's SHA-256 only; an event's details now let you compare a URI you know, hashed in your browser and never sent.
+guide: admin/audit-log.md#an-events-details
+audience: admin
+icon: shield

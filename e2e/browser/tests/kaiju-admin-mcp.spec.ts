@@ -194,8 +194,9 @@ test("the owner changes member2's role from the conversation: Admin change card,
       await expect(role).toContainText("member");
       await expect(role).toContainText("contributor");
       // Admin changes are never remembered and never approved with others.
-      await expect(card.getByRole("checkbox", { name: /Remember/ })).toHaveCount(0);
-      await expect(card.getByRole("button", { name: /Approve all waiting/ })).toHaveCount(0);
+      // KOBE-1116: no remember menu on its Allow, and no batch bar's Allow all for it.
+      await expect(card.getByRole("button", { name: "More ways to allow" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Allow all", exact: true })).toHaveCount(0);
       await expect(card.getByRole("button", { name: "Allow", exact: true })).toBeEnabled();
       await card.getByRole("button", { name: "Allow", exact: true }).click();
       await chat.waitForIdle();

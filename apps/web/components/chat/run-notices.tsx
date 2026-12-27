@@ -16,29 +16,32 @@ import { ChatSessionContext } from "./kaiju-runtime";
 import { VolumeLostNotice } from "../files/volume-lost-notice";
 import { VOLUME_LOST_CODE } from "../../lib/workspace/rebuild";
 import { NoticeSlot } from "./slots";
-import { usePaneTitle } from "./pane-strip";
-import { useSplit } from "./split-state";
+import { ERROR_BLOCK, PaneName, WARN_BLOCK } from "./run-error-block";
 import styles from "./chat.module.css";
 
 /** Connection, notices and how the last run ended (D14, D16). */
 function RunStatus({
   state,
   controller,
+  endedRuns,
 }: {
   readonly state: ThreadState;
   readonly controller: ThreadController;
+  readonly endedRuns: ReadonlySet<string> | undefined;
 }) {
   const live = state.live;
   const terminal = live?.terminal;
+  // KOBE-1117 (ES-1): a run's ending shows on its answer; a notice only when it found none.
+  const onAnswer = live !== undefined && endedRuns?.has(live.runId) === true;
   return (
     <>
       {state.connection === "reconnecting" && (
-        <p className={styles.banner} role="status">
+        <p className={WARN_BLOCK} role="status">
           Reconnecting to the live stream… Nothing is lost: it resumes where it stopped.
         </p>
       )}
       {state.connection === "lost" && (
-        <div className={styles.banner} role="alert">
+        <div className={WARN_BLOCK} role="alert">
           Live updates stopped. The run goes on without you; nothing is lost. This can happen when
           too many Kaiju tabs or devices follow runs at once (each person can follow 16 per server):
           close some, then reconnect.{" "}
@@ -50,19 +53,15 @@ function RunStatus({
       {live?.notices.map((notice, i) => (
         <NoticeSlot key={`${live.runId}:${i}`} notice={notice} />
       ))}
-      {terminal && <TerminalNotice terminal={terminal} />}
+      {terminal && !onAnswer && <TerminalNotice terminal={terminal} />}
     </>
   );
 }
 
-/** With two panes open (KOBE-919) an alert says which conversation it is about, to screen readers. */
-function PaneName() {
-  const split = useSplit()?.split === true;
-  const title = usePaneTitle();
-  return split ? <span className="sr-only">{`${title}: `}</span> : null;
-}
-
-/** How the last run ended, when it says more than "done" (closable, KOBE-468). */
+/**
+ * How the last run ended, when it says more than "done" (closable, KOBE-468), for a run whose
+ * ending could not be placed on an answer (KOBE-1117: e.g. its prompt never reached the tree).
+ */
 function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
   const id = `${terminal.run_id}:${terminal.seq}`;
   const session = useContext(ChatSessionContext);
@@ -70,7 +69,7 @@ function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
     case "run.failed":
       return (
         <ClosableNotice id={id} label="Close notice about the failed run" role="alert">
-          <p className={styles.denied}>
+          <p className={ERROR_BLOCK}>
             <PaneName />
             The run failed: {terminal.payload.error.message}
           </p>
@@ -83,7 +82,7 @@ function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
     case "run.budget_stopped":
       return (
         <ClosableNotice id={id} label="Close notice about the stopped run" role="alert">
-          <p className={styles.notice}>
+          <p className={WARN_BLOCK}>
             <PaneName />
             The run stopped after its last step: {terminal.payload.message}
           </p>
@@ -92,7 +91,7 @@ function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
     case "run.interrupted":
       return terminal.payload.reason === "cancelled" ? (
         <ClosableNotice id={id} label="Close notice about the stopped run">
-          <p className={styles.notice}>Stopped.</p>
+          <p className="text-muted-foreground px-1 text-xs">Stopped.</p>
         </ClosableNotice>
       ) : null;
     default:
@@ -217,7 +216,7 @@ function BudgetBanner({
   if (!sentence || !status) return null;
   return (
     <p
-      className={status.state === "exhausted" ? styles.denied : styles.banner}
+      className={status.state === "exhausted" ? ERROR_BLOCK : WARN_BLOCK}
       role={status.state === "exhausted" ? "alert" : "status"}
       aria-label="Budget"
     >
@@ -254,20 +253,20 @@ function AgentSuggestion({ state }: { readonly state: ThreadState }) {
  * last run ended, its usage, the budget banner and the last failed action.
  */
 export function RunNotices({ extras }: { readonly extras: KaijuThreadExtras }) {
-  const { controller, state } = extras;
+  const { controller, state, endedRuns } = extras;
   if (!controller) return null;
   // A reader of a shared thread only follows it: no usage, queue, retry or other owner controls.
   if (state.summary?.readOnly === true) {
     return (
       <>
-        <RunStatus state={state} controller={controller} />
+        <RunStatus state={state} controller={controller} endedRuns={endedRuns} />
         <ActionError state={state} controller={controller} />
       </>
     );
   }
   return (
     <>
-      <RunStatus state={state} controller={controller} />
+      <RunStatus state={state} controller={controller} endedRuns={endedRuns} />
       <RunUsageLine state={state} controller={controller} />
       <AgentSuggestion state={state} />
       <BudgetBanner state={state} controller={controller} />

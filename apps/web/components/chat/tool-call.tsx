@@ -42,6 +42,17 @@ import { OpenFileCard } from "../files/open-file-card";
 import { OpenInMemoryChip } from "./open-in-memory-chip";
 import { RecallNoteLinks } from "./note-link";
 import styles from "./chat.module.css";
+import { isResourceTool, READ_RESOURCE_TOOL } from "../../lib/chat/resource-tools";
+import type { ToolPartArtifact } from "../../lib/chat/projection/types";
+import {
+  ResourceChangedNote,
+  ResourceListDetails,
+  ResourceReadDetails,
+  ResourceTitle,
+  resourceTitleText,
+  useResourceCall,
+  type ResourceCall,
+} from "./resource-card";
 
 const NO_ACTIVITY: ToolActivity = { egressBlocked: [], artifacts: [], files: [] };
 
@@ -148,6 +159,7 @@ function ToolCardHeader({
   toolName,
   summary,
   skill,
+  resource,
   outcome,
   label,
   took,
@@ -158,6 +170,8 @@ function ToolCardHeader({
   readonly summary: string;
   /** The skill this call loaded (KOBE-297): "Read skill <name>" instead of tool and path. */
   readonly skill?: string | undefined;
+  /** A connector resource call (KOBE-1123): "Read <name> from <connector>" instead. */
+  readonly resource?: ResourceCall | undefined;
   readonly outcome: Outcome;
   /** The run time: live counter or final duration ({@link ToolElapsed}). */
   readonly took: ReactNode;
@@ -175,7 +189,9 @@ function ToolCardHeader({
           tone,
         )}
       />
-      {skill === undefined ? (
+      {resource !== undefined ? (
+        <ResourceTitle title={resource.title} badgeClassName={TOOL_BADGE} />
+      ) : skill === undefined ? (
         <>
           <span data-kaiju-tool-badge className={TOOL_BADGE}>
             {toolName}
@@ -206,6 +222,7 @@ function ToolCardBody({
   truncated,
   full,
   retry,
+  before,
 }: {
   readonly input: string;
   readonly result: string;
@@ -214,9 +231,12 @@ function ToolCardBody({
   /** Set when the entry list trimmed the output. */
   readonly full: FullOutput | undefined;
   retry(): void;
+  /** Shown above the input (KOBE-1123: what a resource call read or listed). */
+  readonly before?: ReactNode;
 }) {
   return (
     <>
+      {before}
       <p className="text-muted-foreground m-0 text-xs font-medium">Input</p>
       <pre aria-label="Input" className={PRE}>
         {input}
@@ -337,6 +357,41 @@ function ToolCardSlots({
   );
 }
 
+/** The card's accessible name after the tool: the skill it loaded, or the resource call. */
+function cardLabelSuffix(skill: string | undefined, resource: ResourceCall | undefined): string {
+  if (resource !== undefined) return `: ${resourceTitleText(resource.title)}`;
+  return skill === undefined ? "" : `: skill ${skill}`;
+}
+
+/** A resource call's facts (KOBE-1123): a read's resource and what the model got, or a listing. */
+function ResourceBody({
+  call,
+  toolName,
+  result,
+  failed,
+  partial,
+  artifact,
+}: {
+  readonly call: ResourceCall;
+  readonly toolName: string;
+  readonly result: string | undefined;
+  readonly failed: boolean;
+  readonly partial: boolean;
+  readonly artifact: ToolPartArtifact | undefined;
+}) {
+  return toolName === READ_RESOURCE_TOOL ? (
+    <ResourceReadDetails
+      call={call}
+      result={result}
+      failed={failed}
+      partial={partial}
+      images={artifact?.images}
+    />
+  ) : (
+    <ResourceListDetails toolName={toolName} result={result} failed={failed} />
+  );
+}
+
 /**
  * The stream's clock of a call (KOBE-871), for a call that runs, waits or has its result there:
  * a denied call never ran, and a result seen only in the entries is timed by Pi's clock.
@@ -371,6 +426,12 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
   const [side, setSide] = useState<SideOpen | null>(null);
   const fullEntry = useFullOutputEntry(props.toolCallId);
   const skill = useSkillOfToolCall(props.toolCallId)?.name;
+  const resource = useResourceCall(props.toolName, props.toolCallId, props.args);
+  const resourceCall = isResourceTool(props.toolName) ? resource : undefined;
+  const liveMessage = useAuiState((s) => {
+    const meta = s.message.metadata.custom as KaijuMessageMeta | undefined;
+    return meta?.kind === "assistant" && meta.live;
+  });
   const { output: full, retry } = useFullOutput(fullEntry, open);
   const outcome = outcomeOf(activity, props);
   const timing = props.timing;
@@ -391,6 +452,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
       toolName={props.toolName}
       summary={inputSummary((props.args ?? {}) as Readonly<Record<string, unknown>>)}
       skill={skill}
+      resource={resourceCall}
       outcome={outcome}
       label={outcomeLabel(
         outcome,
@@ -405,7 +467,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
   return (
     <section
       className="kaiju-panel border-border bg-card text-card-foreground my-1 w-full rounded-lg border text-sm whitespace-normal"
-      aria-label={`Tool call ${props.toolName}${skill === undefined ? "" : `: skill ${skill}`}`}
+      aria-label={`Tool call ${props.toolName}${cardLabelSuffix(skill, resourceCall)}`}
     >
       <Disclosure
         open={open}
@@ -428,8 +490,25 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
           truncated={props.result === undefined && activity.result?.truncated === true}
           full={fullEntry === undefined ? undefined : full}
           retry={retry}
+          before={
+            resourceCall && (
+              <ResourceBody
+                call={resourceCall}
+                toolName={props.toolName}
+                result={typeof props.result === "string" ? props.result : undefined}
+                failed={outcome === "error" || outcome === "denied"}
+                partial={fullEntry !== undefined || props.result === undefined || liveMessage}
+                artifact={props.artifact as ToolPartArtifact | undefined}
+              />
+            )
+          }
         />
       </Disclosure>
+      {resourceCall && (
+        <div className="px-4 empty:hidden">
+          <ResourceChangedNote changed={resourceCall.changed} />
+        </div>
+      )}
       <ToolCardSlots
         activity={activity}
         toolName={props.toolName}

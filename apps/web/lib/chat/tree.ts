@@ -35,6 +35,7 @@ export { descendantsOf, newestBelow, projectThread } from "./projection/project"
 export {
   branchPoint,
   branchPointOfMeta,
+  retryPoint,
   withoutSkillLine,
   type BranchPoint,
 } from "./projection/branch-point";

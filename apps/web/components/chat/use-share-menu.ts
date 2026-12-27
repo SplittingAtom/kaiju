@@ -43,8 +43,8 @@ export function useShareMenu(input: ShareMenuInput): MenuBindings {
           announce(sharedMessage(title, visibility));
           return;
         }
+        // The toast says it, once (KOBE-1115).
         notify({ short: "Not shared", full: res.error.message });
-        announce(res.error.message);
       },
       () => notify({ short: "Not shared", full: `“${title}” was not changed.` }),
     );

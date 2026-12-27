@@ -47,6 +47,8 @@ export type ParsedEntry =
       readonly toolName: string;
       readonly text: string;
       readonly isError: boolean;
+      /** Small raster images the result carried (KOBE-1123: a resource read's thumbnail). */
+      readonly images?: readonly ResultImage[];
     }
   /**
    * A scheduled run's skipped-actions summary. Pi does not know it: it is never a branch point,
@@ -108,6 +110,42 @@ export function contentText(content: unknown): string {
     else if (p?.type === "image") out.push("[image]");
   }
   return clip(out.join(""));
+}
+
+export interface ResultImage {
+  readonly mimeType: string;
+  /** Base64. */
+  readonly data: string;
+}
+
+/** Image types a thumbnail shows (the raster types models accept; never SVG). */
+const THUMBNAIL_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+]);
+const MAX_IMAGES = 4;
+/** Base64 characters of one image (~96 KB decoded); larger ones are not drawn from the entry. */
+const MAX_IMAGE_CHARS = 131_072;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** The images of a tool result's content: at most {@link MAX_IMAGES}, checked, never SVG. */
+export function resultImages(content: unknown): ResultImage[] {
+  if (!Array.isArray(content)) return [];
+  const out: ResultImage[] = [];
+  for (const part of content) {
+    const p = record(part);
+    const mimeType = str(p?.mimeType);
+    const data = str(p?.data);
+    if (p?.type !== "image" || mimeType === undefined || data === undefined) continue;
+    if (!THUMBNAIL_TYPES.has(mimeType) || data.length > MAX_IMAGE_CHARS || !BASE64.test(data)) {
+      continue;
+    }
+    out.push({ mimeType, data });
+    if (out.length === MAX_IMAGES) break;
+  }
+  return out;
 }
 
 function assistantPieces(content: unknown): AssistantPiece[] {
@@ -248,12 +286,14 @@ export function parseEntry(entry: ThreadEntry): ParsedEntry {
     case "toolResult": {
       const toolCallId = str(message.toolCallId);
       if (toolCallId === undefined) return { kind: "other", type: "toolResult" };
+      const images = resultImages(message.content);
       return {
         kind: "toolResult",
         toolCallId,
         toolName: str(message.toolName) ?? "",
         text: contentText(message.content),
         isError: message.isError === true,
+        ...(images.length > 0 ? { images } : {}),
       };
     }
     default:

@@ -19,6 +19,9 @@ import {
 } from "../../lib/memory/api";
 import type { EditDraftStore } from "../../lib/files/editor-state";
 import { noteTabId } from "../../lib/memory/note-tabs";
+import { fileName } from "../../lib/files/preview";
+import { visible } from "../../lib/security/visible";
+import { toast } from "../../lib/ui/toast";
 import { useDraft, type SaveState } from "../files/editor-save";
 
 export interface NoteDraft {
@@ -189,7 +192,13 @@ export function useNoteEditor(
       }
       setDraft(null);
       setNotice(null);
-      setDeleted(note.currentVersion);
+      const version = note.currentVersion;
+      setDeleted(version);
+      // KOBE-1115 TS-5: Deleted, with the Undo the tab already offers, for 8 s.
+      toast.success(`Deleted ${visible(fileName(note.path))}.`, {
+        id: `kaiju-note-deleted:${docId}`,
+        action: { label: "Undo", onClick: () => void restoreTo(version) },
+      });
     },
     /** Undo of a delete: the deleted version back as the newest. */
     undoDelete: () => (deleted === null ? Promise.resolve() : restoreTo(deleted)),

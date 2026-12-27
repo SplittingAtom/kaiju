@@ -1,0 +1,5 @@
+title: See what agents read from a connector's resources
+summary: A connector resource read now shows as "Read <name> from <connector>", with the resource's details, how much of it the model got, and a note when it changed since an earlier read.
+guide: chat/composer.md#working-with-an-answer
+audience: member
+icon: plug

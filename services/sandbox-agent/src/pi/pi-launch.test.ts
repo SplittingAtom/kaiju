@@ -57,6 +57,31 @@ describe("buildPiLaunch kaiju-tools (KOBE-128)", () => {
     expect(buildPiLaunch({ ...base, parentEnv, config: {} }).key).toBe(plain.key);
   });
 
+  it("KOBE-1121: excludes the resource template listing when no resource connector has templates", () => {
+    const server = {
+      name: "docs",
+      connector_id: "11111111-1111-4111-8111-111111111111",
+      tools: [],
+      resources: true as const,
+    };
+    const launch = buildPiLaunch({
+      ...base,
+      parentEnv,
+      mcp: { servers: [server] },
+      config: { hidden_tools: ["write"] },
+    });
+    const at = launch.args.indexOf("--exclude-tools");
+    expect(launch.args[at + 1]).toBe("list_mcp_resource_templates");
+    expect(launch.env.KAIJU_HIDDEN_TOOLS).toBe("write");
+    const templates = buildPiLaunch({
+      ...base,
+      parentEnv,
+      mcp: { servers: [{ ...server, resource_templates: true as const }] },
+    });
+    expect(templates.args).not.toContain("--exclude-tools");
+    expect(templates.key).not.toBe(launch.key);
+  });
+
   it("without it there is no fd 4 and no variable", () => {
     const launch = buildPiLaunch({ ...base, parentEnv });
     expect(extensionsOf(launch.args)).toEqual([POLICY]);

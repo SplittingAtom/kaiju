@@ -40,6 +40,16 @@ describe("run.start mcp (KOBE-111)", () => {
     }
   });
 
+  it("takes optional resources and resource_templates flags, true only (KOBE-1121)", () => {
+    const flagged = { ...server, tools: [], resources: true, resource_templates: true };
+    expect(runMcpContextSchema.safeParse({ servers: [flagged] }).success).toBe(true);
+    for (const bad of [{ resources: false }, { resources: "yes" }, { resource_templates: 1 }]) {
+      expect(runMcpContextSchema.safeParse({ servers: [{ ...server, ...bad }] }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it("is an optional run.start field (older servers omit it)", () => {
     const base = {
       v: SANDBOX_WIRE_VERSION,

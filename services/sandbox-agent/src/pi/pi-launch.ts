@@ -4,7 +4,11 @@ import { type PiThreadConfig, type RunMcpContext } from "@kaiju/protocol/sandbox
 import { EXEC_FD, EXEC_FD_ENV } from "../kaiju-exec/protocol.js";
 import { KAIJU_PROVIDER_ID } from "../kaiju-models/protocol.js";
 import type { RunModel } from "../models/types.js";
-import { needsToolSearch, TOOL_SEARCH_EXTENSION } from "../mcp/pi-mcp-config.js";
+import {
+  needsToolSearch,
+  resourceHiddenTools,
+  TOOL_SEARCH_EXTENSION,
+} from "../mcp/pi-mcp-config.js";
 
 /**
  * How a thread's `pi --mode rpc` process is started.
@@ -178,6 +182,11 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
   // `--no-extensions` stops the built-ins); the MCP extension activates it for them.
   const toolSearch = needsToolSearch(mcp);
   if (toolSearch) args.push("--extension", TOOL_SEARCH_EXTENSION);
+  // KOBE-1121: the resource template listing when no connector has approved templates. Pi's own
+  // `--exclude-tools` (never registered, so never declared, not even on the first request, which
+  // the MCP extension builds after kaiju-policy's hooks ran); a call to it is "not found".
+  const excluded = resourceHiddenTools(mcp);
+  if (excluded.length > 0) args.push("--exclude-tools", excluded.join(","));
   for (const extension of input.extensions ?? []) {
     // kaiju-policy only once, last: a second copy would find the channel taken and block everything.
     const resolved = extension.startsWith("builtin:") ? undefined : path.resolve(extension);
