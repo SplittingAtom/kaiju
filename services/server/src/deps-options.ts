@@ -8,7 +8,7 @@ import type { AppIconFetch } from "./apps/app-icon.js";
 import type { TaskCaller } from "./mcp/tasks/caller.js";
 import type { ApprovalKeyring, ApprovalServiceOptions } from "./approvals/index.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
-import type { AgentLimits } from "./deps.js";
+import type { AgentLimits } from "./deps/types.js";
 import type { BackgroundTasks } from "./background.js";
 import type { BrandingDefaults } from "./branding/defaults-config.js";
 import type { DbTimeouts } from "./config.js";

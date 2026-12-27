@@ -186,6 +186,34 @@ export const workspaceMoveResponseSchema = z.strictObject({
 });
 export type WorkspaceMoveResponse = z.infer<typeof workspaceMoveResponseSchema>;
 
+/**
+ * The empty file that keeps a new folder (KOBE-1133): workspace folders exist only through their
+ * files (the manifest lists files), so New folder writes this zero-byte file inside the folder. It
+ * is an ordinary file: listed, synced to the sandbox, deletable; the folder goes with its last file.
+ */
+export const WORKSPACE_FOLDER_PLACEHOLDER = ".keep";
+
+/**
+ * `POST .../workspace/files/folder` (KOBE-1133) with {@link workspaceFolderCreateRequestSchema}:
+ * creates the empty folder `name` in the folder `path` (absent = root) of the caller's own
+ * workspace, kept by {@link WORKSPACE_FOLDER_PLACEHOLDER}. The same rules as a browser upload of a
+ * file of that name: `name` per `uploadFileNameSchema`, the whole path per the workspace path
+ * rules (`invalid_path`), never agent-internal (`invalid_path`), never read-only (project mounts,
+ * thread uploads and the member's drop folder, which takes files only; a checked-out project's
+ * folder may), and never where a file or folder already is or a file is in the way
+ * (`already_exists`). Shares the upload limit (429). Audited as `workspace.folder_created`.
+ * 201 body: {@link workspaceFolderCreateResponseSchema}.
+ */
+export const workspaceFolderCreateRequestSchema = z.strictObject({
+  path: dirPath.optional(),
+  name: uploadFileNameSchema,
+});
+export type WorkspaceFolderCreateRequest = z.infer<typeof workspaceFolderCreateRequestSchema>;
+
+/** The new folder's full path. */
+export const workspaceFolderCreateResponseSchema = z.strictObject({ path: workspacePathSchema });
+export type WorkspaceFolderCreateResponse = z.infer<typeof workspaceFolderCreateResponseSchema>;
+
 /** Most files one move takes (a bigger folder moves in parts: its subfolders first). */
 export const WORKSPACE_MOVE_MAX_FILES = 10_000;
 

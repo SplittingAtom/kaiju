@@ -31,6 +31,11 @@ its people side **Team** and the settings side **Workspace settings**; it is the
 and your agent see it. Every conversation you have runs in your own sandbox with My files mounted at
 `/workspace`, so the agent in one conversation can pick up a file the agent in another wrote.
 
+- **New folder** (the folder-plus icon in the **My Files** header) creates an empty folder in the
+  folder you are in: type its name and press Enter. Folder names follow the same rules as file
+  names (no `/`, not `.` or `..`). Kaiju keeps an empty folder with an empty file named `.keep`
+  inside it, which you and your agent see; the folder goes away when you delete it or its last
+  file. Not offered in `uploads/` (it takes files only) or in a project you have not checked out.
 - **Upload file** in the Workspace Rail adds a file; a file's **⋯** menu has **Open**, **Mention in
   message**, **Download**, **Rename**, **Move to…** and **Delete**.
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.

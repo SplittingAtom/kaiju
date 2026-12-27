@@ -234,6 +234,11 @@ export const SANDBOX_WIRE_EVENTS = {
    * size only, never a name or content.
    */
   "workspace.file_saved": event("team", { userId: id, bytes: count }),
+  /**
+   * The user created an empty folder in their own workspace with New folder (KOBE-1133): its
+   * zero-byte placeholder file is written; never a name or path.
+   */
+  "workspace.folder_created": event("team", { userId: id }),
   /** The user deleted a file or folder of their own workspace in the file browser (KOBE-148). */
   "workspace.file_deleted": event("team", { userId: id, files: count, bytes: count }),
   /**

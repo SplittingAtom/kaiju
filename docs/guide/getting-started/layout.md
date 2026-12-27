@@ -60,7 +60,9 @@ or close it:
 
 - **Projects**: the Workspace's projects, with how many there are. **Manage projects** (the gear
   in the header) opens the projects page.
-- **My Files**: your own files. **Upload** and **Refresh files** are in the header.
+- **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
+  **New folder** opens a name field above your files and creates the folder in the folder you are
+  in (Enter creates it, Escape closes the field).
 - **Memory**: your notes and, in a project conversation, the project's notes (see
   [Memory](../memory.md)). Hidden when memory is switched off for you.
 - One section for each picker app a site admin placed in the Workspace Rail, in the order they
