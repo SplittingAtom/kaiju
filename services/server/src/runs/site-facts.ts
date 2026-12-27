@@ -1,7 +1,4 @@
-import type {
-  SiteCredentialFact,
-  SiteFactsReader,
-} from "../connectors/site-credential-store.js";
+import type { SiteCredentialFact, SiteFactsReader } from "../connectors/site-credential-store.js";
 import type { RunAgentResolver } from "./seams.js";
 
 /**

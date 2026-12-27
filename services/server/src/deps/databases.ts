@@ -9,7 +9,11 @@ import { createRunEventHub, type RunEventHub } from "../event-stream/hub.js";
 import { createStreamReader, type StreamReader } from "../event-stream/read.js";
 import { logger } from "../logger.js";
 import { createListenClient, type ListenClient } from "../pg-listen.js";
-import { HINT_CONNECTIONS, SITE_FACTS_POOL_MAX, SITE_FACTS_POOL_MIN } from "../startup/db-budget.js";
+import {
+  HINT_CONNECTIONS,
+  SITE_FACTS_POOL_MAX,
+  SITE_FACTS_POOL_MIN,
+} from "../startup/db-budget.js";
 
 /** App-role session settings shared by every pool (KOBE-732). */
 export type DbSession = Partial<DbTimeouts> & {

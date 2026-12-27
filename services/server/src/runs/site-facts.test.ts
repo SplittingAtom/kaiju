@@ -27,7 +27,13 @@ const thread = (over: Partial<ThreadRow> = {}): ThreadRow => ({
   ...over,
 });
 
-const run = { id: "r1", teamId: "team", trigger: "user", approvalMode: "ask-on-write", input: "hi" };
+const run = {
+  id: "r1",
+  teamId: "team",
+  trigger: "user",
+  approvalMode: "ask-on-write",
+  input: "hi",
+};
 
 /** A resolver as deps/runs.ts builds it: the Site facts wrapper around a base that records input. */
 function resolverWith(read: (userId: string) => Promise<SiteCredentialFact[]>) {

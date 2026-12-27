@@ -360,13 +360,7 @@ async function submitInTx(
     // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it.
     if (command.trigger === "user") await setQueuePaused(tx, teamId, thread.id, false);
     steps.mark("insert");
-    const { promotion, queued } = await core.promoteOrQueue(
-      tx,
-      teamId,
-      thread.id,
-      id,
-      siteFacts,
-    );
+    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id, siteFacts);
     await scheduled?.after(tx, { runId: id, budgetBlocked });
     steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };

@@ -10,8 +10,9 @@ describe("the Site facts pool (KOBE-1152)", () => {
       databaseUrl: "postgres://kaiju@127.0.0.1:1/none",
     } as ServerDepsOptions);
     try {
-      const options = (dbs.siteFactsDatabase.pool as unknown as { options: Record<string, unknown> })
-        .options;
+      const options = (
+        dbs.siteFactsDatabase.pool as unknown as { options: Record<string, unknown> }
+      ).options;
       // A send's run start reads the facts; with min 0 the pool closed its idle connection after
       // 10 s, so every send on a quiet install paid a new Postgres session (KOBE-1152).
       expect(options.min).toBe(SITE_FACTS_POOL_MIN);

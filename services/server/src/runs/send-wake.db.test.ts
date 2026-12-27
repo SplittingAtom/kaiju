@@ -76,9 +76,9 @@ describe("a send's run start (KOBE-1152)", () => {
     expect(index(sent, factsRead)).toBeGreaterThanOrEqual(0);
     expect(index(sent, factsRead)).toBeLessThan(index(sent, runInsert));
     // The kept connection: no new session (its SET statements) on the Site facts pool.
-    expect(
-      count(sent, (s) => s.app === "kaiju-server-site-facts" && /^SET /i.test(s.text)),
-    ).toBe(0);
+    expect(count(sent, (s) => s.app === "kaiju-server-site-facts" && /^SET /i.test(s.text))).toBe(
+      0,
+    );
     // Version and connectors in one UPDATE; the thread's runs read once by the promotion.
     const versionUpdate = (s: Sent) => /^update "runs" set "agent_version"/.test(s.text);
     expect(count(sent, versionUpdate)).toBe(1);
