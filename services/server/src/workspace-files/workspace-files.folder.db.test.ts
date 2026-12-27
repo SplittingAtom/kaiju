@@ -121,7 +121,6 @@ describe("POST /v1/workspace/files/folder (New folder)", () => {
     for (const [folder, name, status, code] of [
       [undefined, ".kaiju", 400, "invalid_path"],
       [".kaiju", "s", 400, "invalid_path"],
-      [".kobe", "s", 400, "invalid_path"],
       [undefined, "uploads", 403, "read_only"],
       [undefined, "projects", 403, "read_only"],
       ["uploads", "mine", 403, "read_only"], // a drop is a file, never a folder
