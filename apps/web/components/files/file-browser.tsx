@@ -36,6 +36,7 @@ import {
   takesUploads,
 } from "./file-browser-parts";
 import { FileBrowserDialog } from "./file-browser-dialogs";
+import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
 import { useFileActions } from "./use-file-actions";
 import { useTreeFocus } from "./use-tree-focus";
@@ -49,7 +50,7 @@ const DEFAULT_REFRESH_AFTER_WAKE_MS = 4000;
 
 /**
  * Where the Workspace Rail's accordion (KOBE-1129) wants the parts that live in its other
- * sections: the Projects list goes into the Projects section's panel, My Files' Upload into that
+ * sections: the Projects list goes into the Projects section's panel, My Files' New folder and Upload into that
  * section's header. null while the element is not on screen yet (nothing is rendered there).
  */
 export interface FileBrowserSections {
@@ -326,6 +327,12 @@ export function FileBrowser({
   );
   const upload = (files: FileList | null) =>
     void act.uploadInto(focus.folder, { files: Array.from(files ?? []), folders: [] });
+  /** New folder's inline field (KOBE-1133): the folder it creates in, or closed. */
+  const [naming, setNaming] = useState<string | null>(null);
+  const closeNaming = () => {
+    setNaming(null);
+    sections?.myFilesActions?.querySelector<HTMLElement>("[data-kaiju-new-folder]")?.focus();
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto px-2 py-1.5">
@@ -347,6 +354,13 @@ export function FileBrowser({
       )}
       {sections !== undefined && (
         <RailSlot target={sections.myFilesActions}>
+          {takesNewFolder(focus.folder, checkedOut) && (
+            <NewFolderButton
+              folder={focus.folder}
+              busy={act.busy}
+              onClick={() => setNaming(focus.folder)}
+            />
+          )}
           {takesUploads(focus.folder, checkedOut) && (
             <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />
           )}
@@ -365,6 +379,19 @@ export function FileBrowser({
         projectsPart
       ) : (
         <RailSlot target={sections.projects}>{projectsPart}</RailSlot>
+      )}
+      {naming !== null && (
+        <NewFolderForm
+          key={naming}
+          folder={naming}
+          busy={act.busy}
+          onCancel={closeNaming}
+          onCreate={async (name) => {
+            const made = await act.createFolder(naming, name);
+            if (made) setNaming(null);
+            return made;
+          }}
+        />
       )}
       <div className="contents" onFocusCapture={enterTree("mine")}>
         <FileTreeView

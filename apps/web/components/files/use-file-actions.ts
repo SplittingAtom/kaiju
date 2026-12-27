@@ -11,6 +11,7 @@ import { saveBytes } from "../../lib/files/save";
 import { baseName } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
+import { toast } from "../../lib/ui/toast";
 import type { ProjectRef } from "../projects/project-work";
 import { where } from "./file-browser-parts";
 import type { FileTree } from "./use-file-tree";
@@ -28,7 +29,7 @@ export type Dialog = {
 
 /**
  * The file browser's actions on files and folders (KOBE-148, KOBE-292, KOBE-304): download,
- * mention, copy path, delete, move and rename, upload, promote; and the state they share: the
+ * mention, copy path, delete, move and rename, upload, new folder, promote; and the state they share: the
  * open dialog, `busy` while one runs, the last error and the screen-reader notice.
  */
 export function useFileActions({
@@ -153,6 +154,28 @@ export function useFileActions({
     }
   };
 
+  /**
+   * New folder (KOBE-1133): creates `name` in `folder`; the folder lists again and the new one
+   * takes the focus. A refusal is an error toast; the answer says whether it was created.
+   */
+  const createFolder = async (folder: string, name: string): Promise<boolean> => {
+    setBusy(true);
+    start();
+    const res = await api.createFolder(folder, name);
+    setBusy(false);
+    if (!res.ok) {
+      toast.error("The folder could not be created", {
+        id: "kaiju-new-folder",
+        description: describeFileError(res.error).message,
+      });
+      return false;
+    }
+    setNotice(`Created the folder ${baseName(res.data.path)}`);
+    reveal(folder);
+    focusRow(res.data.path);
+    return true;
+  };
+
   /** PF6: the tree lists again and reveals the new project under Projects. */
   const promoted = (entry: FileEntry, project: Project) => {
     setDialog(null);
@@ -193,6 +216,7 @@ export function useFileActions({
     remove,
     move,
     uploadInto,
+    createFolder,
     promoted,
     moveHere,
     note,

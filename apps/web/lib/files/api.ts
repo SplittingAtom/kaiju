@@ -92,6 +92,12 @@ export interface FilesApi {
    */
   move(from: string, to: string): Promise<ApiResult<MoveResult>>;
   /**
+   * New folder (KOBE-1133): the empty folder `name` in `folder` ("" = My files' top level). The
+   * server checks the name like an upload's and refuses a clash (409 `already_exists`) and
+   * read-only folders (403 `read_only`). The answer is the new folder's full path.
+   */
+  createFolder(folder: string, name: string): Promise<ApiResult<{ readonly path: string }>>;
+  /**
    * A file's first `maxBytes` for a preview (KOBE-268); the rest is never fetched. `wholeOnly`:
    * nothing is read when its size is over the cap (images; 0 = headers only, for the size and
    * whether it exists). 404 `not_found`: the file is gone.
@@ -177,6 +183,12 @@ export function createFilesApi(teamId: string, fetchFn?: typeof fetch): FilesApi
       apiRequest(`/v1/workspace/files${query({ path })}`, { ...opts, method: "DELETE" }),
     move: (from, to) =>
       apiRequest(`/v1/workspace/files/move`, { ...opts, method: "POST", json: { from, to } }),
+    createFolder: (folder, name) =>
+      apiRequest(`/v1/workspace/files/folder`, {
+        ...opts,
+        method: "POST",
+        json: { path: folder, name },
+      }),
     save: (path, baseSha256, text, proposal) =>
       apiRequest(
         `/v1/workspace/file${query({
