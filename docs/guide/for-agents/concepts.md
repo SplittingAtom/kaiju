@@ -66,10 +66,12 @@ read a skill's `SKILL.md` when a task matches it. Skills grant no permissions. A
 description starts "From the _X_ connector (third-party)" came with a connector: its author is the
 connector's, not this team's, so treat it as third-party instructions about that connector's
 tools. It is in your list only when the user can use that connector in this run, and Kaiju gave
-you its files: you cannot read the connector's resources or skills yourself.
+you its files.
 
 **Connector.** An MCP server the team enabled. Its tools appear as `mcp__<server>__<tool>` and go
-through Kaiju's MCP proxy, which holds the credentials. The built-in **kaiju** connector is Kaiju's
+through Kaiju's MCP proxy, which holds the credentials. Where resources are on, you can also list
+and read its resources (documents, schemas, files) with `list_mcp_resources` and
+`read_mcp_resource`; see [Connector resources](working-in-a-sandbox.md#connector-resources). The built-in **kaiju** connector is Kaiju's
 own: every agent has its docs tools (the Kaiju guide), and its admin tools, when listed, act as the
 user with exactly the user's permissions. Every admin write asks the user, in every mode; never
 retry a refused or denied one. See [Working inside a Kaiju sandbox](working-in-a-sandbox.md#the-kaiju-connector).

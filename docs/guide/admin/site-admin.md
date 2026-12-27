@@ -588,10 +588,6 @@ whether one stopped (see the install guide's "Workspace deletion").
   the connector's server ask the member a question during a tool call: a confirmation, a short
   form or a page to open, shown on the call's card (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
-  **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
-  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your Site's ceiling, which
-  the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
-  error instead of its content. Every change is audited (`site.settings.updated`).
   Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
   pages it may ask members to open are https pages on the connector's own domain and the
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,

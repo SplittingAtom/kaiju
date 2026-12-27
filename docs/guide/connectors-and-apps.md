@@ -1,6 +1,6 @@
 ---
 title: Connectors and apps
-summary: How MCP connectors give the agent tools, how to connect your own account (OAuth) or add your own key for a connector (once for all your Workspaces or for one Workspace), turn connectors on or off per conversation, and use app cards in answers.
+summary: How MCP connectors give the agent tools, how to connect your own account (OAuth) or add your own key for a connector (once for all your Workspaces or for one Workspace), turn connectors on or off per conversation, let the agent read a connector's resources, and use app cards in answers.
 section: Connectors and apps
 order: 1
 audience: member
@@ -331,6 +331,48 @@ Kaiju records each copy in the audit log.
 **Scanner updates.** When Kaiju's skill scanner learns new rules it scans approved connector
 skills again, like the other Catalog skills. A version that now fails the scan is suspended: runs
 leave it out until a site admin decides again.
+
+## Connector resources
+
+Many connectors also publish resources: documents, schemas, table descriptions, datasets and files,
+each at its own address (a URI, such as `db://tables/orders`). Where resources are on, the agent
+can list a connector's resources and read the ones it needs as material for its answer, the same
+way it calls a read-only tool.
+
+- **Who turns them on.** A site admin lets agents read a connector's resources with **Let agents
+  read its resources** (off by default) and approves its resource templates, the address patterns
+  that tell an agent which addresses exist (see
+  [Site admin](admin/site-admin.md#models-and-connectors)). Every Workspace that enabled the
+  connector then gets them, unless a Workspace admin turns **Agents may read its resources** off
+  there (see [Team admin](admin/team-admin.md)). The connector's tool exposure does not matter:
+  reads only look, they never change anything.
+- **Your access, nothing more.** Each listing and read goes through Kaiju's MCP proxy with your own
+  sign-in or key for the connector (or the one your organization provides), so the agent sees only
+  what that sign-in or key may see in the service; the connector's server decides. Kaiju checks every
+  listing and read like a tool call: they run without asking unless your team has a rule that
+  asks. Turn the connector off for a conversation (**+** → **Connectors**) and its resources are
+  off there too.
+- **Which addresses.** The agent may read any address the connector's server offers, except
+  `ui://` ones: those are the templates of the connector's apps, which Kaiju only shows as app
+  cards (below). Kaiju also refuses empty or malformed addresses and addresses longer than 2 KB,
+  and it never opens an address itself: it is only ever sent to that connector's own server.
+- **How much the agent gets.** One read passes on at most 4 MiB, unless a site admin set another
+  limit (from 1 MiB up to the site's ceiling, 16 MiB unless your operator changed it). A larger
+  resource gives the agent an error instead of its content: "This resource is larger than Kaiju
+  passes on". Of a long text (over about 20 KB) the model sees the start and the end, with the
+  middle cut, and the full text is saved in the sandbox, where the agent can open it. An image
+  reaches the model as an image. Other binary content (a spreadsheet, an archive) is saved as a
+  file in the sandbox that the agent can work on or copy into **My files**.
+- **Always fresh, never kept.** Kaiju caches nothing: each read asks the connector's server again
+  and gets what it has now. Kaiju keeps no copy of a resource beyond what the agent got in the
+  conversation, which follows the conversation's retention and deletion; the audit log records
+  only a hash of each address, never the address or the content.
+- **No live updates.** Kaiju does not subscribe to changes: when a resource changes, nothing tells
+  the agent, which sees the change only when it reads the resource again.
+
+In the conversation, each read or listing is a tool card that says what the agent did: **Read**
+_name_ from _connector_, or **Listed resources** of _connector_; see
+[Writing messages](chat/composer.md#working-with-an-answer).
 
 ## Connector prompts
 
