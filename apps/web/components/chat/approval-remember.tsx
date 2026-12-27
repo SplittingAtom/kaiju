@@ -26,8 +26,7 @@ export function lifetime(scope: RememberScope, expiresAt: string | null, timeZon
   if (scope === "run")
     return until ? `Ends with this run, at the latest ${until}.` : "Ends with this run.";
   if (scope === "today") return `Ends at midnight (${timeZone}): ${until ?? ""}.`;
-  if (scope === "forever")
-    return until ? `Ends ${until}.` : "Until you revoke it in My area, Approvals.";
+  if (scope === "forever") return until ? `Ends ${until}.` : "Until you revoke it in My approvals.";
   return until ? `Ends ${until}.` : "";
 }
 

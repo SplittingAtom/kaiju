@@ -324,8 +324,8 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
       return addTallies(red.map((r) => ({ count: 1, oldestAt: r.changedAt.toISOString() })));
     },
   },
-  // KOBE-788..799: Workspace deletion requests go here once they exist (kind
-  // "workspace_deletion_requests", href "/admin/site/teams"; who may decide is a Site setting).
+  // No card for Workspace deletion requests (KOBE-1149, Chris at the final gate): Site admins
+  // handle them in Teams (Show: Deletion requested or pending), told by email.
 ];
 
 /** Whether any Site queue is the caller's to act on (else the endpoint is a 403). */

@@ -133,7 +133,7 @@ describe("approval card", () => {
       const receipt = screen.getByRole("group", { name: /^Allowed:/ });
       expect(receipt.textContent).toContain("remembered");
       expect(receipt.textContent).toMatch(
-        /Approved and remembered\. You can revoke it in My area, Approvals\./,
+        /Approved and remembered\. You can revoke it in My approvals\./,
       );
     });
     expect(decisions()).toEqual([
@@ -378,7 +378,7 @@ describe("approval card", () => {
       scope: "today",
     });
     const note = await screen.findByText(/Allowed by your rule \(until end of today\)\./);
-    expect(note.textContent).toMatch(/revoke it in My area, Approvals/);
+    expect(note.textContent).toMatch(/revoke it in My approvals/);
   });
 
   it("an expiry from the server ends the card visibly", async () => {

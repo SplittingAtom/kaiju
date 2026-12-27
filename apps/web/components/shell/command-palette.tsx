@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import type { FileEntry } from "../../lib/files/api";
 import type { MemorySearchHit } from "../../lib/memory/api";
 import { visible } from "../../lib/security/visible";
-import { command, formatShortcut, type CommandId } from "../../lib/shell/commands";
+import { command, formatShortcut, PALETTE_NAME, type CommandId } from "../../lib/shell/commands";
 import type { MenuChoice } from "../../lib/shell/menu";
 import {
   filterActions,
@@ -238,7 +238,7 @@ function PaletteBody(props: BodyProps) {
   const placeholder =
     step.kind === "choices"
       ? `${step.action.label}: choose ${step.action.command.arg ?? "one"}`
-      : "Search actions, threads, files and notes";
+      : PALETTE_NAME;
   let index = -1;
   return (
     <>

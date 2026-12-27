@@ -71,7 +71,7 @@ who started the run to answer."
 
 The card shrinks to one line: **Allowed**, **Denied** or **Expired**, the tool, and a
 **remembered** tag when you remembered it. **Show details** opens the input and the reason: how to
-revoke a remembered approval, or why a request expired (after one hour, because the run stopped,
+revoke a remembered approval (in **My approvals**), or why a request expired (after one hour, because the run stopped,
 or because the budget ran out). People you shared the thread with see the same line.
 
 - While an approval waits, "Waiting for your approval" shows above the composer and the edge of

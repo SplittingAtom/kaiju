@@ -315,7 +315,8 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     expect(
       [...rows].map((r) => r.querySelector("[data-kaiju-shortcut-name]")?.textContent),
     ).toEqual([
-      "Search actions, threads and files",
+      // The palette's own name, as its search box says (KOBE-1149).
+      "Search actions, threads, files and notes",
       "New conversation",
       "Collapse or expand the Workspace Rail",
       "Open My Files in the Workspace Rail",
