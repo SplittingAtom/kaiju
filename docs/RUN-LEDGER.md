@@ -327,7 +327,7 @@ level)` in protocol (`THINKING_EFFORT_BUDGETS` off 0 / low 2000 / medium 8000 / 
   by a thread rule while the MCP proxy (review S1) requires a signed approval because another run of
   the member is active, so the call is denied with no card (Foundry `create_runtime` on gate1). Fix:
   the policy check mirrors the proxy and asks. Ticket to file.
-- Dev loop targets Chris's k3s via Tilt; k3d only in GitHub Actions CI (Chris, 2026-10-01).
+- Dev loop and CI use k3d (k3s in Docker), Tilt drives the dev loop (superseded the 2026-10-01 note, Chris 2026-12-27).
 - No local Docker engine on the dev Mac: build images with
   `DOCKER_HOST` pointing at the remote Docker host (see `CLAUDE.local.md`).
 - TypeScript pinned to 6.0 because typescript-eslint does not yet support TS 7.

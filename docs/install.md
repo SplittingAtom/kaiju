@@ -4,18 +4,18 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 
 ## Prerequisites
 
-| Requirement                  | Notes                                                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3)             |
-| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                                    |
-| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                                       |
-| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                         |
-| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                        |
-| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                             |
-| Pinned by the chart          | Bifrost `v2.9.1` (by digest, `bifrost.image`); Pi `1.10.0` in the sandbox image; agent-sandbox `v1.0.4` (CRDs served as `v1beta1`). Nothing to install for the first two |
-| CloudNativePG operator       | Only with `postgres.mode=cnpg`: any release serving `postgresql.cnpg.io/v1` (the chart does not pin one; 1.26 or later for the Barman Cloud plugin); install it first    |
-| Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                 |
-| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                          |
+| Requirement                  | Notes                                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3)                                                        |
+| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                                                                               |
+| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                                                                                  |
+| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                                                                    |
+| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                                                                   |
+| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                                                                        |
+| Pinned by the chart          | Bifrost `v2.9.1` (by digest, `bifrost.image`); Pi `1.10.0` in the sandbox image; agent-sandbox `v1.0.4` (CRDs served as `v1beta1`). Nothing to install for the first two                                            |
+| CloudNativePG operator       | Only with `postgres.mode=cnpg`: minimum 1.31.0, the version the test install runs; older operators are untested (the chart does not enforce a version; 1.26 or later for the Barman Cloud plugin); install it first |
+| Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                                                            |
+| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                                                                     |
 
 **Helm 3 or 4.** The chart renders the same on both (CI lints, renders and tests it with Helm 3.22 and
 4.3; KOBE-1066). The values and every command in this guide are unchanged, including
@@ -1754,7 +1754,7 @@ as a failed start.
 ### Bundled Postgres (CloudNativePG)
 
 With bundled Postgres instead, install the [CloudNativePG operator](https://cloudnative-pg.io)
-first and set `postgres.mode=cnpg`; the chart creates the Cluster, the `kobe_owner` database owner
+first (minimum version 1.31.0, the one the test install runs; older operators are untested) and set `postgres.mode=cnpg`; the chart creates the Cluster, the `kobe_owner` database owner
 and a separate `kobe_app` login role. The chart generates and keeps the `kobe_app` password; with
 GitOps tools that render offline (Argo CD, `helm template`), pre-create a `kubernetes.io/basic-auth`
 Secret (`username: kobe_app`) and set `postgres.cnpg.existingAppSecret`, or every render would

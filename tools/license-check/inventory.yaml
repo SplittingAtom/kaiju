@@ -335,7 +335,7 @@ sections:
         where: sandbox image
         link: https://github.com/scipy/scipy/blob/main/LICENSES_bundled.txt
         images: []
-        pending: gate review
+        approval: { by: Chris, on: 2026-12-27, ref: KOBE-1079 }
         reason: >-
           KOBE-1071 analysis bundle. scipy bundles its own OpenBLAS build (libscipy_openblas,
           BSD-3-Clause) with libgfortran and libquadmath, and scikit-learn bundles libgomp (OpenMP):
@@ -349,7 +349,7 @@ sections:
         where: sandbox image
         link: https://github.com/pypdfium2-team/pypdfium2/tree/main/BUILD_LICENSES
         images: []
-        pending: gate review
+        approval: { by: Chris, on: 2026-12-27, ref: KOBE-1079 }
         reason: >-
           KOBE-1071 (pdfplumber). PDFium (BSD-3-Clause) statically built with FreeType (FTL),
           ICU (Unicode-3.0), libjpeg-turbo (IJG, BSD-3-Clause, Zlib), libpng, libtiff, lcms2 (MIT),
