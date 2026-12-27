@@ -14,7 +14,6 @@ import {
   PlugZapIcon,
   ScaleIcon,
   ServerCrashIcon,
-  TrashIcon,
   UploadIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -87,8 +86,6 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
     icon: ServerCrashIcon,
     where: "Since the time shown; the server log names the namespaces and the errors.",
   },
-  // KOBE-788..799: the Site queue of Workspace deletion requests, once the server counts it.
-  workspace_deletion_requests: { label: "Workspace deletion requests", icon: TrashIcon },
 };
 
 const OTHER: QueueText = { label: "Other items", icon: InboxIcon };

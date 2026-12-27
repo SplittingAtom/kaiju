@@ -290,7 +290,7 @@ function ToolCardSlots({
       {activity.ruleApplied && (
         <p className={styles.notice} role="note">
           Allowed by your rule ({REMEMBER_SCOPE_LABELS[activity.ruleApplied.scope]}). You can revoke
-          it in My area, Approvals.
+          it in My approvals.
         </p>
       )}
       {activity.egressBlocked.map((blocked) => (

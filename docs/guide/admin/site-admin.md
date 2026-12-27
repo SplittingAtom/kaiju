@@ -38,6 +38,10 @@ next refresh; the other cards are not affected.
 | **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began        |
 | **System health problems**                   | System health (the checks now at Problem; the age is the oldest)          |
 
+Workspace deletion requests have no card here: every site admin gets an email for each one, and
+you handle them in **Teams** (**Show** › **Deletion requested or pending**, then **Deletion** in
+the workspace's row). See [Deleting a workspace](#deleting-a-workspace).
+
 Site admins see every card. **System health problems** never sends email: the card and the
 page are the only notice. A **Skill reviewer** sees only the Skill Registry card and a **Site
 memory steward** only the Site memory proposals card; other users don't see the area. Each card

@@ -242,7 +242,10 @@ empty answer under your message carries it.
   failed version stays, and the arrows switch between them. When the workspace's storage was lost,
   the box also offers to rebuild it.
 - **A budget stopped the run**: a yellow box, "The run stopped after its last step: …", with
-  **Retry**. **Continue** stays in the status panel above the message box.
+  **Retry**. The status panel above the message box offers no **Continue** after a budget stop:
+  when the conversation also waits on an interrupted run, the panel shows the budget notice
+  (for example "Your monthly model budget is used up: …") where **Continue without retry** was, and keeps
+  **Retry from last entry**.
 - **You pressed Stop**: a quiet "Stopped." under the answer, without Retry. When you stopped the
   run before it wrote anything, a thin **Stopped** line sits under your message instead.
 

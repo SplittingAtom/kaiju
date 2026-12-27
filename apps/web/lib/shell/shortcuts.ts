@@ -5,7 +5,13 @@
  * handler (`components/shell/shortcut-keys.tsx`) runs the command's live binding, the same one its
  * button, the `/` menu and the palette run.
  */
-import { command, COMMANDS, type CommandId, type RegisteredCommand } from "./commands";
+import {
+  command,
+  COMMANDS,
+  PALETTE_NAME,
+  type CommandId,
+  type RegisteredCommand,
+} from "./commands";
 
 /** The twelve, in the spec's order: the `?` sheet lists exactly these. */
 export const CE23_SHORTCUTS = [
@@ -61,7 +67,8 @@ export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
   files: "Open My Files in the Workspace Rail",
   "browse-apps": "Open the first app in the Workspace Rail",
   detail: "Show or hide all details",
-  "command-palette": "Search actions, threads and files",
+  // The palette's own name, the words of its search box (KOBE-1149).
+  "command-palette": PALETTE_NAME,
   "collapse-artifacts": "Collapse or expand the canvas",
   "collapse-conversation": "Collapse or expand the conversation",
   "open-in-split": "Open a conversation in split",

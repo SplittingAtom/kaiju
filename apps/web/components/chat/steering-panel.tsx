@@ -15,7 +15,13 @@ import {
 import { stopBinding } from "../../lib/chat/thread-commands";
 import type { ThreadController } from "../../lib/chat/thread-controller";
 import { currentRunId, isBusy, type ThreadState } from "../../lib/chat/thread-state";
-import { useBudgetFinishing, useElapsed, useThrottledText } from "../../lib/chat/use-steering";
+import type { BudgetStatus } from "../../lib/admin/api/budgets";
+import {
+  useBudgetFinishing,
+  useBudgetStopped,
+  useElapsed,
+  useThrottledText,
+} from "../../lib/chat/use-steering";
 import { cn } from "../../lib/utils";
 import { IconAction } from "../shell/icon-action";
 import { toneClass } from "../ui/status";
@@ -25,6 +31,7 @@ import { AgentIconBadge } from "../agents/agent-icon";
 import { useDraftAgentIcon, useDraftAgentName } from "./agent-picker";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { SteeringQueue } from "./steering-queue";
+import { budgetBannerText } from "./run-notices";
 
 /** Phase changes reach screen readers at most this often (polite, latest wins). */
 export const PHASE_ANNOUNCE_MS = 2_000;
@@ -47,10 +54,12 @@ function StatusRow({
   state,
   mode,
   phase,
+  budgetStop,
 }: {
   readonly state: ThreadState;
   readonly mode: SteeringMode;
   readonly phase: RunPhase | undefined;
+  readonly budgetStop: BudgetStatus | null;
 }) {
   const draftAgent = useDraftAgentName();
   const draftIcon = useDraftAgentIcon();
@@ -64,6 +73,12 @@ function StatusRow({
         <strong>The run was interrupted</strong> because the workspace stopped. It may have done
         part of its work, so it is not retried automatically.
         {waiting > 0 ? ` ${waiting} queued message${waiting === 1 ? " waits" : "s wait"}.` : ""}
+        {budgetStop && (
+          // KOBE-1149: the budget stopped what was queued; the notice stands where Continue was.
+          <span className="block" data-kaiju-steering-budget>
+            {budgetBannerText(budgetStop) ?? "The budget is used up."}
+          </span>
+        )}
       </p>
     );
   }
@@ -141,10 +156,12 @@ function ControlsRow({
   extras,
   controller,
   mode,
+  budgetStopped,
 }: {
   readonly extras: KaijuThreadExtras;
   readonly controller: ThreadController;
   readonly mode: SteeringMode;
+  readonly budgetStopped: boolean;
 }) {
   const { state } = extras;
   const queued = queuedMessages(state).length;
@@ -161,15 +178,18 @@ function ControlsRow({
             Retry from last entry
           </Button>
         )}
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          onClick={() => void controller.continueWithoutRetry()}
-          disabled={isBusy(state, "resume")}
-        >
-          Continue without retry
-        </Button>
+        {/* A budget stop leaves nothing for Continue to start (KOBE-1149). */}
+        {!budgetStopped && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => void controller.continueWithoutRetry()}
+            disabled={isBusy(state, "resume")}
+          >
+            Continue without retry
+          </Button>
+        )}
       </div>
     );
   }
@@ -235,6 +255,13 @@ export function SteeringPanel({ extras }: { readonly extras: KaijuThreadExtras }
   );
   const phase = runPhase(state, finishing && !reader);
   const mode = controller ? steeringMode(state, phase) : "idle";
+  const terminal = state.live?.terminal;
+  const budgetStop = useBudgetStopped(
+    reader ? undefined : controller?.budgetStatus,
+    mode === "interrupted"
+      ? `${terminal?.run_id ?? ""}:${terminal?.seq ?? ""}:${queuedMessages(state).length}`
+      : undefined,
+  );
   const said = useThrottledText(
     mode === "interrupted" ? "" : phase ? phaseText(phase) : "",
     PHASE_ANNOUNCE_MS,
@@ -259,8 +286,15 @@ export function SteeringPanel({ extras }: { readonly extras: KaijuThreadExtras }
               data-kaiju-steering-row
               className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
             >
-              <StatusRow state={state} mode={mode} phase={phase} />
-              {!reader && <ControlsRow extras={extras} controller={controller} mode={mode} />}
+              <StatusRow state={state} mode={mode} phase={phase} budgetStop={budgetStop} />
+              {!reader && (
+                <ControlsRow
+                  extras={extras}
+                  controller={controller}
+                  mode={mode}
+                  budgetStopped={budgetStop !== null}
+                />
+              )}
             </div>
             {!reader && <SteeringQueue state={state} controller={controller} />}
           </div>

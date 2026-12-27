@@ -384,6 +384,61 @@ describe("composer and controls (ac-3)", () => {
     expect(after.status).toBe("running");
   });
 
+  it("a budget stop hides Continue and shows the budget notice instead (KOBE-1149)", async () => {
+    const t = thread();
+    openApp(fake, t);
+    const { user, runId } = await startRun(t);
+    await queue(user, "after");
+    // The budget runs out (D30): the queued run ends budget-stopped at once, and the sandbox is
+    // lost before the active run finished its step, so the thread waits interrupted.
+    fake.budgetStatus = {
+      state: "exhausted",
+      lines: [
+        {
+          scope: "user",
+          period: "month",
+          unit: "usd",
+          limit: 10,
+          spent: 10,
+          state: "exhausted",
+          percent: 100,
+        },
+      ],
+    };
+    const after = must([...fake.runs.values()].find((r) => r.input === "after"));
+    fake.agent.budgetStop(after.run_id);
+    fake.agent.loseSandbox(runId);
+    await waitFor(() => expect(mode()).toBe("interrupted"));
+    await waitFor(() =>
+      expect(within(panel()).getByText(/Your monthly model budget is used up/)).toBeTruthy(),
+    );
+    expect(within(panel()).queryByRole("button", { name: "Continue without retry" })).toBeNull();
+    // Retry of the interrupted run stays: only Continue goes.
+    expect(within(panel()).getByRole("button", { name: "Retry from last entry" })).toBeTruthy();
+  });
+
+  it("an interrupted run with budget left keeps Continue and shows no budget notice (KOBE-1149)", async () => {
+    const t = thread();
+    openApp(fake, t);
+    const { runId } = await startRun(t);
+    fake.agent.loseSandbox(runId);
+    await waitFor(() => expect(mode()).toBe("interrupted"));
+    expect(
+      await within(panel()).findByRole("button", { name: "Continue without retry" }),
+    ).toBeTruthy();
+    expect(document.querySelector("[data-kaiju-steering-budget]")).toBeNull();
+  });
+
+  it("a failed run never shows the budget notice in the panel (KOBE-1149)", async () => {
+    const t = thread();
+    openApp(fake, t);
+    await screen.findByText("a1");
+    const { runId } = await startRun(t);
+    fake.agent.fail(runId, "model_timeout", "The model took too long to answer.");
+    await waitFor(() => expect(mode()).toBe("idle"));
+    expect(document.querySelector("[data-kaiju-steering-budget]")).toBeNull();
+  });
+
   it("shows Finishing on budget while a run goes on with the budget used up", async () => {
     const t = thread();
     openApp(fake, t);
