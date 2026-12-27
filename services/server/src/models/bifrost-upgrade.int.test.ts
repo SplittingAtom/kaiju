@@ -82,6 +82,8 @@ describe.skipIf(!BIN || !PREVIOUS)("Bifrost upgrade on a kept store", () => {
   let upstream: Server;
   let up = "";
   let bifrost: ChildProcess | undefined;
+  // Set by the upgrade case, reused by the rollback case on the same (migrated) store.
+  let rolledBack: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
     upstream = fakeOpenAi();
@@ -176,5 +178,31 @@ describe.skipIf(!BIN || !PREVIOUS)("Bifrost upgrade on a kept store", () => {
     expect(raised.changes).toBeGreaterThan(0);
     expect((await admin.listVirtualKeys()).map((k) => k.requestsPerMinute)).toEqual([100, 100]);
     expect((await reconcile(desired(100), admin, logger)).changes).toBe(0);
+
+    rolledBack = async () => {
+      // Rollback without restoring a backup (KOBE-1143): the previous binary starts on the store
+      // the new one migrated, keeps the keys and the raised rate, and still serves them.
+      const keysNow = sortById(await admin.listVirtualKeys());
+      if (bifrost) await stopBifrost(bifrost);
+      const backPort = 20000 + Math.floor(Math.random() * 1000);
+      const backBase = `http://127.0.0.1:${backPort}`;
+      bifrost = await startBifrost(PREVIOUS ?? "", dir, backPort);
+      const back = createHttpBifrostAdmin({ baseUrl: backBase, username: "kaiju", password: PASSWORD });
+      expect(sortById(await back.listVirtualKeys())).toEqual(keysNow);
+      const again = await reconcile(desired(100), back, logger);
+      expect(again.errors).toEqual([]);
+      expect(again.changes).toBe(0);
+      const res = await fetch(`${backBase}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-bf-vk": vk },
+        body: JSON.stringify({ model: "openai/gpt-x", messages: [{ role: "user", content: "x" }] }),
+      });
+      expect(res.status).toBe(200);
+    };
   }, 180_000);
+
+  it("the previous binary still runs on the migrated store (rollback without a restore)", async () => {
+    expect(rolledBack).toBeDefined();
+    await rolledBack?.();
+  }, 120_000);
 });
