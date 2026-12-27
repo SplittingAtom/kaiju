@@ -136,7 +136,7 @@ export function evalSandboxTemplateManifest(
   };
 }
 
-/** A claim needs a warm pool (agent-sandbox v1.0.4); this one keeps no idle pods. */
+/** A claim needs a warm pool (agent-sandbox v1.0.x); this one keeps no idle pods. */
 export function evalWarmPoolManifest(namespace: string, s: NamingSettings): KubeObject {
   const names = namesOf(s);
   return {

@@ -9,7 +9,7 @@ import {
 } from "../manifests.js";
 import { inspectVolume, notReady, type VolumeHealth } from "../volume-loss.js";
 import { SandboxProvisioningError } from "./errors.js";
-import { CLAIM, POD, PVC, WORKSPACE_PVC, str, workspacePvcName } from "./kube-objects.js";
+import { CLAIM, POD, PVC, SANDBOX, WORKSPACE_PVC, str, workspacePvcName } from "./kube-objects.js";
 import type { ProviderContext } from "./context.js";
 import type { SandboxProvider } from "./types.js";
 import type { DestroyResult, DiscardGuard, DiscardRefusal } from "./types.js";
@@ -40,6 +40,26 @@ export type VolumeOps = Pick<
 export function createVolumeOps(ctx: ProviderContext): VolumeOps {
   const { kube, settings, sleep, now, deleteWithRetry } = ctx;
 
+  /**
+   * Sets the Sandbox's PVC retention to Retain; a Sandbox already gone needs none. A refusal by
+   * admission (a hibernated Sandbox whose template predates a RuntimeClass change, 403/422) leaves
+   * the owner-reference detach below on its own, as before KOBE-1073.
+   */
+  const retainOnDelete = async (namespace: string, sandboxName: string): Promise<void> => {
+    try {
+      await kube.patch(SANDBOX(namespace, sandboxName), {
+        spec: { persistentVolumeClaimRetentionPolicy: { whenDeleted: "Retain" } },
+      });
+    } catch (err) {
+      if (isKubeStatus(err, 404)) return;
+      if (!isKubeStatus(err, 403) && !isKubeStatus(err, 422)) throw err;
+      logger.warn(
+        { namespace, sandbox: sandboxName, err },
+        "PVC retention not set; detaching only",
+      );
+    }
+  };
+
   const destroySandbox = async (
     team: TeamRef,
     userId: string,
@@ -53,6 +73,9 @@ export function createVolumeOps(ctx: ProviderContext): VolumeOps {
     const pvc = workspacePvcName(sandboxName);
     let kept: string | undefined;
     if (options.retainVolume && (await kube.get(PVC(namespace, pvc)))) {
+      // KOBE-1073: agent-sandbox re-adopts an unowned PVC that carries its tracking label; with
+      // whenDeleted Retain (v1.0.15) it leaves it unowned. Older controllers prune the field.
+      await retainOnDelete(namespace, sandboxName);
       // Before anything is deleted: the Sandbox's deletion would take the volume with it.
       await kube.patch(PVC(namespace, pvc), { metadata: { ownerReferences: null } });
       kept = pvc;

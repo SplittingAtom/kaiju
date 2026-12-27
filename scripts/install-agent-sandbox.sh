@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Installs the kubernetes-sigs/agent-sandbox controller with extensions (claims, templates, warm
-# pools). Pinned: v1.0.5's controller image was not published when this was written.
+# pools). Pinned; moved from v1.0.4 by KOBE-1073 (findings in docs/ledger/KOBE-1073.md).
 set -euo pipefail
 # Bump both together; the checksum guards against a moved or tampered release asset.
-VERSION="v1.0.4"
-SHA256="8cbe7f4c252463667e2286993bd735cb33bb2e47d7f304b92aa2ca97f57052c0"
+VERSION="v1.0.15"
+SHA256="96f2fdcbb84597aebf74dfeff190cb14e1c73ac249f52f01e13d64e99c7ca360"
 KUBECTL="${KUBECTL:-kubectl}"
 URL="https://github.com/kubernetes-sigs/agent-sandbox/releases/download/${VERSION}/sandbox-with-extensions.yaml"
 
