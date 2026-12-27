@@ -42,6 +42,7 @@ export async function openHarness(
       | "connectors"
       | "connectorProbe"
       | "appCaller"
+      | "appIconFetch"
       | "envelope"
       | "sso"
       | "modelTokenDefaults"

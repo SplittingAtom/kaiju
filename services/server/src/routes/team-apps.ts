@@ -19,7 +19,9 @@ import { invalidRequest, parseBody } from "../http/request.js";
  * and the active team (`X-Kaiju-Team` must match, re-verified on every request, so removal and
  * deactivation take effect at once), with `team.chat`. No thread, no run, no approvals.
  *
- * - `GET /v1/team/apps`: the member's live apps (MA8), never bytes or credentials.
+ * - `GET /v1/team/apps`: the member's live apps (MA8), never template bytes or credentials; each
+ *   with its `icon` (KOBE-1134, `apps/app-icon.ts`): inline-safe SVG or a checked `data:` image
+ *   from the connector's Icon URL, or null.
  * - `GET /v1/team/apps/:appId/template`: `{html, sha256, connectorId, uri}` as **JSON only**
  *   (MA4: `no-store`, `nosniff`, `default-src 'none'`), never `text/html`.
  * - `POST /v1/team/apps/:appId/calls {tool, arguments, thread_id?}`: `{result}` or `{error:
@@ -87,8 +89,15 @@ export function teamAppsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariable
     const teamId = c.get("team").id;
     const userId = c.get("user").id;
     const apps = await memberApps(db, teamId, userId);
+    // KOBE-1134: each app's icon from its connector's Icon URL, under the logo rules.
+    const icons = await deps.appIcons.iconsFor(
+      apps.flatMap((a) => (a.connector.iconUrl === null ? [] : [a.connector.iconUrl])),
+    );
     return c.json({
-      apps: apps.map(viewOf),
+      apps: apps.map((a) => ({
+        ...viewOf(a),
+        icon: a.connector.iconUrl === null ? null : (icons.get(a.connector.iconUrl) ?? null),
+      })),
       needsKey: await missingKeyApps(db, teamId, userId),
     });
   });

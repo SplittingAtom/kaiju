@@ -459,7 +459,12 @@ whether one stopped (see the install guide's "Workspace deletion").
   **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
   The **+** beside the heading (**Register a connector**) opens the form in a panel at the side
   (**Name**, **Server URL**, **Icon URL (optional)**, **Authentication**, and **Whose key** for an
-  API key); **Register connector** saves it. Each row's icons, with a tooltip naming the
+  API key); **Register connector** saves it. The **Icon URL** (https) is also the icon of the
+  connector's apps in members' Workspace Rail: Kaiju's server fetches it (public addresses only,
+  at most 64 KiB, kept for an hour) and checks it like a logo upload (PNG, JPEG, WebP, ICO, or an
+  SVG drawn in the theme colour; an SVG with scripts, links or other refused content is not
+  used), so members' browsers never load it from the other site. Without a usable icon the apps
+  show a generic app icon. Each row's icons, with a tooltip naming the
   connector, are **Review tools** (only when tools or app templates await approval, with a dot
   and how many in its name) or **Apps** (approved app templates), **Site key** (for a connector
   with a site-wide key, with a dot when it is not set or must be re-entered after the server URL

@@ -41,6 +41,7 @@ const calls: AppCallRequest[] = [];
 /** The proxy's next answer (default: a result). */
 let nextAnswer: AppCallAnswer | undefined;
 const upstream = new Map<string, { tools: Record<string, unknown>[]; resources: unknown[] }>();
+const iconHosts = new Map<string, Uint8Array>();
 
 const t = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -114,6 +115,8 @@ beforeAll(async () => {
           : { ok: false, failure: "unreachable" };
       },
     },
+    // KOBE-1134: the connectors' Icon URLs, answered here instead of the network.
+    appIconFetch: async (url) => iconHosts.get(url),
     appCaller: {
       call: async (request) => {
         calls.push(request);
@@ -162,7 +165,11 @@ const db = () => h.deps.database.db;
 
 async function connector(
   name: string,
-  options: { authKind?: "none" | "api_key"; credentialSource?: "member" | "site" } = {},
+  options: {
+    authKind?: "none" | "api_key";
+    credentialSource?: "member" | "site";
+    iconUrl?: string;
+  } = {},
 ): Promise<string> {
   upstream.set(`${name}.example`, { tools: TOOLS, resources: RESOURCES });
   const res = await root.post(SITE, {
@@ -170,6 +177,7 @@ async function connector(
     url: `https://${name}.example/mcp`,
     ...(options.authKind ? { authKind: options.authKind } : {}),
     ...(options.credentialSource ? { credentialSource: options.credentialSource } : {}),
+    ...(options.iconUrl ? { iconUrl: options.iconUrl } : {}),
   });
   const id = res.json.connector.id as string;
   if (options.credentialSource === "site") {
@@ -210,6 +218,7 @@ describe("app calls (ac-1, ac-4)", () => {
       connectorId: id,
       connectorName: "apps4-none",
       iconUrl: null,
+      icon: null,
       tool: "open_explorer",
       title: "Lakehouse & Explorer",
       uri: "ui://cat/explorer",
@@ -357,6 +366,43 @@ describe("app calls (ac-1, ac-4)", () => {
  * and pass every card check plus: that thread is one the member may read, and the app's
  * connector is not off in it.
  */
+describe("app icons in the rail apps list (KOBE-1134)", () => {
+  const NS = 'xmlns="http://www.w3.org/2000/svg"';
+  const enc = (s: string) => new TextEncoder().encode(s);
+  const iconOf = async (connectorId: string) =>
+    ((await alice.get("/v1/team/apps")).json.apps as { connectorId: string; icon: unknown }[]).find(
+      (a) => a.connectorId === connectorId,
+    )?.icon;
+
+  it("carries the connector's icon as the inline-safe SVG variant", async () => {
+    iconHosts.set(
+      "https://icons.example/good.svg",
+      enc(`<svg ${NS} viewBox="0 0 8 8"><path d="M0 0h8v8z" fill="#123456"/></svg>`),
+    );
+    const id = await connector("apps4-icon-good", { iconUrl: "https://icons.example/good.svg" });
+    expect(await iconOf(id)).toEqual({
+      svg: `<svg ${NS} viewBox="0 0 8 8" fill="currentColor"><path d="M0 0h8v8z" fill="currentColor"/></svg>`,
+    });
+  });
+
+  it("gives null for a malicious, oversized or missing icon (the web's generic icon)", async () => {
+    iconHosts.set(
+      "https://icons.example/evil.svg",
+      enc(`<svg ${NS} onload="alert(1)"><script>alert(1)</script></svg>`),
+    );
+    iconHosts.set(
+      "https://icons.example/big.svg",
+      enc(`<svg ${NS}>${" ".repeat(70 * 1024)}</svg>`),
+    );
+    const evil = await connector("apps4-icon-evil", { iconUrl: "https://icons.example/evil.svg" });
+    const big = await connector("apps4-icon-big", { iconUrl: "https://icons.example/big.svg" });
+    const gone = await connector("apps4-icon-gone", { iconUrl: "https://icons.example/gone.svg" });
+    expect(await iconOf(evil)).toBeNull();
+    expect(await iconOf(big)).toBeNull();
+    expect(await iconOf(gone)).toBeNull();
+  });
+});
+
 describe("rail picker calls naming the thread on screen (KOBE-460)", () => {
   const thread = async (owner: string, teamId = team) =>
     (

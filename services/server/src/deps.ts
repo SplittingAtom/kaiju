@@ -1,5 +1,6 @@
 import { PROVIDER_KEY_PURPOSE, SecretBox, headerBox } from "@kaiju/db";
 import { NO_APP_CALLER } from "./apps/app-caller.js";
+import { createAppIconStore, guardedIconFetch } from "./apps/app-icon.js";
 import { captureKey } from "./apps/capture-ticket.js";
 import { AuditAnchorLogger } from "./audit/anchor.js";
 import { BackgroundTasks } from "./background.js";
@@ -154,6 +155,9 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...net,
     connectorProbe: options.connectorProbe ?? NO_PROBE,
     appCaller: options.appCaller ?? NO_APP_CALLER,
+    appIcons: createAppIconStore({
+      fetch: options.appIconFetch ?? guardedIconFetch(net.connectorUrlPolicy),
+    }),
     ...(options.taskCaller ? { taskCaller: options.taskCaller } : {}),
     approvals,
     approvalKeys: options.approvalKeys,

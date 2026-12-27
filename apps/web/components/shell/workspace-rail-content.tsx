@@ -409,6 +409,8 @@ export function useWorkspaceRailSections({
     id: appSectionId(app.appId),
     title: app.title,
     icon: AppWindowIcon,
+    // KOBE-1134: the app's own icon (null: the generic one above).
+    appIcon: app.icon ?? null,
     actions: (
       <AppActions
         app={app}

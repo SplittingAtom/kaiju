@@ -2,7 +2,6 @@
 
 import { ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
 import { useEffect, useRef, type ComponentProps } from "react";
-import { AppWindowIcon } from "lucide-react";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import { ErrorNotice } from "../admin/error-notice";
@@ -12,6 +11,7 @@ import { useOpenConsoles } from "../admin/console-links";
 import { THREADS_PANEL_HREF } from "../../lib/shell/panels";
 import { isAppSection, type FixedSectionId } from "../../lib/shell/workspace-rail-sections";
 import { IconAction } from "./icon-action";
+import { AppIconGlyph } from "../apps/app-icon";
 import { useOpenPanel } from "./panel-close";
 import { OVERALL_LABEL, useOverallActivity } from "../chat/thread-activity";
 import { RailDropOverlay, useRailDropZone } from "./rail-drop-zone";
@@ -52,7 +52,7 @@ const STRIP_COMMANDS: Readonly<
 
 /**
  * The collapsed strip's section icons (KOBE-1129, WR-8): one per section on screen (Projects, My
- * Files, Memory, each app); each expands the Workspace Rail with that section open and focused
+ * Files, Memory, each app with its own icon, KOBE-1134); each expands the Workspace Rail with that section open and focused
  * (saved like the rail's own toggle).
  */
 function StripSections({
@@ -78,7 +78,7 @@ function StripSections({
               data-kaiju-strip-section={section.id}
               onClick={() => rail.reveal(section.id, { toggle: true })}
             >
-              <AppWindowIcon aria-hidden />
+              <AppIconGlyph icon={section.appIcon ?? null} />
             </IconAction>
           ) : (
             <IconAction

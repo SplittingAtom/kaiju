@@ -1,6 +1,7 @@
 import type { Envelope, KaijuDatabase, SecretBox } from "@kaiju/db";
 import type { GitHostNet } from "../git-hosts/http.js";
 import type { AppCaller } from "../apps/app-caller.js";
+import type { AppIconStore } from "../apps/app-icon.js";
 import type { AppResultsDeps } from "../apps/results.js";
 import type { TaskCaller } from "../mcp/tasks/caller.js";
 import type { NotebookFiles } from "../notebooks/files.js";
@@ -209,6 +210,8 @@ export interface ServerDeps {
   readonly connectorProbe: ConnectorProbe;
   /** Sends MCP Apps' decided calls to the MCP proxy (KOBE-436). */
   readonly appCaller: AppCaller;
+  /** Apps' icons from their connectors' Icon URLs, checked by the logo rules (KOBE-1134). */
+  readonly appIcons: AppIconStore;
   /** Polls and cancels parked connector tasks through the MCP proxy (KOBE-987); unset: none. */
   readonly taskCaller?: TaskCaller;
   /**
