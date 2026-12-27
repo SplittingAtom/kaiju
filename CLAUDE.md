@@ -91,10 +91,10 @@ session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, 
 
 ### Non-negotiables (enforced in review)
 
-- k3s + Helm only — no `docker compose` anywhere, including dev (Tilt against k3s; k3d only in CI).
+- k3s + Helm only — no `docker compose` anywhere, including dev (local dev and CI use k3d, k3s in Docker; Tilt drives the dev loop).
 - Kaiju refuses to run agents without a gVisor or Kata RuntimeClass; never add a bypass mode. Check the
   RuntimeClass **handler** (`runsc`/`kata*`), not its name.
-- Secrets never enter sandboxes: models via Bifrost with a session token, MCP via `mcp-proxy`, internet
+- Secrets never enter sandboxes: models via model-gateway → Bifrost with a session token, MCP via `mcp-proxy`, internet
   via `egress-proxy`.
 - Every team table: `team_id NOT NULL`, `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy on
   `current_setting('kobe.team_id')` set with `SET LOCAL` inside `withTeam()`. App connects as a non-owner
@@ -184,8 +184,8 @@ session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, 
   pass would hide a violation planted outside `packages/db`. Do not re-enable its cache.
 - Server decides every tool call; approvals are HMAC-signed over (run_id, tool_call_id, canonical input).
   No approval bypass.
-- Pi `1.10.x` in RPC mode behind `kaiju-sandbox-agent` (moved from 1.6.x by KOBE-1046, PENDING
-  Chris's approval; from 1.4.x by KOBE-890, user-approved 2026-12-05 after the KOBE-855
+- Pi `1.10.x` in RPC mode behind `kaiju-sandbox-agent` (moved from 1.6.x by KOBE-1046,
+  user-approved 2026-12-27 at the final gate KOBE-1079; from 1.4.x by KOBE-890, user-approved 2026-12-05 after the KOBE-855
   evaluation), which dials out over WSS; sandboxes accept no
   inbound connections. `pi-server` is not used in v1.
 - No Redis: Postgres `LISTEN/NOTIFY` for fan-out hints; Postgres is always the durable record.
