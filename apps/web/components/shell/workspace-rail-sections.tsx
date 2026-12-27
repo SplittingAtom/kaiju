@@ -19,6 +19,8 @@ import {
   type RailLayout,
   type SectionId,
 } from "../../lib/shell/workspace-rail-sections";
+import type { AppIcon } from "../../lib/apps/app-cards";
+import { AppIconGlyph } from "../apps/app-icon";
 import styles from "./workspace-rail.module.css";
 
 /**
@@ -38,6 +40,11 @@ export interface RailSection {
   readonly id: SectionId;
   readonly title: string;
   readonly icon: LucideIcon;
+  /**
+   * An app section's own icon (KOBE-1134), drawn instead of `icon` when set (null: the generic
+   * app icon); absent for the other sections.
+   */
+  readonly appIcon?: AppIcon | null | undefined;
   /** Shown after the title ("Projects 4"); null or undefined: none. */
   readonly count?: number | null | undefined;
   /** The header's actions on the right (WR-9), shown on hover and focus (always on touch). */
@@ -88,7 +95,11 @@ function SectionHeader({
           title={section.title}
         >
           <ChevronRightIcon aria-hidden className={styles.accChevron} />
-          <Icon aria-hidden className={styles.accIcon} />
+          {section.appIcon !== undefined ? (
+            <AppIconGlyph icon={section.appIcon} className={styles.accIcon} />
+          ) : (
+            <Icon aria-hidden className={styles.accIcon} />
+          )}
           <span className={styles.accTitle}>{section.title}</span>
           {section.count != null && (
             <span className={styles.accCount} aria-label={`, ${section.count}`}>

@@ -64,7 +64,8 @@ or close it:
 - **Memory**: your notes and, in a project conversation, the project's notes (see
   [Memory](../memory.md)). Hidden when memory is switched off for you.
 - One section for each picker app a site admin placed in the Workspace Rail, in the order they
-  placed them, with **Reload** and, once the app has opened, **Open full** (it opens in the
+  placed them, each with its app's own icon (the connector's icon; a generic app icon when it
+  has none or Kaiju cannot use it), with **Reload** and, once the app has opened, **Open full** (it opens in the
   canvas). An app runs only while its section is open: closing the section unloads it. An app
   that needs your own key shows **Add your key** under the sections instead.
 
@@ -92,7 +93,8 @@ hidden. See [Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
 **Collapse the Workspace Rail** leaves a strip of icons: **Expand the Workspace Rail**, your
 Workspace's initials (its name and your role on hover; a menu of your Workspaces when you have
 several), **New conversation**, **Show threads**, for team admins **Team console**, then one icon
-per section (**Show Projects**, **Show My Files**, **Show Memory** and one per app). Each section
+per section (**Show Projects**, **Show My Files**, **Show Memory** and one per app, with the app's
+icon). Each section
 icon expands the Workspace Rail with that section open and focused.
 
 ## The conversation column

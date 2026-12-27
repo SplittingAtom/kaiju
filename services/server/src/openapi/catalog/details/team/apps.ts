@@ -7,11 +7,26 @@ import { tool } from "./shared.js";
 
 // --- MCP Apps ---------------------------------------------------------------------------------
 
+/**
+ * KOBE-1134: the connector's Icon URL fetched by the server under the logo rules: inline-safe SVG
+ * markup (the themed variant, `currentColor`) or a raster `data:` URL; null: none (generic icon).
+ */
+const appIcon = nullable({
+  oneOf: [
+    { ...obj({ svg: str }), additionalProperties: false },
+    {
+      ...obj({ image: { type: "string", pattern: "^data:image/(png|jpeg|webp|x-icon);base64," } }),
+      additionalProperties: false,
+    },
+  ],
+});
+
 const memberAppView = obj({
   appId: str,
   connectorId: uuid,
   connectorName: str,
   iconUrl: nullable(str),
+  icon: appIcon,
   tool: str,
   title: str,
   uri: str,

@@ -4,6 +4,7 @@ import type { SessionSigningKey } from "@kaiju/session-token";
 import type { Envelope } from "@kaiju/db";
 import type { ScoreSink } from "@kaiju/telemetry";
 import type { AppCaller } from "./apps/app-caller.js";
+import type { AppIconFetch } from "./apps/app-icon.js";
 import type { TaskCaller } from "./mcp/tasks/caller.js";
 import type { ApprovalKeyring, ApprovalServiceOptions } from "./approvals/index.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
@@ -108,6 +109,11 @@ export interface ServerDepsOptions {
   readonly connectorProbe?: ConnectorProbe;
   /** MCP Apps' own calls through the MCP proxy (KOBE-436); unset = every app call fails. */
   readonly appCaller?: AppCaller;
+  /**
+   * Fetches a connector's Icon URL for the rail apps list (KOBE-1134); default the connectors'
+   * guarded client. Tests answer here instead of the network.
+   */
+  readonly appIconFetch?: AppIconFetch;
   /**
    * Parked connector tasks' polls and cancels through the MCP proxy (KOBE-987); unset: tasks are
    * not parked (the proxy does not declare the Tasks extension) and nothing is polled.
