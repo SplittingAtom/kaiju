@@ -17,12 +17,12 @@ move and team share + revoke; the project share (KOBE-164) and @file (KOBE-223) 
 
 ```bash
 # k3d (CI): every e2e shard runs on the PR's head commit and again in the merge queue
-KOBE_E2E_SHARD=suite e2e/run.sh                              # shard `suite`
-KOBE_E2E_SHARD=suite KOBE_E2E_TOOL_EXECUTOR=1 e2e/run.sh     # shard `executor`
+KAIJU_E2E_SHARD=suite e2e/run.sh                              # shard `suite`
+KAIJU_E2E_SHARD=suite KAIJU_E2E_TOOL_EXECUTOR=1 e2e/run.sh     # shard `executor`
 
 # gate1 (the real cluster), after the G4 deploy: the browser specs, from e2e/browser
-KOBE_BASE_URL=<gate1 URL> KOBE_USER=<owner, a team admin> KOBE_PW=<password> \
-KOBE_USER2=<second member of the team> KOBE_PW2=<password> \
+KAIJU_BASE_URL=<gate1 URL> KAIJU_USER=<owner, a team admin> KAIJU_PW=<password> \
+KAIJU_USER2=<second member of the team> KAIJU_PW2=<password> \
   npx playwright test command-palette file-mentions follow-ups slash-menu status-cues share organize auto-title
 ```
 

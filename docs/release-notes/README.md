@@ -25,8 +25,9 @@ icon: wand # optional: sparkles (default), zap, shield, database, wrench, messag
 A PR that changes what a member, admin or agent sees adds a note in the same PR. CI
 (`scripts/check-release-note.mjs`) fails a branch that changes `docs/guide/**` (pages added or
 edited; pure renames and deletions do not count) without adding or changing a file here, unless
-the branch's own ticket ledger (`docs/ledger/KOBE-<N>.md`, from the branch name `kobe-<N>-...`)
-says `release-note: none` with the reason on the same line.
+the branch's own ticket ledger (`docs/ledger/KOBE-<N>.md`, from the branch name `kobe-<N>-...`;
+the branch must add or change that file) says `release-note: none` with the reason on the same line
+(the script checks the marker, not the reason).
 
 Notes sort by file name, and a note may sort before notes already on `main` (KOBE-1010, WN-4):
 each member's preferences remember the ids of the notes they were shown (`seen_release_notes`)

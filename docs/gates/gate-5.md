@@ -11,32 +11,32 @@ browser can't see it, **API checks** run in a server pod (`e2e/gate5/client.mjs`
 when every one of its tests passes and its API section has no `FAIL`. A test marked `test.fail()`
 for a filed product failure prints `XFAIL` (CI stays green; the story is not proven) and `XPASS`
 once it passes; a skipped test prints `NOTRUN` and the story is not proven there.
-`KOBE_GATE_STRICT=1` turns expected failures into failures for a sign-off run.
+`KAIJU_GATE_STRICT=1` turns expected failures into failures for a sign-off run.
 
 ## Running it
 
 ```bash
 # CI: shards gate5-a (U17–U20) and gate5-b (U21–U24), each after the gate1-prep install:
-KOBE_E2E_SHARD=gate1-prep KOBE_IMAGE_TAG=<tag> e2e/run.sh && KOBE_GATE5_BROWSER=1 e2e/gate5.sh
+KAIJU_E2E_SHARD=gate1-prep KAIJU_IMAGE_TAG=<tag> e2e/run.sh && KAIJU_GATE5_BROWSER=1 e2e/gate5.sh
 
 # the real cluster (not run yet): the API checks and fixtures where kubectl works ...
-KUBECTL='sudo k3s kubectl' KOBE_GATE5_CONTEXT=<context name> KOBE_GATE5_NS=kobe-gate1 KOBE_GATE5_RELEASE=kobe \
-KOBE_GATE5_MODEL=<the team's default alias> KOBE_GATE5_MODEL2=<a second alias> KOBE_GATE5_REASONING=1 \
-KOBE_GATE5_OWNER_EMAIL=<the Owner> KOBE_GATE5_OWNER_PASSWORD=<the Owner's password> KOBE_GATE_STRICT=1 \
+KUBECTL='sudo k3s kubectl' KAIJU_GATE5_CONTEXT=<context name> KAIJU_GATE5_NS=kobe-gate1 KAIJU_GATE5_RELEASE=kobe \
+KAIJU_GATE5_MODEL=<the team's default alias> KAIJU_GATE5_MODEL2=<a second alias> KAIJU_GATE5_REASONING=1 \
+KAIJU_GATE5_OWNER_EMAIL=<the Owner> KAIJU_GATE5_OWNER_PASSWORD=<the Owner's password> KAIJU_GATE_STRICT=1 \
   e2e/gate5.sh
 # ... prints the Playwright command (with the pinned thread it made) to run where Chromium reaches
 # the site, e.g. the Playwright container; then judge its report:
-KOBE_GATE5_RESULTS=<results.json> <the same variables> e2e/gate5.sh
+KAIJU_GATE5_RESULTS=<results.json> <the same variables> e2e/gate5.sh
 ```
 
-| Variable                                 | Default                 | Meaning                                                                                     |
-| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `KOBE_GATE5_STORIES`                     | `U17` … `U24`           | The stories to check.                                                                       |
-| `KOBE_GATE5_MODEL` / `_MODEL2`           | `fast` / `smart` on k3d | The team's default model and a second one (Regenerate with).                                |
-| `KOBE_GATE5_BROWSER`                     | 1 in CI, else 0         | Run Playwright here (k3d: through a port-forward to Traefik, `KOBE_BROWSER_MAP`).           |
-| `KOBE_GATE5_RESULTS`                     | none                    | A Playwright JSON report made elsewhere, to judge instead.                                  |
-| `KOBE_GATE5_REASONING`                   | 0                       | 1: the real team default model reasons (U21's reasoning block).                             |
-| `KOBE_GATE5_KILL_SANDBOX` (to the specs) | set by `e2e/gate5.sh`   | The command that deletes the member's sandbox pod mid-run (U19 interrupted); needs kubectl. |
+| Variable                                  | Default                 | Meaning                                                                                     |
+| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| `KAIJU_GATE5_STORIES`                     | `U17` … `U24`           | The stories to check.                                                                       |
+| `KAIJU_GATE5_MODEL` / `_MODEL2`           | `fast` / `smart` on k3d | The team's default model and a second one (Regenerate with).                                |
+| `KAIJU_GATE5_BROWSER`                     | 1 in CI, else 0         | Run Playwright here (k3d: through a port-forward to Traefik, `KAIJU_BROWSER_MAP`).          |
+| `KAIJU_GATE5_RESULTS`                     | none                    | A Playwright JSON report made elsewhere, to judge instead.                                  |
+| `KAIJU_GATE5_REASONING`                   | 0                       | 1: the real team default model reasons (U21's reasoning block).                             |
+| `KAIJU_GATE5_KILL_SANDBOX` (to the specs) | set by `e2e/gate5.sh`   | The command that deletes the member's sandbox pod mid-run (U19 interrupted); needs kubectl. |
 
 **What it creates.** Users `gate5-ad@gate5.test` (team admin; the browser's member) and
 `gate5-m2@gate5.test` (member; the second browser of U24) in team `gate5-a`; their threads (the
@@ -49,7 +49,7 @@ where the specs change it.
 echoes prompts, runs `bash: <command>` and `tool: <name> <json>`, reasons on `think?`, and since
 KOBE-227 streams `kobe-long-answer=<n>` as n lines 60 ms apart (runs that last long enough to
 scroll, queue, steer and stop) and reports `kobe-prompt-tokens=<n>` as the call's prompt size (the
-context gauge). The specs choose the prompt by `KOBE_FAKE_MODEL` (`tests/support/gate5.ts`); a
+context gauge). The specs choose the prompt by `KAIJU_FAKE_MODEL` (`tests/support/gate5.ts`); a
 real model gets plain instructions.
 
 ## The stories and their checks

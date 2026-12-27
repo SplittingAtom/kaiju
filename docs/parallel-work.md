@@ -178,7 +178,7 @@ green afterwards.
 
 A migration whose first line is `-- kobe:hand-written` changes the schema with SQL that drizzle
 cannot generate (renames, `IF NOT EXISTS`, `NOT VALID`). `db:rebase` keeps its SQL **and its
-snapshot** and only renumbers it, so it refuses (`scripts/migration-plan.mjs`) when:
+snapshot** and only renumbers it, so it refuses (`packages/db/scripts/migration-plan.mjs`) when:
 
 - the branch also has a generated migration (land them in separate PRs), or
 - `main` changed the schema after the branch forked: the kept snapshot would miss main's change.

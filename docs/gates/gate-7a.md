@@ -83,19 +83,19 @@ through the install's public API as the member: it signs in, creates a new threa
 messages of `e2e/fixtures/memory-cache/turns.json` one per turn (each after the previous run's
 terminal event; they ask for no tools), then reads `GET /v1/threads/{id}/usage` (the same
 `run_usage` rows as the SQL above) and prints the share over all turns and over turns 2-20.
-`KOBE_EVAL_SEED=1` first creates the step 2 memories from `e2e/fixtures/memory-cache/seed.json`
+`KAIJU_EVAL_SEED=1` first creates the step 2 memories from `e2e/fixtures/memory-cache/seed.json`
 (once per install, before the "before" replay; Policy needs a Site admin; add the Notes index by
 hand). Everything about the install comes from the operator's shell; nothing is committed:
 
 ```bash
-export KOBE_EVAL_URL=https://<install>            # public URL
-export KOBE_EVAL_EMAIL=<member> KOBE_EVAL_PASSWORD=<password>   # or KOBE_EVAL_COOKIE=<Cookie header>
-export KOBE_EVAL_TEAM_ID=<workspace id>           # optional: default is the active Workspace
-export KOBE_EVAL_AGENT_ID=<agent id>              # an agent whose Memory setting is Full
-export KOBE_EVAL_MODEL=<alias>                    # a model whose provider reports cached tokens
-KOBE_EVAL_SEED=1 KOBE_EVAL_LABEL=before KOBE_EVAL_OUT=before.json e2e/memory-eval.sh cache   # KOBE-382 build
+export KAIJU_EVAL_URL=https://<install>            # public URL
+export KAIJU_EVAL_EMAIL=<member> KAIJU_EVAL_PASSWORD=<password>   # or KAIJU_EVAL_COOKIE=<Cookie header>
+export KAIJU_EVAL_TEAM_ID=<workspace id>           # optional: default is the active Workspace
+export KAIJU_EVAL_AGENT_ID=<agent id>              # an agent whose Memory setting is Full
+export KAIJU_EVAL_MODEL=<alias>                    # a model whose provider reports cached tokens
+KAIJU_EVAL_SEED=1 KAIJU_EVAL_LABEL=before KAIJU_EVAL_OUT=before.json e2e/memory-eval.sh cache   # KOBE-382 build
 # deploy the KOBE-383 build, then:
-KOBE_EVAL_LABEL=after KOBE_EVAL_OUT=after.json e2e/memory-eval.sh cache
+KAIJU_EVAL_LABEL=after KAIJU_EVAL_OUT=after.json e2e/memory-eval.sh cache
 ```
 
 A turn that does not end in `run.completed` stops the replay. "No cache reads at all" means the
@@ -114,9 +114,9 @@ use**: how many of the 15 scored answers contain what the seeded memories say
 The member must be a Site admin (the harness sets the placement and restores the Site's own after):
 
 ```bash
-# same KOBE_EVAL_* exports as above (no KOBE_EVAL_SEED: the memories exist)
-KOBE_EVAL_PLACEMENTS=system,latest_user_keep,latest_user_strip,stable_plus_delta \
-  KOBE_EVAL_LABEL=658 KOBE_EVAL_OUT=placements.json e2e/memory-eval.sh cache
+# same KAIJU_EVAL_* exports as above (no KAIJU_EVAL_SEED: the memories exist)
+KAIJU_EVAL_PLACEMENTS=system,latest_user_keep,latest_user_strip,stable_plus_delta \
+  KAIJU_EVAL_LABEL=658 KAIJU_EVAL_OUT=placements.json e2e/memory-eval.sh cache
 ```
 
 ac-3 target: `latest_user_keep` at >= 80% of the pre-383 baseline (91.2% all turns, so >= 73.0%).
@@ -163,7 +163,7 @@ negatives. Items and queries were written by different authors; the queries were
 the first run and nothing was tuned afterwards (construction: the fixtures' README.md).
 
 **Method.** `e2e/memory-eval.sh relevance` seeds the items into a throwaway database (created and
-dropped on `KOBE_TEST_DATABASE_URL`'s server) over the split tables, then sends each query as a
+dropped on `KAIJU_TEST_DATABASE_URL`'s server) over the split tables, then sends each query as a
 run's message through the selector's own store read (`readRunCandidates`, the same SQL and
 trigram as `buildRunSemantic`; a fresh untitled thread, so no earlier messages or stickiness).
 
@@ -224,7 +224,7 @@ are at `63c6549f` (origin/main) on the dev Postgres, 2026-11-15. Counts per file
 | **U45** Site curation and Policy (no proposals yet) | Site curators curate (no Site proposals in Phase A); Site admins set Policy (≤25 items, ≤2 KiB); Policy renders first in every Workspace even with the opt-out; contradicting saves blocked with audited override | `memory-items.db.test.ts` "Site items and Policy" (stewards curate, never Policy; 25 items / 2 KiB cap); `memory-transfer.db.test.ts` "lets only Site admins import Policy"; `memory-selection.db.test.ts` "Policy first, pinned next", "Workspace memory off leaves Policy only"; `memory-switches.db.test.ts` "Policy reaches a Workspace that opted out of Site memories"; `memory-checks.db.test.ts` "Policy conflict" (blocks a contradicting save until saved anyway, audited); sandbox-agent `memory/semantic-context.test.ts` (render order); browser `memory-consoles.spec.ts` (Policy toggle + Undo) | db/unit green; browser spec on gate1: passed. Approve/merge/reject of Site proposals is Phase C (U44/U45 rest)                                                                                                |
 | **U48** Memories in context (owner-only)            | The context viewer and Session info list the memories the latest run was given, with versions; changes apply from the next run; stickiness                                                                        | `memory-selection.db.test.ts` "GET /v1/threads/{id}/context/memories" (owner sees per lane in render order; 403 `not_owner` for a shared reader, 404 for others; latest run while a newer one is queued), "re-picks for each message", every given item recorded with its version; server `memory/items/select.test.ts` "keeps items of the thread's previous run (stickiness)"; web `context-viewer.test.tsx` (3 memory cases), `pi-commands.test.tsx` "/session counts the memories ... for the owner only", `lib/chat/context-memories.test.ts`                                                             | db/unit green. **No browser spec** covers the context viewer's memory list or Session info: checked on gate1 via the API (passed)                                                                             |
 | **U49** retention, holds, offboarding, break-glass  | SM28 retention table; legal holds per scope; offboarding; Site-level break-glass for portable preferences with audit fan-out to every Workspace of the person                                                     | `semantic-memory-retention.db.test.ts` (26: Workspace and Site/portable sweeps, holds, stale, offboarding 30 days, deactivation); `site-legal-hold.db.test.ts` (11, Site-wide hold, two-person); `legal-hold.db.test.ts` (10); `site-break-glass.db.test.ts` (7: two site admins, reads audited everywhere, expiry/revocation); `offboarding.db.test.ts` (18); `memory-items-export.db.test.ts` (5, personal export); `@kobe/db` `semantic-memory.db.test.ts` (hold guards), `site-legal-hold-upgrade`, `site-break-glass-upgrade`; web `legal-hold-page.test.tsx`, `portable-break-glass-page.test.tsx`       | db/unit green; no browser spec (admin flows need two site admins; not required)                                                                                                                               |
-| **U51** Notes unchanged                             | Notes, `remember` and `recall(path)` unchanged in the Notes tab; one bar icon and `/memory` remain; release notes cover the master-switch widening                                                                | `memory.db.test.ts` (12, Notes docs, versions, Undo); `memory-agent.db.test.ts` (19, remember/recall over the wire); `memory-search.db.test.ts` (5); `memory-retention.db.test.ts` (9); sandbox-agent `kobe-tools/memory-tools.test.ts`, `memory-hooks.test.ts`, `tools/memory-broker.test.ts`, `memory/context.test.ts`; `memory-switches.db.test.ts` "the master switch turns off Notes and Memories; Memories off keeps Notes", "Notes and stored settings survive every switch off"; web `my-memories.test.tsx` (Memories/Notes tabs, one title), `lib/shell/slash.test.ts` (`/memory`)                    | db/unit green. **Gap:** no release notes file in the repo; the master-switch widening is written only in the guide (`docs/guide/memory.md`, Switches). Its line "Memories arrive with Kobe v1.3" is now stale |
+| **U51** Notes unchanged                             | Notes, `remember` and `recall(path)` unchanged in the Notes tab; one bar icon and `/memory` remain; release notes cover the master-switch widening                                                                | `memory.db.test.ts` (12, Notes docs, versions, Undo); `memory-agent.db.test.ts` (19, remember/recall over the wire); `memory-search.db.test.ts` (5); `memory-retention.db.test.ts` (9); sandbox-agent `kaiju-tools/memory-tools.test.ts`, `memory-hooks.test.ts`, `tools/memory-broker.test.ts`, `memory/context.test.ts`; `memory-switches.db.test.ts` "the master switch turns off Notes and Memories; Memories off keeps Notes", "Notes and stored settings survive every switch off"; web `my-memories.test.tsx` (Memories/Notes tabs, one title), `lib/shell/slash.test.ts` (`/memory`)                   | db/unit green. **Gap:** no release notes file in the repo; the master-switch widening is written only in the guide (`docs/guide/memory.md`, Switches). Its line "Memories arrive with Kobe v1.3" is now stale |
 
 ### ac-2: numbers
 
@@ -423,11 +423,11 @@ ones (`break_glass_grants`, `legal_holds`, `session_active_teams`, `sso_access_m
   sandbox confirmed on the new sandbox image before the replay: it only takes a new image on a
   wake, so it was left to hibernate first).
 - Share (all turns), share (turns 2-20): before 91.2% / 94.3%; after 26.1% / 27.2%.
-- Reading: see "Results". Harness notes for the next run: set `KOBE_EVAL_TEAM_ID` when the member
+- Reading: see "Results". Harness notes for the next run: set `KAIJU_EVAL_TEAM_ID` when the member
   is in more than one Workspace (the seed's Workspace and personal rows need it), and give
-  `KOBE_EVAL_MODEL` as the team's alias (`glm-5.3-flash`), not the gateway's `ollama/...` name.
+  `KAIJU_EVAL_MODEL` as the team's alias (`glm-5.3-flash`), not the gateway's `ollama/...` name.
 
-**Selector speed (KOBE-382 ac-4, strict).** `KOBE_PERF_STRICT=1` on an idle dev VM against the dev
+**Selector speed (KOBE-382 ac-4, strict).** `KAIJU_PERF_STRICT=1` on an idle dev VM against the dev
 Postgres (~2.5 ms RTT), 4 runs, all green; last: p50 28.1 ms, **p95 39.9 ms**, max 52.8 ms (block
 37 items, 8,119 B). The earlier 47-84 ms were measured with other agents' test runs on the same
 4 CPUs.
@@ -435,7 +435,7 @@ Postgres (~2.5 ms RTT), 4 runs, all green; last: p50 28.1 ms, **p95 39.9 ms**, m
 ## Browser specs on gate1
 
 2026-11-15. Build on gate1: `local-63c6549faa54`. Run from the Playwright runner
-(`npx playwright test <spec>`), Memories switches on for `KOBE_USER`'s active Workspace.
+(`npx playwright test <spec>`), Memories switches on for `KAIJU_USER`'s active Workspace.
 
 | Spec / check                                                                                          | Stories | Result                                                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
