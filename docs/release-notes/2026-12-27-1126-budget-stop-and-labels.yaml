@@ -2,5 +2,5 @@ title: Clearer budget stops and approval wording
 summary: After a budget stop the status panel no longer offers Continue; it shows the budget notice instead. Approval receipts point to My approvals, and the shortcut sheet names the palette as its search box does.
 guide: chat/composer.md#when-a-run-fails-or-stops
 audience: member
-area: Chat
+area: Chat and threads
 icon: message
