@@ -1,6 +1,6 @@
 # KOBE-975: Composer + menu: remove Apps and Browse apps
 
-- **Status:** in review
+- **Status:** merged (PR #934)
 - **Branch / worktree:** `kobe-975` in `../Kaiju-wt975`
 
 ## Plan (decision AP-1 as changed by Chris 2026-12-12, ticket notes)

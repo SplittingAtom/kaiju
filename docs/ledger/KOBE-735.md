@@ -1,6 +1,6 @@
 # KOBE-735: Indexes for foreign keys checked on thread/run purge; redundant index drops (STO-4, STO-15)
 
-- **Status:** in review (group 51, branch `group-51-storage-db`)
+- **Status:** merged (PR #641); earlier: in review (group 51, branch `group-51-storage-db`)
 - **Branch / worktree:** `group-51-storage-db` in `../Kobe-g51`
 - **Depends on:** KOBE-734 (no-transaction migrations)
 

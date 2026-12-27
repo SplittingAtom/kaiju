@@ -14,6 +14,7 @@ import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
 import type { ContextStarterMember, SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
+import type { DictationModeView } from "./dictation";
 import type { ApiResult } from "../api/client";
 import type { TeamModels } from "../admin/api/team/models";
 import type { ChatApi } from "./api";
@@ -39,6 +40,8 @@ import { ComposerTexts } from "./draft-handover";
 import { ThreadFoldersStore } from "./folders-store";
 import { ThreadsPanelMemory } from "./panel-memory";
 import { createThreadCleanupApi, type ThreadCleanupApi } from "./thread-cleanup";
+import { createMemoryApi, type MemoryApi } from "../memory/api";
+import { NoteDirectory } from "../memory/note-links";
 import type { RunnableAgent, ThreadSummary, ThreadVisibility } from "./types";
 
 export interface ChatSessionOptions {
@@ -120,7 +123,7 @@ export class ChatSession {
   readonly pagePicks = new PagePickStore();
   /** The skill picked from the composer's + menu per draft (KOBE-451). */
   readonly skillPicks = new SkillPickStore();
-  /** The workspace file open in the artifact column, sent as `viewing` (KOBE-463). */
+  /** The workspace file open in the canvas, sent as `viewing` (KOBE-463). */
   readonly viewing = new ViewingStore();
   /** The file editor's unsaved drafts per file (KOBE-463). */
   readonly editDrafts = new EditDraftStore();
@@ -166,6 +169,10 @@ export class ChatSession {
   readonly folders: ThreadFoldersStore;
   /** Clean up dormant threads (KOBE-902): idle threads and the bulk move to Trash. */
   readonly cleanup: ThreadCleanupApi;
+  /** The member's note listings behind the chat's note Open links (KOBE-1054). */
+  readonly notes: NoteDirectory;
+  /** Memory notes over the API: the command palette's note path search (KOBE-1059). */
+  readonly memory: MemoryApi;
   /** The Threads panel's chosen node and fold state, for this tab only (TF12). */
   readonly panelMemory = new ThreadsPanelMemory();
   readonly #options: ChatSessionOptions;
@@ -208,6 +215,8 @@ export class ChatSession {
     | undefined;
   #contextMember:
     { readonly at: number; readonly result: Promise<ContextStarterMember | null> } | undefined;
+  #dictationMode:
+    { readonly at: number; readonly result: Promise<DictationModeView | null> } | undefined;
   readonly #contextListeners = new Set<() => void>();
   #models:
     | {
@@ -228,6 +237,8 @@ export class ChatSession {
     this.notebooks = createNotebookApi(options.teamId, options.fetchFn);
     this.folders = new ThreadFoldersStore(createFoldersApi(options.teamId, options.fetchFn));
     this.cleanup = createThreadCleanupApi(options.teamId, options.fetchFn);
+    this.memory = createMemoryApi(options.teamId, options.fetchFn);
+    this.notes = new NoteDirectory(this.memory);
     this.sentFiles = new SentFileCache(this.files);
     this.fileChanges = new WorkspaceChangeFeed({
       teamId: options.teamId,
@@ -518,6 +529,30 @@ export class ChatSession {
     );
     this.#smartStarters = { at: now, result };
     return result;
+  }
+
+  /**
+   * How the composer dictates in this team (KOBE-1070): the browser, or the Site's transcription
+   * model; reused for a minute. Null when the request fails (then the browser dictates, as before).
+   */
+  dictationMode(): Promise<DictationModeView | null> {
+    const now = Date.now();
+    const cached = this.#dictationMode;
+    if (cached && now - cached.at < CONTEXT_STARTERS_TTL_MS) return cached.result;
+    const result = this.api.dictationMode().then(
+      (res) => (res.ok ? res.data : null),
+      () => null,
+    );
+    this.#dictationMode = { at: now, result };
+    void result.then((mode) => {
+      if (mode === null && this.#dictationMode?.result === result) this.#dictationMode = undefined;
+    });
+    return result;
+  }
+
+  /** One recording transcribed by the Site's model (KOBE-1070); the answer is not kept. */
+  dictate(form: FormData, signal?: AbortSignal): Promise<ApiResult<{ readonly text: string }>> {
+    return this.api.dictate(form, signal);
   }
 
   /**

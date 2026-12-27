@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group 75, branch `group-75-identity-scim-overage`, on top of PR #672)
+- **Status:** merged (PRs #672, #677); earlier: in review (group 75, branch `group-75-identity-scim-overage`, on top of PR #672)
 - **Branch / worktree:** `group-75-identity-scim-overage` in `../Kobe-g75`
 - **Depends on:** KOBE-774 (PR #672: Require single sign-on, reworked `cookieSession`)
 

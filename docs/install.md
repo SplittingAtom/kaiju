@@ -4,15 +4,28 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 
 ## Prerequisites
 
-| Requirement                  | Notes                                                                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| k3s ≥ 1.30 with Helm 3       | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3) |
-| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                        |
-| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                           |
-| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                             |
-| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                            |
-| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                 |
-| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                              |
+| Requirement                  | Notes                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3)             |
+| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                                    |
+| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                                       |
+| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                         |
+| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                        |
+| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                             |
+| Pinned by the chart          | Bifrost `v2.9.1` (by digest, `bifrost.image`); Pi `1.10.0` in the sandbox image; agent-sandbox `v1.0.4` (CRDs served as `v1beta1`). Nothing to install for the first two |
+| CloudNativePG operator       | Only with `postgres.mode=cnpg`: any release serving `postgresql.cnpg.io/v1` (the chart does not pin one; 1.26 or later for the Barman Cloud plugin); install it first    |
+| Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                 |
+| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                          |
+
+**Helm 3 or 4.** The chart renders the same on both (CI lints, renders and tests it with Helm 3.22 and
+4.3; KOBE-1066). The values and every command in this guide are unchanged, including
+`--reset-values`. Helm 4 renamed a few flags you may have in scripts: `--atomic` is
+`--rollback-on-failure`, `--force` is `--force-replace`. `--wait` takes a strategy: alone it means
+`watcher` (watch resource status), and without the flag Helm 4 waits only for hooks (`hookOnly`), so
+pass `--wait` where a script relied on Helm 3 waiting. A post-renderer is a plugin on Helm 4
+(`--post-renderer` takes a plugin name, not an executable path). `--server-side` defaults to `auto`
+(it follows the previous release's apply method): if a field is owned by another
+manager, pass `--force-conflicts` or `--server-side=false`. Helm 3 does none of this, and neither version needs a change to the chart's values.
 
 ## Isolation
 
@@ -898,6 +911,16 @@ only via Kaiju's **model-gateway shim** (spec D30): no provider key ever enters 
 - **Network:** Bifrost admits only the shim and the server; its own egress is DNS and public
   addresses on `bifrost.networkPolicy.allowedPorts` (443). The shim admits only team namespaces and
   reaches only DNS, Bifrost and Postgres.
+- **No calls to getbifrost.ai** (KOBE-1060). Bifrost would download its pricing and
+  model-parameters datasheets from `getbifrost.ai` at start and every 24 h; the chart points both at
+  empty local files instead (`framework.pricing` in its `config.json`) and turns off Bifrost's MCP
+  server library sync, so Bifrost connects only to your model providers. Kaiju prices spend from its
+  own catalog (Site → Models) and reads only token counts from responses, so spend is unaffected;
+  what is lost is Bifrost's own cost numbers and its per-model request hints (it falls back to
+  built-in defaults, e.g. Claude output limits). Bifrost logs one warning per sync
+  (`model-parameters-sync: no usable records in URL feed`). An install that downloaded them before
+  keeps the last copies in its store. To allow the download again, set
+  `bifrost.downloadDatasheets: true` (the 443 egress rule already permits it).
 - **Local models** (Ollama, vLLM on your network or in the cluster): set `allow_private_network` on
   the provider and add a peer for that host to `bifrost.networkPolicy.extraEgress`, e.g.
   `[{to: [{ipBlock: {cidr: 10.20.30.40/32}}], ports: [{protocol: TCP, port: 11434}]}]`.
@@ -1051,6 +1074,16 @@ startup. Connector URLs must be HTTPS
 Limits per proxy replica: `mcpProxy.limits.callsPerSandbox` (8 concurrent), `requestBurst` /
 `requestsPerSecond` (60, then 10/s), `maxRequestBytes` (1 MiB), `maxResponseBytes` (4 MiB),
 `upstreamTimeoutSeconds` (55).
+
+**Connector resources** (KOBE-1119/1120): when a Site admin turns resources on for a connector,
+agents can list and read its MCP resources through the same proxy endpoint (each request decided
+by the server; `ui://` and malformed URIs refused; nothing cached; the proxy sends a URI only to
+that connector's own server). One read passes on at most the Site's read limit (default 4 MiB),
+which can never exceed `mcpProxy.limits.resourceReadCeilingMib` (default 16, 1..64; given to the
+server and the proxy alike). Reads are buffered in the proxy, so the ceiling also bounds its
+memory per read in flight: raise `mcpProxy.resources.limits.memory` (512 MiB) before raising the
+ceiling far. A larger answer is cut while it streams, and the agent is
+told the limit.
 
 **Credentials.** An `api_key` connector uses either **each member's own key** (the default:
 members add it at My connectors) or one **site-wide key** (KOBE-303): in Site console →
@@ -1319,6 +1352,7 @@ kubectl -n kaiju create secret docker-registry ghcr-pull \
   --docker-server=ghcr.io --docker-username=<user> --docker-password=<read:packages token>
 
 # External Postgres: an app-role URL (non-owner, NOSUPERUSER NOBYPASSRLS) and an owner URL.
+# Also create the Skills QuickSetup role (see "Upgrade notes", KOBE-1092) unless the owner has CREATEROLE.
 kubectl -n kaiju create secret generic kaiju-db \
   --from-literal=app-url='postgres://kobe_app:...@db:5432/kobe' \
   --from-literal=migrate-url='postgres://kobe_owner:...@db:5432/kobe'
@@ -2217,6 +2251,42 @@ server:
 you turn them on. After turning them on, check that sign-in, an upload, an invitation email and a
 chat with a model still work; a missing destination shows as a timeout in the server log.
 
+### Other chart values
+
+Settings that most installs leave at their defaults; each has a comment in
+`charts/kaiju/values.yaml` and a check in `values.schema.json`. The defaults below are the chart's.
+
+| Values                                                                              | Default                                                        | What it does                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `global.imageTag`, `global.imagePullPolicy`                                         | chart appVersion, `IfNotPresent`                               | Tag and pull policy of every Kaiju image (Bifrost, ClamAV and the embeddings model server have their own `image` values).                                                                                                   |
+| `ingress.className`                                                                 | `traefik`                                                      | IngressClass of the Ingress; the TLS Secret is `ingress.tls.secretName`.                                                                                                                                                    |
+| `s3.region`, `s3.forcePathStyle`                                                    | `us-east-1`, `true`                                            | Signing region and path-style addressing; set `forcePathStyle: false` for a store that needs virtual-hosted style.                                                                                                          |
+| `postgres.external.appUrlKey`, `migrateUrlKey`, `appRole`                           | `app-url`, `migrate-url`, `kobe_app`                           | Keys in `postgres.external.existingSecret` and the app login role the migration runner grants privileges to.                                                                                                                |
+| `postgres.cnpg.operatorNamespace`                                                   | `cnpg-system`                                                  | Namespace of the CloudNativePG operator, admitted through the Postgres NetworkPolicy.                                                                                                                                       |
+| `postgres.cnpg.appRoleInRoles`                                                      | `[]`                                                           | Must stay empty: the migration Job refuses an app role with any membership but `kobe_quick_setup`.                                                                                                                          |
+| `server.teamReconcileSeconds`                                                       | `300`                                                          | Seconds between reconciles of every team namespace (0 = only at start, else 30..86400).                                                                                                                                     |
+| `server.connectorRefreshSeconds`                                                    | `3600`                                                         | Seconds between tool-drift probes of pinned MCP connectors (0 = never, else 60..86400).                                                                                                                                     |
+| `server.skillRescanIncompleteSuspendHours`                                          | `24`                                                           | Hours a skill rescan may keep timing out before the version is suspended (0 = never).                                                                                                                                       |
+| `server.sessionTokenTtlSeconds`                                                     | `900`                                                          | Lifetime of sandbox session tokens (10..900); leave it.                                                                                                                                                                     |
+| `server.modelDefaults.maxOutputTokens`, `reasoningMaxOutputTokens`, `contextWindow` | `16384`, `32768`, `128000`                                     | Limits of catalog models that have none of their own; a model's own limits are set on the Models page.                                                                                                                      |
+| `server.uploads.*`                                                                  | 100 MiB file, 500 MiB message, 50 GiB team quota, 24 h orphans | Upload limits (`maxFileBytes`, `maxMessageBytes`, `teamStorageQuotaBytes`, `orphanHours`), and `teamMaxObjects` (2,000,000) and `projectHistoryMaxCommits` (1000).                                                          |
+| `server.skillMirror.username`, `authorName`, `authorEmail`                          | `x-access-token`, `Kaiju Registry`, `registry@kaiju.invalid`   | Basic-auth user and commit identity of the [catalog's git mirror](#the-catalogs-git-mirror-optional).                                                                                                                       |
+| `scheduler.tickSeconds`, `catchUpGraceMinutes`                                      | `15`, `60`                                                     | How often due schedules are scanned, and how late an overdue occurrence may still fire once after downtime.                                                                                                                 |
+| `sandbox.hibernation.idleMinutes`, `sweepSeconds`                                   | `15`, `60`                                                     | Idle time before a sandbox hibernates (teams may choose 5-60) and how often each server replica looks for idle sandboxes.                                                                                                   |
+| `sandbox.workspaceSync.pushIntervalSeconds`, `maxWorkspaceSize`, `maxFiles`         | `60`, volume size, `100000`                                    | How often sandboxes push changes to S3, and the per-workspace caps (`maxFileSize` is above).                                                                                                                                |
+| `sandbox.skillEval.maxConcurrentPerTeam`, `workspaceSize`                           | `4`, `2Gi`                                                     | Skill evaluation sandboxes per team at once, and the size of each one's `/workspace` emptyDir (keep it under `ephemeralStorage.limit`).                                                                                     |
+| `sandbox.orbitEval.deadlineSeconds`, `sandbox.skillScan.deadlineSeconds`            | `900`, `300`                                                   | `activeDeadlineSeconds` of the Orbit evaluation and skill scan Jobs. `sandbox.skillScan.enabled` (off) needs the `kaiju-skill-scan` image, which is not published with the others.                                          |
+| `modelGateway.requireRunToken`                                                      | `false`                                                        | When `true`, every model call without a run token is refused (401), including Orbit eval sandboxes; keep it off until those are covered.                                                                                    |
+| `modelGateway.limits.maxBodyBytes`, `inflightBytes`, `inflightBytesPerSandbox`      | 8 MiB, 128 MiB, 32 MiB                                         | Largest request body and request bytes held in memory per replica and per sandbox (beyond them: 429). Keep the memory limit above `inflightBytes` + 256Mi.                                                                  |
+| `mcpProxy.limits.*`                                                                 | see `values.yaml`                                              | Request and response sizes, the 55 s upstream timeout, `callsPerSandbox` and `concurrentCalls` per replica, request rate and burst.                                                                                         |
+| `egressProxy.limits.*`                                                              | see `values.yaml`                                              | Tunnels per sandbox and in total, `bandwidthBytesPerSecond` per sandbox (20 MiB/s), idle and maximum tunnel time, unauthenticated sockets.                                                                                  |
+| `egressProxy.upgrade.*`                                                             | 100 MiB, 2 GiB, 600 s                                          | Request and response size and time limits of plain-HTTP requests upgraded to HTTPS for header-injected domains.                                                                                                             |
+| `egressProxy.git.*`                                                                 | see `values.yaml`                                              | Per-sandbox git limits: `concurrentPerSandbox` (8), `lookupsPerMinute` (30), request rate and burst, `maxFetchRequestBytes` (64 MiB), response size and timeout.                                                            |
+| `embeddings.local.contextSize`                                                      | `2048`                                                         | Tokens per input of the in-cluster embedding model.                                                                                                                                                                         |
+| `metrics.teamLabel`                                                                 | `false`                                                        | Adds the opaque team id as a label on run and token counters (one series per team).                                                                                                                                         |
+| `telemetry.endpoint`, `headersSecret`, `captureContent`                             | empty, empty, `false`                                          | OTLP/HTTP tracing: collector URL, an optional Secret (key `headers`, `name=value,...`), and whether spans also carry prompts, tool input and output and query strings (install-level opt-in); see [tracing.md](tracing.md). |
+| `auditForwarding.syslog.enterpriseNumber`, `auditForwarding.otlp.headersSecret`     | `32473`, empty                                                 | The IANA private enterprise number in the RFC 5424 structured-data ID (set your own), and an OTLP headers Secret; see [audit forwarding](audit-log.md#export-and-forwarding).                                               |
+
 ### Migrations
 
 Install and upgrade with `--wait`. Schema migrations run as the database owner in a Job — the
@@ -2334,6 +2404,34 @@ yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemp
 -A -o yaml`), then run the script; never run two controller versions at once. Rollback: run
   the v1.0.4 script (the new optional fields are dropped from the schema; Kaiju sets none but
   the retention policy, which v1.0.4 ignores).
+
+- **Supported sandbox images (KOBE-1112).** A server supports only sandbox images whose Pi has
+  the server's pinned minor or one of the previous minors it still accepts (`PI_PREVIOUS_MINORS`
+  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.10 and 1.6). A sandbox on any
+  other image is refused at its hello (close `unsupported_version`) and moved to the current
+  image on its next wake (see "When a running sandbox's Pi is no longer accepted" above). The
+  server keeps no compatibility code for older images: this release removed the retired web
+  search frames (images from before KOBE-606), the app card fallbacks for images without
+  `app_cards` or from before the rename (KOBE-827) and the variables `timeout` reason (images
+  from before KOBE-816).
+
+- **Skills QuickSetup role (KOBE-1092).** Skills QuickSetup now runs each Workspace visit as its
+  own NOLOGIN Postgres role, granted only the tables QuickSetup may touch (skill metadata,
+  installs and install state; `team_members` user ids and roles read-only), so the database
+  refuses anything else. Its name follows the app role: `kobe_app` → `kobe_quick_setup` (any
+  other app role `<role>` → `<role>_quick_setup`). Bundled Postgres: the chart creates it. External
+  Postgres: the migration Job creates and grants it when the owner role has `CREATEROLE`;
+  otherwise create it once as a superuser before upgrading, and the Job grants its tables:
+
+  ```sql
+  CREATE ROLE kobe_quick_setup NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+  GRANT kobe_quick_setup TO kobe_app WITH INHERIT FALSE, SET TRUE;
+  ```
+
+  Without it the migration Job logs a notice and QuickSetup answers `quick_setup_unavailable`;
+  nothing else changes. The app role may be a member of this role only; the Job refuses the role
+  if it can log in, is a superuser, has BYPASSRLS, owns tables or is a member of another role.
+
 - **Bifrost v2.9.1 (KOBE-1047).** The chart's Bifrost moves from v2.6.0 to v2.9.1 (pinned by
   digest; Go `net/http`, `golang.org/x/net`, compression and DTLS security fixes). On its first
   start it adds tables and nullable columns to its store on the Bifrost PVC (`config.db`) and
@@ -3060,6 +3158,9 @@ app.kubernetes.io/instance=<release>`; server, model gateway, MCP proxy and egre
 
   As above, check `pg_index.indisvalid` for both indexes and `DROP INDEX CONCURRENTLY IF EXISTS`
   an invalid leftover before upgrading.
+
+  A later migration (`*_runs_live_idx`, KOBE-1089) builds `runs_live_idx` concurrently and then
+  drops `runs_schedule_live_idx` concurrently: the new index of all live runs serves the same reads.
 
 - **Skill usage index (KOBE-297, migrations `*_skills_reach` and `*_runs_skill_uses_idx`).** The
   first adds three columns (catalog-only), but its ACCESS EXCLUSIVE lock on `runs` is held until

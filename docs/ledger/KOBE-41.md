@@ -1,7 +1,6 @@
 # KOBE-41: Pi model wiring in sandboxes
 
-- **Status:** in review (PR #54; CI green: checks, db, images, sandbox-image; k3d e2e run
-  37164920766 green via `workflow_dispatch` — the e2e workflow triggers only for PRs onto `main`)
+- **Status:** merged (PR #54); earlier: in review (PR #54; CI green: checks, db, images, sandbox-image; k3d e2e run 37164920766 green via `workflow_dispatch` — the e2e workflow triggers only for PRs onto `main`)
 - **Branch / worktree:** `kobe-41-pi-models` in `../Kobe-wt41` (based on `kobe-40-bifrost`, PR #51)
 - **Depends on:** KOBE-40 (Bifrost + model gateway shim, PR #51), KOBE-23 (sandbox agent),
   KOBE-24/25/30/32 (merged)

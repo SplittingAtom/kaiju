@@ -1,6 +1,6 @@
 # KOBE-374: Gold tool badges, whole-composer focus outline that pulses while running, drag a workspace file into the composer
 
-- **Status:** committed on the group branch (not pushed)
+- **Status:** merged (PR #307); earlier: committed on the group branch (not pushed)
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2`
 - **Depends on:** KOBE-301 (status tokens, pulse), KOBE-304 (Files tree, its drag type),
   KOBE-223 (structured `mentions[]`, server validation), KOBE-288 (queue/steer composer)

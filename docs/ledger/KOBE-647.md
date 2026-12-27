@@ -2,8 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** phase 1 (migration, 03fa6e6d, PR #543) and phase 2 (server, console, docs) committed
-  separately on `kobe-647-sm-site-hold`
+- **Status:** merged (PRs #543, #563); earlier: phase 1 (migration, 03fa6e6d, PR #543) and phase 2 (server, console, docs) committed separately on `kobe-647-sm-site-hold`
 - **Branch / worktree:** `kobe-647-sm-site-hold` in `../Kobe-wt647` (based on `kobe-646-sm-migration`)
 - **Depends on:** KOBE-378, KOBE-646 (migration 0223)
 

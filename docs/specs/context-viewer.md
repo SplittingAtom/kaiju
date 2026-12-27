@@ -1,5 +1,14 @@
 # Kobe — Context Viewer (KOBE-470 server, sandbox and protocol)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-470, 471 (PRs #344, #346); extended by KOBE-841, 842, 846 (PRs #740, #743, #745), KOBE-1057 (#1048), KOBE-1123 (#1106).
+> - **Diverged from this spec:** KOBE-470: when the sandbox is not connected the route returns an error and the web polls, rather than waking and holding; KOBE-846: the gauge became the divider between the context list and the text; KOBE-841: the Memory section is always listed.
+> - **Decisions changed later:** Chris 2026-11-25 (KOBE-842): no per-run failure code, first-token time or refusal counts, so stats for turns older than 7 days stay partial; the panel stays owner-only.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-21** (CV1–CV2 binding; CV3–CV9 settled in KOBE-470 within
 them). Contracts: `packages/protocol/src/context-viewer.ts` (route) and
 `packages/protocol/src/sandbox-wire/context-frames.ts` (wire). Ledger: `docs/ledger/KOBE-470.md`.

@@ -1,6 +1,6 @@
 # KOBE-762: GIT-6: Git host tools with policy defaults, approval cards and audit
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #693); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-103-git-6-host-tools` in `../Kobe-g103`, stacked on PR #692 (phase 2)
 - **Depends on:** spec `docs/specs/workspace-git.md` §5 G9, G10, G12, G13, §8, §9; KOBE-757..764
 

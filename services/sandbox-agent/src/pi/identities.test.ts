@@ -44,7 +44,8 @@ describe("PiIdentities (KOBE-71)", () => {
     expect(a.gid).toBe(a.uid);
     let third: number | undefined;
     const waiting = ids.acquire().then((identity) => (third = identity.uid));
-    await new Promise((r) => setTimeout(r, 10));
+    // In memory: a free identity would be handed out within this turn of the event loop.
+    await new Promise((r) => setImmediate(r));
     expect(third).toBeUndefined();
     ids.release(b);
     await waiting;

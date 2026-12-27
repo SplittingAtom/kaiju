@@ -14,11 +14,12 @@ import { useStoredPreference, type LayoutPreferences } from "../../lib/shell/pre
 import { railDocked } from "../../lib/shell/layout";
 import { DEFAULT_RAIL_PANELS, shows, withPanel } from "../../lib/shell/rail-panels";
 import { applyRailWidth, railWidthWithin, shownRailWidth } from "../../lib/shell/rail-width";
+import type { SectionId } from "../../lib/shell/workspace-rail-sections";
 import { IconAction } from "./icon-action";
 import { useShellBand } from "./shell-band";
 
 /**
- * The workspace rail's state (CE5, KOBE-198): collapsed (48 px) or expanded (280 px). Since KOBE-453
+ * The Workspace Rail's state (CE5, KOBE-198; named the Workspace Rail since KOBE-1129): collapsed (48 px) or expanded (280 px). Since KOBE-453
  * the threads are a panel over the workspace, so the rail's height is Files' alone (the stored
  * Threads share is no longer read).
  *
@@ -36,23 +37,35 @@ import { useShellBand } from "./shell-band";
  * The expanded rail's width (KOBE-305) is dragged on wide windows only and saved with the other
  * preferences (per user, server-side); collapsing keeps it, so expanding again restores it.
  *
- * Its panels (KOBE-419): the stored value says whether Files shows ("files" or "both") or not
- * ("threads", from before KOBE-453, when Threads could be the one panel left on). The Files toggle
- * on the top line shows or hides it, saved per user; asking for it (Show files, Mod+Shift+F, a drop,
- * the phone's drawer button) turns it on and saves that exactly as its toggle would.
+ * Its panels (KOBE-419): the stored value says whether the sections show ("files" or "both") or
+ * not ("threads", from before KOBE-453). The Files panel toggle went with the accordion
+ * (KOBE-1129, WR-6): a member who had hidden it sees the collapsed strip until they expand the
+ * rail, which turns it on again and saves that.
+ *
+ * The accordion's sections (KOBE-1129) keep their own layout per member per Workspace on the
+ * server (`lib/shell/workspace-rail-layout.ts`, used by the rail); this provider only carries the
+ * requests to open one (`reveal`: a shortcut, the strip, the palette) and the app sections the
+ * rail lists, for the palette's "Open <app>". The older "last tab" (`rail_tab`) and picker
+ * (`rail_picker`) preferences are only read now, for the first-visit layout (WR-3).
  */
 export type RailSection = "threads" | "files";
 
-/** What the member can ask to see in the rail (KOBE-448): a tab of its one section. */
-export type { RailTab };
+/** What the member can ask to see: a section, or the first app section (Browse apps). */
+export type RailReveal = SectionId | "first-app";
+
+/** An app section, for the palette's "Open <app>" (KOBE-1129, WR-7). */
+export interface RailAppSectionRef {
+  readonly id: SectionId;
+  readonly title: string;
+}
 
 export interface RailApi {
   /** Showing the collapsed icons (48 px): the member's choice when docked, else no drawer. */
   readonly collapsed: boolean;
   /** Expanded below 1100 px: the rail is a modal drawer over the shell. */
   readonly drawer: boolean;
-  /** The section the member asked to see; the rail focuses it once rendered. */
-  readonly revealed: { readonly section: RailTab; readonly seq: number } | null;
+  /** The section the member asked to see; the rail opens and focuses it once rendered. */
+  readonly revealed: { readonly section: RailReveal; readonly seq: number } | null;
   /** Collapses or expands the rail on this page only (automatic; not saved). */
   setCollapsed(collapsed: boolean): void;
   /** Closes the drawer, if open (a thread opened from it). */
@@ -67,17 +80,16 @@ export interface RailApi {
    */
   readonly filesRequests: number;
   /**
-   * Expands the rail and moves focus to a section (the collapsed icons, Mod+Shift+F).
-   * `toggle`: the member expanded the collapsed rail with its own icons (saved like `toggle`).
+   * Expands the rail and opens and focuses a section (the strip's icons, Mod+Shift+F,
+   * Mod+Shift+X, the palette). `toggle`: the member expanded the collapsed rail with its own
+   * icons (saved like `toggle`).
    */
-  reveal(section: RailTab, options?: { readonly toggle?: boolean }): void;
-  /**
-   * The section's tab (KOBE-448): the member's last one, saved per member; Files the first time.
-   * Where there are no apps the section is Files whatever is stored (the rail decides).
-   */
-  readonly tab: RailTab;
-  /** The member chose a tab: shown and saved. */
-  setTab(tab: RailTab): void;
+  reveal(section: RailReveal, options?: { readonly toggle?: boolean }): void;
+  /** The older "last tab" preference (KOBE-448), read for the first-visit layout only. */
+  readonly legacyTab: RailTab | undefined;
+  /** The app sections on screen, in order (the palette lists "Open <app>" for each). */
+  readonly appSections: readonly RailAppSectionRef[];
+  setAppSections(sections: readonly RailAppSectionRef[]): void;
   /** Lists the workspace and wakes the sandbox (the tab shown, Show files, refresh). */
   requestFiles(): void;
   /** The expanded rail's dragged width in px (KOBE-305); null is the default, 280 px. */
@@ -87,27 +99,23 @@ export interface RailApi {
   /** Back to the default width (double-click on the handle), saved as `null`. */
   resetWidth(): void;
   /**
-   * The width the grid shows (KOBE-460): {@link width}, widened to at least 400 px while a picker
-   * shows in the Apps tab ({@link setPickerShown}). Only `width` is the member's, and saved.
+   * The width the grid shows (KOBE-460): {@link width}, widened to at least 400 px while an app
+   * section is open ({@link setPickerShown}). Only `width` is the member's, and saved.
    */
   readonly shownWidth: number | null;
-  /** The Apps tab shows a live picker: the rail (and the drawer) are widened for it. */
+  /** An app section is open: the rail (and the drawer) are widened for it. */
   readonly pickerShown: boolean;
-  /** The Apps tab shows a live picker (or no longer does): widens the rail, unsaved. */
+  /** An app section is open (or no longer is): widens the rail, unsaved. */
   setPickerShown(on: boolean): void;
   /**
-   * The Apps tab's remembered picker (KOBE-460, KOBE-461): its app id, null for a chosen None, or
-   * undefined while the member never chose (the section then opens on the first live picker).
+   * The older remembered picker (KOBE-460): an app id, null for None, undefined if never chosen.
+   * Read for the first-visit layout only (WR-3).
    */
   readonly picker: string | null | undefined;
-  /** The member chose a picker (or None): shown and saved. */
-  setPicker(appId: string | null): void;
   /** Which panels show (KOBE-419): Threads, Files or both. */
   readonly panels: RailPanels;
   /** The member's toggle on the rail's top line: saved; the last panel on stays on. */
   setPanel(section: RailSection, on: boolean): void;
-  /** The Files toggle (KOBE-453): shows or hides the rail's section, saved. */
-  setSectionShown(on: boolean): void;
   /** Turns a hidden panel on, saved like its toggle (a reveal, a drop's notice). */
   showPanel(section: RailSection): void;
 }
@@ -172,49 +180,10 @@ function useRailPanels(
   return { panels: stored.value, setPanel, showPanel, setSectionShown };
 }
 
-/** The section's tab (KOBE-448): stored per member, Files until the member picks Apps. */
-function useRailTab(
-  preferences: LayoutPreferences | null,
-  onSave: ((change: LayoutPreferences) => void) | undefined,
-) {
-  const stored = useStoredPreference<RailTab>({
-    initial: "files",
-    ready: preferences !== null,
-    resolve: () => {
-      const tab = preferences?.railTab;
-      return tab !== undefined && RAIL_TABS.includes(tab) ? tab : null;
-    },
-    save: onSave && ((railTab) => onSave({ railTab })),
-  });
-  return { tab: stored.value, setTab: stored.commit };
-}
-
-/** A remembered None (`rail_picker: null`), kept apart from "never chose" (absent). */
-const NONE = Symbol("none");
-type StoredPicker = string | typeof NONE | undefined;
-
-/**
- * The Apps tab's picker (KOBE-460, KOBE-461): stored per member. `undefined` until the member
- * chooses (absent from their preferences), `null` once they chose None, else the app id.
- */
-function useRailPicker(
-  preferences: LayoutPreferences | null,
-  onSave: ((change: LayoutPreferences) => void) | undefined,
-) {
-  const stored = useStoredPreference<StoredPicker>({
-    initial: undefined,
-    ready: preferences !== null,
-    resolve: () => {
-      const remembered = preferences?.railPicker;
-      if (remembered === undefined) return null;
-      return remembered === null ? NONE : remembered;
-    },
-    save: onSave && ((value) => onSave({ railPicker: value === NONE ? null : (value ?? null) })),
-  });
-  const { commit } = stored;
-  const setPicker = useCallback((appId: string | null) => commit(appId ?? NONE), [commit]);
-  const picker = stored.value === NONE ? null : stored.value;
-  return { picker, setPicker };
+/** The older last tab (KOBE-448), read only (WR-3's first-visit layout). */
+function legacyTabOf(preferences: LayoutPreferences | null): RailTab | undefined {
+  const tab = preferences?.railTab;
+  return tab !== undefined && RAIL_TABS.includes(tab) ? tab : undefined;
 }
 
 const RailContext = createContext<RailApi | null>(null);
@@ -260,30 +229,19 @@ export function RailProvider({
     [docked, setChosen, openDrawer],
   );
   const { width, setWidth, resetWidth } = useRailWidth(preferences, onSave);
-  const {
-    panels,
-    setPanel,
-    showPanel,
-    setSectionShown: setShown,
-  } = useRailPanels(preferences, onSave);
+  const { panels, setPanel, showPanel } = useRailPanels(preferences, onSave);
   // With its section hidden the rail has nothing to show: it is its 48 px strip (KOBE-453 review).
   const sectionHidden = !shows(panels, "files");
   const collapsedNow = useCallback(
     () => (docked ? chosenNow() || sectionHidden : !drawerOpen),
     [docked, chosenNow, sectionHidden, drawerOpen],
   );
-  const setSectionShown = useCallback(
-    (on: boolean) => {
-      setShown(on);
-      if (!on) openDrawer(false);
-    },
-    [setShown, openDrawer],
-  );
   const [filesRequests, setFilesRequests] = useState(0);
   const requestFiles = useCallback(() => setFilesRequests((n) => n + 1), []);
   const [revealed, setRevealed] = useState<RailApi["revealed"]>(null);
-  const { tab, setTab } = useRailTab(preferences, onSave);
-  const { picker, setPicker } = useRailPicker(preferences, onSave);
+  const legacyTab = legacyTabOf(preferences);
+  const picker = preferences === null ? undefined : preferences.railPicker;
+  const [appSections, setAppSections] = useState<readonly RailAppSectionRef[]>([]);
   const [pickerShown, setPickerShown] = useState(false);
   const shownWidth = shownRailWidth(width, pickerShown);
   // Only the docked rail's toggle is the member's layout; the drawer is not saved.
@@ -297,16 +255,15 @@ export function RailProvider({
     [docked, commitChosen, openDrawer, showPanel],
   );
   const reveal = useCallback(
-    (section: RailTab, options?: { readonly toggle?: boolean }) => {
+    (section: RailReveal, options?: { readonly toggle?: boolean }) => {
       if (options?.toggle && collapsedNow()) toggle(false);
       else setCollapsed(false);
       showPanel("files");
-      // Asking for a tab is using it: the section shows it, and remembers it.
-      setTab(section);
+      // The rail opens the section (saved in its layout) and focuses it.
       setRevealed((prev) => ({ section, seq: (prev?.seq ?? 0) + 1 }));
-      if (section === "files") setFilesRequests((n) => n + 1);
+      if (section === "my-files" || section === "projects") setFilesRequests((n) => n + 1);
     },
-    [collapsedNow, toggle, setCollapsed, showPanel, setTab],
+    [collapsedNow, toggle, setCollapsed, showPanel],
   );
   const api = useMemo(
     () => ({
@@ -327,13 +284,12 @@ export function RailProvider({
       pickerShown,
       setPickerShown,
       picker,
-      setPicker,
       panels,
       setPanel,
       showPanel,
-      setSectionShown,
-      tab,
-      setTab,
+      legacyTab,
+      appSections,
+      setAppSections,
     }),
     [
       docked,
@@ -354,13 +310,11 @@ export function RailProvider({
       shownWidth,
       pickerShown,
       picker,
-      setPicker,
       panels,
       setPanel,
       showPanel,
-      setSectionShown,
-      tab,
-      setTab,
+      legacyTab,
+      appSections,
     ],
   );
   return <RailContext.Provider value={api}>{children}</RailContext.Provider>;
@@ -382,7 +336,7 @@ export function RailDrawerButton({ teamName = "" }: { readonly teamName?: string
         aria-haspopup="dialog"
         aria-expanded={rail.drawer}
         onClick={() => {
-          // The drawer opens on Files, which lists them once on screen (KOBE-461).
+          // The drawer opens with its sections, which list the files once on screen (KOBE-461).
           rail.showPanel("files");
           rail.toggle(false);
         }}

@@ -1,6 +1,6 @@
 # KOBE-962: SKB-2 Agent skill draft tools; skill-creator in the current thread
 
-- **Status:** in review
+- **Status:** merged (PR #906)
 - **Branch / worktree:** `kobe-962-skill-draft-tools` in `../Kaiju-wt962`
 - **Depends on:** KOBE-961 (draft revisions, held edits, `agent_told_rev`), spec
   `docs/specs/skill-builder.md` sections 5 (SB-8, SB-11, SB-14, SB-D2) and 6.1, 6.4

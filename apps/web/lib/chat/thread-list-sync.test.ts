@@ -42,8 +42,11 @@ describe("browserThreadListSync", () => {
     await vi.waitFor(() => expect(heard).toHaveBeenCalledWith("t-3"));
     expect(heard).toHaveBeenCalledTimes(1);
     there.close();
+    // Sentinel: a tab still open on the channel hears t-4; the closed one does not.
+    const witness = vi.fn();
+    sync("team-c").subscribe(witness);
     raw.postMessage({ origin: "x", threadId: "t-4" });
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(witness).toHaveBeenCalledWith("t-4"));
     expect(heard).toHaveBeenCalledTimes(1);
     raw.close();
   });

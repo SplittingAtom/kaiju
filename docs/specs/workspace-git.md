@@ -1,5 +1,13 @@
 # Workspaces: Git organizations (GitHub, Gitea, Forgejo)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Partially implemented (gate not run).**
+>
+> - **Built by:** KOBE-757..768 (GIT-1..GIT-12); PRs #644, #689, #692..#694, #696..#698; docs half of KOBE-769, PR #699.
+> - **Diverged from this spec:** KOBE-759: the in-cluster Forgejo end-to-end test was deferred (Chris 2026-11-21); KOBE-761: the Repositories and Activity lists came with GIT-6, not GIT-5; KOBE-765: a conversion that stops partway reports `repository_changed`; more refusal codes than the spec lists.
+> - **Open:** KOBE-769 (GIT-13) in progress: the gate run on GitHub App, GitHub token, Gitea and Forgejo has not run (`docs/ledger/git-gate.md`).
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **approved** (Chris, 2026-11-21): every recommendation in §12 accepted, then the order
 revised the same day: this work comes **before** the rename to Kaiju (GQ9). Hadron spec
 `6d287131`; tickets GIT-1..GIT-13 = KOBE-757..769 (§13). It starts when the 2026-11-20 review

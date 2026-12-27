@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The thread's kernel from the artifact column (KOBE-465): run a cell or a `.py` file (a
+ * The thread's kernel from the canvas (KOBE-465): run a cell or a `.py` file (a
  * `notebook` run whose events this tab follows into the session's execution store, NB6),
  * start it without running code (KOBE-477, NB19), interrupt and restart it (NB7), and what the
  * kernel is doing. The agent's `run_python` calls

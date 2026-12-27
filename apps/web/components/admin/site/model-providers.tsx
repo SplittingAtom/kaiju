@@ -311,6 +311,12 @@ function ProviderDetails({
         <dd className="break-all">{p.baseUrl ? <code>{p.baseUrl}</code> : "Vendor endpoint"}</dd>
         <dt>Private network</dt>
         <dd>{p.allowPrivateNetwork ? "Allowed" : "Not allowed"}</dd>
+        {p.kind === "anthropic" && (
+          <>
+            <dt>Gateway prompt caching</dt>
+            <dd>{p.promptCacheAutoInject ? "On" : "Off"}</dd>
+          </>
+        )}
         <dt>API key</dt>
         <dd>{p.keySet ? `Set (revision ${p.keyRevision})` : "Not set"}</dd>
         <dt>Logo</dt>

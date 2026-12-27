@@ -70,6 +70,11 @@ export interface EvaluationContext {
    * stored globs may keep their old form forever.
    */
   readonly previousNames?: readonly string[];
+  /**
+   * KOBE-1119: for Pi's MCP resource tools, the resource gate's deny reasons (empty: the
+   * connector's resources are on and the input passes); undefined: they are not available.
+   */
+  readonly resourceGate?: readonly PolicyReason[];
 }
 
 /** The tool under its current name and every name it had before a rename (deny and ask only). */
@@ -132,7 +137,7 @@ function denyReasons(ctx: Prepared): PolicyReason[] {
     ...matchingAnyName(rules.team, "deny", ctx).map((r) =>
       ruleReason(r, "team_deny_rule", "team_deny", `${tool.name} is blocked by team policy.`),
     ),
-    ...checkAvailable(tool),
+    ...checkAvailable(tool, ctx.resourceGate),
     ...checkAgentTools(ctx.input.agent, tool, view, ctx.previousNames, ctx.folderViews),
     ...checkConnector(ctx.input, tool, ctx.connector),
   ];

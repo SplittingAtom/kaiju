@@ -12,8 +12,8 @@ import { resetComposerFocusForTests } from "./use-composer-focus";
 /**
  * Split conversations SC-C (KOBE-918): a pane collapses to a strip on the column's right edge with
  * the KOBE-913 glows and the other takes the column (ac-1); both collapsed are two stacked strips
- * on the window's right edge with open buttons, the artifact column takes the width (ac-2); the
- * rules with the artifact column's collapse, names, reduced motion (ac-3). happy-dom has no
+ * on the window's right edge with open buttons, the canvas takes the width (ac-2); the
+ * rules with the canvas's collapse, names, reduced motion (ac-3). happy-dom has no
  * cascade: this pins attributes and inline styles; app/edge-glow.test.ts pins the glow CSS.
  */
 let fake: FakeKaiju;
@@ -63,7 +63,7 @@ const stripButton = (which: "primary" | "secondary") =>
 const grid = () =>
   must(document.querySelector<HTMLElement>('[data-shell-region="artifact"]')?.parentElement);
 const columnCollapsed = () => grid().hasAttribute("data-conversation-collapsed");
-const artifactCollapsed = () => grid().hasAttribute("data-artifact-collapsed");
+const canvasCollapsed = () => grid().hasAttribute("data-canvas-collapsed");
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const collapseButton = (which: "primary" | "secondary") =>
   within(pane(which)).queryByRole("button", { name: "Collapse this conversation" });
@@ -117,7 +117,7 @@ describe("one pane collapsed (ac-1)", { timeout: 30_000 }, () => {
     expect(body("primary").hidden).toBe(true);
     expect(within(body("primary")).getByText("hello from the report")).toBeTruthy();
     expect(document.activeElement).toBe(stripButton("primary"));
-    // No artifact column needed for one (SC-4); the column itself stays expanded.
+    // No canvas needed for one (SC-4); the column itself stays expanded.
     expect(columnCollapsed()).toBe(false);
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     expect(puts()[0]?.body).toEqual({
@@ -169,7 +169,7 @@ describe("one pane collapsed (ac-1)", { timeout: 30_000 }, () => {
 });
 
 describe("both panes collapsed (ac-2)", { timeout: 30_000 }, () => {
-  it("are two stacked strips with open buttons; the artifact column takes the width", async () => {
+  it("are two stacked strips with open buttons; the canvas takes the width", async () => {
     windowWidth(1200);
     await openSplit();
     await openArtifact();
@@ -196,7 +196,7 @@ describe("both panes collapsed (ac-2)", { timeout: 30_000 }, () => {
     });
   });
 
-  it("needs an artifact column: without one the open pane cannot collapse too", async () => {
+  it("needs a canvas: without one the open pane cannot collapse too", async () => {
     windowWidth(1200);
     await openSplit();
     await collapse("primary");
@@ -206,103 +206,95 @@ describe("both panes collapsed (ac-2)", { timeout: 30_000 }, () => {
 
 const MOD = () => (isMacPlatform() ? { metaKey: true } : { ctrlKey: true });
 
-describe(
-  "with the artifact column's collapse, and accessibility (ac-3)",
-  { timeout: 30_000 },
-  () => {
-    it("collapsing the artifact column while both are collapsed opens the focused pane", async () => {
-      windowWidth(1200);
-      await openSplit();
-      await openArtifact();
-      await collapse("secondary");
-      await collapse("primary");
-      // The strip just collapsed holds the focus: its pane is the focused one.
-      expect(document.activeElement).toBe(stripButton("primary"));
-      fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
-      expect(artifactCollapsed()).toBe(true);
-      expect(columnCollapsed()).toBe(false);
-      expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
-      expect(body("primary").hidden).toBe(false);
-    });
+describe("with the canvas's collapse, and accessibility (ac-3)", { timeout: 30_000 }, () => {
+  it("collapsing the canvas while both are collapsed opens the focused pane", async () => {
+    windowWidth(1200);
+    await openSplit();
+    await openArtifact();
+    await collapse("secondary");
+    await collapse("primary");
+    // The strip just collapsed holds the focus: its pane is the focused one.
+    expect(document.activeElement).toBe(stripButton("primary"));
+    fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
+    expect(canvasCollapsed()).toBe(true);
+    expect(columnCollapsed()).toBe(false);
+    expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
+    expect(body("primary").hidden).toBe(false);
+  });
 
-    it("one pane collapsed while the artifact column is collapsed too", async () => {
-      windowWidth(1200);
-      await openSplit();
-      await openArtifact();
-      fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
-      expect(artifactCollapsed()).toBe(true);
-      await collapse("secondary");
-      expect(artifactCollapsed()).toBe(true);
-      expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
-      // Collapsing the last open pane expands the artifact column (never nothing to read).
-      await collapse("primary");
-      expect(artifactCollapsed()).toBe(false);
-      expect(columnCollapsed()).toBe(true);
-    });
+  it("one pane collapsed while the canvas is collapsed too", async () => {
+    windowWidth(1200);
+    await openSplit();
+    await openArtifact();
+    fireEvent.keyDown(document.body, { key: "<", code: "Comma", shiftKey: true, ...MOD() });
+    expect(canvasCollapsed()).toBe(true);
+    await collapse("secondary");
+    expect(canvasCollapsed()).toBe(true);
+    expect(split().dataset.kaijuSplitCollapsed).toBe("secondary");
+    // Collapsing the last open pane expands the canvas (never nothing to read).
+    await collapse("primary");
+    expect(canvasCollapsed()).toBe(false);
+    expect(columnCollapsed()).toBe(true);
+  });
 
-    it("closing a pane leaves the other expanded", async () => {
-      windowWidth(1200);
-      await openSplit();
-      await collapse("primary");
-      await userEvent
-        .setup()
-        .click(within(pane("secondary")).getByRole("button", { name: "Close this pane" }));
-      await waitFor(() =>
-        expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull(),
-      );
-      expect(body("primary").hidden).toBe(false);
-      expect(stripOf("primary")).toBeNull();
-    });
+  it("closing a pane leaves the other expanded", async () => {
+    windowWidth(1200);
+    await openSplit();
+    await collapse("primary");
+    await userEvent
+      .setup()
+      .click(within(pane("secondary")).getByRole("button", { name: "Close this pane" }));
+    await waitFor(() => expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull());
+    expect(body("primary").hidden).toBe(false);
+    expect(stripOf("primary")).toBeNull();
+  });
 
-    it("a split closed by the address forgets its collapsed pane: the next opens expanded", async () => {
-      windowWidth(1200);
-      const { a, b } = await openSplit();
-      await collapse("primary");
-      expect(split().dataset.kaijuSplitCollapsed).toBe("primary");
-      const go = (search: string) =>
-        act(() => {
-          window.history.replaceState(null, "", `/${search}`);
-          window.dispatchEvent(new PopStateEvent("popstate"));
-        });
-      go(`?thread=${a}`);
-      await waitFor(() =>
-        expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull(),
-      );
-      expect(body("primary").hidden).toBe(false);
-      go(`?thread=${a}&thread2=${b}`);
-      await waitFor(() => within(pane("secondary")).getByText("hello from the question"), WAIT);
-      expect(split().dataset.kaijuSplitCollapsed).toBeUndefined();
-      expect(stripOf("primary")).toBeNull();
-      await waitFor(
-        () =>
-          expect(puts().at(-1)?.body).toEqual({
-            collapsed_columns: { wide: { conversation: false } },
-          }),
-        { timeout: 3000 },
-      );
-    });
+  it("a split closed by the address forgets its collapsed pane: the next opens expanded", async () => {
+    windowWidth(1200);
+    const { a, b } = await openSplit();
+    await collapse("primary");
+    expect(split().dataset.kaijuSplitCollapsed).toBe("primary");
+    const go = (search: string) =>
+      act(() => {
+        window.history.replaceState(null, "", `/${search}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    go(`?thread=${a}`);
+    await waitFor(() => expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull());
+    expect(body("primary").hidden).toBe(false);
+    go(`?thread=${a}&thread2=${b}`);
+    await waitFor(() => within(pane("secondary")).getByText("hello from the question"), WAIT);
+    expect(split().dataset.kaijuSplitCollapsed).toBeUndefined();
+    expect(stripOf("primary")).toBeNull();
+    await waitFor(
+      () =>
+        expect(puts().at(-1)?.body).toEqual({
+          collapsed_columns: { wide: { conversation: false } },
+        }),
+      { timeout: 3000 },
+    );
+  });
 
-    it("a failed run's strip is red and steady from the start with reduced motion", async () => {
-      windowWidth(1200, true);
-      const { b } = await openSplit();
-      const input = await waitFor(() => {
-        const box = within(pane("secondary")).getByLabelText("Message") as HTMLTextAreaElement;
-        expect(box.disabled).toBe(false);
-        return box;
-      }, WAIT);
-      await userEvent.setup().type(input, "go{Enter}");
-      await waitFor(() => expect(fake.activeRun(b)).toBeDefined(), WAIT);
-      const runId = must(fake.activeRun(b)).run_id;
-      await collapse("secondary");
-      await waitFor(() => expect(fake.openStreams.some((s) => s.runId === runId)).toBe(true));
-      fake.agent.fail(runId, "start_failed", "No sandbox.");
-      await waitFor(() =>
-        expect(stripOf("secondary")?.getAttribute("data-kaiju-strip-glow")).toBe("error"),
-      );
-      expect(stripOf("secondary")?.getAttribute("data-flash")).toBe("steady");
-      expect(stripButton("secondary").getAttribute("aria-label")).toBe(
-        "Quick question collapsed: the run failed",
-      );
-    });
-  },
-);
+  it("a failed run's strip is red and steady from the start with reduced motion", async () => {
+    windowWidth(1200, true);
+    const { b } = await openSplit();
+    const input = await waitFor(() => {
+      const box = within(pane("secondary")).getByLabelText("Message") as HTMLTextAreaElement;
+      expect(box.disabled).toBe(false);
+      return box;
+    }, WAIT);
+    await userEvent.setup().type(input, "go{Enter}");
+    await waitFor(() => expect(fake.activeRun(b)).toBeDefined(), WAIT);
+    const runId = must(fake.activeRun(b)).run_id;
+    await collapse("secondary");
+    await waitFor(() => expect(fake.openStreams.some((s) => s.runId === runId)).toBe(true));
+    fake.agent.fail(runId, "start_failed", "No sandbox.");
+    await waitFor(() =>
+      expect(stripOf("secondary")?.getAttribute("data-kaiju-strip-glow")).toBe("error"),
+    );
+    expect(stripOf("secondary")?.getAttribute("data-flash")).toBe("steady");
+    expect(stripButton("secondary").getAttribute("aria-label")).toBe(
+      "Quick question collapsed: the run failed",
+    );
+  });
+});

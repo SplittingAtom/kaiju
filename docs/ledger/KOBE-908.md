@@ -1,6 +1,6 @@
 # KOBE-908: Flaky DB test: startup/server.db.test.ts leaves a pg-pool connect timer after stop
 
-- **Status:** in review (PR #833)
+- **Status:** merged (PR #833)
 - **Branch / worktree:** `kobe-908-startup-flake` in `../Kaiju-wt908`
 - **Depends on:** none
 

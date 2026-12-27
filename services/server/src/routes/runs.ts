@@ -7,10 +7,12 @@ import {
   updateQueuedBodySchema,
   type ActorContext,
 } from "@kaiju/protocol";
+import { requestStartedAt } from "@kaiju/telemetry";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { refuseEvalThreadWrites } from "./eval-thread-guard.js";
 import { RunError } from "../runs/errors.js";
+import { sendSteps } from "../metrics/send-steps.js";
 import { queueOrderBodySchema } from "../runs/queue-order.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { prepareTestChat } from "../skills/drafts/test-chat.js";
@@ -82,6 +84,10 @@ export function threadRunRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
   app.use("/:id/*", refuseEvalThreadWrites(deps, "thread"));
 
   app.post("/:id/messages", async (c) => {
+    // KOBE-1085: each step's time, from the request's arrival when the metrics middleware saw it.
+    const arrived = requestStartedAt(c.req.raw);
+    const steps = sendSteps(arrived);
+    if (arrived !== undefined) steps.mark("auth");
     const id = idParam(c);
     const parsed = await body(c, submitMessageBodySchema);
     if (!id || !parsed) return invalidRequest(c, "Give content (and parent_entry_id, file_ids).");
@@ -101,16 +107,17 @@ export function threadRunRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
       id,
     );
     if (refused) return c.json({ code: refused.code, message: refused.message }, refused.status);
-    return answer(c, async () =>
-      c.json(
-        await deps.runs.submitMessage(
-          actorOf(c),
-          { ...parsed, thread_id: id, trigger: "user" },
-          options,
-        ),
-        201,
-      ),
-    );
+    steps.mark("gate");
+    return answer(c, async () => {
+      const result = await deps.runs.submitMessage(
+        actorOf(c),
+        { ...parsed, thread_id: id, trigger: "user" },
+        { ...options, steps },
+      );
+      const res = c.json(result, 201);
+      steps.mark("reply");
+      return res;
+    });
   });
 
   app.get("/:id/runs", async (c) => {

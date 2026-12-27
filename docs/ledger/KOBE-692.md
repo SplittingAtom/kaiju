@@ -1,6 +1,6 @@
 # KOBE-692: Scheduled dependency audit in CI (SEC-3)
 
-- **Status:** in review (group 50, branch `group-50-sec-platform`)
+- **Status:** merged (PR #628); earlier: in review (group 50, branch `group-50-sec-platform`)
 - **Branch / worktree:** `group-50-sec-platform` in `../Kobe-g50`
 - **Depends on:** KOBE-691 (same branch: the pins it audits are clean after it)
 

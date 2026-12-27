@@ -1,6 +1,6 @@
 # KOBE-736: Postgres connection budget (review STO-5)
 
-- **Status:** in review (group 55)
+- **Status:** merged (PR #646); earlier: in review (group 55)
 - **Branch / worktree:** `group-55-listen-connections` in `../Kobe-g55`
 - **Depends on:** KOBE-704 (one LISTEN connection per process)
 

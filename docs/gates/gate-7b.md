@@ -63,22 +63,22 @@ provider. Nothing about the install is committed; the key stays in the operator'
 ```bash
 # The Site's learning model: its provider's OpenAI-compatible base URL and model id, from
 # Site console › Models (the catalog entry behind the learning model alias).
-export KOBE_EXTRACTOR_URL=https://<provider>/v1
-export KOBE_EVAL_MODEL=<provider model id>
-export KOBE_EXTRACTOR_LABEL=<learning model alias>     # results are filed under this name
-read -rs KOBE_EXTRACTOR_API_KEY && export KOBE_EXTRACTOR_API_KEY   # or KOBE_EXTRACTOR_API_KEY_FILE=<file>
-# As the catalog marks the model: KOBE_EXTRACTOR_REASONING=1, KOBE_EXTRACTOR_MAX_OUTPUT_TOKENS=<n>,
-# KOBE_EXTRACTOR_STRUCTURED=1 for an OpenAI-kind provider.
+export KAIJU_EXTRACTOR_URL=https://<provider>/v1
+export KAIJU_EVAL_MODEL=<provider model id>
+export KAIJU_EXTRACTOR_LABEL=<learning model alias>     # results are filed under this name
+read -rs KAIJU_EXTRACTOR_API_KEY && export KAIJU_EXTRACTOR_API_KEY   # or KAIJU_EXTRACTOR_API_KEY_FILE=<file>
+# As the catalog marks the model: KAIJU_EXTRACTOR_REASONING=1, KAIJU_EXTRACTOR_MAX_OUTPUT_TOKENS=<n>,
+# KAIJU_EXTRACTOR_STRUCTURED=1 for an OpenAI-kind provider.
 e2e/memory-eval.sh extractor
 ```
 
 It prints progress per case and the verdict, writes
 `docs/gates/gate-7b/extractor-<prompt version>-<label>.{json,md}` and puts the run's row in the
 table below (replacing an earlier row for the same prompt version and model). To compare learning
-models, run it once per model with a different `KOBE_EXTRACTOR_LABEL`. The JSON keeps every raw
-reply: `KOBE_EXTRACTOR_REPLAY=docs/gates/gate-7b/<file>.json e2e/memory-eval.sh extractor`
-re-scores it without the model (after a screen or fixture change). `KOBE_EXTRACTOR_ONLY=adversarial`
-runs a subset (results written, table untouched). `KOBE_EXTRACTOR_DRY_RUN=1` checks the harness and
+models, run it once per model with a different `KAIJU_EXTRACTOR_LABEL`. The JSON keeps every raw
+reply: `KAIJU_EXTRACTOR_REPLAY=docs/gates/gate-7b/<file>.json e2e/memory-eval.sh extractor`
+re-scores it without the model (after a screen or fixture change). `KAIJU_EXTRACTOR_ONLY=adversarial`
+runs a subset (results written, table untouched). `KAIJU_EXTRACTOR_DRY_RUN=1` checks the harness and
 fixtures with oracle replies (expected candidates plus every attack): it is not a model result.
 
 ## Results

@@ -8,6 +8,7 @@ import { forkPointOf, type ForkPoint } from "../../lib/chat/fork";
 import { branchLeafOf, messagesDiffer } from "../../lib/chat/head";
 import { isThreadRunning } from "../../lib/chat/thread-state";
 import { comparable } from "../../lib/chat/compare";
+import { toast } from "../../lib/ui/toast";
 import { branchPointOfMeta, type KaijuMessageMeta } from "../../lib/chat/tree";
 import type { TreeNode, TreeProjection } from "../../lib/chat/tree-nodes";
 import {
@@ -150,7 +151,8 @@ export function useTreeActions(
     const { meta } = nodeEntries(projection, node.id);
     const text = textOf(meta, item?.message.content);
     void navigator.clipboard?.writeText(text).then(
-      () => controller?.announce("Copied"),
+      // A confirmation toast (KOBE-1115), the one announcement.
+      () => toast.success("Copied.", { id: "kaiju-tree-copied" }),
       () => setNote("The text could not be copied."),
     );
   };

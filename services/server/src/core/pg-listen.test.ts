@@ -86,6 +86,18 @@ function make(behaviour: Behaviour = ok, options: Partial<ListenClientOptions> =
   return listen;
 }
 
+/** Count and sum of the server listener's lag histogram, from the exposition text. */
+async function lagSeconds(): Promise<{ count: number; sum: number }> {
+  const text = await metrics.text();
+  const read = (suffix: string) =>
+    Number(
+      new RegExp(`^kaiju_listen_lag_seconds_${suffix}\\{listener="server"\\} (\\S+)$`, "m").exec(
+        text,
+      )?.[1] ?? 0,
+    );
+  return { count: read("count"), sum: read("sum") };
+}
+
 /** Lets pending promise callbacks run (fake timers do not advance microtasks by themselves). */
 const settle = async () => {
   for (let i = 0; i < 100; i++) await Promise.resolve();
@@ -213,7 +225,8 @@ describe("createListenClient", () => {
     let hang = false;
     const l = make({
       connect: () => Promise.resolve(),
-      query: (_c, text) => (hang && text === "SELECT 1" ? new Promise(() => undefined) : undefined),
+      query: (_c, text) =>
+        hang && text.startsWith("SELECT pg_notify") ? new Promise(() => undefined) : undefined,
     });
     const r = recorder();
     l.subscribe("kaiju_a", r.sub);
@@ -226,6 +239,50 @@ describe("createListenClient", () => {
     expect(l.state).toBe("down");
     expect((clients[0] as FakeClient).destroyed).toBe(true);
     expect(r.events.at(-1)).toBe("polling");
+  });
+
+  // KOBE-1072: the ping is a NOTIFY the connection sends itself; the time until it is heard is
+  // the LISTEN lag (notify-queue lock wait, a backlog of unread notifications, a busy event loop).
+  it("records the LISTEN lag of every ping as kaiju_listen_lag_seconds", async () => {
+    let echoMs = 0;
+    const l = make({
+      connect: () => Promise.resolve(),
+      query: (c, text, values) => {
+        if (!text.startsWith("SELECT pg_notify") || echoMs === 0) return undefined;
+        const [channel, payload] = values as [string, string];
+        setTimeout(() => c.notify(channel, payload), echoMs);
+        return Promise.resolve({ rows: [] });
+      },
+    });
+    l.subscribe("kaiju_a", recorder().sub);
+    await settle();
+    expect(l.state).toBe("listening");
+    const before = await lagSeconds();
+    echoMs = 200;
+    await vi.advanceTimersByTimeAsync(1_000); // ping sent
+    await vi.advanceTimersByTimeAsync(200); // heard 200 ms later
+    const after = await lagSeconds();
+    expect(after.count).toBe(before.count + 1);
+    expect(after.sum - before.sum).toBeCloseTo(0.2, 2);
+    expect(l.state).toBe("listening");
+  });
+
+  it("records an echo that never comes as the probe timeout and stays listening", async () => {
+    let echo = true;
+    const l = make({
+      connect: () => Promise.resolve(),
+      query: (_c, text) =>
+        !echo && text.startsWith("SELECT pg_notify") ? Promise.resolve({ rows: [] }) : undefined,
+    });
+    l.subscribe("kaiju_a", recorder().sub);
+    await settle();
+    const before = await lagSeconds();
+    echo = false;
+    await vi.advanceTimersByTimeAsync(1_000 + 500); // ping, then pingTimeoutMs without an echo
+    const after = await lagSeconds();
+    expect(after.count).toBe(before.count + 1);
+    expect(after.sum - before.sum).toBeCloseTo(0.5, 2);
+    expect(l.state).toBe("listening");
   });
 
   it("stays down when the delivery probe never echoes (transaction-mode pooler)", async () => {

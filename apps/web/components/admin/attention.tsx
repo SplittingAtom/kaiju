@@ -28,6 +28,7 @@ import {
 import type { ConsoleAccess, ConsoleKind } from "../../lib/admin/nav/types";
 import { Section } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
+import { useSettleReport } from "../ui/settle-gate";
 
 /** How often the counts refresh while the page is open (also on window focus). */
 export const ATTENTION_REFRESH_MS = 60_000;
@@ -73,6 +74,11 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
   connector_skills_review: { label: "Connector skills to review", icon: PlugZapIcon },
   // KOBE-1026: connector prompts, new or changed, waiting for a Site admin's review.
   connector_prompts_review: { label: "Connector prompts to review", icon: PlugZapIcon },
+  // KOBE-1122: connector resource templates, new or changed, waiting for a Site admin's review.
+  connector_resource_templates_review: {
+    label: "Connector resource templates to review",
+    icon: PlugZapIcon,
+  },
   budget_over_warning: { label: "Site budget past the warning", icon: GaugeIcon },
   // KOBE-931: red rows on the System health page; the age is how long the oldest has been red.
   system_health_problems: { label: "System health problems", icon: HeartPulseIcon },
@@ -174,6 +180,7 @@ export function ConsoleAttention({ kind }: { readonly kind: ConsoleKind }) {
 
 function AttentionArea({ access }: { readonly access: ConsoleAccess }) {
   const state = useAttention(access);
+  useSettleReport(state.status !== "loading");
   return (
     <Section title="Needs your attention">
       {state.status === "loading" && <p className="m-0 text-console-muted">Checking…</p>}

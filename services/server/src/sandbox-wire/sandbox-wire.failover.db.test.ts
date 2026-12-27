@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerToSandboxFrame } from "@kaiju/protocol/sandbox-wire";
+import { waitFor } from "@kaiju/protocol/testing";
 import type { FakeSandbox } from "../testing/fake-sandbox.js";
 import {
   fx,
@@ -60,12 +61,17 @@ async function terminateAppSessions(): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
+/** Rounds of session ending done by the current outage (the cut has begun once this is 1). */
+let outageRounds = 0;
+
 /** Keeps ending app sessions for `ms`: no write can commit until the "new primary" is up. */
 async function outage(ms: number): Promise<number> {
   const until = Date.now() + ms;
   let killed = 0;
+  outageRounds = 0;
   while (Date.now() < until) {
     killed += await terminateAppSessions();
+    outageRounds += 1;
     await sleep(5);
   }
   return killed;
@@ -82,7 +88,7 @@ describe("a database cut in the middle of a run (KOBE-994)", () => {
 
     // Pi goes on during the cut; the turn ends before the database is back.
     const cut = outage(1_500);
-    await sleep(20);
+    await waitFor(() => outageRounds > 0, "the cut to begin");
     agent.emit(delta("during "));
     agent.emit(delta("cut "));
     agent.emit({ type: "agent_settled" });

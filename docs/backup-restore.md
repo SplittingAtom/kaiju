@@ -303,6 +303,9 @@ export KAIJU_S3_ACCESS_KEY_ID=... KAIJU_S3_SECRET_ACCESS_KEY=...   # read-only (
 kaiju backup --out /backups/kaiju-$(date -u +%Y%m%dT%H%M%SZ)
 ```
 
+`KAIJU_S3_FORCE_PATH_STYLE` defaults to `true`; set it to `false` for virtual-hosted-style
+addressing. Set `KAIJU_S3_PREFIX` when Kaiju keeps its objects under a prefix in the bucket (use the server's value).
+
 The directory must not exist yet. The backup is written to `<dir>.partial` and renamed when it
 is complete, so a directory without `.partial` holds a finished backup.
 

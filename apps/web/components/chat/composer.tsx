@@ -207,7 +207,7 @@ export function Composer({
       <ComposerPrimitive.Root
         className="relative flex w-full flex-col gap-2"
         onSubmit={() => {
-          dictation.stop();
+          dictation.cancel();
           // A new thread is created by this send: its title is the message's first line.
           if (remoteId === undefined) session.setNextTitle(text);
         }}
@@ -283,7 +283,7 @@ export function Composer({
           />
           {picker && <ModelWarning picker={picker} />}
         </div>
-        {/* A learning pass found memories (KOBE-900): the toast floats just above the composer. */}
+        {/* A learning pass found memories (KOBE-900): a toast, Review now opens its dialog. */}
         <MemoryToast teamId={session.teamId} threadId={remoteId} />
         <ComposerFooterRow
           footer={footer}

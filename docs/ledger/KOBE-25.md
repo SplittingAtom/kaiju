@@ -1,6 +1,6 @@
 # KOBE-25: Hibernation, wake, cold-start target
 
-- **Status:** in review (PR #39), CI green (run 37105120968, on main with KOBE-36)
+- **Status:** merged (PR #39); earlier: in review (PR #39), CI green (run 37105120968, on main with KOBE-36)
 - **Branch / worktree:** `kobe-25-hibernate-wake` in `../Kobe-wt25`
 - **Depends on:** KOBE-22 (provider), KOBE-24 (registry/routing), KOBE-23 (agent), KOBE-9 (gate) —
   all merged.

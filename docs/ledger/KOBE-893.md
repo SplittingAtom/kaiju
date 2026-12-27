@@ -1,6 +1,6 @@
 # KOBE-893: Smart Starters SS-A: data and settings
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #818)
 - **Branch / worktree:** `kobe-893-smart-starters-data` in `../Kaiju-wt893`
 - **Depends on:** none. SS-B (KOBE-894) writes the rows, SS-C (KOBE-895) serves chips, SS-D
   (KOBE-896) adds the controls and the guide.

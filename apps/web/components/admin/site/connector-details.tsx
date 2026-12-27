@@ -26,12 +26,14 @@ import { useResource } from "../use-resource";
 import { ConnectorDetailTools, ExcludedTools } from "./connector-detail-tools";
 import { OauthConnectSection } from "./connector-oauth-connect";
 import { ConnectorPromptsSection } from "./connector-prompt-review";
+import { ConnectorResourcesSection } from "./connector-resources";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 
 /**
  * A connector's details in the Site connector registry (KOBE-641), opened from its name in the
  * list's side panel (KOBE-997, LP-5): what it is, which teams enabled it and how, its MCP Apps
- * templates, its prompts (KOBE-988: reviewed here) and every pinned tool, with Edit to switch the panel to the connector's form.
+ * templates, its prompts (KOBE-988: reviewed here), its resources (KOBE-1122: the switch that lets
+ * agents read them) and every pinned tool, with Edit to switch the panel to the connector's form.
  * Read-only otherwise, except for an OAuth connector's "Your account" (KOBE-835: connect the
  * admin's own account, then Re-probe); the other actions (Review, Active, Site key) stay in the
  * registry row. Never shows a credential: for a site-wide key only whether it is set, not even
@@ -39,8 +41,8 @@ import { RefreshSkipped } from "./connector-refresh-skipped";
  */
 const PLACEMENT_LABELS: Readonly<Record<string, string>> = {
   chat: "Chat card",
-  artifacts: "Artifact column",
-  rail: "Rail",
+  artifacts: "Canvas",
+  rail: "Workspace Rail",
 };
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -97,6 +99,14 @@ function About({ connector: c }: { readonly connector: Connector }) {
           {c.skillsCount ?? 0}
           {(c.skillsWaitingCount ?? 0) > 0 ? `, ${c.skillsWaitingCount} waiting for review` : ""}
         </Row>
+        {c.resourceTemplatesCount !== undefined ? (
+          <Row label="Resource templates">
+            {c.resourceTemplatesCount}
+            {(c.resourceTemplatesWaitingCount ?? 0) > 0
+              ? `, ${c.resourceTemplatesWaitingCount} awaiting approval`
+              : ""}
+          </Row>
+        ) : null}
         <Row label="App templates">
           {c.templatesCount ?? 0}
           {(c.templatesDriftedCount ?? 0) > 0
@@ -220,6 +230,7 @@ export function ConnectorDetails({
         </ResourceView>
       </Section>
       <ConnectorPromptsSection connectorId={c.id} connectorName={c.name} />
+      <ConnectorResourcesSection connectorId={c.id} connectorName={c.name} />
       {(c.skillsCount ?? 0) > 0 ? (
         <Section level={3} title={`Skills of ${c.name}`} className="mt-4">
           <ResourceView state={skills} label="skills">

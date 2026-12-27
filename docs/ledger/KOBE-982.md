@@ -1,6 +1,6 @@
 # KOBE-982: Skill builder beside the chat: Test tab crashes (nested thread list runtime)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PRs #916, #917)
 - **Branch / worktree:** `kobe-982-builder-test-tab` in `../Kaiju-wt982`
 
 ## Cause

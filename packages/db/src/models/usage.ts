@@ -42,6 +42,8 @@ export interface ModelUsageRecord {
   readonly durationMs: number;
   readonly ttfbMs: number | undefined;
   readonly aborted: boolean;
+  /** Audio charged, in milliseconds (KOBE-1070 transcription calls only); absent otherwise. */
+  readonly audioMs?: number;
 }
 
 const MAX_TOKENS = 2_000_000_000;
@@ -65,12 +67,13 @@ const scaledCache = (column: string) =>
  * highest cost (several aliases may name one model: a budget never under-counts). A prompt (input
  * + cache read + cache write tokens) above the row's long-prompt threshold is charged at the
  * long-prompt prices. Blank cache prices default to the input price; in the tier, to the normal
- * cache price scaled like the input price. Yields `id`
- * and `cost` (dollars), no row when the model has no price.
+ * cache price scaled like the input price. A transcription call's audio (KOBE-1070, `audio_ms`)
+ * is charged at the row's per-minute price on top. Yields `id` and `cost` (dollars), no row when
+ * the model has neither token nor audio prices.
  */
 const PRICE_AT_CALL_SQL = sql`
             SELECT c.id,
-                   (CASE WHEN tier.long THEN
+                   COALESCE((CASE WHEN tier.long THEN
                       v.input_tokens * c.long_input_usd_per_mtok
                       + v.output_tokens * c.long_output_usd_per_mtok
                       + v.cache_read_tokens * COALESCE(c.long_cache_read_usd_per_mtok,
@@ -81,7 +84,9 @@ const PRICE_AT_CALL_SQL = sql`
                       v.input_tokens * c.input_usd_per_mtok + v.output_tokens * c.output_usd_per_mtok
                       + v.cache_read_tokens * COALESCE(c.cache_read_usd_per_mtok, c.input_usd_per_mtok)
                       + v.cache_write_tokens * COALESCE(c.cache_write_usd_per_mtok, c.input_usd_per_mtok)
-                    END) / 1000000 AS cost
+                    END) / 1000000, 0)
+                   + COALESCE(v.audio_ms, 0)::numeric * COALESCE(c.usd_per_audio_minute, 0) / 60000
+                     AS cost
               FROM (SELECT DISTINCT ON (m.alias) m.*
                       FROM model_prices m
                      WHERE m.effective_from <= now()
@@ -92,7 +97,8 @@ const PRICE_AT_CALL_SQL = sql`
                   AND v.input_tokens::bigint + v.cache_read_tokens + v.cache_write_tokens
                       > c.long_prompt_tokens AS long
              ) tier
-             WHERE NOT c.retired AND c.input_usd_per_mtok IS NOT NULL
+             WHERE NOT c.retired
+               AND (c.input_usd_per_mtok IS NOT NULL OR c.usd_per_audio_minute IS NOT NULL)
                AND ${GATEWAY_MODEL_SQL} = ${currentModelSql("v.model")}
              ORDER BY cost DESC, c.id
              LIMIT 1`;
@@ -133,23 +139,26 @@ export async function recordModelUsage(
       duration_ms: millis(r.durationMs),
       ttfb_ms: r.ttfbMs === undefined ? null : millis(r.ttfbMs),
       aborted: r.aborted,
+      audio_ms: r.audioMs === undefined ? null : millis(r.audioMs),
     }));
     written += await withTeam(db, teamId, async (tx) => {
       const res = await tx.execute(sql`
         INSERT INTO run_usage (team_id, id, at, user_id, sandbox_id, kind, run_id, thread_id, agent_id,
           route, model, status, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-          usage_source, reasoning_tokens, reasoning_estimated, cost_usd, price_id, duration_ms, ttfb_ms, aborted)
+          usage_source, reasoning_tokens, reasoning_estimated, cost_usd, price_id, duration_ms, ttfb_ms, aborted,
+          audio_ms)
         SELECT ${teamId}::uuid, v.id, v.at, v.user_id, v.sandbox_id, v.kind, v.run_id, r.thread_id,
                t.agent_id,
                v.route, v.model, v.status, v.input_tokens, v.output_tokens, v.cache_read_tokens,
                v.cache_write_tokens, v.usage_source, v.reasoning_tokens, v.reasoning_estimated,
                price.cost, price.id,
-               v.duration_ms, v.ttfb_ms, v.aborted
+               v.duration_ms, v.ttfb_ms, v.aborted, v.audio_ms
           FROM jsonb_to_recordset(${JSON.stringify(payload)}::jsonb) AS v(
                  id uuid, user_id uuid, sandbox_id uuid, kind text, run_id uuid, at timestamptz, route text,
                  model text, status smallint, input_tokens integer, output_tokens integer,
                  cache_read_tokens integer, cache_write_tokens integer, usage_source text,
-                 reasoning_tokens integer, reasoning_estimated boolean, duration_ms integer, ttfb_ms integer, aborted boolean)
+                 reasoning_tokens integer, reasoning_estimated boolean, duration_ms integer, ttfb_ms integer, aborted boolean,
+                 audio_ms integer)
           LEFT JOIN runs r ON r.team_id = ${teamId}::uuid AND r.id = v.run_id
           LEFT JOIN threads t ON t.team_id = ${teamId}::uuid AND t.id = r.thread_id
           LEFT JOIN LATERAL (${PRICE_AT_CALL_SQL}

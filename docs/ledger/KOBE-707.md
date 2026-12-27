@@ -1,6 +1,6 @@
 # KOBE-707: Split sandbox-wire/delivery.ts: frame building, memory plan, settlement
 
-- **Status:** in review (group 64, branch `group-64-sandbox-wire-splits`)
+- **Status:** merged (PR #655); earlier: in review (group 64, branch `group-64-sandbox-wire-splits`)
 - **Branch / worktree:** `group-64-sandbox-wire-splits` in `../Kobe-g64`
 - **Depends on:** KOBE-706 (same directory, landed first in this group)
 

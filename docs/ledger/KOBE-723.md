@@ -1,6 +1,6 @@
 # KOBE-723: One Dockerfile for the four identical Node service images (review CODE-38)
 
-- **Status:** in review (group 62, branch `group-62-ci-build-images`)
+- **Status:** merged (PR #653); earlier: in review (group 62, branch `group-62-ci-build-images`)
 - **Depends on:** none
 
 ## Decisions

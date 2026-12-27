@@ -1,6 +1,6 @@
 # KOBE-14: Teams, roles, authorization, active team switcher
 
-- **Status:** in review
+- **Status:** merged (PR #12)
 - **Branch / worktree:** `kobe-14-teams-authz` in `../Kobe-wt14`
 - **Depends on:** KOBE-12 (merged), KOBE-8 (merged)
 

@@ -339,7 +339,9 @@ describe("run.start.memory.semantic (ac-1, ac-2)", () => {
   it("records nothing for a start the sandbox never accepted (L2)", async () => {
     const run = await newRun(teamA);
     expect(idsOf(await memoryOf(teamA, run, { accept: false }))).toContain(item.team);
-    await new Promise((r) => setTimeout(r, 300));
+    // Sentinel instead of a fixed wait: an accepted start afterwards, whose records memoryOf waits
+    // for. A write for the refused start would have been issued before this one.
+    expect(idsOf(await memoryOf(teamA, await newRun(teamA)))).toContain(item.team);
     expect(await records(teamA, run.runId)).toEqual([]);
   });
 

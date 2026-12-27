@@ -1,6 +1,6 @@
 # KOBE-233: G4b: backup → fresh cluster → restore round-trip and timed clean install
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** KOBE-232 (same branch: `e2e/gate4.sh` reads `restore.log` for U16)
 

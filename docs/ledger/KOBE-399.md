@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch ready, not pushed)
+- **Status:** merged (PR #573); earlier: in review (branch ready, not pushed)
 - **Branch / worktree:** `kobe-399-sm` in `../Kobe-wt399`
 - **Depends on:** KOBE-382, KOBE-383 (merged)
 - **Migrations:** none

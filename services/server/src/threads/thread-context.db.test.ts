@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import {
   threadContextError,
   threadContextSchema,
@@ -198,8 +199,11 @@ describe("GET /v1/threads/{id}/context (KOBE-470)", () => {
       expect((await read(w, threadId)).status).toBe(202);
       rejectLater(new SandboxWakeError("workspace_unavailable", "not ready"));
       await late.catch(() => undefined);
-      await new Promise((r) => setTimeout(r, 10));
-      expectError(await read(w, threadId), "sandbox_refused", 409);
+      const refusedRead = await waitFor(async () => {
+        const res = await read(w, threadId);
+        return res.status !== 202 && res;
+      }, "the late refusal to reach the next read");
+      expectError(refusedRead, "sandbox_refused", 409);
       // Transient failures keep the viewer waiting.
       router.wake = () => Promise.reject(new Error("api server hiccup"));
       expect((await read(w, threadId)).status).toBe(202);

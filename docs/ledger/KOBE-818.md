@@ -1,6 +1,6 @@
 # KOBE-818: A Repo too large to mirror is downloaded again on every re-check and Refresh
 
-- **Status:** in review
+- **Status:** merged (PR #700)
 - **Branch / worktree:** `group-111-small-followups` in `../Kobe-g111`
 
 ## Decisions

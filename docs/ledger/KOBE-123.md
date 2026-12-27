@@ -1,6 +1,6 @@
 # KOBE-123: 47d: Pass the agent system prompt to Pi
 
-- **Status:** in review
+- **Status:** merged (PR #91)
 - **Branch / worktree:** `kobe-123-system-prompt-to-pi` in `../Kobe-wt123`
 - **Depends on:** KOBE-85 (`run.start.config.system_prompt`, `SYSTEM_PROMPT_MAX_BYTES`), KOBE-82/88
   (skills via `--skill`), KOBE-71 (Pi uids), KOBE-23 (Pi RPC launch). Migrations: none.

@@ -1,0 +1,5 @@
+title: Find your memory notes with Ctrl+K
+summary: The command palette (Ctrl+K, Cmd+K on a Mac) now also searches the paths of your memory notes and of your projects' notes in this workspace. Choose one to open it beside the chat.
+guide: reference/keyboard-shortcuts.md#the-command-palette
+audience: member
+icon: brain

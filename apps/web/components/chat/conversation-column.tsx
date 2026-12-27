@@ -68,8 +68,8 @@ export function ConversationColumn({
 
 /**
  * Collapse the conversation (KOBE-913), at the start of the conversation's header (KOBE-921: the
- * outer edge, as the artifact column's sits at the end of its header): only in the chat
- * shell, where the artifact column is a column with something open in it (else nothing would be
+ * outer edge, as the canvas's sits at the end of its header): only in the chat
+ * shell, where the canvas is a column with something open in it (else nothing would be
  * left to read).
  */
 export function CollapseConversationButton() {

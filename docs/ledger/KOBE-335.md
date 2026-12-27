@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-334 (Approve's `authoritativeScorecardProblem` hook), KOBE-325/326/327
   (eval runner, judge, budgets), KOBE-330 (Registry team, Site judge alias)

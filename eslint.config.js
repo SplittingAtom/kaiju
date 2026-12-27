@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import kaiju from "./scripts/eslint/no-test-sleep.mjs";
 
 const NO_LOOPBACK_TESTING = {
   name: "@kaiju/address-policy/testing",
@@ -66,6 +67,12 @@ export default tseslint.config(
     // Tests poke at loosely typed HTTP/JSON payloads; production code stays strict.
     files: ["**/*.test.ts", "**/*.test-helpers.ts", "**/testing/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
+  {
+    // KOBE-1104: tests wait for a condition, never a fixed time (scripts/eslint/no-test-sleep.mjs).
+    files: ["**/*.test.ts"],
+    plugins: { kaiju },
+    rules: { "kaiju/no-test-sleep": "error" },
   },
   {
     // CE13 (KOBE-203): navigation and actions in the chat shell are IconActions with tooltips;

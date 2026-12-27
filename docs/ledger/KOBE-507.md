@@ -1,6 +1,6 @@
 # KOBE-507: Flaky db-core: unhandled 57P01 during personal-skills-rename-migration.db.test.ts
 
-- **Status:** in review (group branch `group-hardening-1`, not pushed)
+- **Status:** merged (PR #407); earlier: in review (group branch `group-hardening-1`, not pushed)
 - **Branch / worktree:** `group-hardening-1` in `../Kobe-g-hardening-1`
 
 ## Finding

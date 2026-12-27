@@ -112,6 +112,7 @@ afterAll(async () => {
 describe("QuickSetup touches only the allowed Workspace tables (KOBE-993)", () => {
   it("reads, previews and every kind of Save, helpers included", async () => {
     const teamSkill = await upload("builder", "team", "tables-team");
+    const toPublish = await upload("builder", "team", "tables-team-catalog");
     const mine = await upload("site", "personal", "tables-mine");
     const toMove = await upload("site", "personal", "tables-catalog");
     const deps: QuickSetupDeps = {
@@ -157,6 +158,16 @@ describe("QuickSetup touches only the allowed Workspace tables (KOBE-993)", () =
       }),
     );
     expect(third.map((r) => r.code)).toEqual(["removed", "deprecated"]);
+    // A Workspace skill published to the Catalog: the Catalog insert runs inside the visit.
+    const fourth = await run(() =>
+      applyBatch(deps, actor, {
+        teamId: foreign,
+        changes: [
+          { id: "8", op: "add", ref: { kind: "team_skill", skillId: toPublish }, to: "catalog" },
+        ],
+      }),
+    );
+    expect(fourth.map((r) => r.code)).toEqual(["published"]);
 
     expect(statements.length).toBeGreaterThan(20);
     const touched = new Set(statements.flatMap(tablesIn));

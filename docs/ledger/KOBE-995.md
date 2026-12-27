@@ -1,6 +1,6 @@
 # KOBE-995: Skill review refusals show at the button; Re-run evals explained up front
 
-- **Status:** in review (PR #941)
+- **Status:** merged (PR #941)
 - **Branch / worktree:** `kobe-995` in `../Kaiju-wt995`
 - **Depends on:** none
 

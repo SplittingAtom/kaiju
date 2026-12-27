@@ -1,6 +1,6 @@
 # KOBE-104: team connector enablement and exposure (storage and API)
 
-- **Status:** in review
+- **Status:** merged (PR #144)
 - **Branch / worktree:** `kobe-104-team-connector-enablement` in `../Kobe-wt104`
 - **Depends on:** KOBE-100/101 (registry, pins)
 

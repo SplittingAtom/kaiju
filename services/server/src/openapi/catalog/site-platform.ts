@@ -1,5 +1,5 @@
 import type { CatalogArea } from "./build.js";
-import { sitePlatformDetails } from "./details/site-platform.js";
+import { sitePlatformDetails } from "./details/site-platform/index.js";
 
 const CONNECTORS = "Site admins (`site.connectors.manage`).";
 const EGRESS = "Site admins (`site.egress.manage`).";
@@ -102,6 +102,24 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/site/connectors/{id}/resources",
+        "Review a connector's resources: the switch, the listed count and its resource templates",
+        CONNECTORS,
+      ],
+      [
+        "put",
+        "/v1/site/connectors/{id}/resources",
+        "Turn agents' access to a connector's resources on or off",
+        "Site admins (`site.connectors.manage`). Off by default (KOBE-1119); audited on a change.",
+      ],
+      [
+        "post",
+        "/v1/site/connectors/{id}/resource-templates/review",
+        "Approve or disable one resource template definition by its hash",
+        "Site admins (`site.connectors.manage`). 409 `stale` when the definition changed since it was shown (KOBE-1119).",
+      ],
+      [
+        "get",
         "/v1/site/connectors/{id}/templates",
         "Review a connector's app templates, approved and live",
         CONNECTORS,
@@ -123,6 +141,12 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
         "/v1/site/connectors/{id}/elicitation",
         "Let a connector ask members for input, or not",
         "Site admins (`site.connectors.manage`). Off: Kaiju does not declare elicitation to its server.",
+      ],
+      [
+        "put",
+        "/v1/site/connectors/{id}/tool-exposure",
+        "Set how a connector's tools reach the agent",
+        "Site admins (`site.connectors.manage`). `auto` (default) defers them above 15 offered tools; `direct` or `deferred` (looked up with `tool_search`). Every call is still decided by policy.",
       ],
       [
         "put",

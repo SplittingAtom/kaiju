@@ -1,9 +1,10 @@
-import { sql, type KaijuTx, type TeamRole } from "@kaiju/db";
+import { sql, type KaijuTx, type TeamRole, type TeamState } from "@kaiju/db";
 import {
   SEMANTIC_MEMORY_BLOCK_MAX_BYTES,
   SEMANTIC_MEMORY_BLOCK_MIN_BYTES,
   type SiteGrant,
 } from "@kaiju/protocol";
+import { workspaceNotActiveBody } from "../../authz/workspace-state.js";
 import { siteMemoryAllows, teamMemoryAllows, type SiteRole } from "../../authz/permissions.js";
 import { OPERATION_LIMITS, admitOperation } from "../../operation-limits.js";
 import type { RateLimitDb, RateLimitVerdict } from "../../rate-limit.js";
@@ -32,7 +33,8 @@ export type PreviewErrorCode =
   | "agent_not_found"
   | "member_not_found"
   | "project_not_found"
-  | "message_not_found";
+  | "message_not_found"
+  | "workspace_pending_deletion";
 
 export class PreviewError extends Error {
   constructor(
@@ -40,6 +42,8 @@ export class PreviewError extends Error {
     message: string,
     /** For `rate_limited`: whole seconds until the window ends. */
     readonly retryAfterSeconds?: number,
+    /** For `workspace_pending_deletion`: the Workspace's state (null: the row is gone). */
+    readonly workspaceState?: TeamState | null,
   ) {
     super(message);
     this.name = "PreviewError";
@@ -97,16 +101,18 @@ async function readMembership(
   tx: KaijuTx,
   teamId: string,
   userId: string,
-): Promise<{ readonly role: TeamRole; readonly steward: boolean } | undefined> {
-  const res = await tx.execute<{ role: TeamRole; steward: boolean }>(sql`
-    SELECT m.role,
+): Promise<
+  { readonly role: TeamRole; readonly steward: boolean; readonly state: TeamState } | undefined
+> {
+  const res = await tx.execute<{ role: TeamRole; steward: boolean; state: TeamState }>(sql`
+    SELECT m.role, t.state,
            EXISTS (SELECT 1 FROM memory_stewards s JOIN users u ON u.id = s.user_id
                     WHERE s.team_id = ${teamId} AND s.user_id = ${userId}
                       AND u.deactivated_at IS NULL) AS steward
-      FROM team_members m
+      FROM team_members m JOIN teams t ON t.id = m.team_id
      WHERE m.team_id = ${teamId} AND m.user_id = ${userId}`);
   const row = res.rows[0];
-  return row ? { role: row.role, steward: row.steward === true } : undefined;
+  return row ? { role: row.role, steward: row.steward === true, state: row.state } : undefined;
 }
 
 /**
@@ -125,6 +131,16 @@ export async function assertMayPreview(
   const membership = await readMembership(tx, teamId, viewer.userId);
   if (!membership)
     throw new PreviewError("not_a_member", "You are not a member of this Workspace.");
+  // Only an active Workspace is previewed (KOBE-1095): the Site console names one by id, so it
+  // does not pass through `requireTeam`'s state check. Checked after membership, so a non-member
+  // learns nothing about the Workspace's state.
+  if (membership.state !== "active")
+    throw new PreviewError(
+      "workspace_pending_deletion",
+      workspaceNotActiveBody(membership.state).message,
+      undefined,
+      membership.state,
+    );
   if (!shared) return;
   const teamCurator = teamMemoryAllows(
     { role: membership.role, memorySteward: membership.steward },

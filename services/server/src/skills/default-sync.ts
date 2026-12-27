@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   DEFAULT_SYNC_MAX_ATTEMPTS,
   SYSTEM_ACTOR,
@@ -201,7 +202,10 @@ export function startDefaultSync(
     running = true;
     current = nextJob(deps.database.db)
       .then(([job]) => (job ? defaultSyncOnce(deps) : null))
-      .catch((err: unknown) => deps.log.error({ err }, "skills: Default sync failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("skill-default-sync");
+        deps.log.error({ err }, "skills: Default sync failed");
+      })
       .finally(() => {
         running = false;
       });

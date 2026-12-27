@@ -108,11 +108,11 @@ describe("the + menu (ac-1)", { timeout: 30_000 }, () => {
   });
 
   it("offers no Apps or Browse apps, even to a member with apps (KOBE-975)", async () => {
-    fake.teamApps = [APP];
+    fake.teamApps = [{ ...APP, placement: "rail" }];
     openApp(fake, answered());
     await composer();
-    // The rail has read the member's apps (its Apps tab is there) before the menu opens.
-    await screen.findByRole("tab", { name: "Apps" }, WAIT);
+    // The rail has read the member's apps (its app section is there) before the menu opens.
+    await screen.findByRole("button", { name: /^Lakehouse Explorer/ }, WAIT);
     const { menu } = await openMenu();
     const names = within(menu)
       .getAllByRole("menuitem")

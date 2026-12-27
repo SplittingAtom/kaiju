@@ -1,6 +1,6 @@
 # KOBE-615: File editor toolbar, Save As, proposal bubble, run split
 
-- **Status:** ready for review (agent done; not pushed)
+- **Status:** merged (PR #525); earlier: ready for review (agent done; not pushed)
 - **Branch / worktree:** `kobe-615-file-editor-toolbar` in `../Kobe-wt615` (from main `1ceb0b5a`)
 - **Depends on:** none (KOBE-614's Threads panel is separate)
 

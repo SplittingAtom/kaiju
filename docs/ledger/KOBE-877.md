@@ -1,6 +1,6 @@
 # KOBE-877: HTML iteration P3b: record versions on reviewed changes and History in the editor (HI4, HI6)
 
-- **Status:** in review
+- **Status:** merged (PR #799)
 - **Branch / worktree:** `kobe-877-file-history` in `../Kaiju-wt877` (from KOBE-876's branch, PR #797)
 - **Depends on:** KOBE-876 (`workspace_file_versions`, retention sweep, Site setting keys).
 

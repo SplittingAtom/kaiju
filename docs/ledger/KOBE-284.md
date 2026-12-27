@@ -1,7 +1,6 @@
 # KOBE-284: k3d e2e: fork to a new thread at a chosen message with a title (Gate B ac-2)
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own).
-  **The k3d run is still to be proven at G1's CI** (no k3d outside CI).
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own). **The k3d run is still to be proven at G1's CI** (no k3d outside CI).
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-216 (fork at an entry with a title), KOBE-164 (projects e2e section)
 

@@ -97,7 +97,12 @@ export {
   type RateLimitOptions,
   type RateLimitRule,
 } from "./rate-limit.js";
-export { CURSOR_MAX_LENGTH, makeCursorCodec, type CursorCodec } from "./cursor-codec.js";
+export {
+  CURSOR_MAX_LENGTH,
+  makeCursorCodec,
+  makeTextCursorCodec,
+  type CursorCodec,
+} from "./cursor-codec.js";
 export {
   APP_IDLE_IN_TRANSACTION_TIMEOUT_MS,
   APP_STATEMENT_TIMEOUT_MS,
@@ -144,10 +149,11 @@ export {
   runMigrations,
   type MigrateOptions,
 } from "./migrate.js";
-export { quoteIdent } from "./roles.js";
+export { quickSetupRoleFor, quoteIdent } from "./roles.js";
 export { listTeamInvitationsFor, type PendingTeamInvitation } from "./team-invitations.js";
 export { scanTeams, type ScannedTeam } from "./team-scan.js";
 export {
+  QuickSetupRoleError,
   QuickSetupTeamError,
   SetupModeOffError,
   SKILLS_SETUP_MODE_DAYS,
@@ -182,8 +188,11 @@ export {
 export {
   DELETION_PLAN,
   DELETION_STEPS,
+  NOT_TEAM_REFERENCES,
   SAME_STATEMENT_EDGES,
   SITE_REFERENCE_PLAN,
+  TEAM_ID_COLUMN_PLAN,
+  teamColumnsToClear,
   deletionPosition,
   deletionRoot,
   deletionSequence,
@@ -191,6 +200,7 @@ export {
   type DeletionStep,
   type SiteReferencePlan,
   type TablePlan,
+  type TeamColumnPlan,
 } from "./deletion-plan.js";
 export * from "./schema/index.js";
 export {

@@ -1,6 +1,6 @@
 # KOBE-444: SIGTERM ended a run failed (or completed) instead of interrupted
 
-- **Status:** in review (Opus), committed on `hotfix-443-444`, not pushed
+- **Status:** merged (PR #318); earlier: in review (Opus), committed on `hotfix-443-444`, not pushed
 - **Branch / worktree:** `hotfix-443-444` in `../Kobe-hf`
 - **Depends on:** KOBE-227 (U19's kill-mid-stream test), KOBE-258 (`entries_not_saved`)
 

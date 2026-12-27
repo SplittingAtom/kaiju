@@ -1,6 +1,6 @@
 # KOBE-118: 73b: Mint, deliver and verify run-bound gateway tokens
 
-- **Status:** in review
+- **Status:** merged (PR #112)
 - **Branch / worktree:** `kobe-118-run-bound-gateway-tokens` in `../Kobe-wt118`
 - **Depends on:** KOBE-117 (krt1 contract, merged; unchanged here). Adds migrations 0068/0069.
 

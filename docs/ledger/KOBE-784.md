@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group 76)
+- **Status:** merged (PR #673); earlier: in review (group 76)
 - **Branch / worktree:** `group-76-connectors-oauth` in `../Kobe-g76`
 - **Depends on:** KOBE-778 (leased refresh, same branch)
 

@@ -1,6 +1,6 @@
 # KOBE-271: Audit a runtime tamper as a security event (runs and compactions)
 
-- **Status:** committed on `group-1-fixes` (group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-15/17 (audit chain, IP/UA erasure), KOBE-41/71 (runtime check), KOBE-212/213 (compaction runs)
 

@@ -23,6 +23,8 @@ export interface ProviderInput {
   readonly allowPrivateNetwork: boolean;
   /** The opened API key; undefined when none is set (or it could not be opened). */
   readonly apiKey: string | undefined;
+  /** KOBE-1068: Bifrost's automatic prompt caching; honoured for Anthropic providers only. */
+  readonly promptCacheAutoInject?: boolean | undefined;
 }
 
 export interface CatalogInput {
@@ -114,6 +116,7 @@ function desiredProvider(p: ProviderInput, fingerprintSecret: string): DesiredPr
     keyless: custom && p.apiKey === undefined,
     baseUrl,
     allowPrivateNetwork: p.allowPrivateNetwork,
+    promptCacheAutoInject: p.kind === "anthropic" && p.promptCacheAutoInject === true,
     key,
   };
 }

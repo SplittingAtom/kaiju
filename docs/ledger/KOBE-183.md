@@ -1,6 +1,6 @@
 # KOBE-183: Workspace blob GC ignores legal holds
 
-- **Status:** in progress
+- **Status:** merged (PR #143)
 - **Branch / worktree:** `kobe-183-blob-gc-legal-hold` in `../Kobe-wt183`
 - **Depends on:** none (KOBE-17 hold API, KOBE-27 gc, KOBE-28 purge). No migration.
 

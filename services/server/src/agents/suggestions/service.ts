@@ -1,15 +1,15 @@
-import {
-  AGENT_SUGGESTION_INTERVAL_DAYS,
-  sql,
-  withTeam,
-  type KaijuDb,
-  type KaijuTx,
-} from "@kaiju/db";
+import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
 import { readSwitches } from "../../memory/switches.js";
 import { readRunMemoryPlan } from "../run-memory.js";
 import { readOwnItems, readOwnedAgents, readUsableNames } from "./reads.js";
-import { findRepeatedSetup, offerText, type SuggestionTopicKind } from "./signal.js";
+import {
+  findRepeatedSetup,
+  offerText,
+  type RepeatedSetup,
+  type SuggestionTopicKind,
+} from "./signal.js";
+import { claimOffer, readState, recordAnswer, writeSetting } from "./state.js";
 
 /**
  * Agent suggestions from the member's own memory (KOBE-1036, Agent builder AGB-7, spec 5.13,
@@ -23,7 +23,8 @@ import { findRepeatedSetup, offerText, type SuggestionTopicKind } from "./signal
  * 2. memory is on for it: the Site and Workspace switches give the member's own memories
  *    (`scopes.user`), and the run's agent memory setting is not **Off**;
  * 3. the member has not turned suggestions off, and was not offered one in the last
- *    {@link AGENT_SUGGESTION_INTERVAL_DAYS} days in any Workspace (site-wide per member);
+ *    `AGENT_SUGGESTION_INTERVAL_DAYS` days in any Workspace (site-wide per member; their own
+ *    user-table row, `state.ts`);
  * 4. their own memories here hold a repeated setup (`signal.ts`).
  *
  * The offer names only the skill, connector or tool; the memories' ids travel with it so that
@@ -92,69 +93,60 @@ async function interactiveRun(tx: KaijuTx, actor: SuggestionActor, runId: string
   );
 }
 
-interface StateRow extends Record<string, unknown> {
-  opted_out: boolean;
-  recent: boolean;
-}
+type Found = { readonly reason: NoOfferReason } | { readonly setup: RepeatedSetup };
 
-/**
- * The member's state row, read under a per-member lock held to the end of the transaction (the row
- * may not exist yet, so a row lock alone would not do): one offer per interval, even racing.
- */
-async function lockState(tx: KaijuTx, userId: string): Promise<StateRow | undefined> {
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`kaiju.agent-suggestion:${userId}`}, 0))`,
-  );
-  const res = await tx.execute<StateRow>(sql`
-    SELECT opted_out_at IS NOT NULL AS opted_out,
-           (last_offered_at IS NOT NULL
-             AND last_offered_at > now() - make_interval(days => ${AGENT_SUGGESTION_INTERVAL_DAYS}))
-             AS recent
-      FROM agent_suggestion_state WHERE user_id = ${userId} FOR UPDATE`);
-  return res.rows[0];
-}
-
-/** Steps 1–4 for one run; on an offer records it (throttle and audit) in the same transaction. */
-export async function checkAgentSuggestion(
-  db: KaijuDb,
-  actor: SuggestionActor,
-  runId: string,
-): Promise<CheckResult> {
-  return withTeam(db, actor.teamId, async (tx): Promise<CheckResult> => {
-    if (!(await interactiveRun(tx, actor, runId)))
-      return { offer: null, reason: "run_not_eligible" };
+/** Steps 1, 2 and 4 in the Workspace: the run, the memory switches and the signal. */
+function findSetup(db: KaijuDb, actor: SuggestionActor, runId: string): Promise<Found> {
+  return withTeam(db, actor.teamId, async (tx): Promise<Found> => {
+    if (!(await interactiveRun(tx, actor, runId))) return { reason: "run_not_eligible" };
     const plan = await readRunMemoryPlan(tx, { teamId: actor.teamId, runId });
-    if (plan.setting === "off" || !plan.policy) return { offer: null, reason: "memory_off" };
+    if (plan.setting === "off" || !plan.policy) return { reason: "memory_off" };
     const switches = await readSwitches(tx, actor.teamId);
-    if (!switches.memory.scopes.user) return { offer: null, reason: "memory_off" };
-    const state = await lockState(tx, actor.userId);
-    if (state?.opted_out) return { offer: null, reason: "opted_out" };
-    if (state?.recent) return { offer: null, reason: "offered_recently" };
+    if (!switches.memory.scopes.user) return { reason: "memory_off" };
     const setup = findRepeatedSetup(
       await readOwnItems(tx, actor.teamId, actor.userId),
       await readUsableNames(tx, actor.teamId, actor.userId),
       await readOwnedAgents(tx, actor.teamId, actor.userId),
     );
-    if (setup === null) return { offer: null, reason: "no_signal" };
-    await tx.execute(sql`
-      INSERT INTO agent_suggestion_state (user_id, last_offered_at, updated_at)
-      VALUES (${actor.userId}, now(), now())
-      ON CONFLICT (user_id) DO UPDATE SET last_offered_at = now(), updated_at = now()`);
-    await recordAudit(tx, {
+    return setup === null ? { reason: "no_signal" } : { setup };
+  });
+}
+
+/**
+ * Steps 1–4 for one run; on an offer records it (throttle, then audit). The member's state is a
+ * user table (KOBE-1097), read and claimed in their own `withUser()` transactions around the
+ * Workspace reads: step 3 first (no memory read for a member who turned suggestions off), then
+ * the claim under the per-member lock re-checks it, so racing checks still make one offer.
+ */
+export async function checkAgentSuggestion(
+  db: KaijuDb,
+  actor: SuggestionActor,
+  runId: string,
+): Promise<CheckResult> {
+  const state = await readState(db, actor.userId);
+  if (state.optedOut) return { offer: null, reason: "opted_out" };
+  if (state.recent) return { offer: null, reason: "offered_recently" };
+  const found = await findSetup(db, actor, runId);
+  if ("reason" in found) return { offer: null, reason: found.reason };
+  const claim = await claimOffer(db, actor.userId);
+  if (claim !== "claimed") return { offer: null, reason: claim };
+  const { setup } = found;
+  await withTeam(db, actor.teamId, (tx) =>
+    recordAudit(tx, {
       actor: { kind: "user", id: actor.userId },
       action: "agent.suggestion.offered",
       teamId: actor.teamId,
       target: { topicKind: setup.topicKind, itemCount: setup.itemIds.length, runId },
-    });
-    return {
-      offer: {
-        text: offerText(setup.topic),
-        topic: setup.topic,
-        topicKind: setup.topicKind,
-        itemIds: setup.itemIds,
-      },
-    };
-  });
+    }),
+  );
+  return {
+    offer: {
+      text: offerText(setup.topic),
+      topic: setup.topic,
+      topicKind: setup.topicKind,
+      itemIds: setup.itemIds,
+    },
+  };
 }
 
 export type SuggestionAnswer = "build" | "not_now" | "never";
@@ -175,19 +167,13 @@ export async function answerAgentSuggestion(
   answer: SuggestionAnswer,
   itemIds: readonly string[],
 ): Promise<AnswerResult> {
+  if (!(await recordAnswer(db, actor.userId, answer === "never")))
+    return { ok: false, code: "no_offer" };
   return withTeam(db, actor.teamId, async (tx): Promise<AnswerResult> => {
-    const offered = await tx.execute<{ n: number }>(sql`
-      SELECT 1 AS n FROM agent_suggestion_state
-       WHERE user_id = ${actor.userId} AND last_offered_at IS NOT NULL FOR UPDATE`);
-    if (offered.rows.length === 0) return { ok: false, code: "no_offer" };
     const notes =
       answer === "build"
         ? (await readOwnItems(tx, actor.teamId, actor.userId, itemIds)).map((i) => i.statement)
         : [];
-    if (answer === "never")
-      await tx.execute(sql`
-        UPDATE agent_suggestion_state SET opted_out_at = now(), updated_at = now()
-         WHERE user_id = ${actor.userId}`);
     await recordAudit(tx, {
       actor: { kind: "user", id: actor.userId },
       action: "agent.suggestion.answered",
@@ -200,10 +186,7 @@ export async function answerAgentSuggestion(
 
 /** Whether the member gets suggestions (the My memory switch): on unless they turned it off. */
 export async function readSuggestionSetting(db: KaijuDb, userId: string): Promise<boolean> {
-  const res = await db.execute<{ opted_out: boolean }>(sql`
-    SELECT opted_out_at IS NOT NULL AS opted_out FROM agent_suggestion_state
-     WHERE user_id = ${userId}`);
-  return res.rows[0]?.opted_out !== true;
+  return !(await readState(db, userId)).optedOut;
 }
 
 /** The My memory switch **Suggest agents from my memory**; audited when it changes. */
@@ -212,24 +195,14 @@ export async function writeSuggestionSetting(
   actor: SuggestionActor,
   enabled: boolean,
 ): Promise<boolean> {
-  return withTeam(db, actor.teamId, async (tx) => {
-    const before = await lockState(tx, actor.userId);
-    const changed = (before?.opted_out ?? false) === enabled;
-    await tx.execute(sql`
-      INSERT INTO agent_suggestion_state (user_id, opted_out_at, updated_at)
-      VALUES (${actor.userId}, ${enabled ? null : sql`now()`}, now())
-      ON CONFLICT (user_id) DO UPDATE
-        SET opted_out_at = ${
-          enabled ? null : sql`COALESCE(agent_suggestion_state.opted_out_at, now())`
-        },
-            updated_at = now()`);
-    if (changed)
-      await recordAudit(tx, {
+  if (await writeSetting(db, actor.userId, enabled))
+    await withTeam(db, actor.teamId, (tx) =>
+      recordAudit(tx, {
         actor: { kind: "user", id: actor.userId },
         action: "agent.suggestion.answered",
         teamId: actor.teamId,
         target: { answer: enabled ? "turned_on" : "turned_off", via: "settings" },
-      });
-    return enabled;
-  });
+      }),
+    );
+  return enabled;
 }

@@ -1,6 +1,6 @@
 # KOBE-443: kobe_reserve_budget undercounted live holds (overshoot past a hard budget)
 
-- **Status:** in review (Opus), committed on `hotfix-443-444`, not pushed
+- **Status:** merged (PR #318); earlier: in review (Opus), committed on `hotfix-443-444`, not pushed
 - **Branch / worktree:** `hotfix-443-444` in `../Kobe-hf`
 - **Depends on:** KOBE-120 (reservation functions), KOBE-286 (spend read in the reservation),
   KOBE-327 (0148, the eval line)

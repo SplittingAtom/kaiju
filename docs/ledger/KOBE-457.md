@@ -1,6 +1,6 @@
 # KOBE-457: G11 browser failures on gate1 rev 81
 
-- **Status:** committed on `group-11c-gate1`, not pushed
+- **Status:** merged (PR #327); earlier: committed on `group-11c-gate1`, not pushed
 - **Branch / worktree:** `group-11c-gate1` in `../Kobe-pin`
 - **Depends on:** KOBE-448, 450, 451, 452, 453 (G11, #325/#326)
 

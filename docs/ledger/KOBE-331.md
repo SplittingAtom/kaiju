@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-330 (Registry team), KOBE-311 (`site_grants`, `SITE_GRANTS`)
 - **Migrations (review):** 0158 `team_members.added_via` (generated, CHECK `skill_reviewer_grant`)

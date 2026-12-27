@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import type {
   ApiStreams,
   AssistantMessage,
@@ -185,7 +186,7 @@ describe("kaiju provider", () => {
     );
     const context = { messages: [{ role: "user", content: "hello" }] };
     const { result } = await collect(provider.streamSimple(model, context, { maxTokens: 9 }));
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => ended.length > 0, "the context capture to be told");
     expect(ended).toHaveLength(1);
     expect(ended[0]?.context).toBe(context);
     expect(ended[0]?.result).toBe(result);

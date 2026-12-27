@@ -1,5 +1,6 @@
 import { InMemorySpanExporter, initTelemetry, type Telemetry } from "@kaiju/telemetry";
 import { afterEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createApp } from "../app.js";
 import { createRateLimiter } from "../sandbox/rate-limit.js";
 import { IsolationRuntimeMissingError } from "../isolation/gate.js";
@@ -305,7 +306,7 @@ describe("POST /v1/sandbox/session long-poll while unassigned (KOBE-417)", () =>
       sleep: async () => {},
     });
     const held = [post(a, { prefer: "wait=20" }), post(a, { prefer: "wait=20" })];
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => rechecks === 2, "both requests to be held");
     const extra = await post(a, { prefer: "wait=20" });
     expect(extra.status).toBe(409);
     expect(extra.headers.get("preference-applied")).toBeNull();

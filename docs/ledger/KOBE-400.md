@@ -1,6 +1,6 @@
 # KOBE-400: SMB12 — memory-eval.sh extractor eval with Gate B thresholds
 
-- **Status:** in review (commit on `kobe-400-sm`; coordinator opens the PR)
+- **Status:** merged (PR #583); earlier: in review (commit on `kobe-400-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-400-sm` in `../Kobe-wt400`, based on `kobe-393-sm` (PR #581)
 - **Depends on:** KOBE-387 (harness), KOBE-393 (screen/select), KOBE-394 (prompt + fixtures)
 

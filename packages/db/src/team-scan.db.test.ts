@@ -8,6 +8,7 @@ import { listTeamChoices } from "./team-choices.js";
 import { scanTeams } from "./team-scan.js";
 import { LIVE_TEAM_STATES, VISIBLE_TEAM_STATES, WORKING_TEAM_STATES } from "./team-states.js";
 import { withTeam } from "./with-team.js";
+import { withUser } from "./with-user.js";
 
 /** KOBE-789: scanTeams visits only the Workspace states its caller names. */
 const app = createDb(inject("appUrl"), { max: 1 });
@@ -65,6 +66,24 @@ describe("scanTeams states (KOBE-789)", () => {
     await expect(scanTeams(app.db, "test", [], () => Promise.resolve(1))).rejects.toThrow(
       /at least one state/,
     );
+  });
+
+  it("refuses inside a team transaction", async () => {
+    await expect(
+      withTeam(app.db, byState.active, (tx) =>
+        scanTeams(tx as never, "test", LIVE_TEAM_STATES, () => Promise.resolve(1)),
+      ),
+    ).rejects.toThrow(/test: cannot run inside a team transaction/);
+  });
+
+  it("refuses inside a withUser() scope (KOBE-1098)", async () => {
+    let visited = 0;
+    await expect(
+      withUser(app.db, user, (tx) =>
+        scanTeams(tx as never, "test", LIVE_TEAM_STATES, () => Promise.resolve(++visited)),
+      ),
+    ).rejects.toThrow(/test: cannot run inside a user transaction/);
+    expect(visited).toBe(0);
   });
 
   it("the switcher lists active and pending Workspaces, with their state", async () => {

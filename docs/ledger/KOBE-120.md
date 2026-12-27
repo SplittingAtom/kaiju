@@ -1,6 +1,6 @@
 # KOBE-120: Shared budget reservations in Postgres
 
-- **Status:** in review (migration PR #199, feature PR on top of it)
+- **Status:** merged (PRs #199, #201); earlier: in review (migration PR #199, feature PR on top of it)
 - **Branch / worktree:** `kobe-120-migration` (migration) and `kobe-120-feature` (feature), `../Kobe-wt120`
 - **Depends on:** KOBE-42 (budget gate); KOBE-121 (two-replica test) follows, not done here
 

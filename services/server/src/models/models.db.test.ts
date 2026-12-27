@@ -185,6 +185,8 @@ describe("site providers", () => {
       { kind: "openai_compatible", id: "vllm", name: "x", base_url: "file:///etc/passwd" },
       { kind: "openai", name: "x", api_key: "has space" },
       { kind: "bedrock", name: "x", api_key: "k" },
+      // KOBE-1068: the gateway's prompt caching is an Anthropic provider's setting only.
+      { kind: "gemini", name: "x", api_key: "k", prompt_cache_auto_inject: true },
     ]) {
       const r = await as.siteAdmin.post(`${MODELS}/providers`, bad);
       expect(r.status, JSON.stringify(bad)).toBe(400);
@@ -240,6 +242,32 @@ describe("site providers", () => {
       400,
     );
     expect((await as.siteAdmin.patch(`${MODELS}/providers/nope`, { name: "x" })).status).toBe(404);
+  });
+
+  it("turns on the gateway's prompt caching for Anthropic only, audited (KOBE-1068)", async () => {
+    const before = await as.siteAdmin.get(MODELS);
+    const anthropic = (before.json.providers as { id: string }[]).find((p) => p.id === "anthropic");
+    expect(anthropic).toMatchObject({ prompt_cache_auto_inject: false });
+    const on = await as.siteAdmin.patch(`${MODELS}/providers/anthropic`, {
+      prompt_cache_auto_inject: true,
+    });
+    expect(on.status, JSON.stringify(on.json)).toBe(200);
+    expect(on.json.provider).toMatchObject({ prompt_cache_auto_inject: true, key_set: true });
+    expect((await audit("models.provider.changed")).at(-1)?.target).toMatchObject({
+      providerId: "anthropic",
+      cacheMarks: true,
+      keyChanged: false,
+    });
+    const refused = await as.siteAdmin.patch(`${MODELS}/providers/openai`, {
+      prompt_cache_auto_inject: true,
+    });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.json)).toContain("only for Anthropic");
+    // Turning it off on any kind is accepted (it is already off).
+    expect(
+      (await as.siteAdmin.patch(`${MODELS}/providers/openai`, { prompt_cache_auto_inject: false }))
+        .status,
+    ).toBe(200);
   });
 });
 
@@ -692,6 +720,9 @@ describe("gateway sync", () => {
     ]);
     expect(bifrost.keyValue("openai")).toBe("sk-openai-0002");
     expect(bifrost.keyValue("anthropic")).toBe("sk-ant-secret-0001");
+    // KOBE-1068: the Site admin's prompt caching choice reaches the gateway (Anthropic only).
+    expect(bifrost.providers.get("anthropic")?.promptCacheAutoInject).toBe(true);
+    expect(bifrost.providers.get("openai")?.promptCacheAutoInject).toBe(false);
     expect([...bifrost.teams.values()].map((t) => t.name).sort()).toEqual(
       [gatewayTeamName(finance), gatewayTeamName(marketing)].sort(),
     );

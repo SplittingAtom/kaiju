@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { DEFAULT_MIGRATIONS_FOLDER, runMigrations } from "../migrate.js";
+import { quickSetupRoleFor } from "../roles.js";
 import { laneServerUrl, laneSuffix, resolveTestLane } from "./lane.js";
 import { assertAllMigrationsApplied, assertJournalExtendsBase } from "./upgrade.js";
 
 export { migrationsBefore } from "./upgrade.js";
 export { attachPoolErrorLogger, type PoolErrorLog } from "./pool-errors.js";
 export { dropTestLane, listTestLanes, prepareTestLane, resolveTestLane } from "./lane.js";
+export { lockWaiters, waitForLockWaiters, type LockQueryable } from "./lock-wait.js";
 
 /** Random suffix for throwaway database and role names, ending in this run's lane if any. */
 export function testNameSuffix(): string {
@@ -101,6 +103,7 @@ export async function createTestDatabase(
   const dbName = `kaiju_test_${suffix}`;
   const ownerRole = `kaiju_owner_${suffix}`;
   const appRole = `kaiju_app_${suffix}`;
+  const quickSetupRole = quickSetupRoleFor(appRole);
   const password = randomBytes(16).toString("hex");
   const urlFor = (user: string): string => {
     const url = new URL(serverUrl);
@@ -115,6 +118,7 @@ export async function createTestDatabase(
   const drop = async (): Promise<void> => {
     await dropDatabase(admin, dbName);
     await admin.query(`DROP ROLE IF EXISTS ${appRole}`);
+    await admin.query(`DROP ROLE IF EXISTS ${quickSetupRole}`);
     await admin.query(`DROP ROLE IF EXISTS ${ownerRole}`);
     await admin.end();
   };
@@ -126,6 +130,10 @@ export async function createTestDatabase(
     await admin.query(
       `CREATE ROLE ${appRole} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS`,
     );
+    // The QuickSetup role (KOBE-1092), created as an operator would (the chart's CloudNativePG
+    // roles, docs/install.md): the migration runner grants it its tables.
+    await admin.query(`CREATE ROLE ${quickSetupRole} NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`);
+    await admin.query(`GRANT ${quickSetupRole} TO ${appRole} WITH INHERIT FALSE, SET TRUE`);
     await admin.query(`CREATE DATABASE ${dbName} OWNER ${ownerRole}`);
     if (options.vector !== false) await enablePgvector(serverUrl, dbName);
     const baseFolder = process.env.KAIJU_TEST_BASE_MIGRATIONS;

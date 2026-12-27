@@ -7,6 +7,7 @@ import {
   createTestDatabase,
   migrationsBefore,
   testServerUrl,
+  waitForLockWaiters,
   type TestDatabase,
 } from "./test-support/database.js";
 
@@ -626,7 +627,9 @@ describe("flagged self-approval on a single-admin Site (SK22, D10)", () => {
         () => null,
         (err: unknown) => err,
       );
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await withClient(database().appUrl, (c) =>
+        waitForLockWaiters(c, { description: "the approval to wait on the grant" }),
+      );
       await granter.query("COMMIT");
       expect(await outcome).toMatchObject({ code: "42501" });
     });

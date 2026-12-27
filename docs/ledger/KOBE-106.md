@@ -1,6 +1,6 @@
 # KOBE-106: mcp-proxy enforces team exposure
 
-- **Status:** in review
+- **Status:** merged (PR #187)
 - **Branch / worktree:** `kobe-106-proxy-team-exposure` in `../Kobe-wt106`
 - **Depends on:** KOBE-104 (team_connectors), KOBE-101/102 (pins, drift)
 

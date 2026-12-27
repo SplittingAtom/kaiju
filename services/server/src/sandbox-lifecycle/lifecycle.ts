@@ -12,7 +12,12 @@ import {
   type KaijuDb,
   type TeamState,
 } from "@kaiju/db";
-import { ROOT_CONTEXT, recordSpan, runParentContext } from "@kaiju/telemetry";
+import {
+  countBackgroundFailure,
+  ROOT_CONTEXT,
+  recordSpan,
+  runParentContext,
+} from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { currentAuditContext } from "../audit/context.js";
 import { recordAudit, recordAuditAfter } from "../audit/record.js";
@@ -617,7 +622,10 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
         timer = setTimeout(
           () => {
             sweep()
-              .catch((err: unknown) => log.error({ err }, "hibernation sweep failed"))
+              .catch((err: unknown) => {
+                countBackgroundFailure("hibernation");
+                log.error({ err }, "hibernation sweep failed");
+              })
               .finally(schedule);
           },
           everyMs * (0.5 + Math.random()),

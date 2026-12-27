@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { getChunks } from "@codemirror/merge";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tabsKey } from "../../lib/chat/artifact-tabs";
+import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { ARTIFACT_FRAME_SANDBOX } from "../../lib/chat/artifacts";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { sha256Hex } from "../../lib/files/editor";

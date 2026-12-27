@@ -1,6 +1,6 @@
 # KOBE-892: Model and provider logos: bundled icons with Site console overrides, shown in the model picker
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #819)
 - **Branch / worktree:** `kobe-892-model-logos` in `../Kaiju-wt892`
 - **Depends on:** none
 

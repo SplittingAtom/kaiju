@@ -1,6 +1,6 @@
 # KOBE-32: Web chat on assistant-ui ExternalStoreRuntime
 
-- **Status:** in review
+- **Status:** merged (PR #44)
 - **Branch / worktree:** `kobe-32-web-chat` in `../Kobe-wt32`
 - **Depends on:** KOBE-30 (runs), KOBE-31 (event stream), KOBE-34 (thread API), KOBE-33 (search),
   KOBE-14 (team switcher), KOBE-20 (web structure, API client), KOBE-29 (entry tree) — all merged

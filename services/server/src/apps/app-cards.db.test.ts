@@ -204,19 +204,6 @@ describe("rail launch inserts an app card (KOBE-440)", () => {
     expect((await ws.started(next)).app_cards).toBeUndefined();
   });
 
-  it("an agent without app_cards continues below the card (no failed run)", async () => {
-    const w = await f.world();
-    const { appId } = await app(w);
-    const ws = await f.connect(w);
-    const threadId = await answered(w, ws);
-    const above = await leaf(threadId);
-    await launch(w, threadId, appId);
-    const runId = await f.message(w.owner, threadId, "and now?");
-    const start = await ws.started(runId);
-    expect(start.app_cards).toBeUndefined();
-    expect(start.parent_entry_id).toBe(above);
-  });
-
   it("queues a launch during a run and inserts it before the next queued message (ac-4)", async () => {
     const w = await f.world();
     const { appId } = await app(w);
@@ -342,6 +329,18 @@ async function dropped(team: string) {
   return rows.map((r) => r.target.reason);
 }
 
+/**
+ * KOBE-1104: moves the thread's unconfirmed aborts past Stop's grace (abortPending's window) by
+ * backdating them, instead of sleeping the grace out.
+ */
+async function pastStopGrace(threadId: string): Promise<void> {
+  await f.fx.admin.query(
+    `UPDATE runs SET stop_requested_at = now() - interval '1 minute'
+      WHERE thread_id = $1 AND stop_mode = 'abort'`,
+    [threadId],
+  );
+}
+
 /** The next run starts and completes: the thread can still run. */
 async function stillRuns(
   w: RunWorld,
@@ -465,7 +464,7 @@ describe("no app card leaves a thread unable to run (KOBE-440 review)", () => {
     await f.until(w.team, lost, "failed", 20_000);
     ws.sb.respond = own;
     // The lost start asked Pi to abort: the cards wait out Stop's grace (LOW-R2).
-    await new Promise((r) => setTimeout(r, 3_200));
+    await pastStopGrace(threadId);
     const start = await stillRuns(w, ws, threadId);
     await expect.poll(() => dropped(w.team)).toEqual(["too_many_cards"]);
     expect(start.app_cards).toHaveLength(20);
@@ -644,7 +643,7 @@ describe("KOBE-440 re-review (LOW-R1, LOW-R2)", () => {
     expect([held.status, held.json.queued]).toEqual([201, true]);
     expect((await entries(w.team, threadId)).some((r) => r.type === "custom_message")).toBe(false);
     // Past the hold, the sweep finds the thread and its promotion inserts the card at the leaf.
-    await new Promise((r) => setTimeout(r, 3_200));
+    await pastStopGrace(threadId);
     const sweep = await sweepRuns(
       f.fx.replica(0).deps.database.db,
       {

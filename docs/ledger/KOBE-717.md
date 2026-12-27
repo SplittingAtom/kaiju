@@ -1,6 +1,6 @@
 # KOBE-717: Split fake-kobe.ts per API area, bind it to @kobe/protocol (review CODE-11)
 
-- **Status:** in review (group 54, local commits)
+- **Status:** merged (PR #645); earlier: in review (group 54, local commits)
 - **Branch / worktree:** `group-54-web-chat` in `../Kobe-g54`
 - **Depends on:** KOBE-716 (same branch, both touch `lib/chat/`)
 

@@ -53,10 +53,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
-const artifactRegion = () =>
+const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
+const canvasRegion = () =>
   must(document.querySelector<HTMLElement>('[data-shell-region="artifact"]'));
-const grid = () => must(artifactRegion().parentElement);
+const grid = () => must(canvasRegion().parentElement);
 const header = () => must(document.querySelector("header"));
 const row = (n: 1) => must(header().querySelector<HTMLElement>(`[data-bar-row="${n}"]`));
 const toolbar = () =>
@@ -64,7 +64,7 @@ const toolbar = () =>
 const menuPanel = () => must(document.querySelector<HTMLElement>("#kaiju-bar-menu"));
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const handle = () =>
-  screen.queryByRole("separator", { name: "Resize the artifact column and the conversation" });
+  screen.queryByRole("separator", { name: "Resize the canvas and the conversation" });
 
 /** Opens a thread with one artifact and opens it from the thread's list (the member's open). */
 async function openArtifact() {
@@ -83,16 +83,16 @@ async function openArtifact() {
 }
 
 describe("the CE7 table, per band (ac-1)", () => {
-  it("1280: the member's rail, the artifact column and its resize handle; one bar row", async () => {
+  it("1280: the member's rail, the canvas and its resize handle; one bar row", async () => {
     await openArtifact();
     expect(aside().hasAttribute("data-collapsed")).toBe(false);
     expect(handle()).not.toBeNull();
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().querySelectorAll("[data-bar-row]")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Back to the conversation" })).toBeNull();
   });
 
-  it("960: the rail collapses to 48 px while the artifact column stays, resizable", async () => {
+  it("960: the rail collapses to 48 px while the canvas stays, resizable", async () => {
     resizeWindow(960);
     await openArtifact();
     await waitFor(() => expect(aside().hasAttribute("data-collapsed")).toBe(true));
@@ -105,31 +105,33 @@ describe("the CE7 table, per band (ac-1)", () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    const show = await within(aside()).findByRole("button", { name: "Show files" });
+    const show = await within(aside()).findByRole("button", { name: "Show My Files" });
     await user.click(show);
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     expect(drawer.getAttribute("aria-modal")).toBe("true");
     expect(drawer.contains(document.activeElement)).toBe(true);
     expect(header().hasAttribute("inert")).toBe(true);
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
     expect(header().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(show);
     await new Promise((r) => setTimeout(r, 900));
     expect(puts()).toHaveLength(0);
   });
 
-  it("800: the artifact column is a sheet over the conversation, with Back", async () => {
+  it("800: the canvas is a sheet over the conversation, with Back", async () => {
     resizeWindow(800);
     const opener = await openArtifact();
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true));
     expect(handle()).toBeNull();
     const sheet = screen.getByRole("region", { name: "Plan" });
     expect(header().hasAttribute("inert")).toBe(false); // over the conversation, not modal
     await userEvent
       .setup()
       .click(within(sheet).getByRole("button", { name: "Back to the conversation" }));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     // The tabs stay open (hidden), and focus is back on what opened the sheet.
     expect(screen.getByRole("tab", { name: "Plan", hidden: true })).toBeTruthy();
     expect(document.activeElement).toBe(opener);
@@ -156,7 +158,7 @@ describe("the CE7 table, per band (ac-1)", () => {
       version: 1,
     });
     await screen.findByRole("tab", { name: "Notes", hidden: true });
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(document.activeElement).toBe(input);
   });
 
@@ -166,7 +168,7 @@ describe("the CE7 table, per band (ac-1)", () => {
     await composer();
     await waitFor(() => expect(header().getAttribute("data-bar-layout")).toBe("single"));
     const one = within(row(1));
-    expect(one.getByRole("button", { name: "Show the workspace" })).toBeTruthy();
+    expect(one.getByRole("button", { name: "Show the Workspace Rail" })).toBeTruthy();
     expect(one.getByRole("heading", { name: "Kaiju" })).toBeTruthy();
     // Folded: the search and the icons are hidden behind the Menu.
     const menuButton = one.getByRole("button", { name: "Menu" });
@@ -204,16 +206,18 @@ describe("the CE7 table, per band (ac-1)", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(wakes()).toBe(0);
     expect(fake.workspaceListings).toEqual([]);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Show the workspace" }));
-    const files = await screen.findByRole("region", { name: "Files" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     await within(files).findByRole("button", { name: "Refresh files" });
     await waitFor(() => expect(wakes()).toBe(1));
     // Closed and opened again: the kept listing, no new wake.
     const user = userEvent.setup();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
-    await screen.findByRole("dialog", { name: "Workspace" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    await screen.findByRole("dialog", { name: "Workspace Rail" });
     await new Promise((r) => setTimeout(r, 50));
     expect(wakes()).toBe(1);
     expect(fake.workspaceListings).toHaveLength(1);
@@ -276,16 +280,18 @@ describe("the CE7 table, per band (ac-1)", () => {
     await waitFor(() => expect(header().getAttribute("data-bar-layout")).toBe("single"));
     expect(within(aside()).queryByRole("button", { name: "Show threads" })).toBeNull();
     const user = userEvent.setup();
-    const open = screen.getByRole("button", { name: "Show the workspace" });
+    const open = screen.getByRole("button", { name: "Show the Workspace Rail" });
     await user.click(open);
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     expect(open.getAttribute("aria-expanded")).toBe("true");
     expect(grid().querySelector('[data-shell-region="conversation"]')?.hasAttribute("inert")).toBe(
       true,
     );
     // Nothing is saved on a phone (KOBE-202).
-    await user.click(within(drawer).getByRole("button", { name: "Close the workspace" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
+    await user.click(within(drawer).getByRole("button", { name: "Close the Workspace Rail" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
     expect(document.activeElement).toBe(open);
     await new Promise((r) => setTimeout(r, 900));
     expect(puts()).toHaveLength(0);
@@ -296,12 +302,12 @@ describe("the CE7 table, per band (ac-1)", () => {
     const opener = await openArtifact();
     const sheet = await screen.findByRole("dialog", { name: "Plan" });
     expect(sheet.getAttribute("aria-modal")).toBe("true");
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true);
     expect(within(sheet).getByRole("tablist", { name: "Open artifacts" })).toBeTruthy();
     expect(header().hasAttribute("inert")).toBe(true);
     expect(sheet.contains(document.activeElement)).toBe(true);
     await userEvent.setup().keyboard("{Escape}"); // Escape is Back on a sheet: the tab stays
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false));
     expect(header().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(opener);
     expect(screen.getByRole("tab", { name: "Plan", hidden: true })).toBeTruthy();
@@ -332,14 +338,14 @@ describe("review round 1", () => {
   it("a sheet crossing 768 px stays open, and Back still returns focus to its opener", async () => {
     resizeWindow(800);
     const opener = await openArtifact();
-    await waitFor(() => expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(true));
+    await waitFor(() => expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(true));
     resizeWindow(390);
     const sheet = await screen.findByRole("dialog", { name: "Plan" });
     expect(header().hasAttribute("inert")).toBe(true);
     await userEvent
       .setup()
       .click(within(sheet).getByRole("button", { name: "Back to the conversation" }));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(opener);
   });
@@ -348,7 +354,7 @@ describe("review round 1", () => {
     await openArtifact();
     resizeWindow(390);
     await waitFor(() => expect(header().getAttribute("data-bar-layout")).toBe("single"));
-    expect(artifactRegion().hasAttribute("data-sheet-open")).toBe(false);
+    expect(canvasRegion().hasAttribute("data-sheet-open")).toBe(false);
     expect(header().hasAttribute("inert")).toBe(false);
   });
 });
@@ -358,7 +364,7 @@ describe("manual choices come back when space returns (ac-2)", () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    await user.click(within(aside()).getByRole("button", { name: "Collapse the rail" }));
+    await user.click(within(aside()).getByRole("button", { name: "Collapse the Workspace Rail" }));
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     for (const width of [960, 390, DESKTOP_WIDTH]) {
       resizeWindow(width);
@@ -384,7 +390,7 @@ describe("manual choices come back when space returns (ac-2)", () => {
     space = { artifact: 500, conversation: 500 };
     must(handle()).focus();
     await userEvent.setup().keyboard("{ArrowRight}");
-    const width = () => grid().style.getPropertyValue("--kaiju-artifact-width");
+    const width = () => grid().style.getPropertyValue("--kaiju-canvas-width");
     expect(width()).toBe("524px");
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 });
     for (const w of [800, 390]) {
@@ -404,10 +410,12 @@ describe("manual choices come back when space returns (ac-2)", () => {
     await composer();
     await userEvent
       .setup()
-      .click(await within(aside()).findByRole("button", { name: "Show files" }));
-    await screen.findByRole("dialog", { name: "Workspace" });
+      .click(await within(aside()).findByRole("button", { name: "Show My Files" }));
+    await screen.findByRole("dialog", { name: "Workspace Rail" });
     resizeWindow(DESKTOP_WIDTH);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
     expect(header().hasAttribute("inert")).toBe(false);
     expect(aside().hasAttribute("data-collapsed")).toBe(false);
   });

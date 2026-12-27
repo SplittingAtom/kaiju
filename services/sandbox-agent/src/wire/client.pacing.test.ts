@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { SANDBOX_WS_SUBPROTOCOL } from "@kaiju/protocol/sandbox-wire";
 import { afterEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { WebSocketServer, type WebSocket } from "ws";
 import { WireClient } from "./client.js";
 import type { PaceLimits } from "./pacer.js";
@@ -231,16 +232,19 @@ describe("WireClient ended runs (KOBE-483)", () => {
     c.sendText(event); // durable events of an ended run still go (the outbox owns them)
     c.endRun(RUN_A);
     expect(c.send(ui(RUN_A, "later"))).toBe(false);
-    const deadline = Date.now() + 3_000;
-    while (server.received.length < 5 && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    await new Promise((r) => setTimeout(r, 200));
-    const ids = server.received.map((t) => {
-      const f = JSON.parse(t) as { type: string; request?: { id: string } };
-      return f.type === "pi.ui_request" ? f.request?.id : f.type;
+    // A sentinel queued behind them: the pacer is first in, first out, so a dropped frame that
+    // did go would arrive before it.
+    expect(c.send(ui(RUN_B, "sentinel"))).toBe(true);
+    const idsOf = () =>
+      server.received.map((t) => {
+        const f = JSON.parse(t) as { type: string; request?: { id: string } };
+        return f.type === "pi.ui_request" ? f.request?.id : f.type;
+      });
+    await waitFor(() => idsOf().includes("sentinel") && idsOf().includes("pi.event"), {
+      timeout: 5_000,
+      description: "the sentinel frame and the event",
     });
-    expect(ids).toEqual(["b0", "b1", "b2", "b3", "pi.event"]);
+    expect(idsOf().filter((id) => id !== "sentinel")).toEqual(["b0", "b1", "b2", "b3", "pi.event"]);
   }, 10_000);
 
   it("sends frames of a run again once it starts again under the same id", async () => {
@@ -312,12 +316,15 @@ describe("WireClient session renewal (KOBE-483)", () => {
       client.start();
     });
     await ready;
+    // eslint-disable-next-line kaiju/no-test-sleep -- the window is the test: renewal ticks (30 ms) with an unchanged token send nothing
     await new Promise((r) => setTimeout(r, 150));
     token = "token-two-bbbbbbbbbbbbbbbb";
-    await new Promise((r) => setTimeout(r, 200));
-    const renewals = server.received
-      .map((t) => JSON.parse(t) as { type: string; token?: string })
-      .filter((f) => f.type === "session.renew");
+    const renewalsOf = () =>
+      server.received
+        .map((t) => JSON.parse(t) as { type: string; token?: string })
+        .filter((f) => f.type === "session.renew");
+    await waitFor(() => renewalsOf().length > 0, "the renewal with the new token");
+    const renewals = renewalsOf();
     expect(renewals).toEqual([
       { v: 1, type: "session.renew", token: "token-two-bbbbbbbbbbbbbbbb" },
     ]);

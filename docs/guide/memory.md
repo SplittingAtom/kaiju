@@ -1,6 +1,6 @@
 ---
 title: Memory
-summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
+summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, notes or files (what the agent keeps in notes and what it writes as files, and Copy to My files on a note), the Memory section of the Workspace Rail (My notes and the conversation's Project notes, a note opened beside the chat in the file editor with Save, the changed-meanwhile notice with Reload and Keep mine, History and Restore, Delete and Undo, read-only for project readers), the Open links on Note saved and on recall answers and View note on a project note's approval card, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
 section: Memory
 order: 1
 audience: member
@@ -12,9 +12,12 @@ memory** in the profile menu at the right end of the top bar, or `/memory` (`/me
 
 - **Memories** (the first tab): short statements, one per line, such as "Prefers answers in
   euros". You add and edit them yourself, and the agent is given them at the start of each run.
+  A line under the tab says so: short facts you or the agent saved, used to personalise answers.
   See [Your memories](#your-memories).
 - **Notes** (the second tab): plain Markdown files the agent writes with its **remember** tool and
-  reads with **recall**. The rest of this section is about notes.
+  reads with **recall**. A line under the tab says they are longer note files, such as
+  `MEMORY.md` and `topics/`, also shown in the Memory section of the Workspace Rail. The rest of this
+  section is about notes.
 - **Workbench** (the third tab): preview which memories and notes an agent would get for a
   prompt, and why. See
   [Why did the agent get (or not get) this memory?](#why-did-the-agent-get-or-not-get-this-memory).
@@ -24,7 +27,7 @@ This page explains how both work and how to control them.
 ## Two kinds of notes
 
 - **My notes** are about you. Only you and your own agents read them. The agent saves to them
-  straight away; the conversation shows a **Note saved** chip with **Undo**.
+  straight away; the conversation shows a **Note saved** chip with **Open** and **Undo**.
 - **Project memory** (a project's notes) belongs to a project. Everyone who can read the project can read it. Because
   it is shared, an agent's write to it waits for approval by a project member before it is stored.
   The agent writes project memory only in a conversation of an editor or owner of that project.
@@ -50,6 +53,25 @@ project, if any). It has two tools:
 Ask in plain words: "Remember that I report in euros", "What do you remember about the Q3 plan?",
 "Forget what you saved about my old manager" (or delete it yourself, below). The agent is told
 never to store secrets or passwords in memory; do not ask it to.
+
+### Notes or files?
+
+The agent is told where things belong:
+
+- **Notes** hold durable facts and working notes about you or the project: preferences,
+  decisions, who is who, where things are. `MEMORY.md` stays a short index; the detail goes in
+  topic files under `topics/`.
+- **Files** in your workspace hold what you asked for: reports, documents, data, code. They are
+  in **My files**, open in the editor, and can be shared or committed with a project.
+
+To turn a note into a real document, use **Copy to My files**: on the note's tab (beside **Edit
+in My memory**) or in the note's **⋯** menu in the Memory section of the Workspace Rail. Kaiju
+copies the note's saved Markdown into a new file at the top of My files, named after the note
+(`topics/clients.md` becomes `clients.md`), and says where it went, with **Open**. If My files
+already has a file of that name, it asks first: **Keep it** copies nothing, **Replace** writes
+the note over it (if that file changes again while you decide, nothing is copied and it asks
+again). The note itself is unchanged, and later edits to either one do not reach the other.
+Unsaved changes in the note's tab are not copied: save first.
 
 ### Forget a memory
 
@@ -129,7 +151,7 @@ part under its own label.
 The memories picked for each message change on most messages. In the system prompt that change
 stops the model provider from reusing (caching) everything after it, the whole conversation
 included, so each message costs more and answers start later. A site admin chooses where they go
-(**Settings › Memory › Where memories for each message go**):
+(in the Site console's **Settings**, **Where memories for each message go**):
 
 - **With each message, kept in the conversation** (the default): the picks go just before your
   newest message; earlier messages keep the picks they were sent with, unchanged, so the system
@@ -284,8 +306,8 @@ once for each of these, then stays still until the next time; with reduced motio
 system settings it doesn't move at all. The nudge never starts learning: only you do. A site admin
 can turn it off (**Nudge to learn**).
 
-When a pass ends, Kaiju says how many suggestions it found, or why it stopped (try again from the
-same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
+When a pass ends, a notification says how many suggestions it found, or why it stopped (that one
+stays until you close it; try again from the same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
 leaves that one out and keeps the rest. A pass still stops when the model's whole answer can't be
 read or has the wrong overall shape (after one retry), or when the pass runs out of budget or time,
 or the model is unavailable. If it found something while you are on the conversation, a toast
@@ -382,7 +404,9 @@ you.
 When a pass you started finds something while you are on the conversation, a toast appears just
 above the message box: **New memory discovered** (or **3 new memories discovered**), the first
 suggestion on one line, **Review now** and **Close**. There is one toast per pass, and none if you
-have moved to another conversation. Screen readers announce it politely.
+have moved to another conversation. Screen readers announce it politely. It is one of Kaiju's
+[notifications](getting-started/layout.md#notifications), and what **Save** did afterwards is
+another.
 
 The toast stays for 30 seconds, then fades out over about 5 seconds and goes. Pointing at it or
 moving the keyboard focus into it (Tab) holds it, fully visible, for as long as you need; it then
@@ -566,7 +590,7 @@ numbers out when you open the tab; nothing is archived, changed or deleted becau
   received. Two flags mark memories worth a look: **Check this** when more than 30% of at least 10
   runs that received it got a thumbs down, and **Not used lately** when no run received it for 90
   days (a memory never received counts from when it was saved; Site admins set the days under
-  Settings › Memory, **Not used after**). **Show** filters the list to one flag. Not used lately is
+  **Settings**, **Not used after**). **Show** filters the list to one flag. Not used lately is
   not the same as stale, which means not changed. The Site's list counts runs in every workspace
   (numbers only).
 - **Learn from this chat**: learning passes that finished in the last 30 days and what happened to
@@ -639,6 +663,71 @@ conversation.
 Readers can't approve or dismiss suggestions, their own included. Only people decide: agents and
 runs never approve or dismiss a suggestion.
 
+## See your notes
+
+Notes also show where your files are. At the bottom of the **Files** panel, below **My files**,
+the **Memory** section lists:
+
+- **My notes**: your own notes in this workspace.
+- **Project notes (<project>)**: in a project conversation, the notes of that project (only that
+  one; other projects' notes are on the **Notes** tab of **My memory**).
+
+Folders come from the note paths, so `topics/trips/markets.md` is under **topics › trips**.
+Choose a note to open it as a tab in the canvas beside the chat (on a phone it opens as
+a full-screen sheet; **Back** returns to the chat). The tab shows the note's Markdown rendered,
+which list it belongs to, its path and its version; it reads the note again each time you come
+back to the tab, so a newer version the agent saved shows up. **Refresh files** also reads the
+notes again. **Edit in My memory** on the tab opens the **Notes** tab of My memory.
+
+To jump to a note without browsing, press **Ctrl+K** (**Cmd+K** on a Mac) and type part of its
+path: the command palette lists your notes and the notes of every project you can read in this
+workspace under **Notes** (see [Keyboard shortcuts](reference/keyboard-shortcuts.md)).
+
+### Edit a note beside the chat
+
+The note tab is the same editor as your files, with the same toolbar:
+
+- **Raw** shows the Markdown in the code editor; type to change it, then **Save** (or Ctrl+S /
+  Cmd+S). "Unsaved changes." shows until you save; "Saved as version N." after. Every save is a
+  new version of the note, just like an edit on the Notes tab of My memory.
+- **Changed meanwhile.** If the agent (or you, somewhere else) saved the note after you started
+  editing, nothing is overwritten: the tab says the note changed, either when you come back to it
+  or when your Save is refused. **Reload** drops your changes and shows the newest version; **Keep
+  mine** saves your text as a new version on top of it (the other version stays in History).
+- **History** lists the note's versions, newest first, with who wrote each (the agent, a person,
+  a restore) and when. **Restore** on an earlier version saves its text as the newest version;
+  nothing is erased. Save or discard your changes first (**Discard changes** shows while you
+  have some).
+- **Delete** removes the note; a notification says **Deleted _name_** with **Undo** for 8
+  seconds, and the tab keeps its own **Undo** until you close it. Either brings the note back
+  with its history.
+- Unsaved changes stay while you switch tabs or conversations. Closing the note's tab, or
+  leaving or reloading the page, asks first, as for a file.
+
+Your own notes are always yours to edit. A project's notes can be changed by its editors and
+owners (and Workspace admins), and their saves apply at once, with no approval. Members who can
+only read the project see its notes in the same view, read-only, with a line saying so: no
+Save, History or Delete.
+
+### Open a note from the conversation
+
+You can also open a note straight from the chat, in the same tab beside it (a sheet on a phone):
+
+- **Note saved: _path_** has **Open** next to **Undo**.
+- When the agent uses **recall**, the notes its answer showed or listed appear under the tool
+  call, each with **Open**.
+- A project note waiting for approval has **View note** on its approval card: see
+  [Approvals](internet-and-approvals/approvals.md#the-approval-card).
+
+An **Open** you can't use is greyed out with the reason beside it: the note was deleted (for
+example with **Undo**) or is not saved yet, it is not yours (a conversation someone shared with
+you), it belongs to a project this conversation is not in, or notes are turned off here.
+
+Notes are not files in My files: they are not on your sandbox's volume, and project notes are not
+committed with the project. The Memory section shows only the notes you may read, and it is not
+shown when memory is turned off for the workspace (a list is left out when its own switch is
+off: **Allow memory** for My notes, **Allow project notes** for project notes).
+
 ## See and edit your notes
 
 Open the **Notes** tab of **My memory** (`/me/memory?tab=notes`). It lists your memory files with
@@ -706,7 +795,7 @@ an admin picks another.
 
 ### Site memory settings
 
-Site admins also set, under **Settings › Memory**: where the memories for each message go
+Site admins also set, in the memory settings of the Site console's **Settings**: where the memories for each message go
 ([memory placement](#memory-placement), with each message by default, and how often the held set is
 re-picked, every 20 messages), the context budget (how much room memories may
 take at the start of a run, 4 to 16 KiB, 8 by default), the most memories each place may hold (by
@@ -861,7 +950,7 @@ archived for you. What goes, and when:
 - **Archived and replaced memories, and earlier versions.** In a workspace they are deleted once
   they are older than the workspace's retention period (none while the workspace keeps
   conversations forever). Memories that follow you across workspaces and Site memories use the
-  site's retention window for archived memories (**Settings › Memory**, 365 days by default). The
+  site's retention window for archived memories (the Site console's **Settings**, 365 days by default). The
   current version of a memory is never deleted, nor a version a run used (the run's record keeps
   it).
 - **Evidence.** When the conversation a memory was learned from is deleted for good, the quote and

@@ -154,6 +154,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "count",
   "created",
   "credential",
+  // KOBE-1119: a connector resource read's URI scheme and the read cap in force (no URI).
+  "scheme",
+  "maxBytes",
   "dailyUsd",
   "dailyVolume",
   "decision",
@@ -470,6 +473,8 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   // their work (like thread folder names); the Site sees that a push happened, not what it named.
   "refs",
   "refsTruncated",
+  // KOBE-1119 (CR-9): the SHA-256 of a URI an agent read in a conversation (like a tool input).
+  "uriSha256",
   // KOBE-762: a hash of the run and the tool input, so a retried git write acts once.
   "callDigest",
   // KOBE-642 app write grants: the before/after grant ids repeat `grantId`; generic key names
@@ -489,6 +494,9 @@ export const SITE_HIDDEN_BY_ACTION: Readonly<Record<string, readonly string[]>> 
   // tool call's reason is free text about one; the Workspace's own log keeps both.
   "skill.draft.created": ["name"],
   "mcp.tool_call": ["reason"],
+  // KOBE-1119: decided like a tool call (its reason stays with the Workspace's own log).
+  "mcp.resource_read": ["reason"],
+  "mcp.resource_list": ["reason"],
   // Chris, 2026-12-15: a team skill's old and new names on a rename, like draft names.
   "skill.team.renamed": ["from", "to"],
 };
@@ -540,6 +548,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.app_grant.revoked": ["name"],
   "mcp.connector.prompt_used": ["name"],
   "mcp.connector.prompts_team_changed": ["name"],
+  "mcp.connector.resources_team_changed": ["name"],
   "mcp.connector.team_changed": ["name"],
   "mcp.context_starters_sample": ["reason"],
   "mcp.elicitation.answered": ["reason"],

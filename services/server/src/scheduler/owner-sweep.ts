@@ -36,8 +36,8 @@ const STEPS: Record<"deactivated" | "removed", [ScheduleStopCause, ScheduledCanc
 /**
  * Owners in `teamId` with something left to stop and who are no longer active there. Small
  * indexed reads, in this order, because this runs every tick: the team's live or admin-paused
- * schedules, its in-flight scheduled runs (`runs_schedule_live_idx`: the predicate below is the
- * index's, literally), their threads' owners by primary key, then which of those owners are
+ * schedules, its in-flight scheduled runs (`runs_live_idx`: the status list below is the
+ * index's predicate, literally; trigger is filtered on those few rows), their threads' owners by primary key, then which of those owners are
  * deactivated or gone from the team. A single join let the planner hash the team's threads.
  */
 async function inactiveOwners(db: KaijuDb, teamId: string): Promise<InactiveOwner[]> {

@@ -26,7 +26,7 @@ the **System health** tile; for everyone else it does not exist.
 - **Last 24 hours**: 96 small cells of 15 minutes each, oldest on the left, coloured with the
   worst status in that quarter hour, so a check that keeps flapping stands out. Screen readers
   read how many quarters had each status. History is kept for 30 days.
-- **Details** (under Compute): a table per node (ready, pressure, Kaiju's share of CPU and memory
+- **Details: nodes and services** (under Compute): a table per node (ready, pressure, Kaiju's share of CPU and memory
   requests, root disk use when Prometheus reports it) and per Kaiju service (ready of desired,
   restarts since its pods started, image tag).
 

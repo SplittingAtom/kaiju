@@ -1,6 +1,6 @@
 # KOBE-499: Theming T3: branding API
 
-- **Status:** in review (group branch `group-theming-1`; not pushed)
+- **Status:** merged (PR #401); earlier: in review (group branch `group-theming-1`; not pushed)
 - **Branch / worktree:** `kobe-499-branding-api` in `../Kobe-wt499`
 - **Depends on:** KOBE-497 (schema, contract), KOBE-498 (tokens)
 

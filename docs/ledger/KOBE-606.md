@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed; no PR yet, the coordinator opens it)
+- **Status:** merged (PR #518); earlier: in review (branch committed; no PR yet, the coordinator opens it)
 - **Branch / worktree:** `kobe-606-remove-web-search` in `../Kobe-wt606`
 - **Depends on:** none. Amends KOBE-63 / KOBE-113 / KOBE-114 (Chris 2026-11-10: remove the whole feature).
 

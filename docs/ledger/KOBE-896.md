@@ -1,6 +1,6 @@
 # KOBE-896: Smart Starters SS-D: admin and member controls, guide
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #838)
 - **Branch / worktree:** `kobe-896-smart-starters-controls` in `../Kaiju-wt896`
 - **Depends on:** KOBE-893 (settings, tables), KOBE-894 (refresh), KOBE-895 (chips), all merged.
 

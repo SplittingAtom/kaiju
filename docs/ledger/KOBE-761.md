@@ -1,6 +1,6 @@
 # KOBE-761: GIT-5: Git section in the Workspace admin console; members' read-only view
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #692); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-101-git-5-admin-console` in `../Kobe-g101`, stacked on
   `group-98-git-4-connection-routes` (KOBE-760)
 - **Depends on:** spec `docs/specs/workspace-git.md` §3, §4, §7; KOBE-757..760 ledgers

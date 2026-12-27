@@ -1,6 +1,6 @@
 # KOBE-586: Promote a My files folder to a project (PF1-PF6), mount on create (PF5)
 
-- **Status:** in review (branch commits; coordinator pushes and opens the PR)
+- **Status:** merged (PR #511); earlier: in review (branch commits; coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-586-promote-folder` in `../Kobe-wt586`
 - **Depends on:** wave 1 (KOBE-587, 588, 589) and KOBE-590 (Files lists every project)
 

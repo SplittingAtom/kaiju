@@ -1,6 +1,6 @@
 # KOBE-706: sandbox-wire/connection.ts: one gated-frame helper for the tool frames, handlers split out
 
-- **Status:** in review (group 64, branch `group-64-sandbox-wire-splits`)
+- **Status:** merged (PR #655); earlier: in review (group 64, branch `group-64-sandbox-wire-splits`)
 - **Branch / worktree:** `group-64-sandbox-wire-splits` in `../Kobe-g64`
 - **Depends on:** none (KOBE-707 follows in the same directory)
 

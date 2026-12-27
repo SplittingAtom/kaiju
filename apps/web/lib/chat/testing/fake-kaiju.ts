@@ -68,6 +68,7 @@ function teamScoped(path: string): boolean {
     path === "/v1/team/smart-starters/chips" ||
     path === "/v1/team/context-starters/hide" ||
     path === "/v1/context-starters" ||
+    path === "/v1/dictation" ||
     path === "/v1/projects" ||
     path.startsWith("/v1/projects/") ||
     path === "/v1/me/checkouts" ||

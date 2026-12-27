@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * A workspace text file in the artifact column (KOBE-463, spec docs/specs/file-editor.md):
+ * A workspace text file in the canvas (KOBE-463, spec docs/specs/file-editor.md):
  * Rendered (today's renderers) and Raw (CodeMirror, loaded lazily) modes. Raw edits are kept as
  * a draft per file (the session's `editDrafts`) until saved; Save sends the version the draft was
  * based on, and a 409 says the file changed meanwhile (nothing is overwritten). Project files,
  * thread uploads and files over the preview cap open read-only with a notice. An agent proposal
  * under review (the session's `fileReviews`) replaces both modes with the inline diff
- * (`proposal-review.tsx`). KOBE-615: the editor fills the artifact column and follows its size;
+ * (`proposal-review.tsx`). KOBE-615: the editor fills the canvas and follows its size;
  * one toolbar at the top holds Save, Save As (also for read-only files, into My files) and the
  * Rendered/Raw switch, plus a runnable file's Run and kernel controls (`actions`, `status`); a
  * run's output opens below the code in a split (`output`). KOBE-874 (HI7): an HTML file's
@@ -77,10 +77,17 @@ export function useUnsavedGuard(drafts: EditDraftStore): void {
   }, [drafts]);
 }
 
-/** Whether the file's tab may close: no unsaved draft, or the member agreed to drop it. */
-export function confirmDiscard(drafts: EditDraftStore, path: string): boolean {
+/**
+ * Whether the file's tab may close: no unsaved draft, or the member agreed to drop it. `path` is
+ * the draft's key (a memory note's is its tab id, KOBE-1055, so `name` names it then).
+ */
+export function confirmDiscard(
+  drafts: EditDraftStore,
+  path: string,
+  name: string = fileName(path),
+): boolean {
   if (drafts.get(path) === undefined) return true;
-  if (!window.confirm(DISCARD_PROMPT(fileName(path)))) return false;
+  if (!window.confirm(DISCARD_PROMPT(name))) return false;
   drafts.clear(path);
   return true;
 }

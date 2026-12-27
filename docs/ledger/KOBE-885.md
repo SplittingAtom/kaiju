@@ -1,6 +1,6 @@
 # KOBE-885: Override cross-spawn to >= 7.1.0 inside the sandbox Pi install
 
-- **Status:** in review
+- **Status:** merged (PR #791)
 - **Branch / worktree:** `kobe-885-cross-spawn` in `../Kaiju-wt885`
 
 ## Plan

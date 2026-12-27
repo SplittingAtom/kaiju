@@ -35,7 +35,7 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 /**
  * Whether the composer is too narrow for its selectors (KOBE-418): on a phone (the one-column
  * band) or when its panel is narrower than `FOLD_SELECTORS_BELOW_PX`, as beside the rail and an
- * artifact column. Measured before the first paint (so a narrow composer never shows them inline
+ * canvas. Measured before the first paint (so a narrow composer never shows them inline
  * first), then on resize of the panel and of the window; a panel with no layout yet (width 0)
  * counts as wide.
  */

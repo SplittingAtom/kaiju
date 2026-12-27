@@ -1,6 +1,6 @@
 # KOBE-612: TFM-3: Threads panel with three rails and thread-file lines (web)
 
-- **Status:** ready for review (agent done; not pushed)
+- **Status:** merged (PR #522); earlier: ready for review (agent done; not pushed)
 - **Branch / worktree:** `kobe-612-three-rails` (from group branch `thread-file-map`) in `../Kobe-wt612`
 - **Depends on:** KOBE-611 (server reads, built in parallel; web uses the contract in BRIEF.md)
 

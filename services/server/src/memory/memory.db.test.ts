@@ -50,6 +50,7 @@ describe("personal memory", () => {
     const a = await put(w.member, "prefs.md", "likes tea");
     expect(a.status, a.text).toBe(200);
     const d1 = memoryDocDetailSchema.parse(a.json);
+    expect(d1).toMatchObject({ project_id: null, can_edit: true });
     expect(d1).toMatchObject({
       scope: "user",
       path: "prefs.md",
@@ -217,12 +218,23 @@ describe("project memory", () => {
     expect(saved.status, saved.text).toBe(200);
     expect((await list(w.member)).status).toBe(200);
     const docId = memoryDocDetailSchema.parse(saved.json).id;
-    expect((await w.member.browser.get(`/v1/memory/${docId}`)).status).toBe(200);
+    const asEditor = await w.member.browser.get(`/v1/memory/${docId}`);
+    expect(asEditor.status).toBe(200);
+    // KOBE-1055: the note editor learns the project and whether the caller may change it.
+    expect(memoryDocDetailSchema.parse(asEditor.json)).toMatchObject({
+      project_id: projectId,
+      can_edit: true,
+    });
     expect((await elsewhere.member.browser.get(`/v1/memory/${docId}`)).status).toBe(404);
     expect((await w.member.browser.get("/v1/memory?scope=project")).status).toBe(400);
     // Every other team member is an implicit reader: reads, does not edit (PR6).
     expect((await list(w.other)).status).toBe(200);
-    expect((await w.other.browser.get(`/v1/memory/${docId}`)).status).toBe(200);
+    const asReader = await w.other.browser.get(`/v1/memory/${docId}`);
+    expect(asReader.status).toBe(200);
+    expect(memoryDocDetailSchema.parse(asReader.json)).toMatchObject({
+      project_id: projectId,
+      can_edit: false,
+    });
     const refused = await write(w.other);
     expect(refused.status).toBe(403);
     expect(refused.json.code).toBe("read_only");

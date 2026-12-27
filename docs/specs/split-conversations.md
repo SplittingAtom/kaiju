@@ -1,5 +1,14 @@
 # Split conversations: two conversations in the conversation column
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-916..919 (SC-A..SC-D), follow-ups KOBE-940, 947; PRs #861, #862, #867, #871, #874, #875, #885, #897.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** KOBE-947: a new conversation inherits the other pane's open artifacts.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: approved (2026-12-06), requested by Chris. Decisions marked **SC-n (Chris)** are his,
 including the answers to the open questions (section 7, SC-6..SC-9).
 

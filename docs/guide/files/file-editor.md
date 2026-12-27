@@ -1,18 +1,18 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use the one-row file toolbar (icon buttons with tooltips, the More menu on a narrow column, arrow keys), Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
+summary: How to open, edit and save files in the editor, use the one-row file toolbar (icon buttons with tooltips, the More menu on a narrow column, arrow keys), Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, which places open read-only (including project notes for readers), and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
 ---
 
-Files open in the editor in the artifact column. You and the agent can both work on the same
+Files open in the editor in the canvas. You and the agent can both work on the same
 file: you edit and save it yourself, and the agent either writes it directly or proposes a change
 for you to review. This page covers the editor, saving, and reviewing proposals.
 
 ## Open a file
 
-- Click a file in the Files panel, or use **Open** in its **⋯** menu.
+- Click a file in the Workspace Rail, or use **Open** in its **⋯** menu.
 - Ask the agent to open it: it shows the file in a tab for you ("Opened _file_", with **Open
   again** on the card later).
 - **Edit as file** on a text artifact (Markdown, code, CSV) copies it into My files as
@@ -86,7 +86,7 @@ The toolbar is one stop for **Tab**: the **Left** and **Right** arrow keys move 
 buttons, **Home** and **End** go to the first and last. The kernel's state, a run's clock or an
 image's size sit at the row's right end.
 
-When the artifact column is too narrow for every button, the least-used ones move into the **More
+When the canvas is too narrow for every button, the least-used ones move into the **More
 file actions** menu (**⋯**) one by one, instead of starting a second row: first an HTML page's
 preview tools, then smaller extras (**Run selection**, **Show run pane**, **Add code cell**, a
 viewer's **Fit page** or **Actual size**), then **History**, **Save As**, the kernel's **Start** or
@@ -98,7 +98,7 @@ kernel's notices, open below the toolbar.
 
 ## The editor toolbar
 
-The editor fills the artifact column, and its [file toolbar](#the-file-toolbar) holds:
+The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
 
 - **Save** (Mod+S) saves your changes; a small dot on it means there are unsaved changes. Each save names the version it started from, so it never overwrites
   someone else's change by accident.
@@ -264,7 +264,7 @@ days, whichever keeps more (your site admin can change both numbers); a legal ho
 See [Retention and deletion](../reference/retention-and-deletion.md).
 
 The same Compare tabs also compare two versions of an artifact (see
-[The artifact column](../getting-started/layout.md#the-artifact-column)) and two commits of a
+[The canvas](../getting-started/layout.md#the-canvas)) and two commits of a
 project: on the project's **History** tab, tick two commits and choose **Compare** to list the
 files that differ between them, then **Compare** on a file to open its two versions (an HTML file
 renders each commit's version in the locked-down frame; other text files show the Diffs).
@@ -310,3 +310,8 @@ file has changed; people the conversation is shared with see the copy and its so
 
 `projects/` (unless you have the project checked out) and `uploads/` are read-only: Save is
 refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
+
+Memory notes opened from the **Memory** section of the Workspace Rail use this editor too, but they
+are saved to memory, not to your files. A project's notes are read-only for members who can only
+read the project (the editor says so). See
+[Memory: Edit a note beside the chat](../memory.md#edit-a-note-beside-the-chat).

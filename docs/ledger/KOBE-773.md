@@ -1,6 +1,6 @@
 # KOBE-773: Legal hold on a user protects their uncommitted personal skill uploads in every team
 
-- **Status:** in review (group 70)
+- **Status:** merged (PR #672); earlier: in review (group 70)
 - **Branch / worktree:** `group-70-hold-skills-sso-only` in `../Kobe-g70`
 - **Depends on:** KOBE-740 (orphan sweep of skill bundle attempts)
 

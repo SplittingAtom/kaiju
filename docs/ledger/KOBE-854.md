@@ -1,6 +1,6 @@
 # KOBE-854: Prometheus metrics on every Kaiju service
 
-- **Status:** in review (not pushed; the coordinator pushes and opens the PR)
+- **Status:** merged (PR #758); earlier: in review (not pushed; the coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-159-prometheus-metrics` in `../Kobe-g159`
 - **Depends on:** none. DW-10 (workspace deletion metrics) builds on the helper.
 

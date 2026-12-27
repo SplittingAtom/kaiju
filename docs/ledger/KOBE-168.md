@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (PR #181)
+- **Status:** merged (PR #181)
 - **Branch / worktree:** `kobe-168-paired-uid-rollout` in `../Kobe-wt168`
 - **Depends on:** KOBE-166, KOBE-167, KOBE-196 (merged). Closes KOBE-228. Migrations: none.
 - **Chart default stays `sandbox.toolExecutor.enabled: false`.** This ticket makes the executor ready

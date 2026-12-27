@@ -1,6 +1,6 @@
 # KOBE-90: Orbit export mapper, validated against Orbit's loader
 
-- **Status:** in review
+- **Status:** merged (PR #69)
 - **Branch / worktree:** `kobe-90-orbit-mapper` in `../Kobe-wt90`
 - **Depends on:** KOBE-46 (versions, frozen manifest). Used by KOBE-91 (endpoint).
 

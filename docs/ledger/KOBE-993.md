@@ -1,6 +1,6 @@
 # KOBE-993: Skills QuickSetup (Setup mode in Site Settings)
 
-- **Status:** in review
+- **Status:** merged (PRs #931, #940)
 - **Branch / worktree:** `kobe-993` in `../Kaiju-wt993`
 - **Depends on:** none (decisions QS-1..QS-8, Chris 2026-12-11; CLAUDE.md exception approved 2026-12-12)
 

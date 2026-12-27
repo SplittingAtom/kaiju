@@ -81,7 +81,7 @@ describe("the twelve CE23 shortcuts", () => {
     expect(shortcutCommand(cmd("b", { code: "KeyN" }), true)).toBe("toggle-rail");
     // Dvorak: physical . types e, which is not Stop.
     expect(shortcutCommand(cmd("e", { code: "Period" }), true)).toBeNull();
-    // AZERTY: Ctrl+Shift+Q sits on physical A; only the A key is the artifact column.
+    // AZERTY: Ctrl+Shift+Q sits on physical A; only the A key is the canvas.
     expect(shortcutCommand(ctrl("Q", { shiftKey: true, code: "KeyA" }), false)).toBeNull();
     expect(shortcutCommand(ctrl("A", { shiftKey: true, code: "KeyQ" }), false)).toBe(
       "toggle-artifacts",
@@ -177,7 +177,7 @@ describe("shortcutAllowed: where a shortcut may run", () => {
 });
 
 describe("collapsing the columns (KOBE-913)", () => {
-  it("Mod+Shift+, collapses the artifact column and Mod+Shift+. the conversation", () => {
+  it("Mod+Shift+, collapses the canvas and Mod+Shift+. the conversation", () => {
     // A US layout types < and > with Shift: the physical key decides.
     const lt = { shiftKey: true, code: "Comma" };
     const gt = { shiftKey: true, code: "Period" };

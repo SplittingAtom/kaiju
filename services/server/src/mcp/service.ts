@@ -1,3 +1,8 @@
+import {
+  decideResourceOp,
+  type ResourceDecision,
+  type ResourceRequest,
+} from "./resources/decide.js";
 import { type CallCancelRegistry, type CallRef } from "./call-cancel.js";
 import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
 import {
@@ -20,6 +25,7 @@ import type { RunPolicyContextSource } from "../sandbox-wire/types.js";
 import { DENY_UNVERIFIED_APPROVALS, type McpApprovalVerifier } from "./approvals.js";
 import { exposedTools, loadTeamConnector } from "./catalog.js";
 import { loadActiveRuns, runHasConnector } from "./run-context.js";
+import { loadResourceConnectors } from "./resources/state.js";
 import type { PolicySources } from "./fan-out.js";
 import {
   decideMcpCall,
@@ -37,8 +43,21 @@ export interface McpService {
   listTools(
     principal: McpPrincipal,
     connectorId: string,
-  ): Promise<{ connector: { id: string; name: string }; tools: PinnedTool[] } | undefined>;
+  ): Promise<
+    | {
+        connector: { id: string; name: string };
+        tools: PinnedTool[];
+        /** KOBE-1120 (RS-2): resources are on for it here (CR-1 + CR-3); the proxy declares them. */
+        resources?: true;
+      }
+    | undefined
+  >;
   decide(principal: McpPrincipal, request: McpCallRequest): Promise<McpCallDecision>;
+  /**
+   * KOBE-1119 (RS-1): a decision before an upstream `resources/list`, `resources/templates/list`
+   * or `resources/read` (mcp/resources/decide.ts); RS-2's proxy asks it.
+   */
+  decideResource(principal: McpPrincipal, request: ResourceRequest): Promise<ResourceDecision>;
   /**
    * The principal's own decrypted credential (API key, or OAuth access token) for an enabled
    * `api_key` / `oauth` connector (KOBE-108, KOBE-109). The user
@@ -133,6 +152,8 @@ export interface McpServiceOptions {
    * task route is configured); needs `progressKey`.
    */
   readonly parkTasks?: boolean;
+  /** KOBE-1119 (CR-6): the chart's ceiling on one connector resource read, MiB (default 16). */
+  readonly resourceReadCeilingMib?: number;
 }
 
 /** A `tools/list` for a connector the team has not enabled: audited, throttled like denied calls. */
@@ -224,12 +245,24 @@ export function createMcpService(options: McpServiceOptions): McpService {
         );
         return undefined;
       }
+      const withResources = await loadResourceConnectors(
+        options.db,
+        principal.teamId,
+        connector.id,
+      );
       return {
         connector: { id: connector.id, name: connector.name },
         tools: exposedTools(connector),
+        ...(withResources.length > 0 ? { resources: true as const } : {}),
       };
     },
     decide: (principal, request) => decideMcpCall(deps, principal, request),
+    decideResource: (principal, request) =>
+      decideResourceOp(
+        { ...deps, resourceReadCeilingMib: options.resourceReadCeilingMib ?? 16 },
+        principal,
+        request,
+      ),
     async revealCredential(principal, connectorId, revealOptions) {
       if (!options.envelope) return { ok: false, failure: "unavailable" };
       if (!(await inSomeRun(principal, connectorId))) {

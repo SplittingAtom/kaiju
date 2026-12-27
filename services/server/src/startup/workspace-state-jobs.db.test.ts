@@ -39,7 +39,8 @@ import { serverJobs } from "./jobs.js";
  * Bifrost (no team or virtual key of a non-active Workspace), the object store (no key under a
  * non-active Workspace's id changes), the server log (no job logs an error naming a non-active
  * Workspace; errors about the active one are listed with their reason). The process jobs that
- * are not `ServerJob`s and walk every team run in the same pass: the run orchestrator's sweep, the
+ * are not `ServerJob`s and walk every team run in the same pass: the run orchestrator's sweep (its
+ * timer is off, KOBE-1105), the sandbox wire's lost-sandbox sweep (its timer is off, KOBE-1136), the
  * scheduler tick (a recording
  * run orchestrator: nothing submitted for a non-active Workspace), the team reconcile (fake kube,
  * the DB-backed `activeTeams` the runtime wires), the hibernation sweep and the workspace blob GC.
@@ -213,6 +214,8 @@ function processPasses(submitted: string[]): { name: string; once: () => Promise
     { name: "scheduler", once: () => scheduler.tick() },
     // The run orchestrator's sweep (every replica, on a timer): lost starts, stops, stalled queues.
     { name: "run-sweep", once: () => h.deps.runs.sweep() },
+    // The sandbox wire's lost-sandbox sweep (every replica, on a timer): lost runs, expired commands.
+    { name: "sandbox-sweep", once: () => h.deps.sandboxWire.sweep() },
     {
       name: "team-reconciler",
       once: async () => {
@@ -291,6 +294,17 @@ beforeAll(async () => {
   h = await openHarness({
     egressHeaderSecrets: ["e".repeat(48)],
     blobs: { objects, prefix: "kaiju/" },
+    // KOBE-1105: no run sweep on a timer. It fired while beforeAll seeded (every Workspace still
+    // `active`) or between two jobs, and its passes (and the stops and promotions it tracks)
+    // landed run, event, entry, thread, app-result and run-token writes on whichever job ran
+    // next. The sweep runs once below as the `run-sweep` pass instead.
+    runs: { sweep: false },
+    // KOBE-1136: nor the sandbox wire's lost-sandbox sweep (every 10 s, jittered). A tick just
+    // before the states were set saw every Workspace `active`, interrupted their aged runs (the
+    // probe's lease has no live connection) and ended them through a run-ended hook it does not
+    // wait for: the run, event, command and thread writes landed in the first job's snapshot. It
+    // runs once below as the `sandbox-sweep` pass instead.
+    sandboxWire: { sweep: false },
   });
   // The guard needs a Site owner for nothing here (states are set directly), but the jobs that
   // mail Site admins should find one.
@@ -374,14 +388,19 @@ describe("server jobs and the Workspace state (KOBE-789, ac-3)", () => {
     const problems: string[] = [];
     const errors = captureErrors();
     try {
+      // Whatever the seed left in flight settles before the first snapshot.
+      await h.deps.background.idle();
+      await h.deps.runs.idle();
       let before = await snap();
       for (const job of list) {
         const logged = errors.lines.length;
         await job.once().catch((err: unknown) => {
           throw new Error(`${job.name} failed: ${String(err)}`, { cause: err });
         });
-        // Work a job left in the background (mail, hints) counts as the job's.
+        // Work a job left in the background (mail, hints, and the run orchestrator's tracked
+        // starts and stops, e.g. the queue an expired approval advances) counts as the job's.
         await h.deps.background.idle();
+        await h.deps.runs.idle();
         const after = await snap();
         for (const [state] of states) {
           const changed = changedTables(

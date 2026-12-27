@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-330/331, KOBE-311 (`registry_skills`, `registry_maintainers`)
 - **Migrations:** none (the tables, the unique name and Kobe's reserved names are 0133's)

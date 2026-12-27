@@ -1,6 +1,6 @@
 # KOBE-39: Request access and per-team header injection
 
-- **Status:** in review
+- **Status:** merged (PR #60)
 - **Branch / worktree:** `kobe-39-request-access` in `../Kobe-wt39`
 - **Depends on:** KOBE-38 (egress proxy), KOBE-20 (consoles), KOBE-15 (audit), KOBE-41 (runtime dir
   pattern), all merged

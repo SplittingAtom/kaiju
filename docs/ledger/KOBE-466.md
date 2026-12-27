@@ -1,6 +1,6 @@
 # KOBE-466: Threads panel: trash icon on hover moves the thread to Trash
 
-- **Status:** in review (group branch, no PR yet)
+- **Status:** merged (PR #336); earlier: in review (group branch, no PR yet)
 - **Branch / worktree:** `group-16-thread-trash` in `../Kobe-wt466`
 - **Depends on:** KOBE-292, KOBE-220 (the row menu's Delete)
 

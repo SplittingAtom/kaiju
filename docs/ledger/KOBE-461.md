@@ -1,6 +1,6 @@
 # KOBE-461: Rail: picker defaults to the last pick or the first picker; Files opens with its tab; Refresh beside Upload
 
-- **Status:** in review (group branch, not pushed)
+- **Status:** merged (PRs #334, #335); earlier: in review (group branch, not pushed)
 - **Branch / worktree:** `group-14-rail-tweaks` in `../Kobe-wt461`
 - **Depends on:** KOBE-460, KOBE-448
 

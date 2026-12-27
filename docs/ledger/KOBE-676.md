@@ -1,6 +1,6 @@
 # KOBE-676: SIEM forwarding and the Site audit page follow the Site audit wall
 
-- **Status:** committed locally on `kobe-676-siem` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #626); earlier: committed locally on `kobe-676-siem` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-676-siem` in `../Kobe-wt676`, from `origin/main` (e324bb1f)
 - **Depends on:** KOBE-666 (Site view), KOBE-406 (wall probe), KOBE-19/182 (forwarder). **Migration:** none.
 

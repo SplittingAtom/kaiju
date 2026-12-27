@@ -16,7 +16,7 @@ export function usePane(): PaneId {
 }
 
 /**
- * A chat of its own inside a pane (KOBE-982: a skill's test chat in the artifact column): its
+ * A chat of its own inside a pane (KOBE-982: a skill's test chat in the canvas): its
  * element ids get this suffix, so they never repeat the conversation's (two `kaiju-composer`
  * boxes named each other's label). Only ids: it is not a pane, so the focused pane, the split and
  * the commands never see it, and `isComposerInput` does not count its message box.

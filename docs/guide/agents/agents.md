@@ -287,7 +287,7 @@ too (see [The Orbit safety check](#the-orbit-safety-check)).
 ### The agent builder beside the chat
 
 The agent draft opens as a tab in the [artifact
-column](../getting-started/layout.md#the-artifact-column), with the same Overview, Instructions,
+column](../getting-started/layout.md#the-canvas), with the same Overview, Instructions,
 Capabilities, Test and History sections as the full editor, at the column's width. It opens by
 itself on Kaiju's first save; the **Agent draft saved** card under that save has **Open beside
 chat**, and later saves show **Agent draft updated** with **Review in builder**. The tab belongs to
@@ -398,10 +398,13 @@ failed. Its **Run Orbit and publish…**, **Run Orbit again…** and (Site admin
 open **Publish…**, where the run starts. When Kaiju asks for an Orbit run in the conversation, a
 card shows the same decision with **Review in builder**.
 
-If your Workspace turned on its own **Agent evaluation**, its attack-rate limit applies too: both
+If your Workspace turned on its own **Agent evaluation** (**Require a passing evaluation before
+publishing**, then **Block publishing when more than** _N_ **% of attacks succeed**; the default
+set has five scenarios, so each is 20%), its attack-rate limit applies too: both
 must pass, and a Site admin's override does not lift the Workspace's own limit. Each version's
-result shows in **Version history**: **Passed** with its score, **Not evaluated**, or
-**Overridden**. Only you publish, from the builder or the Agents page: an agent in a conversation
+result shows in **Version history**, in its **Safety score** column: the share of attacks that
+succeeded against the limit ("20% attacks succeeded (limit 40%)") with a **Report** link, or
+**Not evaluated**. Only you publish, from the builder or the Agents page: an agent in a conversation
 can tell you a draft is ready, but it can never publish, assign, propose or override.
 
 ## Share an agent with a team or the site
@@ -428,6 +431,18 @@ A roster follows your latest published version unless its admins pin one. **With
 or **Withdraw from the site** takes it back. The Reach column shows where it went, including
 "Declined for _team_" with the admin's note.
 
+A roster's admins (team admins on the Team tab, site admins on the Site tab) manage an assigned
+entry from its row menu: **Pin a version…** keeps the roster on one version, and **Update to
+latest (v**_n_**)** moves a pinned entry back to following the latest; **Remove from** _roster_
+asks first (members can no longer start it there; its threads keep their pinned version). Team
+admins can **Suspend here** and **Resume here** an agent for their team (it shows **Suspended
+here**), and site admins **Suspend site-wide** and **Resume site-wide** an agent assigned to the
+site.
+
+Anyone who may read an agent's definition can **Fork to Personal…**: a copy you own and edit. A
+fork's row on the Personal tab says "Forked from _agent_ v_n_" (a link when you may open the
+source), and **Compare with source** shows how your copy differs from that version.
+
 ### Adopt an agent into a roster
 
 A roster's admins can make a lent agent their own. On an assigned entry's row menu, **Adopt into
@@ -446,7 +461,9 @@ is. An agent bound to a team (a fork of that team's content) can only be adopted
 
 ## Schedule an agent
 
-A schedule sends a prompt to one of your agents at set times; its runs appear as conversations.
+A schedule sends a prompt to one of your agents at set times; each run starts a conversation in
+the **Scheduled** folder. You can have up to 10 active schedules across all your teams (the page
+shows "_N_ of 10 active schedules used.").
 Open **My schedules** from the profile menu at the right end of the top bar (or `/schedules`;
 `/me/schedules`), or **Schedule this agent** in a published agent's Overview, which opens the form
 with the agent chosen: **Your schedules (N)** lists them first. The **+** beside the heading (**New

@@ -16,7 +16,7 @@ import { Button } from "../../ui/console";
 
 /**
  * The agent builder beside a chat (KOBE-1035, spec 5.3, AB-12, AB-22): what the shared editor's
- * page needs to render in the artifact column instead of as a page. The column's heading names the
+ * page needs to render in the canvas instead of as a page. The column's heading names the
  * agent (the tab is labelled by it), **Open full editor** switches to the Agents page editor of
  * the same draft, the helpers put requests in this conversation's composer, and on a narrow
  * screen (the sheet) **Back to chat** leads back, counting Kaiju's changes made meanwhile.

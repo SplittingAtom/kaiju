@@ -1,6 +1,6 @@
 # KOBE-305: Resizable left rail
 
-- **Status:** implemented on group branch `group-2-quality` (no PR of its own); review next
+- **Status:** merged (PRs #307, #309); earlier: implemented on group branch `group-2-quality` (no PR of its own); review next
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2`
 - **Depends on:** KOBE-200 (artifact splitter), KOBE-201 (bands), KOBE-225 (Mod+B), KOBE-304 (tree)
 

@@ -1,5 +1,14 @@
 # Kaiju — Smart Starters (Workspace suggested conversations)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented, extended.**
+>
+> - **Built by:** KOBE-893..896 (SS-A..SS-D), KOBE-906; extended by KOBE-968 and KOBE-1001..1003 (context-aware starters); PRs #818, #821, #825, #832, #838, #905, #926..#928.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** KOBE-906: starter spend counts as Workspace spend on the Usage page; Chris 2026-12-09 (KOBE-968, CS-1..CS-9): context-aware starters from the composer's files and database objects, not in this spec.
+> - **Open:** none. The status line below (draft) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **draft 2026-12-05; decisions SS1–SS3 by Chris, 2026-12-05** (section 6). Everything
 marked _(default)_ is the coordinator's proposal, not yet decided by Chris, and stands until he
 changes it. Hadron spec `2cdcd01a-f2db-4bb6-b0c5-aaa1372cfeca`; tickets KOBE-893..896.

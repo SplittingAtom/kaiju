@@ -1,6 +1,6 @@
 # KOBE-880: HTML iteration P5b: preview tools on rendered HTML (HI12)
 
-- **Status:** in review
+- **Status:** merged (PR #815)
 - **Branch / worktree:** `kobe-880-preview-tools` in `../Kaiju-wt880`
 - **Depends on:** KOBE-873/874 (frame routes, Rendered tab), merged
 

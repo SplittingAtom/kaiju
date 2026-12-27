@@ -1,12 +1,14 @@
+import type { TranscriptionClient } from "./dictation/client.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import type { SessionSigningKey } from "@kaiju/session-token";
 import type { Envelope } from "@kaiju/db";
 import type { ScoreSink } from "@kaiju/telemetry";
 import type { AppCaller } from "./apps/app-caller.js";
+import type { AppIconFetch } from "./apps/app-icon.js";
 import type { TaskCaller } from "./mcp/tasks/caller.js";
 import type { ApprovalKeyring, ApprovalServiceOptions } from "./approvals/index.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
-import type { AgentLimits } from "./deps.js";
+import type { AgentLimits } from "./deps/types.js";
 import type { BackgroundTasks } from "./background.js";
 import type { BrandingDefaults } from "./branding/defaults-config.js";
 import type { DbTimeouts } from "./config.js";
@@ -42,6 +44,8 @@ export interface ServerDepsOptions {
   readonly retentionPaused?: boolean;
   /** Months per-call usage is kept (KOBE-741 sweep); null: kept for ever. Shown on usage pages. */
   readonly usageRetentionMonths?: number | null;
+  /** KOBE-1119 (CR-6): the chart's ceiling on one connector resource read, MiB (default 16). */
+  readonly mcpResourceReadCeilingMib?: number;
   /** Chart-seeded branding defaults (KOBE-503): seeded at start and after a reset while unset. */
   readonly brandingDefaults?: BrandingDefaults;
   readonly authSecret: string;
@@ -106,6 +110,11 @@ export interface ServerDepsOptions {
   /** MCP Apps' own calls through the MCP proxy (KOBE-436); unset = every app call fails. */
   readonly appCaller?: AppCaller;
   /**
+   * Fetches a connector's Icon URL for the rail apps list (KOBE-1134); default the connectors'
+   * guarded client. Tests answer here instead of the network.
+   */
+  readonly appIconFetch?: AppIconFetch;
+  /**
    * Parked connector tasks' polls and cancels through the MCP proxy (KOBE-987); unset: tasks are
    * not parked (the proxy does not declare the Tasks extension) and nothing is polled.
    */
@@ -164,6 +173,8 @@ export interface ServerDepsOptions {
     readonly key: SessionSigningKey;
     readonly fetch?: typeof fetch;
   };
+  /** Tests: the dictation transcription client (KOBE-1070); default: one over `serverCalls`. */
+  readonly dictation?: TranscriptionClient;
   /**
    * Memory embeddings (KOBE-409): the chart's in-cluster embedding model as the gateway names it
    * (`kaiju-local/<model>`, KOBE-659), offered in the Site console; unset: none runs. Tests may

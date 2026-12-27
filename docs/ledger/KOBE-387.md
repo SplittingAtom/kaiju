@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** local commit, not pushed (coordinator reviews and opens the PR)
+- **Status:** merged (PR #566); earlier: local commit, not pushed (coordinator reviews and opens the PR)
 - **Branch / worktree:** `kobe-387-sm-harness` in `../Kobe-wt387`, on `kobe-382-sm-selection`
   (PR #564, not merged)
 - **Depends on:** KOBE-382 (selector), KOBE-376 (split tables), KOBE-383 (gate-7a.md method).

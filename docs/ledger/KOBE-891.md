@@ -1,6 +1,6 @@
 # KOBE-891: Site tab of the Agents page: gallery agents as tiles with site-wide metrics
 
-- **Status:** in review
+- **Status:** merged (PR #826)
 - **Branch / worktree:** `kobe-891-gallery-tiles` in `../Kaiju-wt891`
 - **Depends on:** KOBE-901 (agent icon, merged)
 

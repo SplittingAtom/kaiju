@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import {
   ServerCallError,
   type ServerCallClient,
@@ -164,16 +165,16 @@ describe("createSkillManifestGenerator", () => {
       knownTags: async () => [],
     });
     const first = generator.generate(request());
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => waiting.length === 1, "the first model call");
     expect(await generator.generate(request())).toMatchObject({ ok: false, code: "busy" });
     // Another member is not held up by it.
     const other = generator.generate(request({ userId: TEAM }));
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => waiting.length === 2, "the other member's model call");
     release();
     expect((await first).ok).toBe(true);
     expect((await other).ok).toBe(true);
     const after = generator.generate(request());
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => waiting.length === 1, "the next model call");
     release();
     expect((await after).ok).toBe(true);
   });

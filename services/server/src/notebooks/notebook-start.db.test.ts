@@ -186,7 +186,9 @@ describe("POST /v1/threads/{id}/notebook/start (KOBE-477)", () => {
         expect((await start(w)).status).toBe(202);
         rejectLater(refused());
         await late.catch(() => undefined);
-        await new Promise((r) => setTimeout(r, 10));
+        // The refusal is remembered in a promise handler chained on the wake: let the pending
+        // microtasks run (no I/O in between), rather than a timed wait.
+        await new Promise((r) => setImmediate(r));
         const next = await start(w);
         expect([next.status, (next.json as { code?: string }).code]).toEqual([
           409,

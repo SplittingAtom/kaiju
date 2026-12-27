@@ -23,6 +23,8 @@ import {
   type GaugeKind,
 } from "../../lib/chat/context-viewer";
 import { highlighted, LineBoundary, TokenLine } from "./context-line";
+import { contextIndexRefs } from "../../lib/memory/note-links";
+import { ContextIndexOpen } from "./context-index-open";
 import { ContextTextControls } from "./context-text-controls";
 import { useLazyFormat } from "./use-lazy-format";
 import styles from "./context-viewer.module.css";
@@ -306,6 +308,9 @@ export function ContextText({
                   >
                     {sectionHeading(s)}
                   </button>
+                  {contextIndexRefs(s).map((ref) => (
+                    <ContextIndexOpen key={ref.scope} scope={ref.scope} path={ref.path} />
+                  ))}
                 </div>
               );
             }

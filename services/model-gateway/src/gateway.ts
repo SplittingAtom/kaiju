@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { withRenamedHeaders, type ServerCallClaims } from "@kaiju/protocol";
+import {
+  DICTATION_MAX_DURATION_MS,
+  withRenamedHeaders,
+  type ServerCallClaims,
+} from "@kaiju/protocol";
 import { mayHaveCommitted, withDbWriteTracking } from "@kaiju/db";
 import {
   countNodeRequest,
@@ -26,6 +30,7 @@ import type { GatewayOptions } from "./gateway/options.js";
 import { prepareBody } from "./gateway/prepare-body.js";
 import { readBody } from "./gateway/read-body.js";
 import { finishRequest, newRequestState, type RequestState } from "./gateway/usage.js";
+import type { TranscriptionCall } from "./transcription.js";
 
 export type { GatewayOptions } from "./gateway/options.js";
 
@@ -272,7 +277,10 @@ async function serveInference(
     return;
   }
   state.bytesIn = body.length;
-  if (telemetryState().captureContent) state.promptBody = body;
+  // KOBE-1070: a recording is never captured as trace content.
+  if (telemetryState().captureContent && serverCall?.purpose !== "dictation") {
+    state.promptBody = body;
+  }
   const prepared = await prepareBody(
     options,
     req,
@@ -301,10 +309,14 @@ async function admitCall(
   resolution: Resolved,
   runId: string | undefined,
   body: Buffer,
-  prepared: { readonly model: string | undefined; readonly outputAllowance: number },
+  prepared: {
+    readonly model: string | undefined;
+    readonly outputAllowance: number;
+    readonly transcription?: TranscriptionCall;
+  },
 ): Promise<boolean> {
   const { req, res, route, kind, identity, serverCall, evalSandbox } = request;
-  const { model, outputAllowance } = prepared;
+  const { model, outputAllowance, transcription } = prepared;
   state.call = {
     ...identity,
     callId: randomUUID(),
@@ -316,8 +328,10 @@ async function admitCall(
     route: route.kind,
     path: route.path,
     model,
-    inputEstimate: Math.ceil(body.length / 4),
+    // A recording's bytes are no tokens (KOBE-1070): its estimate, and its audio at most.
+    inputEstimate: transcription ? transcription.inputEstimate : Math.ceil(body.length / 4),
     outputAllowance,
+    ...(transcription ? { audioAllowanceMs: DICTATION_MAX_DURATION_MS } : {}),
   };
   // Every model call names a model the team enabled (checked here too, so a disable holds even
   // when a push to Bifrost failed). Listing models (GET) names none.
@@ -325,7 +339,10 @@ async function admitCall(
   // in no catalog, so in no picker): a server-signed `memory_embed` token names it, and the
   // member's virtual key allows it only because the sync adds the Site's embedding model to
   // every key, so Bifrost still refuses any other model.
-  const siteEmbedding = serverCall?.purpose === "memory_embed";
+  // KOBE-1070: the same for the Site's transcription model on a `dictation` token (in the
+  // catalog as a transcription model, which no Workspace can enable).
+  const siteEmbedding =
+    serverCall?.purpose === "memory_embed" || serverCall?.purpose === "dictation";
   if (
     req.method === "POST" &&
     (!model || (!siteEmbedding && !resolution.enabledModels.has(model)))
@@ -368,11 +385,12 @@ async function forwardWithRetry(
     readonly forwardBody: Buffer;
     readonly outputAllowance: number;
     readonly embeddings: boolean;
+    readonly transcription?: TranscriptionCall & { readonly contentType: string };
   },
 ): Promise<void> {
   const { options, upstream } = gateway;
   const { req, res, url, route, kind, identity } = request;
-  const { forwardBody, outputAllowance, embeddings } = prepared;
+  const { forwardBody, outputAllowance, embeddings, transcription } = prepared;
   let resolution = admitted;
   const path = `${route.path}${forwardedQuery(url.searchParams)}`;
   for (let attempt = 0; ; attempt++) {
@@ -389,6 +407,7 @@ async function forwardWithRetry(
         started: state.started,
         outputAllowance,
         embeddings,
+        ...(transcription ? { transcription } : {}),
         // KOBE-409 L4: a listing names only the team's enabled models.
         ...(req.method === "GET" && route.path === "/v1/models"
           ? { listModels: resolution.enabledModels }

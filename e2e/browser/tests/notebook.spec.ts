@@ -5,7 +5,7 @@ import { styleViolations, watchStyleViolations } from "./support/csp.js";
 
 /**
  * KOBE-465 (spec docs/specs/notebooks.md; run with KAIJU_TEAM=team1): a notebook of the member's
- * workspace opens in the artifact column; Start wakes the sandbox and starts the conversation's
+ * workspace opens in the canvas; Start wakes the sandbox and starts the conversation's
  * kernel without running code (KOBE-477), then Restart takes its place; a cell is added and typed, and runs in the
  * conversation's kernel with state carried from the cell before (x = 1, then x + 1 gives 2); a
  * matplotlib figure shows as an image, a DataFrame as a table; a sleeping cell is interrupted

@@ -1,5 +1,14 @@
 # Kobe — Threads panel: which files each thread used
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-610..613 (TFM-1..TFM-4), polish KOBE-614; PRs #522, #523, #524.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** Chris 2026-11-11 (KOBE-614): tighter rails and a resizable workspace rail.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **shipped** (2026-11-10): KOBE-610 (links table and recording), KOBE-611 (reads),
 KOBE-612 (three rails and lines), all PR #522; KOBE-613 (browser spec
 `e2e/browser/tests/thread-file-map.spec.ts`, user guide `docs/threads-panel.md`; gate1 run after

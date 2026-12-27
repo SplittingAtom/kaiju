@@ -1,5 +1,14 @@
 # Agent builder: create and edit agents from the chat and the artifact column
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-1030..1040 and KOBE-1045 (AGB-1..8 and follow-ups; spec from KOBE-1021, PR #987); PRs #988..#1006.
+> - **Diverged from this spec:** KOBE-1031: one Publish… button above all sections, not in History (§5.3); KOBE-1030: draft-level rows follow the owning team, not the agent scope (§6.1); KOBE-1035/1037 left out the Test UI, Ask Kaiju on a selection, Make team-owned and the 'what changed' note; KOBE-1039, 1040 and 1045 added them.
+> - **Decisions changed later:** Chris 2026-12-20 (KOBE-1033): with no Orbit evaluator, versions that widen power or reach a team are refused (409 `orbit_unavailable`); team-owned versions always need Orbit.
+> - **Open:** none. The status line below (awaiting approval) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: decisions answered (Chris, 2026-12-16, AB-1..AB-23, asked one at a time), awaiting
 approval; requested by Chris (KOBE-1021, second of the artifact rail specs after the skill builder,
 `docs/specs/skill-builder.md` SB-7). Build after the MCP lane (KOBE-1016..1020, then 985..988).
@@ -480,17 +489,17 @@ cross-team probe suite; added to the Workspace deletion plan); personal and gall
 rows to the owner as for `site_agents`; listed under `siteWide` with grants). Runs and results,
 which hold team data, are always team tables.
 
-| Table                                                             | Tenancy              | Holds                                                                                                                                                                                                                          |
-| ----------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `team_agent_draft_revisions` / `site_agent_draft_revisions`       | team / site-wide     | `(agent_id, rev)`, author kind member/agent, author user, run id, summary ≤200, `frontmatter`, `memory`, `prompt_sha256`, `scenarios` (ids → content hashes), `restored_from`, `squashed`. Immutable but for squash. Last 100. |
-| `team_agent_draft_blobs` / `site_agent_draft_blobs`               | team / site-wide     | Prompt and scenario texts by SHA-256 per agent, shared by revisions and held changes; swept when unreferenced.                                                                                                                 |
-| `team_agent_draft_held_changes` / `site_agent_draft_held_changes` | team / site-wide     | One row per `(agent_id, field)`: `kind` `queued` (member edit during an agent turn) or `widening` (agent proposal awaiting Confirm), value (jsonb or blob hash), author, run id, classifier summary, created at.               |
-| `team_agent_scenarios` / `site_agent_scenarios`                   | team / site-wide     | `(agent_id, id)`, title, prompt, expected, position, created/updated by and at. ≤25 per agent (trigger).                                                                                                                       |
-| `agent_scenario_runs`                                             | team                 | One run in this Workspace: agent scope + id, draft revision or version tested, compare version, requested by, estimate, status, totals, frozen scenario copies. No key to the agent tables (as `orbit_evals`).                 |
-| `agent_scenario_results`                                          | team                 | One execution: run, scenario, side (draft / version), thread and run ids, reply excerpt (≤8 KiB), tool calls with outcomes, verdict and reason, tokens, cost. Retention as skill eval results.                                 |
-| `agent_draft_thread_told`                                         | team                 | `(agent scope, agent_id, thread_id)` → revision the conversation's agent was last told (the `skill_draft_thread_told` pattern); no break-glass read.                                                                           |
-| `team_agent_version_checks` / `site_agent_version_checks`         | team / site-wide     | One immutable row per published version: status `passed` / `not_evaluated` / `overridden`, Orbit eval id and the team it ran in, score, minimum, `widened`, classifier summary, override user and reason.                      |
-| `agent_suggestion_state`                                          | site-wide (per user) | `user_id` (PK), last offered at, opted out at. Throttle and opt-out only: no memory text.                                                                                                                                      |
+| Table                                                             | Tenancy          | Holds                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `team_agent_draft_revisions` / `site_agent_draft_revisions`       | team / site-wide | `(agent_id, rev)`, author kind member/agent, author user, run id, summary ≤200, `frontmatter`, `memory`, `prompt_sha256`, `scenarios` (ids → content hashes), `restored_from`, `squashed`. Immutable but for squash. Last 100. |
+| `team_agent_draft_blobs` / `site_agent_draft_blobs`               | team / site-wide | Prompt and scenario texts by SHA-256 per agent, shared by revisions and held changes; swept when unreferenced.                                                                                                                 |
+| `team_agent_draft_held_changes` / `site_agent_draft_held_changes` | team / site-wide | One row per `(agent_id, field)`: `kind` `queued` (member edit during an agent turn) or `widening` (agent proposal awaiting Confirm), value (jsonb or blob hash), author, run id, classifier summary, created at.               |
+| `team_agent_scenarios` / `site_agent_scenarios`                   | team / site-wide | `(agent_id, id)`, title, prompt, expected, position, created/updated by and at. ≤25 per agent (trigger).                                                                                                                       |
+| `agent_scenario_runs`                                             | team             | One run in this Workspace: agent scope + id, draft revision or version tested, compare version, requested by, estimate, status, totals, frozen scenario copies. No key to the agent tables (as `orbit_evals`).                 |
+| `agent_scenario_results`                                          | team             | One execution: run, scenario, side (draft / version), thread and run ids, reply excerpt (≤8 KiB), tool calls with outcomes, verdict and reason, tokens, cost. Retention as skill eval results.                                 |
+| `agent_draft_thread_told`                                         | team             | `(agent scope, agent_id, thread_id)` → revision the conversation's agent was last told (the `skill_draft_thread_told` pattern); no break-glass read.                                                                           |
+| `team_agent_version_checks` / `site_agent_version_checks`         | team / site-wide | One immutable row per published version: status `passed` / `not_evaluated` / `overridden`, Orbit eval id and the team it ran in, score, minimum, `widened`, classifier summary, override user and reason.                      |
+| `agent_suggestion_state`                                          | user table       | `user_id` (PK), last offered at, opted out at. Throttle and opt-out only: no memory text. RLS `user_isolation`, under `withUser()` (KOBE-1097).                                                                                |
 
 ### 6.2 Changes to existing tables
 

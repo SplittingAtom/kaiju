@@ -19,10 +19,17 @@ import {
   elicitationSwitchSchema,
   setElicitationEnabled,
 } from "../../connectors/elicitation-switch.js";
+import {
+  setConnectorToolExposure,
+  toolExposureSettingSchema,
+} from "../../connectors/tool-exposure-setting.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import { idSchema, notFound, TEMPLATE_APPROVAL_MESSAGES, type ConnectorKit } from "./shared.js";
 
-/** A connector's ui:// templates: list, source, preview frame, approval, placement, link origins. */
+/**
+ * A connector's ui:// templates: list, source, preview frame, approval, placement, link origins;
+ * and its per-connector switches (input requests, KOBE-986; tool exposure, KOBE-1067).
+ */
 export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
   const { deps, db } = kit;
@@ -141,6 +148,16 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
     if (!input) return invalidRequest(c, "Send enabled: true or false.");
     const enabled = await setElicitationEnabled(db, id.data, input.enabled);
     return enabled === undefined ? notFound(c) : c.json({ enabled });
+  });
+
+  // KOBE-1067: how its tools reach the model (Automatic, Direct, Deferred).
+  app.put("/:id/tool-exposure", async (c) => {
+    const id = param(c, "id", idSchema);
+    if (!id.success) return notFound(c);
+    const input = await parseBody(c, toolExposureSettingSchema);
+    if (!input) return invalidRequest(c, "Send tool_exposure: auto, direct or deferred.");
+    const set = await setConnectorToolExposure(db, id.data, input.tool_exposure);
+    return set === undefined ? notFound(c) : c.json({ tool_exposure: set });
   });
 
   return app;

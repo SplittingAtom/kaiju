@@ -1,6 +1,6 @@
 # KOBE-733: Reclaim dormant hibernated workspace volumes; surface PVC quota exhaustion (review STO-1)
 
-- **Status:** in review (group 63, branch `group-63-storage-reclaim-retention`)
+- **Status:** merged (PR #668); earlier: in review (group 63, branch `group-63-storage-reclaim-retention`)
 - **Branch / worktree:** `group-63-storage-reclaim-retention` in `../Kobe-g63`
 - **Depends on:** KOBE-741 (same branch, earlier commit; no code dependency)
 

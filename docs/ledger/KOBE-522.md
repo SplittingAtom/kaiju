@@ -1,6 +1,6 @@
 # KOBE-522: Sandbox agent re-trades its session grant on a 401 (rate-limited)
 
-- **Status:** in review (group branch `group-hardening-3`, one PR for the group)
+- **Status:** merged (PR #425); earlier: in review (group branch `group-hardening-3`, one PR for the group)
 - **Branch / worktree:** `group-hardening-3` in `../Kobe-g-hardening-3`
 - **Depends on:** KOBE-513 (Ed25519 session tokens, merged in #408)
 

@@ -82,6 +82,8 @@ export interface RawResponse {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   text: string | undefined;
+  /** The body's bytes (binary-safe, e.g. app icons, KOBE-1134); undefined like `text`. */
+  bytes?: Buffer | undefined;
 }
 
 /**
@@ -133,9 +135,10 @@ export function rawRequest(
           }
           chunks.push(chunk);
         });
-        res.on("end", () =>
-          resolve({ status, headers: res.headers, text: Buffer.concat(chunks).toString("utf8") }),
-        );
+        res.on("end", () => {
+          const body = Buffer.concat(chunks);
+          resolve({ status, headers: res.headers, text: body.toString("utf8"), bytes: body });
+        });
         res.on("error", reject);
       },
     );

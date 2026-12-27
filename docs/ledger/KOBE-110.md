@@ -1,6 +1,6 @@
 # KOBE-110: Grant refresh, revoke and suspension (61d)
 
-- **Status:** in review
+- **Status:** merged (PR #196)
 - **Branch / worktree:** `kobe-110-grant-refresh-revoke` in `../Kobe-wt110`
 - **Depends on:** KOBE-108, KOBE-109 (merged)
 

@@ -81,7 +81,7 @@ export function AgentBuilderPage({
   readonly agentId?: string;
   readonly scope?: BuilderScope;
   readonly width?: EditorWidth;
-  /** Beside a chat, in the artifact column (KOBE-1035): the agent's scope comes from the server. */
+  /** Beside a chat, in the canvas (KOBE-1035): the agent's scope comes from the server. */
   readonly column?: ColumnFrame | undefined;
   /** A skill page's "Add to agent…" (KOBE-297): the draft opens with this skill added. */
   readonly addSkill?: string | undefined;

@@ -217,12 +217,15 @@ describe("edit_skill_draft and read_skill_draft (ac-1)", () => {
     expect(replay.ok).toBe(true);
     const again = await call(ws, start, "read_skill_draft", {}, "tc_replay", false);
     expect(again.error?.code).toBe("not_allowed");
-    await new Promise((r) => setTimeout(r, 300));
-    const audited = await rows<{ target: { reason: string } }>(
-      `SELECT target FROM audit_log WHERE team_id = $1 AND action = 'sandbox.skill_draft_refused'`,
-      [w.team],
-    );
-    expect(audited.map((a) => a.target.reason)).toContain("replayed");
+    await expect
+      .poll(async () => {
+        const audited = await rows<{ target: { reason: string } }>(
+          `SELECT target FROM audit_log WHERE team_id = $1 AND action = 'sandbox.skill_draft_refused'`,
+          [w.team],
+        );
+        return audited.map((a) => a.target.reason);
+      })
+      .toContain("replayed");
     ws.reply(start, "Drafted.");
     await f.until(w.team, runId, "completed");
   }, 60_000);

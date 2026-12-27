@@ -12,13 +12,13 @@ here is weakened to pass. A check of a filed failure prints `XFAIL` (see
 
 ```bash
 # k3d (CI shard `gate3`): the install and model setup first, then the suite with the browser checks
-KOBE_E2E_SHARD=gate1-prep KOBE_IMAGE_TAG=<tag> e2e/run.sh && KOBE_GATE3_BROWSER=1 e2e/gate3.sh
+KAIJU_E2E_SHARD=gate1-prep KAIJU_IMAGE_TAG=<tag> e2e/run.sh && KAIJU_GATE3_BROWSER=1 e2e/gate3.sh
 
 # the real cluster's install (run where kubectl reaches it), with a real model
 KUBECTL='sudo k3s kubectl' KUBECONFIG=/etc/rancher/k3s/k3s.yaml \
-KOBE_GATE3_CONTEXT=<context name> KOBE_GATE3_NS=kobe-gate1 KOBE_GATE3_RELEASE=kobe \
-KOBE_GATE3_OWNER_EMAIL=<the Owner> KOBE_GATE3_OWNER_PASSWORD=<the Owner's password> \
-KOBE_GATE3_MODEL=<catalog alias enabled on the install> KOBE_GATE_STRICT=1 \
+KAIJU_GATE3_CONTEXT=<context name> KAIJU_GATE3_NS=kobe-gate1 KAIJU_GATE3_RELEASE=kobe \
+KAIJU_GATE3_OWNER_EMAIL=<the Owner> KAIJU_GATE3_OWNER_PASSWORD=<the Owner's password> \
+KAIJU_GATE3_MODEL=<catalog alias enabled on the install> KAIJU_GATE_STRICT=1 \
   e2e/gate3.sh
 ```
 
@@ -27,29 +27,29 @@ artifact ids filled in) to run from a machine with Node and Chromium that reache
 
 ```bash
 cd e2e/browser && npm ci && npx playwright install chromium
-KOBE_BROWSER_BASE=<public URL> KOBE_BROWSER_EMAIL=gate3-m1@gate3.test KOBE_BROWSER_TEAM=<team id> \
-KOBE_BROWSER_ARTIFACT=<artifact id>:1 KOBE_BROWSER_MEMORY_THREAD=<id> KOBE_BROWSER_PINNED_THREAD=<id> \
-KOBE_BROWSER_PASSWORD=<the fixtures' password> node scripts/gate3-browser.mjs
+KAIJU_BROWSER_BASE=<public URL> KAIJU_BROWSER_EMAIL=gate3-m1@gate3.test KAIJU_BROWSER_TEAM=<team id> \
+KAIJU_BROWSER_ARTIFACT=<artifact id>:1 KAIJU_BROWSER_MEMORY_THREAD=<id> KAIJU_BROWSER_PINNED_THREAD=<id> \
+KAIJU_BROWSER_PASSWORD=<the fixtures' password> node scripts/gate3-browser.mjs
 ```
 
-| Variable                               | Default               | Meaning                                                                                                |
-| -------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `KOBE_GATE3_NS` / `KOBE_GATE3_RELEASE` | `kobe-dev` / `kobe`   | Release namespace and name.                                                                            |
-| `KOBE_GATE3_CONTEXT`                   | none                  | Required for anything but a `k3d-*` kube context (the script reads the database as the app role).      |
-| `KOBE_GATE3_STEPS`                     | all five              | Subset of `versions skills projects memory data`.                                                      |
-| `KOBE_GATE3_MODEL`                     | `fast`                | Catalog alias the team uses. `fast` is CI's scripted model.                                            |
-| `KOBE_GATE3_FAKE`                      | 1 for `fast`, else 0  | 1: prompts use the scripted model's grammar (`bash:`, `tool:`, `system?`, `history?`). 0: plain words. |
-| `KOBE_GATE3_BROWSER`                   | 1 in CI, else 0       | Run the Chromium checks here (needs `npm ci` and `npx playwright install chromium` in `e2e/browser`).  |
-| `KOBE_GATE3_BROWSER_MAP`               | a port-forward on k3d | `host:port` the browser connects to for the public host; empty on a real cluster (it resolves itself). |
-| `KOBE_GATE3_OWNER_EMAIL` / `_PASSWORD` | CI owner              | The install Owner (first-run setup runs only on a fresh install).                                      |
-| `KOBE_GATE3_SANDBOX_WAIT`              | `180`                 | Seconds m1's sandbox pod may take to be Running and Ready before the steps that need it are skipped.   |
-| `KOBE_GATE_STRICT`                     | 0                     | 1: an expected failure is an ordinary `FAIL` (use it for a sign-off run).                              |
+| Variable                                 | Default               | Meaning                                                                                                |
+| ---------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `KAIJU_GATE3_NS` / `KAIJU_GATE3_RELEASE` | `kobe-dev` / `kobe`   | Release namespace and name.                                                                            |
+| `KAIJU_GATE3_CONTEXT`                    | none                  | Required for anything but a `k3d-*` kube context (the script reads the database as the app role).      |
+| `KAIJU_GATE3_STEPS`                      | all five              | Subset of `versions skills projects memory data`.                                                      |
+| `KAIJU_GATE3_MODEL`                      | `fast`                | Catalog alias the team uses. `fast` is CI's scripted model.                                            |
+| `KAIJU_GATE3_FAKE`                       | 1 for `fast`, else 0  | 1: prompts use the scripted model's grammar (`bash:`, `tool:`, `system?`, `history?`). 0: plain words. |
+| `KAIJU_GATE3_BROWSER`                    | 1 in CI, else 0       | Run the Chromium checks here (needs `npm ci` and `npx playwright install chromium` in `e2e/browser`).  |
+| `KAIJU_GATE3_BROWSER_MAP`                | a port-forward on k3d | `host:port` the browser connects to for the public host; empty on a real cluster (it resolves itself). |
+| `KAIJU_GATE3_OWNER_EMAIL` / `_PASSWORD`  | CI owner              | The install Owner (first-run setup runs only on a fresh install).                                      |
+| `KAIJU_GATE3_SANDBOX_WAIT`               | `180`                 | Seconds m1's sandbox pod may take to be Running and Ready before the steps that need it are skipped.   |
+| `KAIJU_GATE_STRICT`                      | 0                     | 1: an expected failure is an ordinary `FAIL` (use it for a sign-off run).                              |
 
-**Real models.** With `KOBE_GATE3_FAKE=0` every prompt is a plain instruction ("Use your bash tool
+**Real models.** With `KAIJU_GATE3_FAKE=0` every prompt is a plain instruction ("Use your bash tool
 to run exactly this command ...", "Call the remember tool exactly once with exactly these
 arguments ..."), and the checks read side effects (the run's events, the API, the database, the
 sandbox) rather than the model's words. Checks that need the scripted model's echoes (`system?`
-for the skill list, `history?` for the rebuilt conversation) run only with `KOBE_GATE3_FAKE=1`; the
+for the skill list, `history?` for the rebuilt conversation) run only with `KAIJU_GATE3_FAKE=1`; the
 agent-version checks then ask the model for the codeword in its prompt instead.
 
 **What it creates.** Users `gate3-{ad,bd,m1,m2}@gate3.test` (team admin, Builder, two members),
@@ -173,7 +173,7 @@ between the brief and the product.
 ## Expected failures
 
 A check of a product failure that is filed but not fixed prints `XFAIL <check>: got [...]
-(<reason>)` and does not fail the run, so the merge queue stays green; `KOBE_GATE_STRICT=1` makes it
+(<reason>)` and does not fail the run, so the merge queue stays green; `KAIJU_GATE_STRICT=1` makes it
 an ordinary `FAIL` (use it for the sign-off run). When it starts passing it prints `XPASS` and
 fails, so the marker is removed with the fix. Current ones, with their evidence, are in
 [docs/ledger/KOBE-231.md](../ledger/KOBE-231.md) under "Product failures found". None is open:

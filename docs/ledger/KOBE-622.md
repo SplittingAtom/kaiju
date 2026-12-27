@@ -1,6 +1,6 @@
 # KOBE-622: KA-5 Site console admin tools (Kobe MCP)
 
-- **Status:** committed on `kobe-622-site-tools` (no PR; coordinator merges with KOBE-621)
+- **Status:** merged (PR #527); earlier: committed on `kobe-622-site-tools` (no PR; coordinator merges with KOBE-621)
 - **Branch / worktree:** `kobe-622-site-tools` in `../Kobe-wt622`
 - **Depends on:** KOBE-618, KOBE-619; spec `docs/specs/kobe-admin-mcp.md` §5 Site list, §6, §8, KA8
 

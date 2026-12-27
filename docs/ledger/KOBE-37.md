@@ -1,6 +1,6 @@
 # KOBE-37: Approvals: signing, TTL, remember, UI
 
-- **Status:** in review
+- **Status:** merged (PR #48)
 - **Branch / worktree:** `kobe-37-approvals` in `../Kobe-wt37`
 - **Depends on:** KOBE-35 (engine, rules, `insertUserAllowRule`), KOBE-36 (kobe-policy), KOBE-24
   (wire, `ApprovalBroker` seam), KOBE-30 (orchestrator), KOBE-31 (event stream), KOBE-32 (web

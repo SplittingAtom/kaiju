@@ -47,5 +47,11 @@
     "reason": "Apache-2.0 declared with a non-SPDX label (the package's own LICENSE is Apache-2.0); a dependency of IPython for the notebook kernel (KOBE-464).",
     "approvedBy": "Chris",
     "approvedOn": "2026-10-23"
+  },
+  "pypdfium2": {
+    "license": "BSD-3-Clause, Apache-2.0, dependency licenses",
+    "versions": ["5.16.0"],
+    "reason": "pdfplumber's PDF renderer (KOBE-1071). Its own code is Apache-2.0 OR BSD-3-Clause; the label is not SPDX because the wheel also ships libpdfium.so (PDFium, BSD-3-Clause) with its statically built dependencies and their licence files (FreeType FTL, ICU Unicode-3.0, libjpeg-turbo IJG/BSD-3-Clause/Zlib, libpng, libtiff, lcms2 MIT, OpenJPEG BSD-2-Clause, Anti-Grain Geometry 2.3 permissive, Abseil/Highway/simdutf/fast_float Apache-2.0 or MIT, dragonbox Apache-2.0 WITH LLVM-exception OR BSL-1.0, llvm-libc Apache-2.0 WITH LLVM-exception, zlib) and CC-BY-4.0 for documentation/data files. All permissive, none copyleft; see the inventory row pypdfium2-native-libs.",
+    "pending": "gate review"
   }
 }

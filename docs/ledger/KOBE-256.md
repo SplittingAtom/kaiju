@@ -1,6 +1,6 @@
 # KOBE-256: Rename R3: Site replaces Install in the database (tables, enums, columns, constraints)
 
-- **Status:** in review: PR #248 (a: migration), PR #249 (b: code, stacked on #248)
+- **Status:** merged (PRs #248, #249); earlier: in review: PR #248 (a: migration), PR #249 (b: code, stacked on #248)
 - **Branch / worktree:** `kobe-256-site-rename-db` (a), `kobe-256-site-rename-code` (b) in `../Kobe-wt256`
 - **Depends on:** R1 KOBE-257, R2 KOBE-255 (both merged).
 

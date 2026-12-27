@@ -95,7 +95,7 @@ describe("the drop band over the Threads panel (KOBE-940 ac-1)", { timeout: 30_0
     at(new DOMRect(300, 0, 900, 1000), new DOMRect(60, 50, 1080, 900));
     act(() => dragStart());
     expect(must(band()).style.width).toBe("900px");
-    // The artifact column opens beside it mid-drag: the column narrows.
+    // The canvas opens beside it mid-drag: the column narrows.
     at(new DOMRect(300, 0, 500, 1000), new DOMRect(60, 50, 1080, 900));
     act(() => {
       window.dispatchEvent(new Event("resize"));

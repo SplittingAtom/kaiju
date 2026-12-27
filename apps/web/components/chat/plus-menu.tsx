@@ -16,26 +16,7 @@ import {
 } from "./plus-learn";
 import { PLUS_CONTENT, PLUS_ITEM } from "./plus-menu-styles";
 import { SkillsSubmenu } from "./plus-skills";
-import { useLearn, type Learn } from "./use-learn";
-
-/** A Learn notice beside the + button: started, refused with the reason, or finished. */
-function LearnNotice({ learn }: { readonly learn: Learn }) {
-  const { text, n } = learn.notice;
-  return (
-    <span
-      role="status"
-      data-kaiju-learn-notice=""
-      className={
-        text === ""
-          ? "sr-only"
-          : "bg-background text-foreground absolute bottom-full start-0 z-30 mb-2 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-md border px-2 py-1 text-xs whitespace-normal shadow-md"
-      }
-    >
-      {text}
-      {n % 2 === 1 && text !== "" ? "\u00a0" : ""}
-    </span>
-  );
-}
+import { useLearn } from "./use-learn";
 
 /**
  * The composer's + menu (KOBE-451): everything that adds to a message under one button, opening
@@ -103,7 +84,6 @@ export function PlusMenu({
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <LearnNotice learn={learn} />
     </span>
   );
 }

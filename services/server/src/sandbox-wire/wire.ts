@@ -3,6 +3,7 @@ import type { SessionSigningKey } from "@kaiju/session-token";
 import type { QueryEmbedder } from "../memory/embeddings/service.js";
 import { randomUUID } from "node:crypto";
 import type { NotebookFiles } from "../notebooks/files.js";
+import { countUpgradeRefusal } from "./refusals.js";
 import type { FileEditBases } from "./file-edit-bases.js";
 import type { Server } from "node:http";
 import {
@@ -13,7 +14,12 @@ import {
   type WorkspaceSyncStatus,
 } from "@kaiju/protocol";
 import { z } from "zod";
-import { recordRunRootSpan, spanRelay, telemetryState } from "@kaiju/telemetry";
+import {
+  countBackgroundFailure,
+  recordRunRootSpan,
+  spanRelay,
+  telemetryState,
+} from "@kaiju/telemetry";
 import { SYSTEM_ACTOR, eq, getMembership, users, withTeam, type KaijuDb } from "@kaiju/db";
 import { logger as rootLogger } from "../logger.js";
 import { recordAudit, type ServerAuditEvent } from "../audit/record.js";
@@ -541,7 +547,10 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     sweepTimer = setTimeout(
       () => {
         sweep()
-          .catch((err: unknown) => log.error({ err }, "sandbox sweep failed"))
+          .catch((err: unknown) => {
+            countBackgroundFailure("sandbox-wire-sweep");
+            log.error({ err }, "sandbox sweep failed");
+          })
           .finally(scheduleSweep);
       },
       tuning.sweepMs * (0.5 + Math.random()),
@@ -572,6 +581,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
         attemptsPerSec: tuning.upgradeRatePerSec,
         onRefused: (status, reason) => {
           metrics.upgradesRefused += 1;
+          countUpgradeRefusal(reason);
           log.info({ status, reason }, "sandbox upgrade refused");
         },
         accept: (socket, claims) => {

@@ -1,5 +1,13 @@
 # Memory Workbench: see and debug which memories an agent gets
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-956..959 (MWB-1..MWB-4), review fix KOBE-1095; PRs #898..#902, #1058.
+> - **Diverged from this spec:** KOBE-956: MW-15 (Site layers only, without a Workspace) is not in the engine, which needs a Workspace for `withTeam()`.
+> - **Open:** the umbrella KOBE-955 is still backlog in Hadron although its four parts are done. The status line below (awaiting approval) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: decisions answered (2026-12-09), awaiting approval; requested by Chris (KOBE-955). Decisions marked **MW-n (Chris)** are
 his (MW-7..MW-16 answered one at a time on 2026-12-09); MW-Dn are coordinator defaults.
 

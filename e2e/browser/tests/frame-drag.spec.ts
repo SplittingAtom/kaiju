@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./support/chat.js";
+import { expect, sectionPanel, test } from "./support/chat.js";
 import { RUN_TIMEOUT_MS } from "./support/constants.js";
 import { FRAME_GUARD, fetchReal } from "./support/frame-route.js";
 import { pageApi } from "./support/gate5.js";
@@ -31,7 +31,8 @@ interface App {
   readonly placement?: string;
 }
 
-const appsPanel = (page: Page) => page.getByRole("tabpanel", { name: "Apps", exact: true });
+/** The app's own Workspace Rail section (KOBE-1129, WR-4). */
+const appPanel = (page: Page, app: App) => sectionPanel(page, `app:${app.appId}`);
 const panel = (page: Page) => page.locator("[data-kaiju-composer-panel]");
 const hint = (page: Page) => page.locator("#kaiju-composer-hint");
 const ghost = (page: Page) => page.locator("[data-kaiju-frame-drag-ghost]");
@@ -71,9 +72,12 @@ function centre(box: { x: number; y: number; width: number; height: number } | n
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
-/** The member's picker choice is stored server-side: leave None for the other specs. */
+/** The open sections are stored server-side: leave the app's section closed for other specs. */
 test.afterEach(async ({ page }) => {
-  await pageApi(page, "PUT", "/v1/me/preferences", { rail_picker: null }).catch(() => undefined);
+  await pageApi(page, "PUT", "/v1/team/workspace-rail", {
+    open: ["projects", "my-files"],
+    sizes: {},
+  }).catch(() => undefined);
 });
 
 test("a picker row dragged with the pointer onto the composer adds the click's chip; the send carries it", async ({
@@ -90,9 +94,8 @@ test("a picker row dragged with the pointer onto the composer adds the click's c
   test.skip(app === undefined, `SKIPPED: no live "${TITLE}" app for this member`);
   if (!app) return;
 
-  await chat.showBothPanels("apps");
-  await appsPanel(page).getByRole("combobox", { name: "Picker" }).selectOption(app.appId);
-  const frame = appsPanel(page).frameLocator(`iframe[title^="${TITLE}"]`);
+  await chat.openSection(app.title);
+  const frame = appPanel(page, app).frameLocator(`iframe[title^="${TITLE}"]`);
   const row: Locator = frame.locator("button.pick").first();
   await expect(row).toBeVisible({ timeout: RUN_TIMEOUT_MS });
 

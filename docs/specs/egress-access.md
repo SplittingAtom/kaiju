@@ -1,5 +1,13 @@
 # Kobe — Egress access from the conversation (D28 follow-up)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-602..605 (EA-1..EA-4), PR #517.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Open:** none. The status line below (in progress) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **in progress** (Chris's decisions of 2026-11-10 in §2; tickets KOBE-602..605 in §7, Hadron
 spec 34074f6c).
 Requested by Chris, 2026-11-10. Written against main `2784b71c` (gate1 `local-4436e1af08aa`), on top

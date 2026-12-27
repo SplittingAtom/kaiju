@@ -1,6 +1,6 @@
 ---
 title: Writing messages
-summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation (and the green and red glow on the collapsed conversation's strip) mean, and rate an answer.
+summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation (and the green and red glow on the collapsed conversation's strip) mean, what a failed or stopped run shows on its answer, and rate an answer.
 section: Chat and threads
 order: 1
 audience: member
@@ -18,6 +18,12 @@ working, the **Send** button gives way to two buttons in the message box:
 - **Queue** (or Enter) queues your message: it is sent when the current run ends.
 - **Steer** (Ctrl+Shift+Enter, Cmd+Shift+Enter on a Mac) passes your message into the running
   agent at its next safe point, without waiting for the run to end.
+
+Queued messages show as chips in the status panel, in the order they will be sent. Click a chip to
+edit its text, its **×** (**Delete queued message** _N_) removes it, and its grip (**Move queued
+message** _N_) reorders it by dragging or with the arrow keys, Home and End. **Pause the queue**
+holds the queued messages after the current run; **Resume queue** sends them again. Stop also
+pauses the queue ("Queue paused.").
 
 **Stop** (Ctrl+. or Cmd+.), in the status panel above the message box, stops the run. The panel
 is one line tall until queued messages need room below it, and shows what the run is doing: the agent's icon (hover over it or Tab to it for the agent's name),
@@ -39,7 +45,7 @@ conversation has loaded; on a slow connection that can take a few seconds. (Comi
 conversation, that one stays on screen until the next has loaded.) Until then it takes nothing:
 you can't type, pick a model or agent, or use the **+** menu, and no starter suggestions or
 **Add to a project** are offered. A file or item dropped on the box, an item picked in an app in
-the side rail, or a file you **Mention in message** from the Files panel is refused with a note
+the Workspace Rail, or a file you **Mention in message** from the Workspace Rail is refused with a note
 asking you to try again once the conversation shows. Opening a conversation from the Threads
 panel switches straight to it, without this step.
 
@@ -47,9 +53,9 @@ panel switches straight to it, without this step.
   **Try again**; it stays greyed out meanwhile.
 - If loading takes more than about ten seconds, the box says it is still opening and offers
   **Reload**.
-- **Start a new conversation** in the box, **New conversation** in the side rail or its shortcut
+- **Start a new conversation** in the box, **New conversation** in the Workspace Rail or its shortcut
   stops waiting and gives you an empty new conversation, with the cursor in its message box.
-- A conversation that doesn't exist or that you can't see shows a notice in the side rail, and
+- A conversation that doesn't exist or that you can't see shows a notice in the Workspace Rail, and
   the message box starts a new conversation.
 
 ## Suggestions in a new conversation
@@ -75,9 +81,11 @@ about what you attached; remove the last attachment and the usual ones come back
 
 The edge of the conversation glows gold while the agent is stopped waiting for you: an approval
 to decide ("Waiting for your approval", see [Approvals](../internet-and-approvals/approvals.md)),
-an interrupted answer to **Retry** or **Continue** ("Interrupted"), or a paused queue to resume
+an interrupted answer to **Retry from last entry** or **Continue without retry**
+("Interrupted"), or a paused queue to resume
 ("Queue paused."). The glow stays until you respond. After a run fails, the edge glows red until
-you send your next message or close the "The run failed" notice. The words always stay on screen
+you send your next message or press **Retry** on the failed answer (see
+[When a run fails or stops](#when-a-run-fails-or-stops)). The words always stay on screen
 too; with reduced motion turned on in your system settings the glow doesn't pulse.
 
 When you collapse the conversation to its strip on the right (Ctrl+Shift+. or Cmd+Shift+.), the
@@ -89,8 +97,8 @@ red that flashes briefly and then stays after a failure, each with its word on t
 
 - **+** opens **Attach files**, your **Connectors** for this conversation, **Memory** (**Learn
   from this chat**, see [Memory](../memory.md#learn-from-this-chat)) and **Skills**. Apps are not
-  in it: an app card opens when the agent calls its tool, and picker apps run in the rail's
-  **Apps** tab (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
+  in it: an app card opens when the agent calls its tool, and picker apps run in their own
+  sections of the Workspace Rail (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
 - The agent picker chooses which agent answers. Once the conversation has started, the agent is
@@ -100,6 +108,30 @@ red that flashes briefly and then stays after a failure, each with its word on t
 - **Model for this conversation** and the thinking level. See [Models](../models.md).
 - The project control ("Add to a project", or the project's name) on a conversation not started
   yet. See [Workspaces, My files and projects](../files/workspaces-and-projects.md).
+- The mic (**Dictate**) turns speech into prompt text. See [Dictate a message](#dictate-a-message).
+
+## Dictate a message
+
+Press the mic (**Dictate**) beside the send button and speak; press it again (**Stop dictation**)
+to stop. What you said is added to the end of what you had typed. Nothing is sent until you send
+it, so you can correct the text first. Sending, steering or queueing the message also stops
+dictation.
+
+Who turns your speech into text depends on your Site's **Dictation** setting:
+
+- **Browser** (the usual setting): your browser's own speech recognition, and the words appear
+  as you speak. Kaiju never receives the audio, but your browser may send it to its vendor:
+  Chrome and Edge do. Browsers without speech recognition show no mic.
+- **Site model**: the composer records you and, when you stop, sends the recording to the
+  transcription model your Site chose. While you record, the composer says **Recording… press the
+  mic again to stop. The audio goes to the Site's model (**_model_**)**, then **Transcribing with
+  the Site's model…** until the text appears. A recording is at most 2 minutes (recording stops
+  by itself then) and 4 MiB. It goes through Kaiju's model gateway, like your conversations'
+  model calls, and is charged to your model budget by the minute of audio (it shows as
+  **Dictation** in usage). Kaiju stores neither the recording nor the text: they are not kept in
+  any conversation, log or file until you send the message. If your budget is used up, the model
+  does not answer or your browser cannot record audio, the composer says so; your browser's own
+  speech recognition is not used instead.
 
 ## Attach files
 
@@ -112,7 +144,7 @@ save a changed copy elsewhere.
 
 Type **@** and part of a file's name, then pick the file from the list (arrows, then Enter or Tab,
 or a click; Escape closes the list and leaves what you typed). You can also drag a file from the
-Files panel onto the composer, or use **Mention in message** in a file's **⋯** menu. Each way
+Workspace Rail onto the composer, or use **Mention in message** in a file's **⋯** menu. Each way
 adds the same file chip above the message box and removes the `@…` you typed: the chip shows the
 file's workspace path (hover for where the agent finds it) and **×** removes it. With the message
 box empty, Backspace removes the last chip. A file is only mentioned once, a message can mention
@@ -120,7 +152,7 @@ at most 20 files, and folders can't be mentioned. When you send, the agent is to
 mentioned file's full path. Text you type or paste yourself, such as `@notes/todo.md`, stays
 plain text.
 
-When a file is open in the artifact column, the composer shows a removable
+When a file is open in the canvas, the composer shows a removable
 "Viewing _file_" chip: the agent is told which file you are looking at and proposes changes to it
 for you to review instead of writing it directly. See [Editing files](../files/file-editor.md).
 
@@ -129,24 +161,33 @@ for you to review instead of writing it directly. See [Editing files](../files/f
 Type **/** at the start of the message box. A command that cannot run says why and is never sent
 as a message.
 
-| Command                                       | What it does                                    |
-| --------------------------------------------- | ----------------------------------------------- |
-| `/new`                                        | New conversation                                |
-| `/files`                                      | Show the files                                  |
-| `/model <model>`, `/thinking <level>`         | Change the model or thinking level              |
-| `/compact`                                    | Compact this thread (summarise older turns)     |
-| `/session`                                    | This conversation's details and usage           |
-| `/export`                                     | Download this conversation as Markdown          |
-| `/copy`                                       | Copy the branch on screen as Markdown           |
-| `/regenerate`, `/regenerate-with <model>`     | Regenerate the last answer                      |
-| `/fork`                                       | Fork to a new thread                            |
-| `/move <project>`, `/folder <folder>`         | Move to a project, save to a folder             |
-| `/archive`, `/unarchive`, `/share <with>`     | Archive, unarchive or share the thread          |
-| `/skill`, `/saveskill <skill>`                | Make a skill from this conversation, or save it |
-| `/learn`, `/learn all`                        | Learn from this chat (new messages, or rescan)  |
-| `/stop`                                       | Stop the run                                    |
-| `/search`, `/shortcuts`                       | Open search or the keyboard shortcuts           |
-| `/memory`, `/schedules`, `/agents`, `/skills` | Open My memory, My schedules, Agents or Skills  |
+| Command                                       | What it does                                       |
+| --------------------------------------------- | -------------------------------------------------- |
+| `/new`                                        | New conversation                                   |
+| `/files`                                      | Open My Files in the Workspace Rail                |
+| `/model <model>`, `/thinking <level>`         | Change the model or thinking level                 |
+| `/compact`                                    | Compact this thread (summarise older turns)        |
+| `/session`                                    | This conversation's details and usage              |
+| `/export`                                     | Download this conversation as Markdown             |
+| `/copy`                                       | Copy the branch on screen as Markdown              |
+| `/regenerate`, `/regenerate-with <model>`     | Regenerate the last answer                         |
+| `/fork`                                       | Fork to a new thread                               |
+| `/rename`                                     | Rename the conversation                            |
+| `/pin`, `/unpin`                              | Pin or unpin the thread in the Threads panel       |
+| `/move <project>`, `/folder <folder>`         | Move to a project, save to a folder                |
+| `/archive`, `/unarchive`, `/share <with>`     | Archive, unarchive or share the thread             |
+| `/skill`, `/saveskill <skill>`                | Make a skill from this conversation, or save it    |
+| `/agent`, `/agentfromthis`                    | Build an agent, or make one from this conversation |
+| `/learn`, `/learn all`                        | Learn from this chat (new messages, or rescan)     |
+| `/stop`                                       | Stop the run                                       |
+| `/search`, `/shortcuts`                       | Open search or the keyboard shortcuts              |
+| `/memory`, `/schedules`, `/agents`, `/skills` | Open My memory, My schedules, Agents or Skills     |
+
+The agent's own software (Pi) has commands of its own; Kaiju never passes one to it. Some of its
+words open the Kaiju command they match (`/name` renames, `/clone` forks, `/hotkeys` shows the keyboard shortcuts,
+`/resume` opens the command palette); the others (such as `/settings`, `/tree`, `/login` or
+`/reload`) show in the **/** menu as one unavailable row that says why Kaiju does not offer them.
+Start a message with a space to send such a word as text.
 
 ### Connector prompts
 
@@ -176,8 +217,42 @@ account first in **Profile → My connectors**.
   while the call waits for approval; when it is done, how long the tool ran, without the approval
   wait. A conversation you open again later times each card from the agent's own record, which
   includes any approval wait. Older conversations show their durations in tenths too.
+- When an agent reads a connector's resources (documents, schemas, files the connector publishes),
+  the card says what it did instead of the tool's name: **Read** _name_ from _connector_,
+  **Listed resources** of _connector_ or **Listed resource templates** of _connector_. Open the card to see the resource's URI, and its type, size
+  and last change when a listing earlier in the conversation gave them, and what the model got:
+  all of the text; for a long text, the start and the end (about 20 KB) with the full text saved
+  in the sandbox; a file saved in the sandbox for other binary content (or, when the sandbox could not
+  save it, "Not sent" with the reason); or the image, as a small
+  picture. A listing's card shows how many it found. When the agent reads the same resource again
+  and gets different content, the card says "Changed since an earlier read in this conversation".
+  A read opens nothing else: connector pages are never shown as web pages.
 - Answers that include an app show only the app; the rest is behind **Show response**. See
   [Connectors and apps](../connectors-and-apps.md).
+
+## When a run fails or stops
+
+How a run ended shows on the answer it left, under whatever it had written so far: text and tool
+cards stay, and screen readers hear that answer as incomplete. When the run wrote nothing yet, an
+empty answer under your message carries it.
+
+- **The run failed** (the model gave an error or took too long, the sandbox could not start, the
+  agent refused): a red box says what happened in a sentence or two, for example "The run failed:
+  The model took too long to answer." **Retry** asks again as a new version of that answer; the
+  failed version stays, and the arrows switch between them. When the workspace's storage was lost,
+  the box also offers to rebuild it.
+- **A budget stopped the run**: a yellow box, "The run stopped after its last step: …", with
+  **Retry**. **Continue** stays in the status panel above the message box.
+- **You pressed Stop**: a quiet "Stopped." under the answer, without Retry. When you stopped the
+  run before it wrote anything, a thin **Stopped** line sits under your message instead.
+
+**Details** in the box shows the error code, the model and a **Reference** (the run's id): quote
+them to an admin who looks into it. Kaiju never shows technical traces or the model provider's
+raw answers there. Someone you shared the conversation with sees the same box, without Retry.
+
+A lost connection to the live stream ("Reconnecting to the live stream…", "Live updates stopped")
+and a Workspace budget that is nearly or fully used are about the whole conversation, not one
+answer: they stay as boxes above the message box.
 
 ## Rate an answer
 

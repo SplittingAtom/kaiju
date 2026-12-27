@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (migration PR #856, feature PR stacked on it)
+- **Status:** merged (PRs #856, #858); earlier: in progress (migration PR #856, feature PR stacked on it)
 - **Branch / worktree:** `kobe-642-app-tool-grants` in `../Kaiju-wt642`; migration on `kobe-642-app-tool-grants-db`
 - **Depends on:** KOBE-656 (merged), KOBE-639 (merged)
 

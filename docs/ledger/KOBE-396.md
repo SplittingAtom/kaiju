@@ -1,6 +1,6 @@
 # KOBE-396: SMB8: To review panel — cards, actions, batch Undo and lifetime
 
-- **Status:** in review (commits on `kobe-396-sm`; coordinator opens the PR)
+- **Status:** merged (PR #585); earlier: in review (commits on `kobe-396-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-396-sm` in `../Kobe-wt396` (based on `kobe-393-sm`, PR #581)
 - **Depends on:** KOBE-393 (candidates), KOBE-384 (Memory panel), KOBE-645 (notification kinds)
 

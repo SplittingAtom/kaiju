@@ -5,7 +5,7 @@
  * right edge, the KOBE-913 conversation strip with its glows (steady green running, pulsing green
  * waiting, red that flashes and then stays after a failure). One collapsed leaves the other the
  * whole column (SC-4); both collapsed stack as two strips on the window's right edge and the
- * artifact column takes the width (SC-5). The rules are in `lib/shell/columns.ts`.
+ * canvas takes the width (SC-5). The rules are in `lib/shell/columns.ts`.
  *
  * The pane stays mounted (hidden) under its strip, so its draft, scroll and run carry on. Focus
  * follows, as for the column: collapsing from inside the pane moves it to the strip, expanding

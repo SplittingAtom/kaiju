@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TestBrowser } from "../testing/browser.js";
+import { BAD_MEMORY_CURSORS } from "../testing/bad-memory-cursors.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 
 /**
@@ -116,5 +117,19 @@ describe("Workspace proposals page past 50 (KOBE-667)", () => {
     expect((await as.admin.get(`${BASE}?cursor=bogus`)).status).toBe(400);
     expect((await as.member.get(`${BASE}/mine?cursor=${"x".repeat(600)}`)).status).toBe(400);
     expect((await as.member.get(`${BASE}/mine?limit=500`)).status).toBe(400);
+  });
+
+  it("answers a crafted cursor with 400 invalid_request, never 500 (KOBE-1102)", async () => {
+    for (const [name, raw] of BAD_MEMORY_CURSORS) {
+      for (const path of [
+        `${BASE}?cursor=${raw}`,
+        `${BASE}/mine?cursor=${raw}`,
+        `/v1/memory/semantic/items?scope=team&cursor=${raw}`,
+      ]) {
+        const res = await as.admin.get(path);
+        expect(res.status, `${name} ${path}: ${res.text}`).toBe(400);
+        expect((res.json as { code: string }).code, name).toBe("invalid_request");
+      }
+    }
   });
 });

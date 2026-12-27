@@ -7,8 +7,10 @@ audience: member
 ---
 
 Every conversation is a thread. The Threads panel is where you find, organise and clean up
-threads. Open it with **Threads panel** on the rail's top line (on a phone, from the workspace
-drawer). Clicking a thread's title opens it and closes the panel.
+threads. Open it with **Threads panel** on the Workspace Rail's top line (on a phone, from the workspace
+drawer). Clicking a thread's title opens it and closes the panel. While the list loads, grey
+placeholder rows stand in for your threads (and, on wide windows, the Workspace Rail waits), so
+nothing jumps sideways when the titles arrive.
 
 ## Search and export
 
@@ -41,6 +43,11 @@ beside it; on narrower windows a folder dropdown sits above the list. The tree h
   may read);
 - **Deleted**: threads in Trash.
 
+The list beside it groups the threads under headings, in this order, each shown when it has
+threads: **Pinned**, each project by its name, **Your threads**, **Scheduled** (conversations a
+[schedule](../agents/agents.md#schedule-an-agent) started), **Workbench** (test chats), **Shared
+with me**, **Archived** and **Trash**.
+
 **+ New folder** adds a folder. A folder's **⋯** menu has **Rename**, **New folder inside**
 (folders nest up to three levels), **Move to…** and **Delete**. To file a thread, use **Save to
 folder…** in its **⋯** menu, drag it onto a folder, or type `/folder <name>` in it. A thread lives
@@ -66,9 +73,11 @@ approval") and the count with the folder ("Reports, 1 with new activity").
 ## A thread's row
 
 A thread's pin, trash can and **⋯** menu sit right after its title. Pointing at a row (or reaching
-it with the keyboard) shows a pill behind it. The **⋯** menu (**Thread actions**) holds **Pin**,
-**Move to project**, **Save to folder**, **Archive**, **Share**, **Make a skill from this**,
-**Files (N)…** (when the thread used files), **Open in split** (the thread beside the one on
+it with the keyboard) shows a pill behind it. The **⋯** menu (**Thread actions**) holds **Copy** (the
+branch on screen as Markdown), **Regenerate** and **Regenerate with** (the last answer, again or
+with another model), **Pin** (or **Unpin**), **Move to project**, **Save to folder…**, **Archive**
+(or **Unarchive**), **Share**, **Make a skill from this**, **Build an agent**, **Make an agent
+from this conversation** (see [Agents](../agents/agents.md)), **Files (N)…** (when the thread used files), **Open in split** (the thread beside the one on
 screen; see [Two conversations at once](../getting-started/layout.md#two-conversations-at-once))
 and **Delete**.
 
@@ -81,7 +90,9 @@ thread you have not seen.
 ## Archive, delete and restore
 
 - **Archive** moves a thread out of Current into Archived; **Unarchive** brings it back.
-- **Delete** moves a thread to Trash (the **Deleted** folder) at once, without asking. In Trash,
+- **Delete** moves a thread to Trash (the **Deleted** folder) at once, without asking; a
+  notification offers **Undo** for 8 seconds (see
+  [Notifications](../getting-started/layout.md#notifications)). In Trash,
   **Restore** puts it back where it was, folder included, and **Delete forever** asks first, then
   removes it. Threads in Trash are deleted for good after 30 days.
 
@@ -124,7 +135,7 @@ are not looked at, so a file the agent only touched through `bash` has no link.
 
 - **Three rails.** On windows 1,100 pixels and wider the panel shows folders, threads and a
   workspace rail with your file tree. The workspace rail is read-only here: open folders, and click
-  a file to open it in the artifact column.
+  a file to open it in the canvas.
 - **Resize.** Drag the line between the threads and the workspace rail, or focus it and use the
   arrow keys (Left widens the rail), Page Up/Down and Home/End; Enter or a double-click goes back
   to the default. Your width is remembered on every device you sign in on.
@@ -137,7 +148,7 @@ are not looked at, so a file the agent only touched through `bash` has no link.
   lines on screen after the pointer leaves. It shows when you point at or focus the row (always on
   touch screens); press it again to let go.
 - **Lists.** **Files (N)…** in a thread's **⋯** menu lists the thread's files under the row, as
-  links (written or read; deleted files say "(deleted)"); Escape or **Hide files** closes the list.
+  links (written or read; deleted files say "(deleted)"); Escape or **Hide files (N)** closes the list.
   A file's **⋯** menu has **Used in (N threads)**. These lists work by keyboard and screen reader,
   and on narrow windows, where there are no lines.
 

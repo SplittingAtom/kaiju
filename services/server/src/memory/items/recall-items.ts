@@ -95,13 +95,16 @@ async function recallVectorRows(
 
 /**
  * `recall({ query })`'s items: keyword rows in the run's team transaction, then (outside it) the
- * hybrid leg when it can run, ranked by {@link rankRecall}. Throws only if the keyword read does.
+ * hybrid leg when it can run, ranked by {@link rankRecall} (best `max`, default
+ * `MEMORY_RECALL_MAX_ITEMS`; the KOBE-1075 eval asks for more). Throws only if the keyword read
+ * does.
  */
 export async function recallItems(
   db: KaijuDb,
   who: RecallWho & { readonly threadId: string },
   query: string,
   embedder?: RecallEmbedder,
+  max?: number,
 ): Promise<RunSemanticMemoryItem[] | undefined> {
   const keyword = await withTeam(db, who.teamId, (tx) => readKeywordRecall(tx, who, query));
   if (keyword === undefined) return undefined;
@@ -109,7 +112,7 @@ export async function recallItems(
   const rows =
     vector === undefined ? keyword.rows : mergeVectorRows(keyword.rows, vector, keyword.lanes);
   const candidates = recallCandidates(rows, keyword.lanes, query);
-  return rankRecall(candidates.lanes, candidates.policy);
+  return rankRecall(candidates.lanes, candidates.policy, max);
 }
 
 interface ShownRow extends Record<string, unknown> {

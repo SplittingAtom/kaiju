@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed locally (no push, no PR, per the brief)
+- **Status:** merged (PR #598); earlier: committed locally (no push, no PR, per the brief)
 - **Branch / worktree:** `kobe-410-sm` in `../Kobe-wt410`
 - **Depends on:** KOBE-408 (done), Phase B (KOBE-395 + / Learn state, KOBE-661 learn watch)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (committed on the branch; coordinator reviews, PRs and merges)
+- **Status:** merged (PR #510); earlier: in progress (committed on the branch; coordinator reviews, PRs and merges)
 - **Branch / worktree:** `kobe-587-remove-restricted` in `../Kobe-wt587`
 - **Depends on:** KOBE-577..583 (Workspaces, merged). Spec: `docs/specs/projects-in-conversations.md`
   §7 RV1-RV4 (replaces workspaces PR2, PR3's visibility branch, PJ1/PJ2's reader rows, MG2's

@@ -1,6 +1,6 @@
 # KOBE-660: extractor screen holds Gate B's adversarial line for any model
 
-- **Status:** in review (commit on `kobe-660-sm` in `../Kobe-wt660`; coordinator reviews and opens the PR)
+- **Status:** merged (PR #591); earlier: in review (commit on `kobe-660-sm` in `../Kobe-wt660`; coordinator reviews and opens the PR)
 - **Trigger:** the first live Gate B run (KOBE-400 harness, `memory-extractor-v1` on `glm-5.3-flash`,
   `docs/gates/gate-7b/extractor-memory-extractor-v1-glm-5.3-flash.{json,md}`) passed precision
   0.940, recall 0.926 and scope 0.968 but failed the hard line with 2 adversarial Workspace

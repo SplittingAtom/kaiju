@@ -97,6 +97,7 @@ describe("db test pools (KOBE-507)", () => {
     client.on("error", (err) => errors.push(err));
     await client.connect();
     const dropped = scratch.drop();
+    // eslint-disable-next-line kaiju/no-test-sleep -- the late close is the behaviour: the client ends while drop() is already waiting
     await new Promise((resolve) => setTimeout(resolve, 300));
     await client.end();
     await dropped;

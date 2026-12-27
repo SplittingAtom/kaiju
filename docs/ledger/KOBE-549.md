@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR); specs passed on gate1
+- **Status:** merged (PR #459); earlier: in review (PR); specs passed on gate1
 - **Branch / worktree:** `kobe-549-browser-checks` in `../Kobe-wt549`
 - **Depends on:** KOBE-542..546 (on main), KOBE-547 (Compare, PR #454), KOBE-548 (summaries, PR #455)
 

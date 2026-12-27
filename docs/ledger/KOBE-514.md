@@ -1,6 +1,6 @@
 # KOBE-514: Slim the server image (no Next.js, swc or test toolchain in kobe-server)
 
-- **Status:** committed on group branch `group-hardening-1` (no PR of its own)
+- **Status:** merged (PR #407); earlier: committed on group branch `group-hardening-1` (no PR of its own)
 - **Depends on:** KOBE-512 (Trivy gate), KOBE-517 (next 16.4.3 in the web app)
 
 ## Sizes (images built from the repo root on the amd64 Docker host, `docker images`)

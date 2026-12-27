@@ -1,6 +1,6 @@
 # KOBE-715: Split the big closures in egress-proxy, mcp-proxy and server mcp/decide.ts (review CODE-29)
 
-- **Status:** in review (group 56, branch `group-56-gateway-proxy-splits` in `../Kobe-g56`)
+- **Status:** merged (PR #650); earlier: in review (group 56, branch `group-56-gateway-proxy-splits` in `../Kobe-g56`)
 - **Depends on:** KOBE-714 (same method)
 
 ## Plan

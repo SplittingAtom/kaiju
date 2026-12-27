@@ -26,7 +26,7 @@
   (G5) at rebase; note them in the 325 ledger.
 - **No migrations** in 324. (The branch's migrations were renumbered at the group rebase: see KOBE-325.)
 
-- **Status:** in review (group branch `group-skills-b`, one PR for Phase B)
+- **Status:** merged (PR #316); earlier: in review (group branch `group-skills-b`, one PR for Phase B)
 - **Depends on:** KOBE-309
 
 ## What shipped

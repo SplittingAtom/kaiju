@@ -1,6 +1,6 @@
 # KOBE-105: team admin UI for connectors (60b)
 
-- **Status:** in review
+- **Status:** merged (PR #182)
 - **Branch / worktree:** `kobe-105-team-connector-ui` in `../Kobe-wt105`
 - **Depends on:** KOBE-104 (team API), KOBE-102 (drift), KOBE-108 (API-key grants)
 

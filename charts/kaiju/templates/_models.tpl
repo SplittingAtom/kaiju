@@ -9,6 +9,7 @@ predates these keys still renders (KOBE-40). Keep in sync with values.yaml.
   "persistence" (dict "enabled" true "size" "1Gi" "storageClass" "")
   "keysSecret" ""
   "allowUnsafeProviderEndpoints" false
+  "downloadDatasheets" false
   "networkPolicy" (dict "restrictEgress" true "allowedPorts" (list 443) "extraEgress" (list))
   "resources" (dict "requests" (dict "cpu" "100m" "memory" "128Mi") "limits" (dict "cpu" "1" "memory" "512Mi")) -}}
 {{- mustMergeOverwrite $defaults (deepCopy (.Values.bifrost | default dict)) | toJson -}}
@@ -156,10 +157,35 @@ Bifrost's config.json (no secrets: values come from env). Kaiju owns this Bifros
 pushes providers, keys, the customer/team/virtual-key hierarchy (KOBE-40). Inference requires a
 virtual key; no direct provider keys from callers; no request/response logging (prompts never
 stored in Bifrost); admin API behind the admin password.
+
+Datasheets (KOBE-1060): Bifrost downloads its pricing and model-parameters datasheets from
+getbifrost.ai at start and every 24 h. Kaiju prices spend from its own catalog (Site → Models)
+and never reads Bifrost's cost numbers, so by default both URLs point at empty local files (the
+ConfigMap's pricing.json and model-parameters.json): no call leaves the pod. Bifrost then shapes
+requests from its built-in defaults (e.g. its Claude output-limit table) instead of the
+model-parameters sheet. bifrost.downloadDatasheets: true writes the getbifrost.ai URLs back
+explicitly (Bifrost keeps the last config.json values in its store, so omitting them would keep
+the file URLs). The MCP server library sync (Bifrost's own MCP catalog, unused by Kaiju) stays off
+either way.
 */}}
+{{- define "kaiju.bifrostDatasheetDir" -}}/app/datasheets{{- end -}}
+
 {{- define "kaiju.bifrostConfig" -}}
+{{- $b := include "kaiju.bifrostValues" . | fromJson -}}
+{{- $dir := include "kaiju.bifrostDatasheetDir" . -}}
+{{- $pricing := dict
+  "pricing_url" (printf "file://%s/pricing.json" $dir)
+  "model_parameters_url" (printf "file://%s/model-parameters.json" $dir)
+  "mcp_library_sync_interval" 0 -}}
+{{- if $b.downloadDatasheets -}}
+{{- $pricing = dict
+  "pricing_url" "https://getbifrost.ai/datasheet"
+  "model_parameters_url" "https://getbifrost.ai/datasheet/model-parameters"
+  "mcp_library_sync_interval" 0 -}}
+{{- end -}}
 {{- toPrettyJson (dict
   "encryption_key" "env.BIFROST_ENCRYPTION_KEY"
+  "framework" (dict "pricing" $pricing)
   "client" (dict
     "enforce_auth_on_inference" true
     "allow_direct_keys" false

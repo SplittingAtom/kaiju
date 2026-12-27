@@ -1,0 +1,5 @@
+title: Copy a memory note to My files
+summary: Copy to My files on a note's tab or its menu in the Files panel turns a note into an ordinary file, asking before it replaces one. Agents now keep notes for facts and write deliverables as files.
+guide: memory.md#notes-or-files
+audience: member
+icon: brain

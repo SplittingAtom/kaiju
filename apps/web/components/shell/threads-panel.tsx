@@ -24,7 +24,7 @@ import { foldersOf } from "../../lib/chat/folders-store";
 import { organizedMessage } from "../../lib/chat/organize";
 import { placementOf, type ThreadGroup } from "../../lib/chat/thread-groups";
 import { ErrorNotice } from "../admin/error-notice";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import { useChatSession } from "../chat/kaiju-runtime";
 import { useActivityPlaces, useThreadSignals } from "../chat/thread-activity";
 import type { ThreadPlace } from "../../lib/chat/thread-activity";
@@ -53,6 +53,7 @@ import {
   ThreadsSearchBar,
 } from "./threads-panel-parts";
 import { useThreadFileMapValue } from "./use-thread-file-map";
+import { useListedOnce } from "./thread-list-loading";
 import {
   CleanupBar,
   CleanupButton,
@@ -135,7 +136,7 @@ function useTreeModel() {
  * header or a folder; a row with links has its line pin and "Files (N)…" in its ⋯ menu (KOBE-614).
  * At three rails the thread column is as wide as its titles, the workspace rail takes the rest
  * (or its dragged width) and each column scrolls on its own. Choosing a thread (its title) calls
- * `onChosen`: the panel closes onto it; a file opens in the artifact column and `onClose` closes
+ * `onChosen`: the panel closes onto it; a file opens in the canvas and `onClose` closes
  * the panel.
  */
 export function ThreadsPanelContent({
@@ -150,14 +151,15 @@ export function ThreadsPanelContent({
   /** The workspace's files: the third rail at wide widths. Absent: two rails at most. */
   readonly filesApi?: FilesApi | undefined;
   readonly workspaceName?: string | undefined;
-  /** Closes the panel (after a file opened in the artifact column). */
+  /** Closes the panel (after a file opened in the canvas). */
   readonly onClose?: (() => void) | undefined;
 }) {
   const session = useChatSession();
-  const artifactPanel = useArtifactPanel();
+  const canvasPanel = useCanvas();
   const items = useAuiState((s) => s.threads.threadItems);
   const hasMore = useAuiState((s) => s.threads.hasMore);
   const loading = useAuiState((s) => s.threads.isLoading);
+  const listedOnce = useListedOnce(loading);
   const { groups, projects, listed, trashIds } = useThreadGroups();
   const band = useShellBand();
   const wide = band === "wide" || band === "medium";
@@ -187,7 +189,7 @@ export function ThreadsPanelContent({
   const shownThreads = useMemo(() => new Set(shownIds), [shownIds]);
   const links = useThreadLinks(session.api, shownIds);
   const railWidth = useFileRailWidth();
-  const openPanelFile = artifactPanel?.openFile;
+  const openPanelFile = canvasPanel?.openFile;
   const { pins, fileMap } = useThreadFileMapValue(threeRails, links, openPanelFile, onClose);
 
   const moveByDrop = (threadId: string, projectId: string) => {
@@ -325,28 +327,34 @@ export function ThreadsPanelContent({
               </p>
             </div>
             {threeRails && filesApi && (
-              <FileRailResizeHandle
-                width={railWidth.width}
-                onChange={railWidth.setWidth}
-                onReset={railWidth.resetWidth}
-              />
-            )}
-            {threeRails && filesApi && (
-              <FileMapLayer
-                filesApi={filesApi}
-                linksApi={session.api}
-                workspaceName={workspaceName}
-                links={links}
-                shownThreads={shownThreads}
-                pins={pins}
-                map={fileMap}
-                bodyRef={bodyRef}
-                threadsRef={threadsRef}
-                railRef={railRef}
-                titleOf={titleOf}
-                placeOf={placeOf}
-                openThread={openThread}
-              />
+              // Mounted at once (its reads start), shown once the first list is in (KOBE-1137):
+              // the thread column takes its titles' width first, so the rail does not move.
+              <div
+                className="contents"
+                style={listedOnce ? undefined : { visibility: "hidden" }}
+                data-kaiju-rail-pending={listedOnce ? undefined : ""}
+              >
+                <FileRailResizeHandle
+                  width={railWidth.width}
+                  onChange={railWidth.setWidth}
+                  onReset={railWidth.resetWidth}
+                />
+                <FileMapLayer
+                  filesApi={filesApi}
+                  linksApi={session.api}
+                  workspaceName={workspaceName}
+                  links={links}
+                  shownThreads={shownThreads}
+                  pins={pins}
+                  map={fileMap}
+                  bodyRef={bodyRef}
+                  threadsRef={threadsRef}
+                  railRef={railRef}
+                  titleOf={titleOf}
+                  placeOf={placeOf}
+                  openThread={openThread}
+                />
+              </div>
             )}
           </div>
         </ThreadListPrimitive.Root>

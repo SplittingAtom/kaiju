@@ -1,6 +1,6 @@
 # KOBE-928: System health SH-1: checks engine, record tables and RBAC
 
-- **Status:** in review (migration PR #857, feature PR stacked on it)
+- **Status:** merged (PRs #857, #859); earlier: in review (migration PR #857, feature PR stacked on it)
 - **Branch / worktree:** `kobe-928-system-health-tables` (migration only) and
   `kobe-928-system-health-engine` (feature, stacked) in `../Kaiju-wt928`
 - **Depends on:** KOBE-852 (registry); spec `docs/specs/system-health.md` (D1–D8 binding)

@@ -1,6 +1,6 @@
 # KOBE-807: Centre panel viewers: image zoom and fit; glossary names the column correctly
 
-- **Status:** in review (group 83, branch `group-83-pdf-and-viewers`, no PR yet)
+- **Status:** merged (PR #680); earlier: in review (group 83, branch `group-83-pdf-and-viewers`, no PR yet)
 - **Branch / worktree:** `group-83-pdf-and-viewers` in `../Kobe-g83`
 - **Depends on:** KOBE-801 (same branch: shared viewer helpers, commands, CSS, `CannotPreview`)
 

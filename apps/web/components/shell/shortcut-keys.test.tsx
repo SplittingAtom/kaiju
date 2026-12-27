@@ -105,12 +105,10 @@ async function openShared(t: string) {
 }
 
 const status = () =>
-  (document.querySelector("[data-kaiju-shortcut-status]")?.textContent ?? "").replace(
-    /\u00a0/g,
-    "",
-  );
+  // The refused shortcut's toast (KOBE-1115).
+  document.querySelector('[data-testid="kaiju-shortcut"] [data-kaiju-toast] p')?.textContent ?? "";
 // By selector: an open dialog hides the rest from the accessibility tree.
-const rail = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
+const rail = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
 const threadParam = () => new URL(window.location.href).searchParams.get("thread");
 
 describe.each<Place>(["page", "composer"])(
@@ -161,15 +159,17 @@ describe.each<Place>(["page", "composer"])(
       hit("F", { shiftKey: true });
       await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(false));
       await waitFor(() =>
-        expect(document.activeElement).toBe(document.getElementById("kaiju-rail-files")),
+        expect(document.activeElement).toBe(
+          document.getElementById("kaiju-rail-section-my-files-header"),
+        ),
       );
     });
 
-    it("Mod+Shift+A hides and shows the artifact column, and opens the newest when none is", async () => {
+    it("Mod+Shift+A hides and shows the canvas, and opens the newest when none is", async () => {
       const t = conversation("Report");
       fake.addArtifact(t, { kind: "markdown", title: "Plan", versions: ["Plan body"] });
       await opened(t);
-      const column = () => must(document.getElementById("kaiju-artifact-column"));
+      const column = () => must(document.getElementById("kaiju-canvas"));
       expect(column().childElementCount).toBe(0);
       hit("A", { shiftKey: true });
       await screen.findByRole("tab", { name: "Plan", selected: true }, WAIT);
@@ -187,7 +187,7 @@ describe.each<Place>(["page", "composer"])(
       await opened(conversation("Report"));
       hit("A", { shiftKey: true });
       await waitFor(() =>
-        expect(status()).toBe("Show the artifact column: This conversation has no artifacts yet."),
+        expect(status()).toBe("Show the canvas: This conversation has no artifacts yet."),
       );
     });
 
@@ -317,9 +317,9 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     ).toEqual([
       "Search actions, threads and files",
       "New conversation",
-      "Collapse or expand the rail",
-      "Show the files",
-      "Show or hide the artifact column",
+      "Collapse or expand the Workspace Rail",
+      "Open My Files in the Workspace Rail",
+      "Show or hide the canvas",
       "Show or hide all details",
       "Stop",
       "Steer now",
@@ -348,7 +348,7 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     expect(apps.querySelector("kbd")?.textContent).toBe(mac ? "⌘⇧X" : "Ctrl+Shift+X");
     // KOBE-913: collapsing the columns in its own Columns section.
     const columns = within(sheet).getByRole("list", { name: "Column shortcuts" });
-    expect(columns.textContent).toContain("Collapse or expand the artifact column");
+    expect(columns.textContent).toContain("Collapse or expand the canvas");
     expect(columns.textContent).toContain("Collapse or expand the conversation");
     expect([...columns.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(
       mac ? ["⌘⇧,", "⌘⇧."] : ["Ctrl+Shift+,", "Ctrl+Shift+."],
@@ -364,7 +364,7 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
       screen.getAllByRole("button", { name }).map((b) => b.getAttribute("aria-keyshortcuts"));
     // Mod+Shift+O first: browsers keep Mod+N for a new window outside an installed app.
     expect(keys("New conversation")).toContain("Control+Shift+O Meta+Shift+O Control+N Meta+N");
-    expect(keys("Collapse the rail")).toEqual(["Control+B Meta+B"]);
+    expect(keys("Collapse the Workspace Rail")).toEqual(["Control+B Meta+B"]);
     // Files and Show all details left the bar (KOBE-418): their keys are on the ? sheet. An
     // answer's own Show details is not Mod+Shift+D, which toggles every answer.
     expect(screen.queryByRole("button", { name: "Files" })).toBeNull();
@@ -447,7 +447,7 @@ describe("where shortcuts don't fire (ac-2)", { timeout: 30_000 }, () => {
     // An artifact preview's frame (the real one is sandboxed and cross-origin).
     const frame = document.createElement("iframe");
     frame.title = "Preview";
-    must(document.getElementById("kaiju-artifact-column")).append(frame);
+    must(document.getElementById("kaiju-canvas")).append(frame);
     frame.focus();
     expect(document.activeElement).toBe(frame);
     // A key the frame forwarded to the page anyway (it never does: sandboxed, cross-origin).

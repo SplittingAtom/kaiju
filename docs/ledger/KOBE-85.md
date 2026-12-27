@@ -1,6 +1,6 @@
 # KOBE-85: 48b: Builder test pane: chat with the draft, test threads flagged
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #85)
 - **Branch / worktree:** `kobe-85-builder-test-pane` in `../Kobe-wt85`
 - **Depends on:** KOBE-84/97 (builders), KOBE-76 (run-start resolver), KOBE-86 (inventory)
 

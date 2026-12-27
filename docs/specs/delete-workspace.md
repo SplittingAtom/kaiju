@@ -1,5 +1,14 @@
 # Delete a Workspace
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-788..799 (DW-1..DW-12; decision KOBE-742, PR #669), KOBE-862; PRs #755..#767, #776, #777.
+> - **Diverged from this spec:** KOBE-792: six keep-copy guards (`skill_drafts_keep_deleted`, `agent_eval_cases_keep_held` and similar) never refuse a DELETE but keep a copy while a hold applies, unlike the §5.7 list (coordinator, 2026-11-28); KOBE-789: renaming a Workspace being deleted returns 409.
+> - **Decisions changed later:** CLAUDE.md exception KOBE-792 (user-approved 2026-11-29): the append-only guards let a DELETE through while `kobe_team_deleting(team)`.
+> - **Open:** none. The status line below ('nothing is built') is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **approved** (Chris, 2026-11-22): the twelve questions of the proposal are answered (§10) and
 applied throughout. Origin: KOBE-742. Chris said on 2026-11-20 that deleting a Workspace is wanted.
 Tickets DW-1..DW-12 (§11) are to be filed; nothing is built. Measured on `6b354027`.

@@ -231,6 +231,7 @@ describe.skipIf(!PI_AVAILABLE)("memory tools in real Pi, through kaiju-sandbox-a
     expect(result).toMatchObject({ ok: true });
     await until(() => checks(t).length > 0, 30_000);
     expect(checks(t)[0]).toMatchObject({ tool: "remember", tool_call_id: "m1", input: args });
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(memoryFrames(t)).toEqual([]);
     allow(t, checks(t)[0] as CheckFrame);
@@ -287,6 +288,7 @@ describe.skipIf(!PI_AVAILABLE)("memory tools in real Pi, through kaiju-sandbox-a
     );
     await until(() => checks(t).length > 0, 30_000);
     expect(checks(t)[0]).toMatchObject({ tool: "recall", tool_call_id: "r1", input: args });
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(memoryFrames(t)).toEqual([]);
     allow(t, checks(t)[0] as CheckFrame);

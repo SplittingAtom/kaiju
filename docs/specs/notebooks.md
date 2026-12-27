@@ -1,5 +1,13 @@
 # Kobe — Notebooks (KOBE-464 server, sandbox and protocol; KOBE-465 web)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-464, 465, 477, 816; PRs #341..#349, #355, #691.
+> - **Diverged from this spec:** KOBE-477 added a Start button (NB19); KOBE-465: `.ipynb` reads are capped at 8 MiB, not the 1 MB text cap; KOBE-816: the Variables snapshot moved off silent execute so the notebook's execution hooks run.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-21** (NB1–NB5 and NB17 binding; NB6–NB16 and NB18 settled
 in KOBE-464 within them). Contract: `packages/protocol/src/notebooks.ts` and
 `packages/protocol/src/sandbox-wire/notebook-frames.ts`. Ledger: `docs/ledger/KOBE-464.md`. Builds

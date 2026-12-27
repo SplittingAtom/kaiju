@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-633-sso-mock-idp`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-633-sso-mock-idp`, not pushed)
 - **Branch / worktree:** `kobe-633-sso-mock-idp` in `../Kobe-wt633`, from group branch `kobe-sso`
   at `890d8415` (KOBE-625..631, 638)
 - **Depends on:** KOBE-628 (sign-in), KOBE-629 (MFA), KOBE-631 (SCIM Users), KOBE-630 (linking).

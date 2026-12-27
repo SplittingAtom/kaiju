@@ -24,7 +24,11 @@ describe("a reconnect while a run is still starting (KOBE-911)", () => {
   it("names the run in the next hello, and the run goes on on the new connection", async () => {
     h = await startHarness({ env: SLOW_PI });
     h.server.send({ v: 1, command_id: "start-1", ...runStart("say:Hello") } as never);
-    await new Promise((r) => setTimeout(r, 200)); // the start is spawning Pi
+    await until(
+      async () => (await h.commandsLog()).some((c) => "argv" in c),
+      5000,
+      "Pi to be launched",
+    ); // the start is spawning Pi
     h.server.terminate();
     await until(helloOn(2));
     expect(h.server.frames("hello")[1]?.runs).toEqual([
@@ -42,10 +46,15 @@ describe("a reconnect while a run is still starting (KOBE-911)", () => {
   it("never prompts Pi with a starting run the server no longer lists", async () => {
     h = await startHarness({ env: SLOW_PI, server: { ackRuns: () => [] } });
     h.server.send({ v: 1, command_id: "start-1", ...runStart("say:Hello") } as never);
-    await new Promise((r) => setTimeout(r, 200));
+    await until(
+      async () => (await h.commandsLog()).some((c) => "argv" in c),
+      5000,
+      "Pi to be launched",
+    );
     h.server.terminate();
     await until(helloOn(2));
     // Pi is up by now (1.5 s); a start that had gone on would have prompted it.
+    // eslint-disable-next-line kaiju/no-test-sleep -- proves no prompt within Pi's slow start; nothing marks an abandoned start's end
     await new Promise((r) => setTimeout(r, 2_500));
     const prompts = (await h.commandsLog()).filter((c) => c.type === "prompt");
     expect(prompts).toEqual([]);
@@ -76,7 +85,7 @@ describe("a reconnect while a run is still starting (KOBE-911)", () => {
     expect(h.server.frames("hello")[1]?.runs).toEqual([
       { run_id: RUN, thread_id: THREAD, last_seq: 0 },
     ]);
-    await new Promise((r) => setTimeout(r, 100)); // hello.ack in: the server resumed the run
+    await h.server.roundTrip(); // hello.ack in: the server resumed the run
     fail(new Error("pull failed"));
     const failed = await h.server.waitForOn(
       2,

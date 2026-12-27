@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLOWED_MAX, AllowedArtifactCalls, inputHash } from "./allowed.js";
+import { ALLOWED_MAX, AllowedArtifactCalls, inputHash, isSingleUseTool } from "./allowed.js";
 
 const input = { kind: "markdown", title: "T", content: "x" };
 
@@ -30,6 +30,20 @@ describe("AllowedArtifactCalls (D-3)", () => {
     calls.record("run", "bad", "create_artifact", { n: Number.NaN });
     expect(calls.check("run", "bad", "create_artifact", { n: Number.NaN })).toBe("not_allowed");
     expect(inputHash({ n: Number.NaN })).toBeUndefined();
+  });
+
+  it("KOBE-1094: an allowance recorded as already used is replayed, never taken", () => {
+    const calls = new AllowedArtifactCalls();
+    calls.record("run", "call", "save_skill_draft", { folder: "a" }, { used: true });
+    expect(calls.consume("run", "call", "save_skill_draft", { folder: "a" })).toBe("replayed");
+    expect(calls.consume("run", "call", "save_skill_draft", { folder: "b" })).toBe(
+      "input_mismatch",
+    );
+    expect(isSingleUseTool("save_skill_draft")).toBe(true);
+    expect(isSingleUseTool("commit_project")).toBe(true);
+    expect(isSingleUseTool("create_artifact")).toBe(false);
+    expect(isSingleUseTool("remember")).toBe(false);
+    expect(isSingleUseTool("bash")).toBe(false);
   });
 
   it("is bounded: the oldest entry is evicted and then fails closed", () => {

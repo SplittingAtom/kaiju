@@ -1,6 +1,6 @@
 # KOBE-811: Optional rate limit at the ingress: Traefik middleware in the chart, off by default
 
-- **Status:** in review (group 86, branch `group-86-rl-ingress`)
+- **Status:** merged (PR #684); earlier: in review (group 86, branch `group-86-rl-ingress`)
 - **Branch / worktree:** `group-86-rl-ingress` in `../Kobe-g86`
 - **Depends on:** none (docs/rate-limits.md arrives with PR #682; its "Chart and ingress" text is below)
 

@@ -5,8 +5,8 @@ import { pageApi } from "./support/gate5.js";
 import { openByAgent } from "./support/agent-apps.js";
 
 /**
- * KOBE-531 ac-9 (spec MA3 as amended 2026-10-31): with an app placed in the artifact column by a
- * site admin, the agent's call of its opening tool opens the app's tab in the artifact column at
+ * KOBE-531 ac-9 (spec MA3 as amended 2026-10-31): with an app placed in the canvas by a
+ * site admin, the agent's call of its opening tool opens the app's tab in the canvas at
  * once and its tool card in the conversation is one line (its header, KOBE-976) that brings the
  * tab forward. (Card apps have no manual launcher since KOBE-975: the + menu's Apps is gone.)
  *
@@ -41,7 +41,7 @@ function place(page: Page, app: App, placement: string) {
   });
 }
 
-test("an app placed in the artifact column opens there when the agent calls its tool; its card is the stub", async ({
+test("an app placed in the canvas opens there when the agent calls its tool; its card is the stub", async ({
   chat,
   page,
 }) => {

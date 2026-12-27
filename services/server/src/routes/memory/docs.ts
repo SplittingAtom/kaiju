@@ -68,7 +68,7 @@ export function memoryDocRoutes(kit: MemoryKit): Hono<{ Variables: TeamVariables
           sizeBytes: written.sizeBytes,
         },
       });
-      return { ok: true, value: await detail(tx, blobs, teamId, written.docId) };
+      return { ok: true, value: await detail(tx, blobs, teamId, written.docId, true) };
     });
   });
 
@@ -79,7 +79,10 @@ export function memoryDocRoutes(kit: MemoryKit): Hono<{ Variables: TeamVariables
       const doc = await resolveDoc(tx, c, id.data);
       if (!doc.ok) return doc;
       if (doc.value.deletedAt !== null) return fail(404, NOT_FOUND);
-      return { ok: true, value: await detail(tx, blobs, c.get("team").id, id.data) };
+      return {
+        ok: true,
+        value: await detail(tx, blobs, c.get("team").id, id.data, doc.value.canEdit),
+      };
     });
   });
 

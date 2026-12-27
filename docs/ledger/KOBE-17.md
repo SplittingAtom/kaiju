@@ -1,6 +1,6 @@
 # KOBE-17: Legal hold (plus audit IP and user-agent erasure)
 
-- **Status:** in review (PR #49), round 3
+- **Status:** merged (PR #49); earlier: in review (PR #49), round 3
 - **Branch / worktree:** `kobe-17-legal-hold` in `../Kobe-wt17`
 - **Depends on:** KOBE-16, KOBE-15, KOBE-20, KOBE-11 (all merged)
 

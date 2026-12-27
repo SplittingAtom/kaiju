@@ -1,6 +1,6 @@
 # KOBE-176: 65a Scheduled-run contract (notifications, skipped actions, pause)
 
-- **Status:** in review
+- **Status:** merged (PR #136)
 - **Branch / worktree:** `kobe-176-scheduled-run-contract` in `../Kobe-wt176`
 - **Depends on:** KOBE-171 (merged). Blocks KOBE-177 (migration), 178 (deny-don't-wait), 179 (notifications), 180 (lifecycle), 181 (web). Spec D32.
 

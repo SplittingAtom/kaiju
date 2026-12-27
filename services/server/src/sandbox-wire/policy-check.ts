@@ -34,6 +34,7 @@ import { EDITOR_TOOLS, guardEditorFile } from "../policy/editor-file-guard.js";
 import { guardKaijuAdmin } from "../policy/kaiju-admin-guard.js";
 import { guardKaijuAdminCall } from "../kaiju-mcp/person-guard.js";
 import { guardGitToolCall } from "../git-tools/guard.js";
+import { guardResourceToolCall } from "../mcp/resources/gate.js";
 import { recordSkippedActionInTx } from "../policy/skipped-actions.js";
 import { decideAcrossRuns, policyInputFor } from "../mcp/decide-policy.js";
 import { loadActiveRuns } from "../mcp/run-context.js";
@@ -661,8 +662,17 @@ async function guardedDecision(d: Deciding, evaluated: Decided): Promise<PolicyD
     evaluated.input.tool,
     frame.input,
   );
+  // KOBE-1119: Pi's resource tools only for a connector of this run that has resources on.
+  const resourceGuarded = await guardResourceToolCall(
+    deps.db,
+    target,
+    frame.run_id,
+    gitGuarded,
+    evaluated.input.tool,
+    frame.input,
+  );
   // KOBE-777/800: an MCP or server-run call under every active run of the sandbox.
-  return acrossSandboxRuns(deps, target, frame, evaluated.input, gitGuarded);
+  return acrossSandboxRuns(deps, target, frame, evaluated.input, resourceGuarded);
 }
 
 /**

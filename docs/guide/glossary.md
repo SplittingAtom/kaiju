@@ -16,8 +16,8 @@ group a team role in one team. See [Single sign-on](admin/single-sign-on.md#acce
 **Agent.** A configured assistant: system prompt, model, skills, connectors, tool rules and
 approval mode. Personal, team or site-wide. See [Agents](agents/agents.md).
 
-**App.** An interactive card a connector tool returns, shown in an answer, the artifact column or
-the rail. See [Connectors and apps](connectors-and-apps.md).
+**App.** An interactive card a connector tool returns, shown in an answer, the canvas or
+the Workspace Rail. See [Connectors and apps](connectors-and-apps.md).
 
 **Approval.** Your yes or no before a tool call runs. A **remembered approval** lets the same tool
 run without asking for a while. See [Approvals](internet-and-approvals/approvals.md).
@@ -26,15 +26,15 @@ run without asking for a while. See [Approvals](internet-and-approvals/approvals
 only) Dangerous.
 
 **Artifact.** Something the agent made for you to keep (a document, a chart, code), shown in a tab
-of the artifact column. **Edit as file** copies a text artifact into My files. HTML and SVG
+of the canvas. **Edit as file** copies a text artifact into My files. HTML and SVG
 artifacts run in a locked-down frame with no network access, shown only inside Kaiju; download one
 to keep a copy.
 
-**Artifact column.** The centre column, between the rail and the conversation, with tabs for
-files, artifacts and apps. It shows when something is open in it.
-
 **Branch.** One line of a conversation after an edit or regenerate. See
 [Sharing, forks and the conversation tree](chat/sharing-and-branches.md).
+
+**Canvas.** The centre column, between the Workspace Rail and the conversation, with tabs for
+files, artifacts and apps. It shows when something is open in it.
 
 **Checkout.** Your writable copy of a project, from **Check out to edit** until you commit or
 discard.
@@ -97,11 +97,8 @@ notices to every member, then deleted unless a site admin cancels. See
 **Proposal.** A change the agent suggests to a file; nothing is written until you commit it. See
 [Editing files](files/file-editor.md).
 
-**Rail.** The left-hand column with the workspace switcher, New conversation, the Threads panel
-and your files.
-
 **Repo.** A project whose record is a repository in a git organization the Workspace is connected
-to (GitHub, Gitea or Forgejo). It shows a git icon in the Files panel. See
+to (GitHub, Gitea or Forgejo). It shows a git icon in the Workspace Rail. See
 [Repos](files/workspaces-and-projects.md#repos) and
 [Git organizations](admin/git-organizations.md).
 
@@ -141,6 +138,10 @@ site admins (one asks, a second approves) or the Site owner only. See
 
 **Workspace.** Where a team works: its people, conversations, projects, agents and settings. You
 can belong to several and switch between them.
+
+**Workspace Rail.** The left-hand column with the Workspace switcher and your role, New
+conversation, the Threads panel and its sections: Projects, My Files, Memory and one per picker
+app. See [The Workspace Rail](getting-started/layout.md#the-workspace-rail).
 
 ## For agents
 

@@ -1,4 +1,5 @@
 import {
+  QuickSetupRoleError,
   QuickSetupTeamError,
   requireSkillsSetupMode,
   SetupModeOffError,
@@ -305,7 +306,11 @@ async function applyOne(ctx: Ctx, change: Change): Promise<ApplyResult> {
 
 function failure(id: string, err: unknown): ApplyResult {
   if (err instanceof PlacementRefused) return { id, ok: false, ...err.refusal };
-  if (err instanceof SetupModeOffError || err instanceof QuickSetupTeamError)
+  if (
+    err instanceof SetupModeOffError ||
+    err instanceof QuickSetupTeamError ||
+    err instanceof QuickSetupRoleError
+  )
     return { id, ok: false, code: err.code, message: err.message };
   throw err;
 }

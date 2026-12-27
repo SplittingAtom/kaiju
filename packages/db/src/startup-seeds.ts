@@ -76,6 +76,13 @@ export const JOB_SETTING_KEYS = [
   "sandbox.team_reconcile.last",
   // The System health runner's daily database size samples for the weekly growth (KOBE-930).
   "system_health.pg_size_samples",
+  // Pass leases (KOBE-1086, KOBE-1087): when the last skill eval reaper and connector refresh pass
+  // started, so one replica runs each per interval.
+  "skill_eval.reaper.last_pass_at",
+  "connectors.refresh.last_pass_at",
+  // The skill eval and agent scenario timer sweeps' pass leases (KOBE-1089).
+  "skill_eval.sweep.last_pass_at",
+  "agent_scenario.sweep.last_pass_at",
 ] as const;
 
 /**
@@ -175,7 +182,7 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     rows: "managed_by = 'helm'",
   },
   site_settings: {
-    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), a failing team namespace reconcile (KOBE-850), and the chart's branding defaults no admin has changed (KOBE-503)",
+    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), a failing team namespace reconcile (KOBE-850), the pass leases of the reaper, connector refresh and the eval and scenario sweeps (KOBE-1086, KOBE-1087, KOBE-1089), and the chart's branding defaults no admin has changed (KOBE-503)",
     rows: `key IN (${list(JOB_SETTING_KEYS)}) OR key LIKE '${FORWARD_STATE_PREFIX}%' OR ${SEEDED_BRANDING_ROW}`,
   },
 };

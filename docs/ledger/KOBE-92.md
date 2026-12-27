@@ -1,6 +1,6 @@
 # KOBE-92: Orbit eval Job image (Inspect AI + Orbit)
 
-- **Status:** in review (PR #, see report)
+- **Status:** merged (PR #77); earlier: in review (PR #, see report)
 - **Branch / worktree:** `kobe-92-orbit-eval-image` in `../Kobe-wt92`
 - **Depends on:** KOBE-90 (pins, hashed lock, export format). Used by KOBE-93 (k8s Job wiring).
 

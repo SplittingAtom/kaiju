@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (committed locally, not pushed)
+- **Status:** merged (PRs #392, #395); earlier: in review (committed locally, not pushed)
 - **Branch / worktree:** `kobe-495-catalog-edit` in `../Kobe-wt495`
 - **Depends on:** KOBE-494 (detach pattern; this branch starts on it)
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { semanticMemoryErrorSchema, semanticMemoryItemDetailSchema } from "@kaiju/protocol";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 
@@ -95,7 +96,7 @@ describe("KOBE-378 review fixes", () => {
       void edit.then(() => {
         done = true;
       });
-      await new Promise((r) => setTimeout(r, 750));
+      await waitForLockWaiters(holder, { description: "the edit to wait on the legal-hold lock" });
       expect(done).toBe(false);
       const hold = (
         await holder.query<{ id: string }>(

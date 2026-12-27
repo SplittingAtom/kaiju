@@ -3,6 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { KAIJU_ADMIN_RESULT_HIDDEN, type KaijuEvent } from "@kaiju/protocol";
 import { KAIJU_MCP_MODE_KEY, withTeam } from "@kaiju/db";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { appendRunEventsInTx } from "../event-stream/append.js";
 import { KAIJU_ADMIN_WRITE_REASON } from "../policy/kaiju-admin-guard.js";
 import { KaijuMcpHarness, type KaijuWorld } from "../testing/kaiju-mcp-harness.js";
@@ -567,7 +568,8 @@ describe("approved 'none yet' before-states under a concurrent insert (review LO
       await other.query("BEGIN");
       await other.query(insert, args);
       const pending = call();
-      await new Promise((r) => setTimeout(r, 400));
+      // The call's write queues behind the uncommitted insert's key.
+      await waitForLockWaiters(other, { description: "the call to wait on the concurrent insert" });
       await other.query("COMMIT");
       return await pending;
     } finally {

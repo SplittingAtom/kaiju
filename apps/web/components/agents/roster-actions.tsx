@@ -273,7 +273,7 @@ function resetToRepository(ctx: Ctx, row: AgentRosterRow, trigger: Trigger) {
 
 /**
  * "Edit beside chat" (KOBE-1035, AB-1): an agent the member may edit opens beside a new
- * conversation, its builder tab in the artifact column (the same draft). Gallery agents keep the
+ * conversation, its builder tab in the canvas (the same draft). Gallery agents keep the
  * Site console's editor.
  */
 function besideChatItems(ctx: Ctx, row: AgentRosterRow): ItemSpec[] {

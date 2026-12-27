@@ -14,7 +14,8 @@ that existing installs persist keep the old name on purpose (ticket ids, Postgre
 and functions, signed and stored identifiers); `scripts/rename/allowlist.txt` lists every one, and
 `node scripts/rename/guard.mjs` fails on any other.
 
-Work is tracked in Hadron (project `kobe`, tickets KOBE-1..65, four phases each closed by a gate ticket).
+Work is tracked in Hadron (project `kobe`, tickets KOBE-n; v1 was KOBE-1..65, four phases each closed
+by a gate ticket).
 Start each session by reading `docs/RUN-LEDGER.md` and running `scripts/hadron.sh ignite`; keep the ledger current.
 Hand tickets to agents as in `docs/agent-prompt.md` (brief, model per job, short reports).
 Several agents work in parallel: follow `docs/parallel-work.md` (worktree per ticket, per-ticket
@@ -53,6 +54,10 @@ pnpm --filter @kaiju/server test                              # one package
 pnpm --filter @kaiju/server exec vitest run src/core/app.test.ts   # one file
 pnpm --filter @kaiju/server exec vitest run -t "healthz"      # one test by name
 
+pnpm verify         # ticket agents: format + checks for what the branch changed (docs/parallel-work.md)
+pnpm verify:full    # every package; DB suites too when KAIJU_TEST_DATABASE_URL is set
+pnpm test:db        # Postgres suites (*.db.test.ts), need KAIJU_TEST_DATABASE_URL
+
 pnpm images:check   # build every service image, assert non-root (needs Docker)
 ```
 
@@ -62,21 +67,26 @@ this repository is public, so infrastructure details never go into tracked files
 
 ## Architecture
 
-- **Workspaces:** `apps/web` (Next.js 16 + assistant-ui), `services/{server,sandbox-agent,mcp-proxy,egress-proxy}`
-  (Node 24, Hono), `packages/protocol` (Kaiju Event Stream types shared by server and web),
-  `packages/db` (Drizzle, RLS, cross-team probe suite), `tools/license-check`, `charts/kaiju` (Helm).
+- **Workspaces:** `apps/web` (Next.js 16 + assistant-ui),
+  `services/{server,sandbox-agent,mcp-proxy,egress-proxy,model-gateway}` (Node 24; server and
+  mcp-proxy on Hono), `packages/protocol` (Kaiju Event Stream and other contracts shared by server
+  and web), `packages/db` (Drizzle, RLS, cross-team probe suite), `packages/{cli,guide,telemetry,
+session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, `charts/kaiju` (Helm).
+  `model-gateway` verifies sandbox session tokens and forwards inference to Bifrost.
 - **Internal packages compile to `dist/`** and are consumed through `exports` → `dist`, so tests and
   typechecks of dependents need `^build` first (turbo handles this).
 - **ESM everywhere**, TS `NodeNext` resolution: relative imports in services/packages use `.js` extensions.
   `apps/web` uses `Bundler` resolution.
 - **Config is validated with zod at startup** (`src/config.ts` per service); invalid env fails fast.
-- **Sandbox image:** `images/sandbox/Dockerfile` (Python 3.12 slim + Node 22 + Pi pinned 1.10.0 +
+- **Sandbox image:** `images/sandbox/Dockerfile` (Python 3.12 slim + Node 24 + Pi pinned 1.10.0 +
   `kaiju-sandbox-agent` + data stack from `images/sandbox/requirements.txt`); checks in
   `images/sandbox/test-image.sh <image>`; built, tested and Trivy-scanned by
   `.github/workflows/sandbox-image.yml` (fails on fixable CRITICAL).
 - **Images:** one multi-stage Dockerfile per image, built from the repo root; the four Node services
-  share `services/Dockerfile` (`docker build -f services/Dockerfile --build-arg SERVICE=<svc> .`),
-  web uses `apps/web/Dockerfile`. Runtime `USER 1000:1000` (numeric, for `runAsNonRoot`). Node services
+  `server`, `mcp-proxy`, `egress-proxy` and `model-gateway` share `services/Dockerfile`
+  (`docker build -f services/Dockerfile --build-arg SERVICE=<svc> .`; `sandbox-agent` ships in the
+  sandbox image), web uses `apps/web/Dockerfile`, and `images/{orbit-eval,skill-scan}` have their own;
+  `images/bifrost/Dockerfile` is not built (it only lets Dependabot track the Bifrost pin). Runtime `USER 1000:1000` (numeric, for `runAsNonRoot`). Node services
   ship via `pnpm deploy --prod --legacy`; web ships Next.js `standalone` output.
 
 ### Non-negotiables (enforced in review)
@@ -94,12 +104,13 @@ this repository is public, so infrastructure details never go into tracked files
     friends) set the team themselves to stay one round trip; they are invoker-rights (never
     `SECURITY DEFINER`), pin `search_path`, and refuse when a different team is already in force.
   - (KOBE-697, user-approved 2026-11-20) `scanTeams()` in `packages/db/src/team-scan.ts` visits
-    every team in its own transaction: refuses when a team is already set, takes team ids only from
-    `teams` (bound parameters), clears the setting before it returns.
+    every team in one transaction of its own, setting each team in turn: refuses when a team or a
+    user scope is already set, takes team ids only from `teams` (bound parameters), clears the
+    setting before it returns.
   - (KOBE-697) the Site break-glass Workspace lookup in `packages/db/src/break-glass/portable-read.ts`
     (`workspacesOf`), inside `readPortableWithSiteBreakGlass()`'s own transaction, which refuses
-    when a team is already set: team ids only from `teams` (bound parameters), membership reads
-    only, cleared before the audit writes.
+    when a team or a user scope is already set: team ids only from `teams` (bound parameters),
+    membership reads only, cleared before the audit writes.
   - (KOBE-697) the event-stream reader `inTeam()` in `services/server/src/event-stream/read.ts`, on
     its own pool, sends `BEGIN READ ONLY` and `set_config` as one simple query to save a round
     trip: the team id is interpolated only after an anchored UUID check and lowercasing, every call
@@ -115,7 +126,11 @@ this repository is public, so infrastructure details never go into tracked files
     Extended by Chris 2026-12-12: it may also read team_members (read-only, user ids and roles
     only, to apply install answers) and read and change member_skill_enablements,
     team_skill_requests, team_skill_optouts and team_skill_blocks (skill install state only).
-    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guards are
+    Enforced in Postgres (KOBE-1092, Chris 2026-12-24): each visit runs under `SET LOCAL ROLE` to
+    a NOLOGIN QuickSetup role granted only these tables (and the site-wide skill tables and audit
+    insert the visit uses), RLS still applying; the guards are the second check.
+    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the role's grants in
+    `packages/db/src/tenancy/quick-setup-role.ts`; the guards are
     `packages/db/src/quick-setup-callers.test.ts` and the statement log in
     `services/server/src/skills/quick-setup/quick-setup-tables.db.test.ts`.)
   - (KOBE-1020/1027, user-approved 2026-12-20) Connector skill opt-out summary: the connector skill
@@ -137,7 +152,8 @@ this repository is public, so infrastructure details never go into tracked files
     at migration time (KOBE-42).
 - (KOBE-934, user-approved 2026-12-09; spec `docs/specs/site-member-credentials.md`) **User
   tables** are a second documented exception to the every-team-table rule: a member's own rows
-  (today only `member_connector_credentials`, their Site-level connector credentials), listed under
+  (today `member_connector_credentials`, their Site-level connector credentials, and
+  `agent_suggestion_state`, their agent-suggestion throttle and opt-out, KOBE-1097), listed under
   `user` in `packages/db/src/tenancy/<area>.ts`. Each has `user_id uuid NOT NULL`, `ENABLE` +
   `FORCE ROW LEVEL SECURITY` and exactly the policy `user_isolation` on
   `current_setting('kaiju.user_id')`, no break-glass policy, and a fixture in the cross-user

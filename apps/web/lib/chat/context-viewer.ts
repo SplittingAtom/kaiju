@@ -16,7 +16,9 @@ import {
 } from "@kaiju/protocol";
 import "../security/zod-jitless";
 import { formatTokens } from "../admin/usage-format";
-import { lineText, wrapLine, type FormattedLine } from "./context-format";
+// The tokens module, not the formatter (KOBE-1080): the formatter pulls in the `yaml` parser,
+// which only the context viewer needs, and every page that talks to the chat API imports this.
+import { lineText, wrapLine, type FormattedLine } from "./context-format/tokens";
 import { teamHeaders } from "../teams";
 
 export type ContextRead =

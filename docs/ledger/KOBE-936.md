@@ -1,6 +1,6 @@
 # KOBE-936: Connectors: a tool whose upstream annotations change is never flagged for re-approval
 
-- **Status:** in review (PR #884)
+- **Status:** merged (PR #884)
 - **Branch / worktree:** `kobe-936-annotation-pin` in `../Kaiju-wt936`
 - **Depends on:** KOBE-101/102 (pinning, drift), KOBE-642 (app write grants)
 

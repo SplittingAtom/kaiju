@@ -1,6 +1,6 @@
 # KOBE-26: Interrupted runs and manual retry
 
-- **Status:** in review (PR #43)
+- **Status:** merged (PR #43)
 - **Branch / worktree:** `kobe-26-interrupted-runs` in `../Kobe-wt26`
 - **Depends on:** KOBE-24 (wire: interruption), KOBE-30 (Retry, Continue, `interrupted_run`) —
   both merged. KOBE-25 (wake, PR #39) still open; nothing here depends on it.

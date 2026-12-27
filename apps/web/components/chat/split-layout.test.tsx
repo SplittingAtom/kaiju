@@ -19,7 +19,7 @@ import { openApp, openRowMenu } from "./testing";
 import { resetComposerFocusForTests } from "./use-composer-focus";
 
 /**
- * Split conversations SC-B (KOBE-917): stacked by default, side by side with the artifact column
+ * Split conversations SC-B (KOBE-917): stacked by default, side by side with the canvas
  * closed at 1,280 px and wider, the member's switch and divider saved per band (ac-1); Open in
  * split from the row menu, the palette and a drop on the column, New conversation in split, close
  * pane (ac-2); below 820 px one pane and a switch (ac-3).
@@ -98,7 +98,7 @@ describe("arrangement (ac-1)", { timeout: 30_000 }, () => {
     expect(puts()[0]?.body).toEqual({ split_panes: { wide: { arrangement: "side_by_side" } } });
   });
 
-  it("starts side by side at 1,280 px and wider with the artifact column closed", async () => {
+  it("starts side by side at 1,280 px and wider with the canvas closed", async () => {
     windowWidth(1400);
     const { a, b } = twoThreads();
     await openSplit(a, b);

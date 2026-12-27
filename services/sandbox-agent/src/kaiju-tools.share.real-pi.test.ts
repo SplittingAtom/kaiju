@@ -139,6 +139,7 @@ describe.skipIf(!PI_AVAILABLE)("share_file in real Pi, through kaiju-sandbox-age
     await until(() => checks(t).length > 0, 30_000);
     expect(checks(t)[0]).toMatchObject({ tool: "share_file", tool_call_id: "s1", input: args });
     // Not allowed yet: nothing pushed, nothing shared.
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(shares(t)).toEqual([]);
     expect(sync.livePaths()).toEqual([]);

@@ -191,7 +191,7 @@ connection (hover or tab to one to see its tooltip):
 
 When a token's expiry is less than 14 days away (or has passed), the page shows a banner,
 Workspace admins get one notification in the bell ("The credential of the git connection _name_
-expires on _date_", or "expired on" once it has passed) and one email, and the Files panel shows
+expires on _date_", or "expired on" once it has passed) and one email, and the Workspace Rail shows
 them a notice linking here (once they own or administer a project). The notification's **Open the
 Git section** links here. Each credential is noticed once: the Workspace admins at that moment
 are told, and an admin added later, or one who has since lost the role, is not told about that
@@ -308,9 +308,9 @@ admins then have two ways forward:
   starts its Kaiju history again, and Kaiju commits work as before. The repository stays on the host
   and stays listed under **Repositories**.
 
-Relink and detach are in the Files panel: a Repo's **⋯** menu → **Repo details…** → **Relink…**
+Relink and detach are in the Workspace Rail: a Repo's **⋯** menu → **Repo details…** → **Relink…**
 (choose the connection and type the repository's name) or **Detach…** (confirms first). See
-[Repos in the Files panel](../files/workspaces-and-projects.md#repos-in-the-files-panel).
+[Repos in the Workspace Rail](../files/workspaces-and-projects.md#repos-in-the-workspace-rail).
 
 Both are recorded in the audit log (`git.repo.relinked`, `git.repo.detached`), as are mirror
 updates and changes of state on the host (`git.repo.mirror_updated`,

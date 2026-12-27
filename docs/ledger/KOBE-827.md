@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #729); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-132-rename-14-folder` in `../Kobe-g132`, stacked on
   `group-131-rename-13-connector` (KOBE-826, PR #728)
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answer A4 (rename, with a migration that includes the

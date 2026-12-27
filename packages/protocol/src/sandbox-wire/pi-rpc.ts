@@ -29,6 +29,11 @@ export const PI_PINNED_VERSION = "1.10.0";
  * rolls out (KOBE-1046; empty again once no 1.6 sandbox remains; RPC records unchanged since 1.6). On the next Pi upgrade,
  * add the previous image's minor here (after checking the RPC records above still match) and
  * remove it again once every sandbox runs the new image.
+ *
+ * Support rule (KOBE-1112, Chris 2026-12-24): these minors and the pinned one are the only sandbox
+ * images the server supports. Wire code needs no compatibility path for an agent older than the
+ * oldest of them (its hello is refused, and KOBE-904 moves the sandbox to the current image on
+ * wake); when a minor leaves this list, remove the shims only its images needed.
  */
 export const PI_PREVIOUS_MINORS: readonly string[] = ["1.6"];
 

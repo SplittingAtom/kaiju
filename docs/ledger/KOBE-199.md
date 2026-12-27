@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #259)
 - **Branch / worktree:** `kobe-199-rail-drop-zone` in `../Kobe-wt199`
 - **Depends on:** KOBE-198 (rail, merged PR #258)
 

@@ -1,6 +1,6 @@
 # KOBE-959: MWB-4 Memory Workbench guide pages and gate1 browser spec
 
-- **Status:** in review
+- **Status:** merged (PRs #901, #902)
 - **Branch / worktree:** `kobe-959-memory-workbench-docs` in `../Kaiju-wt959`
 - **Depends on:** KOBE-956, KOBE-957, KOBE-958 (all on main)
 

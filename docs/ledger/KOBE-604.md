@@ -1,6 +1,6 @@
 # KOBE-604: EA-3: Blocked card and Site console requests (web)
 
-- **Status:** in review (committed on `kobe-604-egress-card`, not pushed)
+- **Status:** merged (PR #517); earlier: in review (committed on `kobe-604-egress-card`, not pushed)
 - **Spec:** `docs/specs/egress-access.md` §3 (card and consoles), EA1-EA3
 
 ## What changed

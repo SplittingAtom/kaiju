@@ -60,7 +60,7 @@
   personal-connector re-run tests rely on shared code (judged not required); C4-L1/L2/L4 from
   review-c2 (requests outliving a demoted requester, orphan catalog blobs, preview cost) remain.
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-314/315/316 (installs, pin resolution `pickCatalogVersion`, the install
   rules), KOBE-335 (authoritative cards), KOBE-336 (catalog detail)

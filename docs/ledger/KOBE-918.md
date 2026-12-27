@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #867)
 - **Branch / worktree:** `kobe-918-split-c` in `../Kaiju-wt918`
 - **Depends on:** KOBE-917 (layout, #862), KOBE-913 (collapsible columns)
 

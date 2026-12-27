@@ -126,6 +126,8 @@ jobs:
         with:
           image-ref: kaiju-${{ matrix.name }}:scan
           scanners: vuln
+          # KOBE-1118: only the sandbox image has a (time-limited) ignore file
+          trivyignores: ${{ matrix.name == 'sandbox' && 'images/sandbox/.trivyignore.yaml' || '' }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           format: table
@@ -135,6 +137,8 @@ jobs:
         with:
           image-ref: kaiju-${{ matrix.name }}:scan
           scanners: vuln
+          # KOBE-1118: only the sandbox image has a (time-limited) ignore file
+          trivyignores: ${{ matrix.name == 'sandbox' && 'images/sandbox/.trivyignore.yaml' || '' }}
           severity: ${{ matrix.gate }}
           ignore-unfixed: true
           format: table

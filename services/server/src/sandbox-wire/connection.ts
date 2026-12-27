@@ -30,6 +30,7 @@ import type { LeaseViolation, SandboxLimit, WireContext } from "./context.js";
 import { CommandDelivery, type IssuedCommand } from "./delivery.js";
 import { helloRuns, logStateFolder, reconcileOrphans, recordHelloTiming } from "./frames/hello.js";
 import { onPolicyCheck, type PolicyCheckPort } from "./frames/policy.js";
+import { claimAnsweredCall } from "./answered-calls.js";
 import type { ConnectionPort } from "./frames/port.js";
 import {
   onBranchSummaryResult,
@@ -41,7 +42,7 @@ import { failOversizedRun, interruptRun } from "./frames/run-end.js";
 import { newRunIngest } from "./frames/ingest.js";
 import { onNotebookOutput } from "./frames/notebook-output.js";
 import { onUiRequest } from "./frames/ui-request.js";
-import { onLegacyWebSearch, WorkspaceSyncAsks } from "./frames/workspace-sync.js";
+import { WorkspaceSyncAsks } from "./frames/workspace-sync.js";
 import { toolFrameSpecs } from "./frames/tool-frames.js";
 import { onTraceSpans } from "./frames/trace-spans.js";
 import {
@@ -56,6 +57,7 @@ import { LeaseBook } from "./leases.js";
 import type { ConnectionRegistry, RegisteredConnection } from "./registry.js";
 import type { RunIngest } from "./ingest.js";
 import { RunChecks } from "./run-checks.js";
+import { countCloseRefusal, countFrameRefusal } from "./refusals.js";
 import { runLatency, type RunLatency } from "./run-latency-spans.js";
 import type { InterruptCause, LeasedRun } from "./run-state.js";
 import { SessionExpiry } from "./session-expiry.js";
@@ -170,9 +172,6 @@ export class SandboxConnection implements RegisteredConnection {
       : undefined;
     this.#port = this.#newPort();
     this.#syncAsks = new WorkspaceSyncAsks(this.#port);
-    this.#repoStatus = new RepoStatusIntake(this.#port, () =>
-      this.hasCapability(REPO_STATUS_CAPABILITY),
-    );
     this.#checks = new RunChecks({
       leases: this.#leases.runs,
       threads: this.#leases.threads,
@@ -183,6 +182,15 @@ export class SandboxConnection implements RegisteredConnection {
       sendError: (code, message, ref) => this.sendError(code, message, ref),
       violate: (violation, frameType) => this.#violate(violation, frameType),
     });
+    this.#repoStatus = new RepoStatusIntake(
+      this.#port,
+      () => this.hasCapability(REPO_STATUS_CAPABILITY),
+      {
+        leasedHere: (runId, threadId, frameType) =>
+          this.#checks.leasedHere(runId, threadId, frameType),
+        sendError: (code, message, ref) => this.sendError(code, message, ref),
+      },
+    );
     this.#gate = this.#newGate();
     this.#policy = this.#policyPort();
     this.#toolFrames = this.#newToolFrames();
@@ -282,6 +290,12 @@ export class SandboxConnection implements RegisteredConnection {
   }
 
   sendError(code: SandboxErrorCode, message: string, ref?: string): void {
+    countFrameRefusal(code);
+    this.#sendErrorFrame(code, message, ref);
+  }
+
+  /** The `error` frame alone, not counted as a refusal (a lease violation counts once, as such). */
+  #sendErrorFrame(code: SandboxErrorCode, message: string, ref?: string): void {
     this.send({
       v: 1,
       type: "error",
@@ -293,6 +307,7 @@ export class SandboxConnection implements RegisteredConnection {
 
   close(reason: SandboxCloseReason | "internal", message: string): void {
     if (this.#state === "closed") return;
+    countCloseRefusal(reason);
     const code = reason === "internal" ? 1011 : SANDBOX_CLOSE_CODES[reason];
     // Routine closes stay info; the rest drop a sandbox's connection mid-work (KOBE-911).
     const level = ROUTINE_CLOSES.has(reason) ? "info" : "warn";
@@ -507,9 +522,6 @@ export class SandboxConnection implements RegisteredConnection {
           bytes,
         );
         return;
-      case "web_search.query":
-        onLegacyWebSearch(this.#port, frame);
-        return;
       case "trace.spans":
         onTraceSpans(
           {
@@ -575,7 +587,7 @@ export class SandboxConnection implements RegisteredConnection {
     );
     const code: SandboxErrorCode =
       violation === "unknown_thread" ? "unknown_thread" : "unknown_run";
-    this.sendError(code, `not leased to this connection (${violation})`, frameType);
+    this.#sendErrorFrame(code, `not leased to this connection (${violation})`, frameType);
     this.#ctx.auditViolation(this.target, this.sandboxId, violation, frameType);
     this.close("lease_violation", violation);
   }
@@ -606,6 +618,8 @@ export class SandboxConnection implements RegisteredConnection {
       checkToolRun: (runId, threadId, type) => this.#checks.toolRun(runId, threadId, type),
       leaseEnded: (runId) => this.#leases.runs.get(runId)?.ended,
       takeDeniedToken: (runId) => this.#deniedBuckets.take(runId),
+      claimAnswered: (runId, toolCallId) =>
+        claimAnsweredCall(this.#ctx.db, this.target.teamId, runId, toolCallId),
       send: (frame) => this.send(frame),
     };
   }

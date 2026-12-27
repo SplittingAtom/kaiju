@@ -267,6 +267,7 @@ describe("selector performance at scope limits (ac-4)", () => {
       db: h.deps.database.db,
       client: {
         embed: async () => {
+          // eslint-disable-next-line kaiju/no-test-sleep -- simulated embedding-call latency under measurement
           await new Promise((resolve) => setTimeout(resolve, EMBED_LATENCY_MS));
           return [randomVector()];
         },

@@ -77,6 +77,7 @@ describe.skipIf(!PI_AVAILABLE)("propose_file_edit in real Pi, through kaiju-sand
     await until(() => checks(t).length > 0, 30_000);
     const check = checks(t)[0] as CheckFrame;
     expect(check).toMatchObject({ tool: "propose_file_edit", tool_call_id: "f1", input: args });
+    // eslint-disable-next-line kaiju/no-test-sleep -- a decision is outstanding: nothing may run, and no event marks what would have run
     await new Promise((r) => setTimeout(r, 300));
     expect(proposals(t)).toEqual([]);
     t.server.send({

@@ -62,6 +62,10 @@ export function accountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     if (method === "PUT") k.preferences = { ...k.preferences, ...(body as Json) };
     return json(200, { preferences: k.preferences });
   }
+  if (url.pathname === "/v1/team/workspace-rail") {
+    if (method === "PUT") k.railLayout = body as Json;
+    return json(200, { layout: k.railLayout });
+  }
   if (url.pathname === "/v1/notifications" || url.pathname === "/v1/notifications/read") {
     return notificationRoute(k, method, url);
   }
@@ -130,6 +134,13 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       k.contextStarterMember = { ...k.contextStarterMember, hidden };
     }
     return json(200, k.contextStarterMember);
+  }
+  if (url.pathname === "/v1/dictation") {
+    if (method === "GET") return json(200, k.dictationMode);
+    if (method === "POST") {
+      if (req.raw instanceof FormData) k.dictations.push(req.raw);
+      return json(k.dictationAnswer[0], k.dictationAnswer[1]);
+    }
   }
   if (url.pathname === "/v1/context-starters" && method === "POST") {
     if (k.contextStartersAnswer !== null) {

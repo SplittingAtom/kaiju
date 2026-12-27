@@ -1,6 +1,6 @@
 # KOBE-671: Purge decided Workspace proposals and readers' suggestions with their pass
 
-- **Status:** local commit on `kobe-671-sm` (coordinator pushes and opens the PR)
+- **Status:** merged (PR #611); earlier: local commit on `kobe-671-sm` (coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-671-sm` in `../Kobe-wt671`, from `origin/main` (5642c909).
 - **Rule:** Gate B decision 12 (Chris, 2026-11-19). **Migration:** none.
 

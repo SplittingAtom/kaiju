@@ -26,7 +26,7 @@ export interface ThreadFileMapValue {
   linksOf(threadId: string): ThreadFileLinks | undefined;
   isPinned(side: Side, key: string): boolean;
   togglePin(side: Side, key: string): void;
-  /** Opens a workspace file in the artifact column. */
+  /** Opens a workspace file in the canvas. */
   openFile(path: string): void;
 }
 

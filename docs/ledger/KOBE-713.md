@@ -1,6 +1,6 @@
 # KOBE-713: sandbox-agent splits: workspace/sync.ts, threads/thread.ts, agent.ts, threads/manager.ts; lstat treats only ENOENT as missing (review CODE-7-25)
 
-- **Status:** in review (group 53, local commits; coordinator pushes)
+- **Status:** merged (PR #640); earlier: in review (group 53, local commits; coordinator pushes)
 - **Branch / worktree:** `group-53-sandbox-agent` in `../Kobe-g53`
 - **Depends on:** KOBE-712 (agent.ts wires the brokers)
 

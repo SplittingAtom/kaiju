@@ -1,5 +1,14 @@
 # Kobe — Workspaces (Team, Scratchspace, Projects)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-576..582 (WS-1..WS-7), gate KOBE-583 (approved by Chris 2026-11-09); PRs #494, #496, #498..#502, #504, #506.
+> - **Diverged from this spec:** KOBE-577: `members_mode` dropped in favour of visibility; migrations 0199..0201 amended in place; KOBE-579: storage used counts `projects.live_bytes + history_bytes`.
+> - **Decisions changed later:** Chris 2026-11-08 (§14 Q2): `propose_project_file` removed (KOBE-582); Restricted project visibility removed by `projects-in-conversations.md` (KOBE-587).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **shipped** (gate approved by Chris 2026-11-09, KOBE-583 done). Earlier: shipped pending gate (2026-11-09: KOBE-576..582 merged, gate1 reinstalled fresh; evidence in
 [`docs/gates/gate-workspaces.md`](../gates/gate-workspaces.md), gate KOBE-583). Decisions by Chris, 2026-11-08 (§14: every question answered; items marked _(Chris)_
 are his, the rest are proposals within them). Written against main `71443152`. Hadron spec

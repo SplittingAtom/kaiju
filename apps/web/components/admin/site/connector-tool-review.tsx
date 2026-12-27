@@ -21,7 +21,9 @@ import { useResource, type Mutation } from "../use-resource";
 import { TemplateReviewSection } from "./connector-template-review";
 import { LinkOriginsSection } from "./connector-link-origins";
 import { ElicitationSection } from "./connector-elicitation";
+import { ToolExposureSection } from "./connector-tool-exposure";
 import { SkillReviewSection } from "./connector-skill-review";
+import { ResourceTemplatesReviewSection } from "./connector-resources";
 import { SourceDiff } from "./source-diff";
 
 /** Annotations and MCP Apps fields (KOBE-434 review M4): changing them changes what runs. */
@@ -110,6 +112,14 @@ export function ToolReviewPanel({
       {(connector.skillsCount ?? 0) > 0 ? (
         <SkillReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
       ) : null}
+      {(connector.resourceTemplatesCount ?? 0) > 0 ? (
+        <ResourceTemplatesReviewSection
+          connectorId={connector.id}
+          mutation={mutation}
+          onChanged={onChanged}
+        />
+      ) : null}
+      <ToolExposureSection connector={connector} />
       <ElicitationSection connector={connector} />
       {/* KOBE-986: the origins also count for pages the connector asks members to open. */}
       <LinkOriginsSection connector={connector} />

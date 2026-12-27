@@ -1,6 +1,6 @@
 # KOBE-130: 55d Web: artifact panel on assistant-ui with-artifacts
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #103)
 - **Branch / worktree:** `kobe-130-web-artifact-panel` in `../Kobe-wt130`
 - **Depends on:** KOBE-127 (contract, PR #102, stacked), KOBE-129 (server routes, parallel)
 

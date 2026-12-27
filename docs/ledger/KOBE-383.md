@@ -1,6 +1,6 @@
 # KOBE-383: SMA8 — render "What Kobe knows" in the sandbox, cache-stable
 
-- **Status:** in review (local commit on `kobe-383-sm-render`, based on `kobe-382-sm-selection`)
+- **Status:** merged (PR #566); earlier: in review (local commit on `kobe-383-sm-render`, based on `kobe-382-sm-selection`)
 - **Branch / worktree:** `kobe-383-sm-render` in `../Kobe-wt383`
 - **Depends on:** KOBE-377 (contract, merged), KOBE-382 (selection, not merged yet). No migration.
 

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true,"handleDisabledFileLoadingAsSuccess":true},"width":1280,"height":800}
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -59,9 +59,13 @@ function answered() {
 }
 
 /** The rail's Apps tab (KOBE-448: beside Files), chosen. */
-async function appsSection(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("tab", { name: "Apps" }));
-  return screen.findByRole("tabpanel", { name: "Apps" });
+/** The "Add your key" hints under the Workspace Rail's sections (KOBE-1129, WR-4). */
+async function keyHints(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const el = document.querySelector<HTMLElement>("[data-kaiju-rail-key-hints]");
+    if (el === null) throw new Error("no key hints yet");
+    return el;
+  });
 }
 
 describe("app cards in the conversation (KOBE-440)", () => {
@@ -104,19 +108,19 @@ describe("app cards in the conversation (KOBE-440)", () => {
   });
 });
 
-describe("the rail's Apps section (KOBE-440; no app list since KOBE-559, no launcher since KOBE-975)", () => {
-  it("is absent without apps, and says 'Add your key' when only the member's key is missing (ac-1)", async () => {
+describe("the Workspace Rail's apps (KOBE-440, KOBE-1129; no launcher since KOBE-975)", () => {
+  it("has no app section without apps, and says 'Add your key' when only the member's key is missing (ac-1)", async () => {
     openApp(fake, answered());
     await screen.findByLabelText("Message");
-    // KOBE-448: no Apps tab and no tablist; the section is Files alone.
-    expect(screen.queryByRole("tab", { name: "Apps" })).toBeNull();
-    expect(screen.queryByRole("tablist")).toBeNull();
+    // WR-4: no app section where no app is placed in the rail.
+    expect(document.querySelector('[data-kaiju-section^="app:"]')).toBeNull();
+    expect(document.querySelector("[data-kaiju-rail-key-hints]")).toBeNull();
     cleanup();
     fake.teamAppsNeedKey = [
       { connectorId: APP.connectorId, connectorName: "Catalyst", title: "Lakehouse Explorer" },
     ];
     openApp(fake, answered());
-    const section = await appsSection();
+    const section = await keyHints();
     const link = within(section).getByRole("link", { name: /Add your key/ });
     expect(link.getAttribute("href")).toBe("/me/connectors");
     expect(section.textContent).toContain("Catalyst");

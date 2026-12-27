@@ -18,24 +18,26 @@ K3S_IMAGE="${K3S_IMAGE:-rancher/k3s:v1.34.6-k3s1}"
 AGENTS="${KAIJU_AGENTS:-0}"
 # Local registry for Tilt (discovered via the local-registry-hosting ConfigMap k3d creates).
 REGISTRY_PORT="${KAIJU_REGISTRY_PORT:-5005}"
-GVISOR_RELEASE="${GVISOR_RELEASE:-20260928.0}"
+GVISOR_RELEASE="${GVISOR_RELEASE:-20261123.2}"
 K3D="${K3D:-k3d}"
 KUBECTL="${KUBECTL:-kubectl}"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/kaiju/gvisor-${GVISOR_RELEASE}"
 # Downloads retry transient failures (a 502 from the release host must not fail a CI run).
 CURL=(curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20)
 
-fetch_gvisor() { # arch: x86_64 | aarch64 — releases ship as a checksummed tarball
+fetch_gvisor() { # arch: x86_64 | aarch64 — releases ship only a checksummed gvisor.tar.zstd
   local arch="$1" dir="$CACHE/$1" base="https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/$1"
   if [[ ! -x "$dir/runsc" || ! -x "$dir/containerd-shim-runsc-v1" || ! -d "$dir/gvisor-bin" ]]; then
     # Explicit `|| return`: errexit does not apply inside command substitution on bash 3.2 (macOS).
     mkdir -p "$dir" || return 1
-    "${CURL[@]}" -o "$dir/gvisor.tar.bz2" "$base/gvisor.tar.bz2" || return 1
-    "${CURL[@]}" -o "$dir/gvisor.tar.bz2.sha512" "$base/gvisor.tar.bz2.sha512" || return 1
-    (cd "$dir" && { sha512sum -c gvisor.tar.bz2.sha512 2>/dev/null || shasum -a 512 -c gvisor.tar.bz2.sha512; } >/dev/null) || return 1
+    "${CURL[@]}" -o "$dir/gvisor.tar.zstd" "$base/gvisor.tar.zstd" || return 1
+    "${CURL[@]}" -o "$dir/gvisor.tar.zstd.sha512" "$base/gvisor.tar.zstd.sha512" || return 1
+    (cd "$dir" && { sha512sum -c gvisor.tar.zstd.sha512 2>/dev/null || shasum -a 512 -c gvisor.tar.zstd.sha512; } >/dev/null) || return 1
     # runsc needs its gvisor-bin/ sidecars next to it (sentry, gofer, ...).
-    tar -xjf "$dir/gvisor.tar.bz2" -C "$dir" || return 1
-    rm -f "$dir/gvisor.tar.bz2"
+    # (needs zstd; the release no longer ships a bzip2 tarball.)
+    command -v zstd >/dev/null || { echo "zstd is required to unpack the gVisor release" >&2; return 1; }
+    zstd -dc "$dir/gvisor.tar.zstd" | tar -x -C "$dir" || return 1
+    rm -f "$dir/gvisor.tar.zstd"
   fi
   echo "$dir"
 }

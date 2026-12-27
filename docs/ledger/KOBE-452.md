@@ -1,6 +1,6 @@
 # KOBE-452: Team console, Site console, My agents and Skills open as panels over the workspace
 
-- **Status:** in review (Sonnet), committed on `group-11a-panels`, not pushed
+- **Status:** merged (PR #325); earlier: in review (Sonnet), committed on `group-11a-panels`, not pushed
 - **Branch / worktree:** `group-11a-panels` in `../Kobe-g11a` (group G11a: 452, then 453, 448)
 - **Depends on:** KOBE-424 (My area beside the thread, replaced here), KOBE-419 (rail top line)
 

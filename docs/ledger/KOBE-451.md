@@ -1,6 +1,6 @@
 # KOBE-451: Composer + menu: Attach files, Connectors, Memory, Skills, Apps
 
-- **Status:** in review (group G11b, branch `group-11b-composer`, not pushed)
+- **Status:** merged (PR #326); earlier: in review (group G11b, branch `group-11b-composer`, not pushed)
 - **Decisions:** Chris 2026-10-20 (ticket note): the connector toggle is for this thread only
   (new threads start with every usable connector on); picking a skill forces it for the run
   (removable chip, server-checked); an Apps item lists the rail's apps and inserts the card

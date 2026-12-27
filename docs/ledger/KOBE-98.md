@@ -1,6 +1,6 @@
 # KOBE-98: Skill editor for members' personal skills
 
-- **Status:** in review
+- **Status:** merged (PR #80)
 - **Branch / worktree:** `kobe-98-personal-skill-editor` in `../Kobe-wt98`
 - **Depends on:** KOBE-83 (merged), KOBE-78 (merged)
 

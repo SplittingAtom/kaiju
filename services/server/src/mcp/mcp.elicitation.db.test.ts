@@ -4,6 +4,7 @@ import { answerElicitation, ElicitationError } from "./elicitation/service.js";
 import { setElicitationEnabled } from "../connectors/elicitation-switch.js";
 import { listNotifications } from "../notifications/store.js";
 import { notificationSchema } from "@kaiju/protocol";
+import { waitFor } from "@kaiju/protocol/testing";
 import {
   auth,
   callTool,
@@ -208,8 +209,14 @@ describe("asking the member (attended run)", () => {
     const ticket = await ticketFor(w);
     await piCall(w);
     const id = (await ask(w, ticket, confirm, 1_000)).json.id as string;
-    await new Promise((r) => setTimeout(r, 1_100));
-    expect((await poll(w, ticket, id)).json).toEqual({
+    const resolved = await waitFor(
+      async () => {
+        const { json } = await poll(w, ticket, id);
+        return json.status === "answered" ? json : undefined;
+      },
+      { timeout: 10_000, interval: 100, description: "the elicitation to time out" },
+    );
+    expect(resolved).toEqual({
       status: "answered",
       action: "decline",
       by: "timeout",

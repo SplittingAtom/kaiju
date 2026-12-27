@@ -266,3 +266,17 @@ describe("Memory panel project picker (KOBE-164)", () => {
     expect(screen.queryByLabelText("Memory of")).toBeNull();
   });
 });
+
+describe("Tab explainer lines (KOBE-1058, MN-7)", () => {
+  it("explains Memories and Notes and describes each tab panel", async () => {
+    window.history.replaceState(null, "", "/me/memory");
+    stubApi({ [`GET ${LIST}`]: [200, { docs: [] }] });
+    renderTeam(<MyMemoryPage />, MEMBER);
+    const line = await screen.findByText(/Short facts you or the agent saved/);
+    expect(line.closest("[role=tabpanel]")?.getAttribute("aria-describedby")).toBe(line.id);
+    await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
+    const notes = await screen.findByText(/Longer note files the agent writes/);
+    expect(notes.textContent).toMatch(/Files panel/);
+    expect(notes.closest("[role=tabpanel]")?.getAttribute("aria-describedby")).toBe(notes.id);
+  });
+});

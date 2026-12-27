@@ -159,7 +159,7 @@ describe("traceNodeRequest", () => {
       // The handler cannot reject; the request ends when it does.
       void traceNodeRequest("gateway.request", req, res, async (span) => {
         span.setAttributes({ "kaiju.call_id": "c1" });
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise((r) => setImmediate(r)); // an async step before the span opens
         span.open(parent);
         span.open(); // the first call wins
         span.setAttributes({ "kaiju.route": "openai" });

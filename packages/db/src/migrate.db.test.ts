@@ -4,6 +4,7 @@ import path from "node:path";
 import pg from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { DEFAULT_MIGRATIONS_FOLDER, runMigrations } from "./migrate.js";
+import { quickSetupRoleFor } from "./roles.js";
 import { testNameSuffix } from "./test-support/database.js";
 
 const admin = new pg.Pool({ connectionString: inject("adminUrl") });
@@ -28,6 +29,59 @@ describe("runMigrations role checks", () => {
       ).rejects.toThrow(/member/);
     } finally {
       await admin.query(`DROP ROLE ${sneaky}`);
+    }
+  });
+
+  it("refuses a QuickSetup role that could log in or holds another role (KOBE-1092)", async () => {
+    const qs = quickSetupRoleFor(inject("appRole"));
+    const run = () =>
+      runMigrations({ databaseUrl: inject("ownerUrl"), appRole: inject("appRole") });
+    await admin.query(`ALTER ROLE ${qs} LOGIN`);
+    try {
+      await expect(run()).rejects.toThrow(/QuickSetup role "[^"]+" can log in/);
+    } finally {
+      await admin.query(`ALTER ROLE ${qs} NOLOGIN`);
+    }
+    await admin.query(`GRANT ${inject("ownerRole")} TO ${qs}`);
+    try {
+      await expect(run()).rejects.toThrow(/QuickSetup role "[^"]+" is a member of/);
+    } finally {
+      await admin.query(`REVOKE ${inject("ownerRole")} FROM ${qs}`);
+    }
+  });
+
+  it("without the QuickSetup role: says so, or creates it when it may (KOBE-1092)", async () => {
+    const other = `kaiju_other_${testNameSuffix()}`;
+    const qs = quickSetupRoleFor(other);
+    const owner = inject("ownerRole");
+    const notices: string[] = [];
+    await admin.query(`CREATE ROLE ${other} LOGIN NOSUPERUSER NOBYPASSRLS`);
+    try {
+      await runMigrations({
+        databaseUrl: inject("ownerUrl"),
+        appRole: other,
+        onNotice: (m) => notices.push(m),
+      });
+      expect(notices.join("\n")).toContain(`role "${qs}" does not exist`);
+      await admin.query(`ALTER ROLE ${owner} CREATEROLE`);
+      try {
+        await runMigrations({ databaseUrl: inject("ownerUrl"), appRole: other });
+      } finally {
+        await admin.query(`ALTER ROLE ${owner} NOCREATEROLE`);
+      }
+      const { rows } = await admin.query<{ login: boolean; may_set: boolean; grants: number }>(
+        `SELECT r.rolcanlogin AS login, pg_has_role($2, r.oid, 'SET') AS may_set,
+                (SELECT count(*)::int FROM information_schema.role_table_grants
+                  WHERE grantee = r.rolname AND table_name = 'team_skills') AS grants
+           FROM pg_roles r WHERE r.rolname = $1`,
+        [qs, other],
+      );
+      expect(rows).toEqual([{ login: false, may_set: true, grants: 4 }]);
+    } finally {
+      for (const role of [qs, other]) {
+        await admin.query(`DO $$ BEGIN IF to_regrole('${role}') IS NOT NULL THEN
+          EXECUTE 'DROP OWNED BY ${role}'; EXECUTE 'DROP ROLE ${role}'; END IF; END $$`);
+      }
     }
   });
 

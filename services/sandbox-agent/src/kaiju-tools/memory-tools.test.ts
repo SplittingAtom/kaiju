@@ -62,6 +62,18 @@ describe("remember", () => {
     previous_version: 1,
   };
 
+  it("says when to save a note and when to write a workspace file instead (KOBE-1056)", () => {
+    const tool = rememberTool(transport(applied));
+    const text = [tool.description, ...(tool.promptGuidelines ?? [])].join(" ");
+    expect(text).toMatch(/working notes/);
+    expect(text).toMatch(/MEMORY\.md/);
+    expect(text).toMatch(/topics\//);
+    expect(text).toMatch(/deliverables, data, code and documents/i);
+    expect(text).toMatch(/workspace files?/);
+    // About 4 characters per token: the guidance stays a few dozen tokens, not a paragraph.
+    expect(text.length).toBeLessThanOrEqual(820);
+  });
+
   it("sends memory.put with the tool call id and no `tool` field", async () => {
     const tool = rememberTool(transport(applied));
     const input = { scope: "user", path: "prefs.md", content: "likes tea", mode: "append" };

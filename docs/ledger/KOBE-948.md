@@ -1,6 +1,6 @@
 # KOBE-948: System health: a not-configured check is shown as Not configured and left out of the overall status
 
-- **Status:** in review
+- **Status:** merged (PR #877)
 - **Branch / worktree:** `kobe-948-not-configured` in `../Kaiju-wt948`
 - **Depends on:** KOBE-928 (SH-1), KOBE-929 (SH-2, #872), KOBE-930 (SH-3, #873). Before KOBE-931 (SH-4).
 

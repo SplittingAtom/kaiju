@@ -39,35 +39,35 @@ From `e2e/browser` in the container, with the member's credentials from your loc
 
 ```bash
 npm ci && npx playwright install chromium firefox webkit
-KOBE_BASE_URL=<the gate install's URL> KOBE_USER=<member> KOBE_PW=<password> \
-KOBE_APPS_CONNECTOR=catalyst \
-KOBE_APPS_OPEN="Open the lakehouse explorer." \
-KOBE_APPS_PATH="<catalog>,<namespace>,<table>" \
-KOBE_APPS_ITEM_ROLE=treeitem \
-KOBE_APPS_USE_TEXT='Use table `<catalog>.<namespace>.<table>`' \
-KOBE_APPS_SECRET=<the member's Catalyst key> \
-KOBE_REQUIRE_APP=1 KOBE_ALL_BROWSERS=1 \
-KOBE_BROWSER_RESULTS=results.json \
+KAIJU_BASE_URL=<the gate install's URL> KAIJU_USER=<member> KAIJU_PW=<password> \
+KAIJU_APPS_CONNECTOR=catalyst \
+KAIJU_APPS_OPEN="Open the lakehouse explorer." \
+KAIJU_APPS_PATH="<catalog>,<namespace>,<table>" \
+KAIJU_APPS_ITEM_ROLE=treeitem \
+KAIJU_APPS_USE_TEXT='Use table `<catalog>.<namespace>.<table>`' \
+KAIJU_APPS_SECRET=<the member's Catalyst key> \
+KAIJU_REQUIRE_APP=1 KAIJU_ALL_BROWSERS=1 \
+KAIJU_BROWSER_RESULTS=results.json \
   npx playwright test gate-apps/explorer.spec.ts app-frame.spec.ts
 ```
 
-- `KOBE_APPS_PATH`: the names of the tree items to click, as Catalyst shows them, down to a small
-  table. `KOBE_APPS_ITEM_ROLE`: the ARIA role of those items in Catalyst's tree (open the app once
+- `KAIJU_APPS_PATH`: the names of the tree items to click, as Catalyst shows them, down to a small
+  table. `KAIJU_APPS_ITEM_ROLE`: the ARIA role of those items in Catalyst's tree (open the app once
   and check with the browser's accessibility tree; `treeitem`, else `button`).
-  `KOBE_APPS_USE_LABEL` if Catalyst's button is not named "Use in chat".
-- The probes test skips (`KOBE_APPS_PROBES` is for the k3d test app).
-- The rail picker (KOBE-460): `gate-apps/picker.spec.ts` with `KOBE_APPS_CONNECTOR` set to the
-  connector that offers "Lakehouse Picker" (`KOBE_APPS_PICKER` names another title),
-  `KOBE_APPS_PICKER_PATH` (default `KOBE_APPS_PATH`), `KOBE_APPS_PICKER_USE_LABEL` if a button
-  follows the table, and `KOBE_APPS_PICKER_TEXT` (what the composer then contains; default the
+  `KAIJU_APPS_USE_LABEL` if Catalyst's button is not named "Use in chat".
+- The probes test skips (`KAIJU_APPS_PROBES` is for the k3d test app).
+- The rail picker (KOBE-460): `gate-apps/picker.spec.ts` with `KAIJU_APPS_CONNECTOR` set to the
+  connector that offers "Lakehouse Picker" (`KAIJU_APPS_PICKER` names another title),
+  `KAIJU_APPS_PICKER_PATH` (default `KAIJU_APPS_PATH`), `KAIJU_APPS_PICKER_USE_LABEL` if a button
+  follows the table, and `KAIJU_APPS_PICKER_TEXT` (what the composer then contains; default the
   table's name). It skips where the member has no live picker (the reason says whether
-  `KOBE_APPS_CONNECTOR` was unset), and leaves the choice at None. A skip is not a pass: check
+  `KAIJU_APPS_CONNECTOR` was unset), and leaves the choice at None. A skip is not a pass: check
   `results.json` reports its three tests as run, with no skips, before marking it green.
   Catalyst's Picker names its items differently from the Explorer: buttons "Expand <catalog>",
   "Expand <namespace>", then "Table <name>"; a click inserts the backticked identifier. So run it
-  on its own with `KOBE_APPS_ITEM_ROLE=button`, for example
-  `KOBE_APPS_PICKER_PATH="Expand home,Expand assistant,Table states"` and
-  ``KOBE_APPS_PICKER_TEXT="`home.assistant.states`"`` (the Explorer run keeps `treeitem`).
+  on its own with `KAIJU_APPS_ITEM_ROLE=button`, for example
+  `KAIJU_APPS_PICKER_PATH="Expand home,Expand assistant,Table states"` and
+  ``KAIJU_APPS_PICKER_TEXT="`home.assistant.states`"`` (the Explorer run keeps `treeitem`).
 - Keep `results.json`, `playwright-report/` and `test-results/` (traces, screenshots).
 
 The spec asserts, in this order: the model's `open_lakehouse_explorer` call renders the tree in

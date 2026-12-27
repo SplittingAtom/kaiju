@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the PR)
+- **Status:** merged (PR #691); earlier: in review (not pushed; the coordinator opens the PR)
 - **Branch / worktree:** `group-100-vars-transport` in `../Kobe-g100`, stacked on
   `group-93-centre-completion` (KOBE-808, whose transport and static source this reuses).
 - **Depends on:** KOBE-803 (snapshot), KOBE-804 (Variables tab), KOBE-808 (inspect handler).

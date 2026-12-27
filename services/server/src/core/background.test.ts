@@ -41,6 +41,7 @@ describe("BackgroundTasks", () => {
     tasks.run("failed", async () => {
       await gate.promise;
       tasks.run("failed", async () => {
+        // eslint-disable-next-line kaiju/no-test-sleep -- the nested task's own work, which idle() must wait for
         await new Promise((r) => setTimeout(r, 5));
         nestedDone = true;
       });

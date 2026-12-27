@@ -269,6 +269,40 @@ describe("what the audit page never shows", () => {
     expect(panel.textContent).not.toContain("203.0.113.7");
   });
 
+  it("on a resource read, says the URI is not recorded and compares one in the browser (KOBE-1123)", async () => {
+    const { createHash } = await import("node:crypto");
+    const uriSha256 = createHash("sha256").update("docs://a/readme.md", "utf8").digest("hex");
+    const api = stubPage({
+      [LIST]: [
+        200,
+        {
+          events: [
+            event({
+              teamId: TEAM_ID,
+              action: "mcp.resource_read",
+              target: { uriSha256, scheme: "docs", decision: "allowed" },
+            }),
+          ],
+          nextCursor: null,
+        },
+      ],
+    });
+    renderSite(<SiteAuditPage />);
+    const panel = await openRow(1);
+    expect(panel.textContent).toContain("The resource's URI is not recorded");
+    const before = api.filter((c) => `${c.url} ${String(c.body ?? "")}`.includes("readme")).length;
+    await userEvent.type(
+      within(panel).getByRole("textbox", { name: "URI to compare" }),
+      "docs://a/readme.md",
+    );
+    await userEvent.click(within(panel).getByRole("button", { name: "Compare" }));
+    expect(await within(panel).findByText("This event is a read of that URI.")).toBeTruthy();
+    expect(api.filter((c) => `${c.url} ${String(c.body ?? "")}`.includes("readme")).length).toBe(
+      before,
+    );
+    expect(before).toBe(0);
+  });
+
   it("explains names recorded before the rename with the name they have now (KOBE-826)", async () => {
     stubPage({
       [LIST]: [

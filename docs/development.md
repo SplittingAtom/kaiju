@@ -47,7 +47,7 @@ Tilt, Node 24 and pnpm 12.
 
 ```bash
 scripts/dev-cluster.sh   # k3d cluster "kaiju": gVisor, agent-sandbox, local registry on :5005
-tilt up                  # builds web/server/mcp-proxy/egress-proxy, deploys the chart + a dev Postgres
+tilt up                  # builds web/server/mcp-proxy/egress-proxy/model-gateway, deploys the chart + a dev Postgres
 ```
 
 Tilt rebuilds an image when its sources change and redeploys it; the web app is port-forwarded to
@@ -127,7 +127,10 @@ CI splits the k3d suite into shards that run in parallel, each on its own cluste
 `KAIJU_E2E_SHARD=suite` (every section but the KOBE-25 cold-start trials), `cold-start` (the
 sections up to KOBE-25, with its trials), `gate1-prep` followed by `e2e/gate1.sh` (the install
 plus the KOBE-40 model setup Gate 1 needs) and `gate1-prep` followed by `e2e/gate2.sh` (the same
-install, for the Gate 2 safety checks; see [gates/gate-2.md](gates/gate-2.md)). Unset, `e2e/run.sh` runs every section, as before. A
+install, for the Gate 2 safety checks; see [gates/gate-2.md](gates/gate-2.md)). The same install
+also feeds the later gate shards (`gate3`, `gate4`, `gate5-a`/`gate5-b`, `gate7-a`/`gate7-b`,
+`gate-apps`, `gate-sso`), and `executor` and `restore` have their own; the shard list is the
+`e2e` job matrix in `.github/workflows/e2e.yml`. Unset, `e2e/run.sh` runs every section, as before. A
 new section needs no shard change: it runs in `suite`. `e2e/run.sh` is the entry point (settings, shard
 dispatch); the helpers are in `e2e/lib/run-common.sh` and the sections in `e2e/run/NN-*.sh`, sourced in
 numeric order (a new section is a new file plus a `source` line in `run.sh`). The required `k3d` check passes only when
@@ -145,6 +148,41 @@ installs in `e2e/run/10-deploy.sh` and `e2e/gate4-restore.sh` then set
 still checks the sha256, and later upgrades keep the URL (`--reuse-values` or the saved values).
 Locally, without `KAIJU_E2E_MODEL_PORT`, the cluster downloads from the public URL as before. A new
 model pin needs nothing here: its sha256 is a new cache key.
+
+### Waiting in tests (KOBE-1104)
+
+A test waits for the effect it expects, never for a fixed time: a fixed sleep before an
+assertion passes on a fast machine and fails on a busy runner (most flake fixes since 2026-11
+were this race: an audit row or a background write read too early). The lint rule
+`kaiju/no-test-sleep` (`scripts/eslint/no-test-sleep.mjs`) fails on an awaited
+`new Promise((r) => setTimeout(r, N))`, `sleep(N)`, `delay(N)` or `timers/promises` `setTimeout(N)`
+in a `*.test.ts` file outside a loop.
+
+- **`waitFor(condition, { timeout, interval, description })`** from `@kaiju/protocol/testing`
+  polls until the condition returns anything but `undefined`, `null` or `false` and returns it;
+  a condition that throws is retried. On timeout the error names `description` and the last value
+  or error seen. Default 5 s, every 20 ms.
+
+  ```ts
+  import { waitFor } from "@kaiju/protocol/testing";
+  const row = await waitFor(() => auditRow(team, "skill.installed"), "the install audit row");
+  ```
+
+  `expect.poll(fn).toEqual(...)` (vitest) is fine for a single assertion.
+
+- **A transaction blocked on a lock:** `waitForLockWaiters(client, { count })` from
+  `@kaiju/db/testing` waits until that many sessions in the test's database wait on a lock (it
+  reads `pg_locks`, so it works from any role). Use it where a test starts a statement that must
+  queue behind a held lock before the next step.
+- **Nothing happens:** to show that something did not happen (no NOTIFY, no close, no write),
+  wait for a later sentinel that must come after it: a NOTIFY sent after the actions on the same
+  channel (notifications arrive in commit order), a `ping` answered by `pong` on the sandbox wire,
+  or `deps.background.idle()`. Then assert the absence.
+- **A deadline that is the point of the test** (a TTL, a grace period): wait for the state after
+  it (`waitFor` on the admit, the row's status) rather than sleeping past it.
+- **The rare legitimate sleep** (a timer under test, simulated latency in a fake, a window that is
+  the behaviour itself) stays, with a reason:
+  `// eslint-disable-next-line kaiju/no-test-sleep -- <reason>`.
 
 ## Migrations
 
@@ -210,11 +248,31 @@ also fails on a fixable HIGH (Chris, 2026-11-20). Sandbox, orbit-eval and skill-
 CRITICAL-only, with HIGH in the report. Unfixed
 CVEs are ignored. `publish` builds each image into the runner's daemon and scans it before pushing,
 so a failing image never reaches ghcr. Charts publish as `<version>-main.<run>.<attempt>`. There
-are no waivers; if one is ever needed, add a root `.trivyignore` with one comment per CVE (id,
-image, reason, expiry) and pass it as `trivyignores`.
+are no waivers; if one is ever needed, add an ignore file with one entry per CVE (id, image, reason,
+expiry) and pass it as `trivyignores`. The one in use: `images/sandbox/.trivyignore.yaml` (sandbox
+image only; `sandbox-image` and `publish` pass it) lists the 22 HIGH CVEs of the tar 7.5.22 bundled
+in npm 12.x (KOBE-1118, Chris 2026-12-24). Each entry is scoped to `pkg:npm/tar@7.5.22` and expires
+2027-02-22, after which Trivy reports them again; delete the file once npm bundles tar >= 8.0.2.
 
 CI runs on GitHub-hosted runners (free for public repositories). Deploy `sha-*` image tags or
 published chart versions, never `:main` (pods with `IfNotPresent` would keep a stale `:main`).
+
+### knip (unused files, exports, dependencies)
+
+`ci` runs a `knip` job (knip 5.x pinned in the root `package.json`, config in `knip.jsonc`; knip 6
+needs AVX, which the dev VM lacks). Run it locally with `pnpm knip` (about 40 s, no build or
+database needed). It reports unused files, dead exports and types, unused or unlisted
+dependencies; exports used only inside their own file are not reported.
+
+**Report-only until 2027-01-08** (KOBE-1114): until then a finding only adds a warning to the job;
+from that date it fails. The date is the one variable `KNIP_REPORT_ONLY_UNTIL` at the top of
+`.github/workflows/ci.yml`; change it to move the switch. The job is not part of the required
+`checks` job's needs.
+
+To allowlist, edit `knip.jsonc` and give a reason in a comment: `ignoreIssues` (a file glob and the
+issue kinds, `exports` or `types`) for an intended export, `entry` for a file something loads by
+path (a CLI, a Pi extension, a framework file), `ignoreDependencies` or `ignoreBinaries` for a
+dependency used where knip cannot see. Prefer deleting dead code over allowlisting it.
 
 ### Merging
 

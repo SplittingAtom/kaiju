@@ -3,7 +3,7 @@
  * Chris's SC-2, SC-3, SC-6). Pure; `components/chat/split-state.tsx` holds the state and
  * `split-layout.tsx` draws it.
  *
- * - With the artifact column open the panes are stacked (SC-2), the divider draggable.
+ * - With the canvas open the panes are stacked (SC-2), the divider draggable.
  * - With it closed or collapsed (KOBE-913) they may sit side by side (SC-3): they start side by
  *   side in windows 1,280 px wide and wider, stacked below that, and the member can switch (SC-6).
  * - The member's choice and divider positions are stored per window band (`split_panes`, like
@@ -29,10 +29,10 @@ export interface SplitPlace {
   readonly band: ShellBand;
   /** The window is at least `SIDE_BY_SIDE_FROM_PX` wide. */
   readonly wideWindow: boolean;
-  /** Something is open in the artifact column and not hidden. */
-  readonly artifactShown: boolean;
-  /** The artifact column is collapsed to its strip (KOBE-913). */
-  readonly artifactCollapsed: boolean;
+  /** Something is open in the canvas and not hidden. */
+  readonly canvasShown: boolean;
+  /** The canvas is collapsed to its strip (KOBE-913). */
+  readonly canvasCollapsed: boolean;
 }
 
 export type SplitView =
@@ -55,7 +55,7 @@ export function splitViewAt(stored: SplitPanes, place: SplitPlace): SplitView {
   const band = columnBandOf(place.band);
   if (band === null) return { kind: "switcher" };
   const chosen = stored[band] ?? {};
-  const canSwitch = !place.artifactShown || place.artifactCollapsed;
+  const canSwitch = !place.canvasShown || place.canvasCollapsed;
   const arrangement: SplitArrangement = !canSwitch
     ? "stacked"
     : (chosen.arrangement ?? (place.wideWindow ? "side_by_side" : "stacked"));
@@ -63,7 +63,7 @@ export function splitViewAt(stored: SplitPanes, place: SplitPlace): SplitView {
   return { kind: "split", band, arrangement, canSwitch, share };
 }
 
-export const ONLY_STACKED = "Close or collapse the artifact column to put them side by side.";
+export const ONLY_STACKED = "Close or collapse the canvas to put them side by side.";
 export const NO_SPLIT_HERE = "Conversations split in windows 820 pixels wide and wider.";
 
 /** Why the arrangement can't switch now, or null when it can. */

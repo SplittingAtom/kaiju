@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-626-sso-provider`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-626-sso-provider`, not pushed)
 - **Branch / worktree:** `kobe-626-sso-provider` in `../Kobe-wt626` (from group branch `kobe-sso`,
   on KOBE-625's migrations 0209/0210)
 - **Depends on:** KOBE-625. Unblocks SSO-3 (KOBE-628: sign-in flow), SSO-6 builds on the store.

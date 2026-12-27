@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createDb, sql } from "@kaiju/db";
 import type { KaijuEvent } from "@kaiju/protocol";
 import { appendRunEvents, appendRunEventsInTx, deferRunHints, withAppendTx } from "./append.js";
@@ -26,13 +27,25 @@ beforeAll(async () => {
 
 afterAll(() => fx.teardown());
 
-async function listen(): Promise<{ heard: string[]; end: () => Promise<void> }> {
+const SENTINEL = "kobe-1104-sentinel";
+
+async function listen(): Promise<{
+  heard: string[];
+  end: () => Promise<void>;
+  /** Waits for a NOTIFY sent now: anything committed before it has been heard by then. */
+  settle: () => Promise<void>;
+}> {
   const listener = new pg.Client({ connectionString: fx.database.appUrl });
   await listener.connect();
   const heard: string[] = [];
   listener.on("notification", (m) => heard.push(m.payload ?? ""));
   await listener.query(`LISTEN ${RUN_EVENTS_CHANNEL}`);
-  return { heard, end: () => listener.end() };
+  const settle = async () => {
+    await listener.query(`SELECT pg_notify('${RUN_EVENTS_CHANNEL}', '${SENTINEL}')`);
+    await waitFor(() => heard.includes(SENTINEL), "the sentinel NOTIFY");
+    heard.splice(heard.indexOf(SENTINEL), 1);
+  };
+  return { heard, end: () => listener.end(), settle };
 }
 
 const seqs = (events: readonly KaijuEvent[]) => events.map((e) => e.seq);
@@ -62,7 +75,7 @@ describe("deferred run event hints (KOBE-979)", () => {
         await appendRunEventsInTx(tx, finance, run, [delta("rolled back")]);
         tx.rollback();
       }).catch(() => undefined);
-      await new Promise((r) => setTimeout(r, 200));
+      await l.settle();
       expect(l.heard).toEqual([]); // no NOTIFY rode on any append transaction
       expect(sunk).toEqual([`${run}:2`, `${run}:5`, `${other}:1`]);
       expect(await fx.seqsInDb(finance, run)).toEqual([1, 2, 3, 4, 5]);

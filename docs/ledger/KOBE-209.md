@@ -1,6 +1,6 @@
 # KOBE-209: B5: Inline system markers: model change, compaction, fork, interrupted, budget, approval
 
-- **Status:** in review (PR #272)
+- **Status:** merged (PR #272)
 - **Branch / worktree:** `kobe-209-inline-markers` in `../Kobe-wt209`
 - **Depends on:** KOBE-208 (merged, main cc6b05d0)
 

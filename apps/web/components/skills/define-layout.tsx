@@ -9,7 +9,7 @@ import { useSplitter, type SplitterRange } from "../shell/use-splitter";
  * The Workbench's Define tab (KOBE-459): the file tree on the left and the editor rail (SKILL.md's
  * form or the file picked, then Lint and Scan) on the right, taking most of the width. From md the
  * rail resizes with a drag handle, the shell's window splitter (`use-splitter.ts`, as the
- * workspace rail and the artifact column): drag it, or Left/Right (the rail is after the handle,
+ * workspace rail and the canvas): drag it, or Left/Right (the rail is after the handle,
  * so Left widens it), Page Up/Down, Home/End; Enter or a double-click goes back to the default.
  * The tree and the rail each keep a minimum width. The width is saved per member with the other
  * layout preferences (server-side, `workbench_editor_width`). The columns follow the page's own

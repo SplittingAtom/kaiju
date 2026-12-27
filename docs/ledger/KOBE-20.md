@@ -1,6 +1,6 @@
 # KOBE-20: Admin consoles: install and team (shell + navigation)
 
-- **Status:** in review
+- **Status:** merged (PR #24)
 - **Branch / worktree:** `kobe-20-admin-consoles` in `../Kobe-wt20`
 - **Depends on:** KOBE-14, KOBE-13, KOBE-12, KOBE-9, KOBE-45 (all merged)
 

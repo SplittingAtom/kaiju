@@ -1,6 +1,6 @@
 # KOBE-961: SKB-1 Skill draft revisions, Undo and live changes
 
-- **Status:** in review (migration PR first, feature PR stacked on it)
+- **Status:** merged (PRs #903, #904); earlier: in review (migration PR first, feature PR stacked on it)
 - **Branch / worktree:** `kobe-961-skill-draft-revisions-migration` (migration),
   `kobe-961-skill-builder` (feature) in `../Kaiju-wt961`
 - **Depends on:** spec `docs/specs/skill-builder.md` (KOBE-925), sections 5 (SB-8..SB-10, SB-D4), 6.1-6.2

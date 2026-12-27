@@ -1,6 +1,6 @@
 # KOBE-840: Composer enhancements (no "Team default", memory dot after 30%, waiting glow, composer focus)
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PRs #739, #744); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-142-composer-enhancements` in `../Kobe-g142`
 - **Depends on:** none
 

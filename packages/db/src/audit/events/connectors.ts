@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONNECTOR_TOOL_EXPOSURES } from "@kaiju/protocol";
 import { PARAM_HEADER_FAULTS } from "../../connectors/param-headers.js";
 import { MCP_TOOL_NAME_PATTERN } from "../../connectors/snapshot.js";
 import { PROTOCOL_ERAS, PROTOCOL_VERSION_PATTERN } from "../../connectors/protocol.js";
@@ -178,6 +179,16 @@ export const CONNECTORS_EVENTS = {
     connectorId: id,
     name: z.string().max(64),
     enabled: z.boolean(),
+  }),
+  /**
+   * KOBE-1067: a site admin set how a connector's tools reach the model (`auto`, `direct`,
+   * `deferred`); recorded only on a change.
+   */
+  "mcp.connector.tool_exposure_set": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    previous: z.enum(CONNECTOR_TOOL_EXPOSURES),
+    toolExposure: z.enum(CONNECTOR_TOOL_EXPOSURES),
   }),
   "mcp.connector.link_origins_set": event("site", {
     connectorId: id,
@@ -424,5 +435,52 @@ export const CONNECTORS_EVENTS = {
     name: z.string().max(64),
     command: promptName,
     arguments: z.number().int().nonnegative(),
+  }),
+  // ── connector resources for agents (KOBE-1119, RS-1): switches, template pins; never URIs read ──
+  /** A Site admin turned "Let agents read this connector's resources" on or off (CR-1). */
+  "mcp.connector.resources_set": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    enabled: z.boolean(),
+  }),
+  /** A Workspace admin turned the connector's resources off or on again for the Workspace (CR-3). */
+  "mcp.connector.resources_team_changed": event("team", {
+    connectorId: id,
+    name: z.string().max(64),
+    enabled: z.boolean(),
+  }),
+  /** The refresh stored a connector's first resource template listing; every one waits (CR-2). */
+  "mcp.connector.resource_templates_pinned": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    listed: z.number().int().nonnegative(),
+    invalid: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+  }),
+  /**
+   * The refresh found a connector's resource templates changed: changed approved ones are disabled
+   * until a Site admin approves them again, new ones wait, removed ones are gone. Counts only (a
+   * URI template can name a customer's host or path).
+   */
+  "mcp.connector.resource_templates_drift": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    changed: z.number().int().nonnegative(),
+    added: z.number().int().nonnegative(),
+    removed: z.number().int().nonnegative(),
+  }),
+  /** The refresh began not listing a connector's resource templates; the stored ones stay. */
+  "mcp.connector.resource_templates_skipped": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    reason: z.string().regex(/^[a-z_]{1,32}$/),
+  }),
+  /** A Site admin approved or disabled one resource template definition, with its hash. */
+  "mcp.connector.resource_template_reviewed": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    templateId: id,
+    decision: z.enum(["approved", "disabled"]),
+    hash: z.string().regex(/^[0-9a-f]{64}$/),
   }),
 } as const satisfies Record<string, AuditEventDef>;

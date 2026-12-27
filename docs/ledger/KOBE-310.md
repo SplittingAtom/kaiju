@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch, Skills v1.2 Phase A)
+- **Status:** merged (PR #315); earlier: in review (group branch, Skills v1.2 Phase A)
 - **Branch / worktree:** `group-skills-a` in `../Kobe-skA`
 - **Depends on:** KOBE-309 contract (same branch), incl. its R1/R2 doc commit
 

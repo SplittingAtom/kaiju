@@ -1,6 +1,6 @@
 # KOBE-741: Retention sweeps for tables that grow without bound (review STO-10)
 
-- **Status:** in review (group 63, branch `group-63-storage-reclaim-retention`)
+- **Status:** merged (PR #668); earlier: in review (group 63, branch `group-63-storage-reclaim-retention`)
 - **Branch / worktree:** `group-63-storage-reclaim-retention` in `../Kobe-g63`
 - **Depends on:** none
 

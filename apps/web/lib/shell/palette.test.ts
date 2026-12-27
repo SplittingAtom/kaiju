@@ -47,10 +47,10 @@ describe("paletteActions", () => {
 
   it("takes the binding's label (a toggle's current state)", () => {
     const [rail] = paletteActions(
-      { "toggle-rail": { label: "Expand the rail", onSelect: vi.fn() } },
+      { "toggle-rail": { label: "Expand the Workspace Rail", onSelect: vi.fn() } },
       { readOnly: false },
     ).filter((a) => a.command.id === "toggle-rail");
-    expect(rail?.label).toBe("Expand the rail");
+    expect(rail?.label).toBe("Expand the Workspace Rail");
   });
 });
 
@@ -63,7 +63,7 @@ describe("filtering", () => {
 
   it("finds actions by label, name or / word", () => {
     const actions = paletteActions(
-      { "toggle-rail": { label: "Expand the rail", onSelect: vi.fn() } },
+      { "toggle-rail": { label: "Expand the Workspace Rail", onSelect: vi.fn() } },
       { readOnly: false },
     );
     const ids = (q: string) => filterActions(actions, q).map((a) => a.command.id);

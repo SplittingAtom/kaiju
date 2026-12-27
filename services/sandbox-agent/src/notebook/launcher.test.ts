@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createKernelLauncher, kernelEnv } from "./launcher.js";
 import { KernelSession } from "./session.js";
 
@@ -99,7 +100,10 @@ describe("kernel launcher (NB10)", () => {
     expect(await readFile(file, "utf8")).toBe("tok.one\n");
     token = "tok.two";
     for (const l of listeners) l(token);
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(
+      async () => (await readFile(file, "utf8")) === "tok.two\n",
+      "the new token in the file",
+    );
     expect(await readFile(file, "utf8")).toBe("tok.two\n");
     await session.stop("test");
     await expect(stat(path.dirname(file))).rejects.toThrow();

@@ -11,7 +11,7 @@ import {
   type ToolRegistry,
 } from "@kaiju/protocol";
 import { evaluatePolicy } from "./evaluate.js";
-import type { ConnectorPolicyState } from "./gates.js";
+import { isResourceTool, type ConnectorPolicyState } from "./gates.js";
 import { createToolRegistry } from "./registry.js";
 import type { PolicyRuleSet } from "./rules.js";
 import { DEFAULT_POLICY_SETTINGS, type PolicySettings } from "./settings.js";
@@ -26,6 +26,14 @@ export interface ConnectorStateSource {
   get(teamId: string, connectorId: string): Promise<ConnectorPolicyState | undefined>;
 }
 
+/**
+ * KOBE-1119 (connector resources): the team-level gate for Pi's MCP resource tools
+ * (mcp/resources/gate.ts). Unset: those tools are not available, as before.
+ */
+export interface ResourceGateSource {
+  check(input: PolicyInput): Promise<readonly PolicyReason[]>;
+}
+
 export interface PolicySettingsSource {
   get(): Promise<PolicySettings>;
 }
@@ -38,6 +46,8 @@ export interface PolicyEngineDeps {
   readonly registry?: ToolRegistry;
   readonly connectors?: ConnectorStateSource;
   readonly settings?: PolicySettingsSource;
+  /** Pi's MCP resource tools (KOBE-1119); unset: not available. */
+  readonly resources?: ResourceGateSource;
   readonly now?: () => Date;
   /** Told about every fail-closed denial caused by an error (never about inputs or secrets). */
   readonly onError?: (error: unknown) => void;
@@ -106,13 +116,14 @@ export function createPolicyEngine(deps: PolicyEngineDeps): PolicyEngine {
             : `${name} was renamed to ${now} in an upgrade; call ${now} instead.`,
       });
     }
-    const [rules, connector, current, previousNames] = await Promise.all([
+    const [rules, connector, current, previousNames, resourceGate] = await Promise.all([
       deps.rules.load(input.team_id, input.actor.user_id, at),
       tool.source === "mcp" && tool.connector_id !== undefined
         ? connectors.get(input.team_id, tool.connector_id)
         : Promise.resolve(undefined),
       settings.get(),
       tool.source === "mcp" && deps.previousNames ? deps.previousNames(tool) : [],
+      isResourceTool(tool) && deps.resources ? deps.resources.check(input) : undefined,
     ]);
     return evaluatePolicy({
       input,
@@ -122,6 +133,7 @@ export function createPolicyEngine(deps: PolicyEngineDeps): PolicyEngine {
       settings: current,
       now: at,
       ...(previousNames.length > 0 ? { previousNames } : {}),
+      ...(resourceGate === undefined ? {} : { resourceGate }),
     });
   }
 

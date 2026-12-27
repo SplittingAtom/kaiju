@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import pg from "pg";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EventStreamFixture, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
@@ -175,7 +176,9 @@ describe("workspace blob collection and legal holds", () => {
       // What approving a hold does first (KOBE-17 guard): the exclusive lock.
       await approver.query("SELECT pg_advisory_xact_lock(hashtextextended('kobe.legal_hold', 0))");
       const sweep = collectWorkspace(fx.db, s.objects, s.held.owner, OPTIONS);
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(approver, {
+        description: "the sweep to wait on the legal-hold lock",
+      });
       await hold(approver, s.teamId, s.held.userId, s.admin.id);
       await approver.query("COMMIT");
       await sweep;
@@ -223,7 +226,9 @@ describe("workspace blob collection and legal holds", () => {
       const lock = approver
         .query("SELECT pg_advisory_xact_lock(hashtextextended('kobe.legal_hold', 0))")
         .then(() => (locked = true));
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(fx.admin, {
+        description: "the approval to wait on the batch's lock",
+      });
       expect(locked).toBe(false); // the batch holds the lock shared
       release();
       await sweep;
@@ -321,7 +326,9 @@ describe("offboarding purge and legal holds (KOBE-28 path, re-verified by KOBE-1
       await approver.query("BEGIN");
       await approver.query("SELECT pg_advisory_xact_lock(hashtextextended('kobe.legal_hold', 0))");
       const purge = purgeDeparted(ctxFor(objects), w.owner);
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(approver, {
+        description: "the purge to wait on the legal-hold lock",
+      });
       await hold(approver, teamId, a.id, admin.id);
       await approver.query("COMMIT");
       expect(await purge).toBe("held");

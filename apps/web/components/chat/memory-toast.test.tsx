@@ -7,12 +7,15 @@ import {
   onReviewChanged,
 } from "../../lib/chat/memory-toast";
 import type { Candidate, ReviewList } from "../../lib/memory/review-api";
+import { toast as toasts } from "../../lib/ui/toast";
 import { announcePassCompleted } from "../memory/review/arrival";
+import { KaijuToaster } from "../shell/kaiju-toaster";
 import { MemoryToast } from "./memory-toast";
 
 /**
  * KOBE-900: the new-memory toast above the composer (ac-1), Review now's dialog (ac-2), and its
- * timing: 30 s visible, a 5 s fade, removal, hover/focus pauses, reduced motion (ac-3).
+ * timing: 30 s visible, a 5 s fade, removal, hover/focus pauses, reduced motion (ac-3). A sonner
+ * toast since KOBE-1115 (`lib/ui/toast.ts`, whose own tests cover holding and closing).
  */
 const T = "00000000-0000-4000-8000-0000000000aa";
 const PASS = "00000000-0000-4000-8000-0000000000p1";
@@ -55,9 +58,36 @@ function fakeApi(candidates: readonly Candidate[], canCurateWorkspace = true) {
   };
 }
 
-const flush = () => act(async () => {});
-const advance = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
-const toast = () => document.querySelector<HTMLElement>("[data-kaiju-memory-toast]");
+/** Sonner shows and removes toasts on later timers and frames: let them run. */
+async function flush() {
+  for (let i = 0; i < 6; i += 1) await act(async () => void vi.advanceTimersByTime(100));
+}
+async function advance(ms: number) {
+  for (let left = ms; left > 0; left -= 100) {
+    await act(async () => void vi.advanceTimersByTime(Math.min(100, left)));
+  }
+}
+const toast = () => document.querySelector<HTMLElement>('[data-testid="kaiju-memory-toast"]');
+/** The toaster's one polite region. */
+const region = () => document.querySelector<HTMLElement>("section[aria-live]") as HTMLElement;
+
+function show(ui: React.ReactElement) {
+  const out = render(
+    <>
+      {ui}
+      <KaijuToaster />
+    </>,
+  );
+  return {
+    rerender: (next: React.ReactElement) =>
+      out.rerender(
+        <>
+          {next}
+          <KaijuToaster />
+        </>,
+      ),
+  };
+}
 
 async function passEnds(threadId = T, passId = PASS) {
   act(() => announcePassCompleted({ threadId, passId, candidates: 2 }));
@@ -74,11 +104,15 @@ function reducedMotion(on: boolean) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "Date", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
   reducedMotion(false);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  toasts.dismiss();
+  await advance(500);
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -91,10 +125,10 @@ describe("the toast (ac-1)", () => {
       candidate({ id: "c2", statement: "Ships on Tuesdays" }),
       candidate({ id: "old", passId: "earlier", statement: "From an earlier pass" }),
     ]);
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     expect(toast()).toBeNull();
     await passEnds();
-    const status = screen.getByRole("status");
+    const status = region();
     expect(status.textContent).toContain("2 new memories discovered");
     expect(status.textContent).toContain("Prefers metric units in every report");
     expect(status.textContent).not.toContain("From an earlier pass");
@@ -104,14 +138,14 @@ describe("the toast (ac-1)", () => {
   });
 
   it("says one new memory in the singular", async () => {
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
+    show(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
     await passEnds();
-    expect(screen.getByRole("status").textContent).toContain("New memory discovered");
+    expect(region().textContent).toContain("New memory discovered");
   });
 
   it("stays away for another thread and for a pass that found nothing new", async () => {
     const api = fakeApi([candidate({ passId: "earlier" })]);
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds("00000000-0000-4000-8000-0000000000bb");
     expect(api.list).not.toHaveBeenCalled();
     await passEnds();
@@ -120,80 +154,69 @@ describe("the toast (ac-1)", () => {
 
   it("goes when the member moves to another thread", async () => {
     const api = fakeApi([candidate()]);
-    const { rerender } = render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    const { rerender } = show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds();
     expect(toast()).not.toBeNull();
     rerender(
       <MemoryToast teamId="team" threadId="00000000-0000-4000-8000-0000000000bb" api={api} />,
     );
+    await flush();
     expect(toast()).toBeNull();
   });
 
   it("Close and Escape remove it", async () => {
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
+    show(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await flush();
     expect(toast()).toBeNull();
     await passEnds(T, PASS);
     // A new announcement of a pass shows again; Escape inside closes it.
     const review = screen.getByRole("button", { name: "Review now" });
+    act(() => review.focus());
     fireEvent.keyDown(review, { key: "Escape" });
+    await flush();
     expect(toast()).toBeNull();
   });
 });
 
 describe("timing (ac-3)", () => {
+  const card = () => toast()?.querySelector<HTMLElement>("[data-kaiju-toast]");
+
   it("is fully visible for 30 s, fades for 5 s, then is removed", async () => {
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
+    show(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
     await passEnds();
-    await advance(MEMORY_TOAST_VISIBLE_MS - 1);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    await advance(1);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("fading");
-    expect(toast()?.className).toContain("opacity-0");
-    await advance(MEMORY_TOAST_FADE_MS);
+    expect(card()?.hasAttribute("data-kaiju-toast-fading")).toBe(true);
+    expect(card()?.style.getPropertyValue("--kaiju-toast-visible")).toBe(
+      `${MEMORY_TOAST_VISIBLE_MS}ms`,
+    );
+    expect(card()?.style.getPropertyValue("--kaiju-toast-fade")).toBe(`${MEMORY_TOAST_FADE_MS}ms`);
+    await advance(MEMORY_TOAST_VISIBLE_MS + MEMORY_TOAST_FADE_MS - 500);
+    expect(toast()).not.toBeNull();
+    await advance(1_000);
     expect(toast()).toBeNull();
     // The live region stays for the next announcement.
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(region()).toBeTruthy();
   });
 
-  it("holds while hovered and gets its full time back when the pointer leaves", async () => {
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
+  it("holds while hovered", async () => {
+    show(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
     await passEnds();
-    await advance(MEMORY_TOAST_VISIBLE_MS + 1_000);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("fading");
-    fireEvent.mouseEnter(toast() as HTMLElement);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    await advance(5 * 60_000);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    fireEvent.mouseLeave(toast() as HTMLElement);
-    await advance(MEMORY_TOAST_VISIBLE_MS - 1);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    await advance(1);
-    await advance(MEMORY_TOAST_FADE_MS);
-    expect(toast()).toBeNull();
+    fireEvent.mouseEnter(card() as HTMLElement);
+    await flush();
+    expect(card()?.hasAttribute("data-kaiju-toast-fading")).toBe(false);
+    await advance(60_000);
+    expect(toast()).not.toBeNull();
   });
 
-  it("holds while it has keyboard focus", async () => {
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
-    await passEnds();
-    const review = screen.getByRole("button", { name: "Review now" });
-    act(() => review.focus());
-    await advance(5 * 60_000);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    act(() => review.blur());
-    await advance(MEMORY_TOAST_VISIBLE_MS);
-    await advance(MEMORY_TOAST_FADE_MS);
-    expect(toast()).toBeNull();
-  });
-
-  it("is removed without a fade under prefers-reduced-motion", async () => {
+  it("is removed after 30 s without a fade under prefers-reduced-motion", async () => {
     reducedMotion(true);
-    render(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
+    show(<MemoryToast teamId="team" threadId={T} api={fakeApi([candidate()])} />);
     await passEnds();
-    await advance(MEMORY_TOAST_VISIBLE_MS - 1);
-    expect(toast()?.dataset.kaijuMemoryToast).toBe("shown");
-    await advance(1);
+    expect(card()?.hasAttribute("data-kaiju-toast-fading")).toBe(false);
+    await advance(MEMORY_TOAST_VISIBLE_MS - 500);
+    expect(toast()).not.toBeNull();
+    await advance(1_000);
     expect(toast()).toBeNull();
   });
 });
@@ -212,9 +235,10 @@ describe("Review now (ac-2)", () => {
     ]);
     const changed = vi.fn();
     const off = onReviewChanged(changed);
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Review now" }));
+    await flush();
     expect(toast()).toBeNull();
     expect(api.seen).toHaveBeenCalledWith(T);
     const dialog = screen.getByRole("dialog", { name: "Review new memories" });
@@ -247,7 +271,7 @@ describe("Review now (ac-2)", () => {
     expect(api.dismiss).toHaveBeenCalledWith("c3");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(changed).toHaveBeenCalledWith(T);
-    expect(screen.getByRole("status").textContent).toContain("2 memories saved, 1 discarded.");
+    expect(region().textContent).toContain("2 memories saved, 1 discarded.");
     off();
   });
 
@@ -259,7 +283,7 @@ describe("Review now (ac-2)", () => {
     const proposalsApi = {
       propose: vi.fn(() => ok({ proposalId: "p", candidateId: "c1", expiresAt: "x" })),
     };
-    render(<MemoryToast teamId="team" threadId={T} api={api} proposalsApi={proposalsApi} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} proposalsApi={proposalsApi} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Review now" }));
     const dialog = screen.getByRole("dialog");
@@ -276,9 +300,7 @@ describe("Review now (ac-2)", () => {
     await flush();
     expect(proposalsApi.propose).toHaveBeenCalledWith("c1", {});
     expect(api.save).not.toHaveBeenCalled();
-    expect(screen.getByRole("status").textContent).toContain(
-      "1 proposed to the Workspace's curators.",
-    );
+    expect(region().textContent).toContain("1 proposed to the Workspace's curators.");
   });
 
   it("keeps a refused candidate in the dialog with the server's words", async () => {
@@ -292,7 +314,7 @@ describe("Review now (ac-2)", () => {
           }) as never)
         : ok({ candidateId: id, item: {} as never }),
     );
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Review now" }));
     const dialog = screen.getByRole("dialog");
@@ -305,7 +327,7 @@ describe("Review now (ac-2)", () => {
 
   it("refuses an empty memory before calling the server", async () => {
     const api = fakeApi([candidate()]);
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Review now" }));
     const dialog = screen.getByRole("dialog");
@@ -318,7 +340,7 @@ describe("Review now (ac-2)", () => {
 
   it("Later closes without deciding anything", async () => {
     const api = fakeApi([candidate()]);
-    render(<MemoryToast teamId="team" threadId={T} api={api} />);
+    show(<MemoryToast teamId="team" threadId={T} api={api} />);
     await passEnds();
     fireEvent.click(screen.getByRole("button", { name: "Review now" }));
     fireEvent.click(screen.getByRole("button", { name: "Later" }));

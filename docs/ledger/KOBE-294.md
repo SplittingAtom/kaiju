@@ -1,6 +1,6 @@
 # KOBE-294: Consoles on Tailwind (1/3): foundation
 
-- **Status:** in progress (group 7, not pushed)
+- **Status:** merged (PR #306); earlier: in progress (group 7, not pushed)
 - **Branch / worktree:** `group-7-consoles` in `../Kobe-g7`
 - **Depends on:** KOBE-282 (theme), KOBE-281 (portal theming), KOBE-283 (choices), KOBE-301 (status tokens)
 - **Followed by:** KOBE-295, KOBE-296 (the remaining pages)

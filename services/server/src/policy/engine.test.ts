@@ -108,6 +108,15 @@ describe("createPolicyEngine", () => {
     expect(decision.reasons[0]?.code).toBe("invalid_input");
   });
 
+  it("allows tool_search without asking: it only loads deferred tools, each call is decided (KOBE-1067)", async () => {
+    const e = createPolicyEngine({ rules: rulesOf([]), now: () => NOW });
+    const search = await e.decide({
+      ...policyInput(builtin("tool_search")),
+      input: { query: "jira" },
+    });
+    expect(search).toMatchObject({ effect: "allow", risk: "read" });
+  });
+
   it("fails closed when loading rules throws", async () => {
     const onError = vi.fn();
     const e = createPolicyEngine({

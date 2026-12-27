@@ -1,6 +1,6 @@
 # KOBE-138: build service images once per change
 
-- **Status:** in review
+- **Status:** merged (PR #114)
 - **Branch / worktree:** `kobe-138-ci-build-images-once` in `../Kobe-wt138`
 
 ## Change

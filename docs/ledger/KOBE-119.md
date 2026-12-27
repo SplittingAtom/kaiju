@@ -1,6 +1,6 @@
 # KOBE-119: 74a: Spike: paired tool uid per thread, design decision
 
-- **Status:** in review
+- **Status:** merged (PR #120)
 - **Branch / worktree:** `kobe-119-paired-uid-spike` in `../Kobe-wt119`
 - **Depends on:** KOBE-71, KOBE-118, KOBE-123 (read only). Migrations: none. Doc only.
 

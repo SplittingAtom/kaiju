@@ -1,6 +1,6 @@
 # KOBE-96: Flaky chart test: charts/kobe tests/models.test.ts
 
-- **Status:** in review
+- **Status:** merged (PR #111)
 - **Branch / worktree:** `kobe-96-chart-models-flake` in `../Kobe-wt96`
 - **Depends on:** none
 

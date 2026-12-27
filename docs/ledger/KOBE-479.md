@@ -1,6 +1,6 @@
 # KOBE-479: Web: blue (primary) buttons always have white text
 
-- **Status:** in review (group 26)
+- **Status:** merged (PR #353); earlier: in review (group 26)
 - **Branch / worktree:** `group-26-blue-buttons` in `../Kobe-wt479`
 - **Depends on:** none
 

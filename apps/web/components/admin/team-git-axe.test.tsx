@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// jsdom, not happy-dom (KOBE-1063): with a Radix dialog open, happy-dom's axe run reports
+// aria-hidden-focus on Radix's focus guards (aria-hidden spans with tabindex 0) that jsdom does not.
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";

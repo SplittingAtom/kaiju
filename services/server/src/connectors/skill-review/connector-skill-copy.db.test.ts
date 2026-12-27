@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { loadEnvelope } from "@kaiju/db";
 import type { FetchedSkillFile, ProbeOptions, ProbeResult, SkillFilesResult } from "../probe.js";
 import { refreshConnector } from "../refresh.js";
@@ -385,9 +386,16 @@ describe("rescans cover connector versions (§5.6)", () => {
     try {
       await rescan(902, 1); // starts the clock
       expect(await versionRow(a.versionId)).toMatchObject({ suspended: false, rule_set: 6 });
-      await new Promise((r) => setTimeout(r, 20));
-      await rescan(902, 1); // the period is over
-      expect(await versionRow(a.versionId)).toMatchObject({
+      // A rescan once the 1 ms period is over (on the database clock) suspends it.
+      const late = await waitFor(
+        async () => {
+          await rescan(902, 1);
+          const row = await versionRow(a.versionId);
+          return row?.suspended ? row : undefined;
+        },
+        { description: "a rescan after the period to suspend the version" },
+      );
+      expect(late).toMatchObject({
         suspended: true,
         reason: "rescan_incomplete",
       });

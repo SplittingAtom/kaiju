@@ -1,6 +1,6 @@
 # KOBE-996: Archive, Unarchive, Rename a team skill; Replace with the Catalog version
 
-- **Status:** in review (PR #942)
+- **Status:** merged (PR #942)
 - **Branch / worktree:** `kobe-996` in `../Kaiju-wt996`
 - **Depends on:** none
 

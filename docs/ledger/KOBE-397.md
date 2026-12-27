@@ -1,6 +1,6 @@
 # KOBE-397: SMB9: Workspace proposals and curator approval
 
-- **Status:** in review (commits on `kobe-397-sm`; coordinator opens the PR)
+- **Status:** merged (PR #587); earlier: in review (commits on `kobe-397-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-397-sm` in `../Kobe-wt397` (based on `kobe-396-sm`, PR #585)
 - **Depends on:** KOBE-389 (`memory_proposals`), KOBE-380 (stewards), KOBE-396 (To review),
   KOBE-645 (notification kinds, reminder and digest)

@@ -1,6 +1,6 @@
 # KOBE-922: Research and design: how memory notes are shown to members
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #1016)
 - **Branch / worktree:** `kobe-922` in `../Kobe-wt922`
 - **Depends on:** none (overlaps KOBE-955, noted in the spec)
 

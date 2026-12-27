@@ -1,6 +1,6 @@
 # KOBE-613: TFM-4: browser spec and user docs for the thread-file map
 
-- **Status:** ready for review (agent done; not pushed)
+- **Status:** merged (PR #523); earlier: ready for review (agent done; not pushed)
 - **Branch / worktree:** `kobe-613-thread-file-spec` in `../Kobe-wt613` (from main `7587063e`)
 - **Depends on:** KOBE-610, KOBE-611, KOBE-612 (PR #522)
 

@@ -1,6 +1,6 @@
 # KOBE-293: Context gauge keeps the pre-compaction size after Compact now
 
-- **Status:** committed on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
+- **Status:** merged (PR #291); earlier: committed on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
 - **Branch / worktree:** `group-3-phase-c-org` in `../Kobe-g3`
 - **Depends on:** KOBE-211 (gauge), KOBE-213 (Compact now), KOBE-288 (long prompts reconcile)
 

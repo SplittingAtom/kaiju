@@ -1,0 +1,6 @@
+title: Apps in the Workspace Rail show their own icon
+summary: Each app section in the Workspace Rail, and its icon in the collapsed strip, now shows the app's own icon (its connector's icon) instead of a generic one.
+guide: getting-started/layout.md#sections
+audience: member
+area: Getting started
+icon: plug

@@ -1,6 +1,6 @@
 # KOBE-737: Bundled CloudNativePG: pgvector on bootstrap, backup passthrough, production stance (STO-7)
 
-- **Status:** in review (group 60)
+- **Status:** merged (PR #652); earlier: in review (group 60)
 - **Branch / worktree:** `group-60-storage-ops` in `../Kobe-g60`
 - **Depends on:** KOBE-736 (`postgres.cnpg.parameters`, on main)
 

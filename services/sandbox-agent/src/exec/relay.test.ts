@@ -101,7 +101,7 @@ describe("ExecRelay", () => {
     // Late or invented replies are dropped.
     t.executors[0]?.reply({ id: "ke_1", stream: "stdout", data: "bGF0ZQ==" });
     t.executors[0]?.reply({ id: "never", ok: true });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => t.diagnostics.filter((d) => d.includes("no open request")).length === 2);
     expect(t.frames).toHaveLength(2);
     expect(t.diagnostics.filter((d) => d.includes("no open request"))).toHaveLength(2);
   });
@@ -144,10 +144,12 @@ describe("ExecRelay", () => {
   it("forwards a cancel only when there is an executor", async () => {
     const t = await setup();
     t.send({ id: "ke_c0", op: "cancel", target: "ke_0" });
-    await new Promise((r) => setTimeout(r, 30));
     expect(t.executors).toHaveLength(0);
     t.send({ id: "ke_1", op: "exec", cwd: "/workspace", command: "x" });
     await until(() => t.executors[0]?.received.length === 1);
+    // The cancel before it started no executor and reached none: the one executor got only ke_1.
+    expect(t.executors).toHaveLength(1);
+    expect(t.executors[0]?.received[0]).toMatchObject({ id: "ke_1", op: "exec" });
     t.send({ id: "ke_c1", op: "cancel", target: "ke_1" });
     await until(() => t.executors[0]?.received.length === 2);
     expect(t.executors[0]?.received[1]).toMatchObject({ op: "cancel", target: "ke_1" });
@@ -206,7 +208,8 @@ describe("ExecRelay", () => {
     const t = await setup();
     t.relay.close("test");
     t.send(STAT("ke_1"));
-    await new Promise((r) => setTimeout(r, 30));
+    // The channel is destroyed: once it has closed, nothing more can arrive.
+    await until(() => t.extensionEnd.closed);
     expect(t.executors).toHaveLength(0);
   });
 });

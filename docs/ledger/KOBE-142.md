@@ -1,6 +1,6 @@
 # KOBE-142: Migration: files table and team storage quota (53b)
 
-- **Status:** in review
+- **Status:** merged (PR #127)
 - **Branch / worktree:** `kobe-142-files-migration` in `../Kobe-wt142`
 - **Depends on:** KOBE-27
 

@@ -46,6 +46,11 @@ export interface CallContext {
   readonly inputEstimate?: number;
   /** Output tokens the call may produce as charged (usage/charge.ts `chargedOutput`). */
   readonly outputAllowance?: number;
+  /**
+   * Milliseconds of audio a transcription call (KOBE-1070 `dictation`) may be charged for: its
+   * reservation holds them at the model's per-minute price.
+   */
+  readonly audioAllowanceMs?: number;
 }
 
 export type GateDecision =

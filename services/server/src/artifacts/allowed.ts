@@ -46,6 +46,27 @@ interface Allowed {
 
 export const ALLOWED_MAX = 4096;
 
+/**
+ * Bound tools whose frame only `check`s its allowance (idempotent in the database: artifacts,
+ * shared files, memory). Every other bound tool's allowance is single use (`consume`).
+ */
+const REUSABLE_TOOLS: ReadonlySet<string> = new Set<string>([
+  ...ARTIFACT_TOOLS,
+  "share_file",
+  "remember",
+  "recall",
+  "show_memory_item",
+]);
+
+/**
+ * Whether a tool's allowance is single use (KOBE-1094): its policy check is recorded durably per
+ * (run, tool call id), so the call stays used after this cache evicts it or the sandbox reconnects.
+ * By exclusion, so a new bound tool is single use until it is listed as reusable.
+ */
+export function isSingleUseTool(tool: string): boolean {
+  return isArtifactTool(tool) && !REUSABLE_TOOLS.has(tool);
+}
+
 export function isArtifactTool(tool: string): tool is BoundToolName {
   return (BOUND_TOOLS as readonly string[]).includes(tool);
 }
@@ -72,7 +93,11 @@ export class AllowedArtifactCalls {
     toolCallId: string,
     tool: string,
     input: unknown,
-    options: { readonly ruleAllowed?: boolean } = {},
+    options: {
+      readonly ruleAllowed?: boolean;
+      /** Already answered in the run before (KOBE-1094): recorded as used, so a repeat is "replayed". */
+      readonly used?: boolean;
+    } = {},
   ): void {
     if (!isArtifactTool(tool)) return;
     const hash = inputHash(input);
@@ -83,7 +108,12 @@ export class AllowedArtifactCalls {
       const oldest = this.#calls.keys().next();
       if (!oldest.done) this.#calls.delete(oldest.value);
     }
-    this.#calls.set(key, { tool, hash, used: false, ruleAllowed: options.ruleAllowed === true });
+    this.#calls.set(key, {
+      tool,
+      hash,
+      used: options.used === true,
+      ruleAllowed: options.ruleAllowed === true,
+    });
   }
 
   /**

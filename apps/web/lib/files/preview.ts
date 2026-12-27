@@ -1,5 +1,5 @@
 /**
- * Workspace files in the artifact column (KOBE-268): tab ids, how a file is previewed (by its
+ * Workspace files in the canvas (KOBE-268): tab ids, how a file is previewed (by its
  * extension), the size caps and the frame URL. Pure; the viewer is `components/files/file-tab.tsx`.
  */
 

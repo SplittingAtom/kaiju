@@ -1,6 +1,6 @@
 # KOBE-624: KA-7 browser spec and guide (Kobe admin MCP)
 
-- **Status:** committed on `kobe-624-admin-spec` (from group branch `kobe-admin-mcp` at f15893ae)
+- **Status:** merged (PR #527); earlier: committed on `kobe-624-admin-spec` (from group branch `kobe-admin-mcp` at f15893ae)
 - **Branch / worktree:** `kobe-624-admin-spec` in `../Kobe-wt624`
 - **Depends on:** KOBE-618..623; spec `docs/specs/kobe-admin-mcp.md` §11 KA-7, §12
 

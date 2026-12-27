@@ -41,7 +41,7 @@ import { buildHostContext, type Placement } from "../../lib/apps/host-context";
  * (`placement: "rail"`: it fills its section and scrolls inside it), whose calls name the thread
  * on screen (`threadId`) so the server checks it as it checks a card's thread. There a report only
  * sets the frame's height when the app's content is taller than the section (KOBE-575).
- * Expanded into the artifact column (KOBE-657) the frame always equals the column and the app
+ * Expanded into the canvas (KOBE-657) the frame always equals the column and the app
  * scrolls inside its own document: reports never size it, and the app's host context gives the
  * column's real height as `containerDimensions.maxHeight`, sent again when the column resizes.
  */
@@ -182,7 +182,7 @@ export function AppFrame(props: AppFrameProps & { readonly ref?: Ref<AppFrameHan
     }),
     [],
   );
-  // The rail and the artifact column (KOBE-657) both give the frame their full height.
+  // The rail and the canvas (KOBE-657) both give the frame their full height.
   const fill = props.placement !== "inline";
   return (
     <section

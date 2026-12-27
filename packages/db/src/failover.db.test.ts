@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { CommitOutcomeUnknownError, createDb, type KaijuDatabase } from "./client.js";
 import { isTransientDbError, retryTransient } from "./failover.js";
 import { mayHaveCommitted, withDbWriteTracking } from "./write-tracking.js";
@@ -269,19 +270,29 @@ describe("what may have committed (KOBE-967 review)", () => {
     const held = new Promise<void>((r) => (releaseA = r));
     let aState: boolean | undefined;
     let bState: boolean | undefined;
+    let aHolds: () => void = () => undefined;
+    const holding = new Promise<void>((r) => (aHolds = r));
+    let bWrote: () => void = () => undefined;
+    const written = new Promise<void>((r) => (bWrote = r));
     const a = withDbWriteTracking(async () => {
       const client = await d.pool.connect();
+      aHolds();
       await held;
       client.release(); // pg-pool hands the connection to B from inside this call
-      await new Promise((r) => setTimeout(r, 200));
+      await written;
       aState = mayHaveCommitted();
     });
     const b = withDbWriteTracking(async () => {
-      await new Promise((r) => setTimeout(r, 50)); // A holds the only connection by now
-      const write = d.db.execute(sql`INSERT INTO failover_probe (note) VALUES ('queued')`);
-      setTimeout(() => releaseA(), 50);
+      await holding; // A holds the only connection by now
+      // drizzle runs a query when it is awaited or then'd: start it now, so it queues.
+      const write = d.db
+        .execute(sql`INSERT INTO failover_probe (note) VALUES ('queued')`)
+        .then((r) => r);
+      await waitFor(() => d.pool.waitingCount > 0, "B's write to queue for the connection");
+      releaseA();
       await write;
       bState = mayHaveCommitted();
+      bWrote();
     });
     await Promise.all([a, b]);
     expect(bState).toBe(true);

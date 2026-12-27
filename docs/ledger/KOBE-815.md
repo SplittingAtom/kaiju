@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed; coordinator opens the PR)
+- **Status:** merged (PR #686); earlier: in review (branch committed; coordinator opens the PR)
 - **Branch / worktree:** `group-89-merge-hotspots` in `../Kobe-g89`
 - **Depends on:** none
 

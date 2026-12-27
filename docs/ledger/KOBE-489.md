@@ -1,6 +1,6 @@
 # KOBE-489: Proposed file edit card: open the agent's proposed edits automatically
 
-- **Status:** in review (committed on the branch, not pushed)
+- **Status:** merged (PR #378); earlier: in review (committed on the branch, not pushed)
 - **Branch / worktree:** `kobe-489-auto-open-edits` in `../Kobe-wt489`
 - **Depends on:** KOBE-463 (proposal card, review), KOBE-484 (live-only rule)
 

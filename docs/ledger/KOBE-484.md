@@ -1,6 +1,6 @@
 # KOBE-484: Agent open_file: asking the agent to open a file opens it in the editor
 
-- **Status:** in review (group branch `group-44-agent-open-file`, not pushed)
+- **Status:** merged (PR #374); earlier: in review (group branch `group-44-agent-open-file`, not pushed)
 - **Branch / worktree:** `group-44-agent-open-file` in `../Kobe-wt484`
 - **Depends on:** KOBE-462/463 (file editor, `file_edits`), KOBE-464 (eval isolation).
 - **Spec:** [docs/specs/file-editor.md](../specs/file-editor.md) FE13.

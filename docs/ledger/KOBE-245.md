@@ -1,6 +1,6 @@
 # KOBE-245: Project instructions are not applied in the sandbox
 
-- **Status:** in review
+- **Status:** merged (PR #215)
 - **Branch / worktree:** `kobe-245-project-instructions` in `../Kobe-wt245`
 - **Depends on:** [KOBE-161](KOBE-161.md) (server sends `run.start.project`), [KOBE-157](KOBE-157.md) (per-run context file)
 

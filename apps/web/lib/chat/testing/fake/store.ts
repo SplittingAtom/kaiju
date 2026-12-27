@@ -19,6 +19,17 @@ import {
   type RecordedRequest,
 } from "./state";
 
+export interface FakeMemoryNote {
+  readonly id: string;
+  readonly scope: "user" | "project";
+  readonly projectId?: string;
+  readonly path: string;
+  readonly content: string;
+  readonly version?: number;
+  /** The caller may change it (KOBE-1055); default true. */
+  readonly canEdit?: boolean;
+}
+
 export class FakeStore {
   readonly teamId = uuid(1, 1);
   readonly requests: RecordedRequest[] = [];
@@ -35,6 +46,12 @@ export class FakeStore {
   readonly usage = new Map<string, Json>();
   /** `GET /v1/team/budgets/status` (KOBE-42). */
   budgetStatus: Json = { state: "ok", lines: [] };
+  /**
+   * Memory notes (KOBE-1053): `GET /v1/memory?scope=` lists them (project ones by `project_id`),
+   * `GET /v1/memory/:id` reads one. A scope in `memoryOff` answers `memory_disabled`.
+   */
+  readonly memoryNotes: FakeMemoryNote[] = [];
+  readonly memoryOff = new Set<"user" | "project">();
   /** Requests answered with an error once, keyed "METHOD /path" (e.g. to simulate a 503). */
   readonly failNext = new Map<string, Response>();
   /** Compact now (KOBE-213): when set, a compaction answers only once it resolves. */
@@ -55,6 +72,8 @@ export class FakeStore {
   readonly teamModels: FakeTeamModel[] = [];
   /** The member's stored layout preferences (KOBE-202), wire casing; PUTs merge into it. */
   preferences: Json = {};
+  /** The member's Workspace Rail layout here (KOBE-1129, WR-3); null: never saved. PUTs replace it. */
+  railLayout: Json | null = null;
   /** The caller's role in the active team, as `GET /v1/me/teams` lists it. */
   teamRole: "team_admin" | "contributor" | "member" = "member";
   /** The caller's other teams (KOBE-419's team selector); `PUT /v1/me/teams/active` is recorded. */
@@ -70,6 +89,19 @@ export class FakeStore {
    * on, so composers elsewhere ask nothing.
    */
   contextStarterMember = { hidden: false, active: false };
+  /**
+   * `GET /v1/dictation` (KOBE-1070), wire casing: the browser dictates unless a test sets
+   * `site_model`. `POST /v1/dictation` answers `dictationAnswer` (status, wire body) and keeps
+   * the forms it got in `dictations`.
+   */
+  dictationMode: Json = {
+    provider: "browser",
+    model_label: null,
+    max_duration_ms: 120_000,
+    max_bytes: 4 * 1024 * 1024,
+  };
+  dictationAnswer: readonly [number, Json] = [200, { text: "transcribed words" }];
+  readonly dictations: FormData[] = [];
   /**
    * `POST /v1/context-starters`: the answer to one request body (status, wire body); null
    * answers chips named after the artifacts, "template" or "model" by stage.

@@ -37,14 +37,14 @@ vi.mock("./builder-test", async (load) => {
 });
 
 /**
- * KOBE-982: the builder's Test tab beside the chat. The artifact column sits inside the
+ * KOBE-982: the builder's Test tab beside the chat. The canvas sits inside the
  * conversation's assistant-ui runtime; the test chat's own runtime must not be nested in it
  * (assistant-ui refused, and the builder crashed), and must still send, answer and offer "Save
  * as eval case".
  */
 const DRAFT = "22222222-2222-4222-8222-222222222222";
 
-/** The conversation's runtime around `children`, as the chat page wraps the artifact column. */
+/** The conversation's runtime around `children`, as the chat page wraps the canvas. */
 function OuterChat({
   fake,
   onRuntime,

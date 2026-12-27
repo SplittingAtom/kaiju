@@ -1,6 +1,6 @@
 # KOBE-588: PC-1 New conversation header and project control
 
-- **Status:** in review (commits on branch, not pushed)
+- **Status:** merged (PR #510); earlier: in review (commits on branch, not pushed)
 - **Branch / worktree:** `kobe-588-new-conversation-header` in `../Kobe-wt588`
 - **Depends on:** none (web only)
 

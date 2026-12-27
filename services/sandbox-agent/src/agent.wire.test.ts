@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SANDBOX_CLOSE_CODES } from "@kaiju/protocol/sandbox-wire";
+import { SANDBOX_CLOSE_CODES, type ServerToSandboxFrame } from "@kaiju/protocol/sandbox-wire";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   RUN,
@@ -146,6 +146,7 @@ describe("dial-out connection", () => {
     h.server.close(code);
     await until(() => h.exits.length > 0);
     expect(h.exits).toEqual([exit]);
+    // eslint-disable-next-line kaiju/no-test-sleep -- proves no reconnect after a final close; the agent is gone, so no sentinel can answer
     await new Promise((r) => setTimeout(r, 200));
     expect(h.server.connections).toBe(1);
   });
@@ -210,7 +211,7 @@ describe("delivery and resume", () => {
     h.server.send({ v: 1, type: "resend", run_id: RUN, from_seq: 4 });
     h.server.send({ v: 1, type: "ack", run_id: RUN, seq: 6 });
     await until(() => h.server.frames("pi.event").length >= before + 3);
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(
       h.server
         .frames("pi.event")
@@ -231,7 +232,7 @@ describe("delivery and resume", () => {
       mode: "after_step",
       reason: "budget_exhausted",
     });
-    await new Promise((r) => setTimeout(r, 50));
+    await h.server.roundTrip();
     h.server.terminate();
     await until(helloOn(2));
     const stop = await h.server.command({
@@ -242,7 +243,7 @@ describe("delivery and resume", () => {
       reason: "user_cancelled",
     });
     expect(stop).toMatchObject({ ok: true });
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(h.server.frames("command.result").map((f) => f.command_id)).not.toContain("old-conn");
   });
 
@@ -286,6 +287,7 @@ describe("delivery and resume", () => {
     h.server.terminate();
     await until(helloOn(2));
     await until(async () => (await h.commandsLog()).some((c) => c.type === "abort"));
+    // eslint-disable-next-line kaiju/no-test-sleep -- Pi's setStatus and settle are dropped for an unlisted run, so nothing observable marks them
     await new Promise((r) => setTimeout(r, 300)); // Pi's setStatus and settle have come and gone
     const late = h.server.received.filter(
       (r) => r.connection >= 2 && "run_id" in r.frame && r.frame.run_id === RUN,
@@ -293,13 +295,24 @@ describe("delivery and resume", () => {
     expect(late.map((r) => r.frame.type)).toEqual([]);
   });
 
-  it("gives up a run whose un-acked events exceed the outbox limit", async () => {
-    h = await startHarness({
-      server: { autoAck: false, ackRuns: () => [] },
-      env: { KAIJU_OUTBOX_MAX_BYTES: "600" },
-    });
-    await h.server.command(runStart("say:Hello"));
-    await until(helloOn(2));
-    expect(h.server.frames("hello")[1]?.runs).toEqual([]);
-  });
+  // 600 bytes overflow on a later event; 50 on Pi's first one, before the run.start result is out.
+  it.each(["600", "50"])(
+    "gives up a run whose un-acked events exceed the outbox limit (%s bytes)",
+    async (maxBytes) => {
+      h = await startHarness({
+        server: { autoAck: false, ackRuns: () => [] },
+        env: { KAIJU_OUTBOX_MAX_BYTES: maxBytes },
+      });
+      // Not `command()`: the overflow reconnects, and when it beats the run.start result (Pi's
+      // events race the prompt answer) the agent rightly drops that result (KOBE-1127).
+      h.server.send({
+        v: 1,
+        command_id: "overflow",
+        ...runStart("say:Hello"),
+      } as ServerToSandboxFrame);
+      await until(helloOn(2));
+      expect(h.server.frames("hello")[1]?.runs).toEqual([]);
+      expect(h.agent.deliveryState()).toEqual([]);
+    },
+  );
 });

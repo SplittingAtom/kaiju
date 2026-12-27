@@ -6,6 +6,7 @@ import { runRetentionPass } from "../../retention/index.js";
 import { RawBody, type TestBrowser } from "../../testing/browser.js";
 import { openHarness, type Harness } from "../../testing/harness.js";
 import { MemoryObjects } from "../../testing/memory-objects.js";
+import { waitForLockWaiters } from "@kaiju/db/testing";
 
 /**
  * Workbench drafts (KOBE-320, SK11): owned by (author, team), private until shared with the team's
@@ -446,7 +447,7 @@ describe("save version (ac-2)", () => {
     try {
       await h.admin.query(`SELECT 1 FROM skill_drafts WHERE id = $1 FOR UPDATE`, [d.id]);
       const pending = save(author, d.id, personal, d.rev);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await waitForLockWaiters(h.admin, { description: "the save to wait on the draft row lock" });
       await h.admin.query(`UPDATE skill_drafts SET rev = rev + 1 WHERE id = $1`, [d.id]);
       await h.admin.query("COMMIT");
       const res = await pending;

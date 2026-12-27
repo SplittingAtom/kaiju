@@ -1,6 +1,6 @@
 # KOBE-131: 55e Gallery agents use artifacts + end-to-end check
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #106)
 - **Branch / worktree:** `kobe-131-gallery-artifacts-e2e` in `../Kobe-wt131`
 - **Depends on:** KOBE-127..130 (merged)
 

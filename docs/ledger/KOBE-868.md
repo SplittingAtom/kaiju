@@ -1,6 +1,6 @@
 # KOBE-868: Mermaid diagrams log blocked inline-style CSP errors while rendering
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #846)
 - **Branch / worktree:** `kobe-868-mermaid-csp` in `../Kaiju-wt868`
 - **Depends on:** none
 

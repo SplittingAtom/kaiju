@@ -1,6 +1,6 @@
 # KOBE-344: D2: Governed import from allowlisted git hosts
 
-- **Status:** in progress (group branch `group-40-skills-phase-d`, not pushed)
+- **Status:** merged (PRs #370, #371); earlier: in progress (group branch `group-40-skills-phase-d`, not pushed)
 - **Branch / worktree:** `group-40-skills-phase-d` in `../Kobe-wt343`
 - **Depends on:** KOBE-342; reuses KOBE-343's site egress token and HTTP client
 

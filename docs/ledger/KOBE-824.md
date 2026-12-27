@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch only; no push, no PR)
+- **Status:** merged (PR #726); earlier: in review (branch only; no push, no PR)
 - **Branch / worktree:** `group-129-rename-11-spec` in `../Kobe-g129`, on main `3f1ae3d2` (after
   #723, KOBE-752)
 - **Spec:** `docs/specs/rename-kaiju.md` (amended here, new §11); tooling `scripts/rename/README.md`

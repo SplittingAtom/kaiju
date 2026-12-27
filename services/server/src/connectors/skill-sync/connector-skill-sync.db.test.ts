@@ -374,6 +374,67 @@ describe("the sync job (resumable, idempotent)", () => {
   });
 });
 
+describe("a batch of several Workspaces and skills (KOBE-1106)", () => {
+  it("installs each skill where it belongs when one Workspace opted out and one has a name clash, then removes them all", async () => {
+    const host = "sy-two";
+    const id = await connector(host, ["alpha", "beta"]);
+    const t = [await addTeam("sync-two1"), await addTeam("sync-two2"), await addTeam("sync-two3")];
+    for (const team of t) await enable(team, id);
+    const [t1, t2, t3] = t as [string, string, string];
+    // t3 has its own skill named like beta; t2 turns alpha off before beta arrives.
+    await h.admin.query(
+      `INSERT INTO team_skills (team_id, owner_user_id, slug, description, latest_version)
+       VALUES ($1, $2, 'sy-two-beta', 'ours', 1)`,
+      [t3, waId],
+    );
+    const alpha = await approve(id, "alpha");
+    await sync();
+    const b2 = await inTeam(t2);
+    expect((await b2.post(`/v1/team/skills/connector-skills/${alpha}/turn-off`, {})).status).toBe(
+      200,
+    );
+    const beta = await approve(id, "beta");
+    await sync();
+
+    for (const team of [t1, t3]) expect((await placementOf(team, alpha))?.origin).toBe("connector");
+    expect(await placementOf(t2, alpha)).toBeUndefined();
+    for (const team of [t1, t2]) expect((await placementOf(team, beta))?.origin).toBe("connector");
+    expect(await placementOf(t3, beta)).toBeUndefined();
+    expect(await teamEvents("skill.connector.name_conflict", t3, beta)).toHaveLength(1);
+    // Each Workspace's own step wrote its own line, only for its own opt-out.
+    const summary = await h.admin.query<{ team_id: string; skill_id: string }>(
+      `SELECT team_id, skill_id FROM connector_skill_optout_summary WHERE connector_id = $1`,
+      [id],
+    );
+    expect(summary.rows).toEqual([{ team_id: t2, skill_id: alpha }]);
+
+    // Removing the connector removes both skills' installs in all Workspaces in one job.
+    expect((await root.delete(`${SITE}/${id}`)).status).toBeLessThan(300);
+    await sync();
+    for (const team of t) {
+      expect(await placementOf(team, alpha)).toBeUndefined();
+      expect(await placementOf(team, beta)).toBeUndefined();
+    }
+    for (const [team, skill] of [
+      [t1, alpha],
+      [t3, alpha],
+      [t1, beta],
+      [t2, beta],
+    ] as const) {
+      expect(
+        (await teamEvents("skill.connector.removed", team, skill))[0]?.target,
+        `${team} ${skill}`,
+      ).toMatchObject({ reason: "connector_removed" });
+    }
+    const jobs = await h.admin.query<{ removed: number; status: string }>(
+      `SELECT removed, status FROM connector_skill_syncs
+        WHERE connector_id = $1 AND reason = 'connector_removed'`,
+      [id],
+    );
+    expect(jobs.rows).toEqual([{ removed: 4, status: "done" }]);
+  });
+});
+
 describe("Turn off in this Workspace / Turn on again (sticky opt-out)", () => {
   it("keeps the opt-out across connector off/on and re-approval; Turn on again installs", async () => {
     const host = "sy-optout";

@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   and,
   eq,
@@ -247,6 +248,7 @@ export async function sweepNotificationEmails(deps: DeliverDeps): Promise<number
       .where(teamStateIn(VISIBLE_TEAM_STATES));
     for (const { id } of all) sent += await deliverNotificationEmails(deps, id);
   } catch (err) {
+    countBackgroundFailure("notification-emails");
     logger.error({ err }, "notification email sweep failed");
   }
   return sent;

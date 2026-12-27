@@ -10,7 +10,7 @@ import {
   SHELL_SPACING_PX,
 } from "./layout";
 
-const open = { railCollapsed: false, artifactOpen: true, artifactWidth: null } as const;
+const open = { railCollapsed: false, artifactOpen: true, canvasWidth: null } as const;
 
 describe("bands (CE7)", () => {
   it("maps window widths to the four rows of the table", () => {
@@ -43,7 +43,7 @@ describe("bands (CE7)", () => {
 describe("yield order and floors (CE7)", () => {
   it("the columns are cards: a 16 px page gutter each side and a 16 px gap between (KOBE-554)", () => {
     expect(SHELL_SPACING_PX).toEqual({ gutter: 16, gap: 16 });
-    // 1,280 − 2 × 16 gutter − 280 rail − 2 × 16 gaps = 936 for the artifact column and conversation.
+    // 1,280 − 2 × 16 gutter − 280 rail − 2 × 16 gaps = 936 for the canvas and conversation.
     const l = layoutAt({ ...open, width: 1280 });
     expect(l.rail + l.artifact + l.conversation).toBe(1280 - 2 * 16 - 2 * 16);
   });
@@ -56,15 +56,15 @@ describe("yield order and floors (CE7)", () => {
   });
 
   it("1280: a dragged width is honoured while it fits, clamped to the conversation's floor", () => {
-    expect(layoutAt({ ...open, width: 1280, artifactWidth: 450 }).artifact).toBe(450);
-    expect(layoutAt({ ...open, width: 1280, artifactWidth: 900 })).toMatchObject({
+    expect(layoutAt({ ...open, width: 1280, canvasWidth: 450 }).artifact).toBe(450);
+    expect(layoutAt({ ...open, width: 1280, canvasWidth: 900 })).toMatchObject({
       artifact: 536,
       conversation: 400,
     });
   });
 
-  it("960: the rail yields first (48 px), then the artifact column shrinks toward 360", () => {
-    const l = layoutAt({ ...open, width: 960, artifactWidth: 700 });
+  it("960: the rail yields first (48 px), then the canvas shrinks toward 360", () => {
+    const l = layoutAt({ ...open, width: 960, canvasWidth: 700 });
     expect(l).toMatchObject({ band: "medium", rail: RAIL_PX.collapsed, artifactMode: "column" });
     expect(l.artifact).toBe(448);
     expect(l.conversation).toBe(400);
@@ -74,7 +74,7 @@ describe("yield order and floors (CE7)", () => {
     expect(layoutAt({ ...open, width: 872 })).toMatchObject({ artifact: 360, conversation: 400 });
   });
 
-  it("800: the artifact column overlays the conversation, which keeps the whole width", () => {
+  it("800: the canvas overlays the conversation, which keeps the whole width", () => {
     const l = layoutAt({ ...open, width: 800 });
     expect(l).toMatchObject({ band: "overlay", rail: 48, artifactMode: "overlay" });
     expect(l.conversation).toBe(704);
@@ -87,13 +87,12 @@ describe("yield order and floors (CE7)", () => {
 
   it("the conversation never measures under 400 px from 768 px up", () => {
     for (let width = BREAKPOINTS.overlay; width <= 2000; width += 1) {
-      for (const artifactWidth of [null, 360, 600, 1200]) {
+      for (const canvasWidth of [null, 360, 600, 1200]) {
         for (const railCollapsed of [false, true]) {
-          const l = layoutAt({ width, railCollapsed, artifactOpen: true, artifactWidth });
-          expect(
-            l.conversation,
-            `${width} ${artifactWidth} ${railCollapsed}`,
-          ).toBeGreaterThanOrEqual(400);
+          const l = layoutAt({ width, railCollapsed, artifactOpen: true, canvasWidth });
+          expect(l.conversation, `${width} ${canvasWidth} ${railCollapsed}`).toBeGreaterThanOrEqual(
+            400,
+          );
           if (l.artifactMode === "column") {
             expect(l.artifact).toBeGreaterThanOrEqual(width >= 872 ? 360 : 308);
           }
@@ -103,7 +102,7 @@ describe("yield order and floors (CE7)", () => {
   });
 
   it("manual choices hold only while they fit and come back when the window grows (ac-2)", () => {
-    const chosen = { railCollapsed: false, artifactOpen: true, artifactWidth: 640 } as const;
+    const chosen = { railCollapsed: false, artifactOpen: true, canvasWidth: 640 } as const;
     expect(layoutAt({ ...chosen, width: 1400 })).toMatchObject({ rail: 280, artifact: 640 });
     expect(layoutAt({ ...chosen, width: 960 })).toMatchObject({ rail: 48, artifact: 448 });
     expect(layoutAt({ ...chosen, width: 1400 })).toMatchObject({ rail: 280, artifact: 640 });
@@ -112,7 +111,7 @@ describe("yield order and floors (CE7)", () => {
   });
 
   it("no artifact open: the conversation takes everything right of the rail", () => {
-    const none = { railCollapsed: false, artifactOpen: false, artifactWidth: null } as const;
+    const none = { railCollapsed: false, artifactOpen: false, canvasWidth: null } as const;
     expect(layoutAt({ ...none, width: 1280 })).toMatchObject({
       artifactMode: "none",
       artifact: 0,
@@ -133,12 +132,12 @@ describe("the rail's dragged width (KOBE-305)", () => {
   });
 
   it("is honoured on wide windows while it fits, and the floors hold beside it", () => {
-    const wide = { railCollapsed: false, artifactOpen: false, artifactWidth: null } as const;
+    const wide = { railCollapsed: false, artifactOpen: false, canvasWidth: null } as const;
     expect(layoutAt({ ...wide, width: 1280, railWidth: 400 })).toMatchObject({
       rail: 400,
       conversation: 832,
     });
-    // With the artifact column open both floors come first: 1,100 − 64 (gutters, gaps) − 760 = 276.
+    // With the canvas open both floors come first: 1,100 − 64 (gutters, gaps) − 760 = 276.
     expect(layoutAt({ ...wide, artifactOpen: true, width: 1100, railWidth: 480 })).toMatchObject({
       rail: 276,
       artifact: 360,
@@ -150,15 +149,15 @@ describe("the rail's dragged width (KOBE-305)", () => {
     expect(layoutAt({ ...wide, width: 390, railWidth: 400 }).rail).toBe(0);
   });
 
-  it("keeps the conversation at 400 px and the artifact column at 360 px at every wide width", () => {
+  it("keeps the conversation at 400 px and the canvas at 360 px at every wide width", () => {
     for (let width = BREAKPOINTS.wide; width <= 2000; width += 7) {
       for (const railWidth of [RAIL_PX.min, 280, 420, RAIL_PX.max]) {
-        for (const artifactWidth of [null, 360, 900]) {
+        for (const canvasWidth of [null, 360, 900]) {
           const l = layoutAt({
             width,
             railCollapsed: false,
             artifactOpen: true,
-            artifactWidth,
+            canvasWidth,
             railWidth,
           });
           expect(l.conversation, `${width} ${railWidth}`).toBeGreaterThanOrEqual(400);
@@ -171,7 +170,7 @@ describe("the rail's dragged width (KOBE-305)", () => {
 });
 
 describe("collapsed columns (KOBE-913)", () => {
-  it("conversation collapsed: the artifact column takes the width beside the rail", () => {
+  it("conversation collapsed: the canvas takes the width beside the rail", () => {
     expect(layoutAt({ ...open, width: 1280, conversationCollapsed: true })).toMatchObject({
       artifactMode: "column",
       rail: 280,
@@ -190,7 +189,7 @@ describe("collapsed columns (KOBE-913)", () => {
   });
 
   it("artifact collapsed: a strip beside the rail, the conversation takes the rest", () => {
-    expect(layoutAt({ ...open, width: 1280, artifactCollapsed: true })).toMatchObject({
+    expect(layoutAt({ ...open, width: 1280, canvasCollapsed: true })).toMatchObject({
       rail: 280,
       artifact: 48,
       conversation: 888,
@@ -201,12 +200,12 @@ describe("collapsed columns (KOBE-913)", () => {
     expect(maxRailWidth(1216, true)).toBe(456); // 1,216 − 400 − 360
     expect(maxRailWidth(1216, true, "conversation")).toBe(560); // 1,216 − 360 − 48, capped
     expect(maxRailWidth(1000, true, "artifact")).toBe(552); // 1,000 − 400 − 48
-    expect(
-      layoutAt({ ...open, width: 1280, railWidth: 520, artifactCollapsed: true }),
-    ).toMatchObject({ rail: 520, artifact: 48, conversation: 648 });
+    expect(layoutAt({ ...open, width: 1280, railWidth: 520, canvasCollapsed: true })).toMatchObject(
+      { rail: 520, artifact: 48, conversation: 648 },
+    );
   });
 
-  it("changes nothing where the artifact column is not a column", () => {
+  it("changes nothing where the canvas is not a column", () => {
     for (const width of [800, 390]) {
       expect(layoutAt({ ...open, width, conversationCollapsed: true })).toEqual(
         layoutAt({ ...open, width }),

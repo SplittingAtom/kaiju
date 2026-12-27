@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { command, type CommandId } from "../shell/commands";
 
 /**
- * The artifact column's one-row file toolbar (KOBE-970): the tools a file kind contributes, and
+ * The canvas's one-row file toolbar (KOBE-970): the tools a file kind contributes, and
  * which of them fold into the More (⋯) menu when the row is too narrow.
  *
  * A tool with a `fold` rank folds when needed, the lowest rank first (TB-3, TB-6): the rendered

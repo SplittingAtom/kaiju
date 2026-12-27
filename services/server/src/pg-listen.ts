@@ -374,11 +374,7 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
     };
     session = s;
     for (const channel of channels) listened.add(channel);
-    pingTimer = setInterval(() => {
-      withTimeout(next.query("SELECT 1"), unanswered("ping")).catch((err: unknown) =>
-        lost(next, err),
-      );
-    }, tuning.pingMs);
+    pingTimer = setInterval(() => void pingWithLag(next), tuning.pingMs);
     pingTimer.unref();
     for (const channel of channels) {
       if (byChannel.has(channel)) announce(channel, s);
@@ -387,6 +383,50 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
     // Channels subscribed while we connected.
     for (const channel of byChannel.keys()) listenChannel(channel);
   };
+
+  /** Forgets the probe if it is still this ping's (a reconnect may have replaced it). */
+  function clearProbe(nonce: string): void {
+    if (probe?.nonce === nonce) probe = undefined;
+  }
+
+  /**
+   * The ping (KOBE-1072): a NOTIFY this connection sends itself. Unanswered, the connection is
+   * lost (half-open). The time until it is heard is the LISTEN lag, `kaiju_listen_lag_seconds`:
+   * the notify-queue lock wait at commit, any backlog of unread notifications ahead of it, and this
+   * process's event loop. An echo that never comes is recorded as the probe timeout (a lower
+   * bound) and logged; the connection stays up, as before.
+   */
+  async function pingWithLag(c: ListenConnection): Promise<void> {
+    if (probe) return; // the previous ping is still waiting for its echo
+    const nonce = randomUUID();
+    const heard = new Promise<void>((resolve) => {
+      probe = { nonce, resolve };
+    });
+    const started = performance.now();
+    try {
+      await withTimeout(
+        c.query("SELECT pg_notify($1, $2)", [LISTEN_PROBE_CHANNEL, nonce]),
+        unanswered("ping"),
+      );
+    } catch (err) {
+      clearProbe(nonce);
+      lost(c, err);
+      return;
+    }
+    const echoed = await withTimeout(heard, "no echo").then(
+      () => true,
+      () => false,
+    );
+    clearProbe(nonce);
+    if (client !== c) return; // lost meanwhile: not a lag
+    kaijuMetrics.listenLag.observe({ listener: "server" }, (performance.now() - started) / 1000);
+    if (!echoed) {
+      log.warn(
+        { timeout_ms: tuning.pingTimeoutMs },
+        "LISTEN connection did not hear its own ping within the timeout",
+      );
+    }
+  }
 
   async function probeDelivery(c: ListenConnection): Promise<void> {
     const nonce = randomUUID();

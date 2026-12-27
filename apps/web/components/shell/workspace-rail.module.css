@@ -1,0 +1,819 @@
+/* The workspace rail (CE5, KOBE-198): its top line, then Apps and Files (the threads are a panel
+   over the workspace since KOBE-453; the group styles below serve it). The grid gives it 280 px,
+   or 48 px collapsed (shell.module.css), in a card whose colour it shares (KOBE-554). */
+
+.rail {
+  position: relative; /* the drop overlay covers exactly the rail (KOBE-199) */
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: clip; /* never wider than its column (KOBE-267); no scroll container */
+  background: var(--card);
+}
+
+.rail[data-collapsed] {
+  padding: 0.25rem;
+}
+
+/* Below 1100 px an expanded rail is a drawer over the shell (CE7, CE8, KOBE-201); its shadow is
+   the scrim. Under 768 px the rail shows only as the drawer. From 768 px (the grid holds it) a
+   card inside the page's 16 px gutters, like the columns (KOBE-554); under 768 px full height. */
+.rail[data-drawer] {
+  position: absolute;
+  z-index: 40;
+  inset-block: var(--kaiju-shell-gutter, 16px);
+  inset-inline-start: var(--kaiju-shell-gutter, 16px);
+  box-sizing: border-box;
+  width: min(280px, 85vw);
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--kaiju-radius-lg);
+  box-shadow: 0 0 0 100vmax var(--kaiju-scrim);
+  outline: none;
+}
+
+/* A picker in the Apps tab (KOBE-460) widens the drawer as it widens the docked rail. */
+.rail[data-drawer][data-picker] {
+  width: min(400px, 85vw);
+}
+
+@media (width < 768px) {
+  .rail:not([data-drawer]) {
+    display: none;
+  }
+
+  /* Here `.app` holds the drawer (the grid leaves the layout), so the gutters would measure from
+     over the bar: the drawer covers the full height at the window's edge, as before KOBE-554. */
+  .rail[data-drawer] {
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-width: 0;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail[data-drawer] {
+    animation: drawer-in 160ms ease-out;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* The three icons of the collapsed rail, in its 48 px column. */
+.icons {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.icons[hidden] {
+  display: none;
+}
+
+/* Header and sections; kept mounted (hidden) while collapsed. */
+.expanded {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.expanded[hidden] {
+  display: none;
+}
+
+@media (width >= 768px) {
+  .rail {
+    height: 100%;
+  }
+
+  .rail[data-collapsed] {
+    padding: 0.5rem 0.25rem;
+  }
+
+  .icons {
+    flex-direction: column;
+  }
+}
+
+/* The top line (KOBE-419): the team selector, then the panel toggles, Team console and collapse.
+   At the rail's minimum width (200 px, KOBE-305) the name truncates; the buttons keep their size
+   and the line never wraps. */
+.header {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  align-items: center;
+  min-height: 2.75rem;
+  /* Narrow sides: at the rail's 200 px minimum the team name keeps 30 px beside the five actions
+     of a team admin (New conversation, Threads, Files, Team console, collapse; KOBE-453). */
+  padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+}
+
+/* The slot clips (nothing paints over the buttons) and is a container, so the role can hide
+   when the slot is narrow (KOBE-419 review S1). */
+.teamSlot {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+/* The member's role after the Workspace name (KOBE-1129, WR-5): an icon, named by its tooltip. */
+.roleIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--admin-muted);
+  outline: none;
+}
+
+.team {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  align-items: center;
+}
+
+/* The team menu in the line: its trigger holds the truncating name and the role; the list opens
+   in a popover (.teamPopover) because the slot clips (KOBE-538). */
+.teamMenu {
+  min-width: 0;
+}
+
+.teamSummary {
+  display: flex;
+  gap: 0.25rem;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  list-style: none;
+}
+
+.teamSummary::-webkit-details-marker {
+  display: none;
+}
+
+/* One workspace: its name and the role chip, no menu (Workspaces WS5); the role yields first,
+   then the name truncates to the slot as before WS5 (no minimum: the rail's top line at 200 px). */
+.teamStatic {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.teamStatic .team {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.teamStatic small {
+  flex-shrink: 100;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--admin-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name keeps a usable minimum and truncates; the role shrinks first, then hides. */
+.teamSummary .team {
+  flex: 0 1 auto;
+  min-width: 2.5rem;
+}
+
+.teamSummary small {
+  flex-shrink: 100;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--admin-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A menu, so it says so: a caret after the name and role. */
+.teamSummary::after {
+  flex-shrink: 0;
+  color: var(--admin-muted);
+  font-size: 0.7rem;
+  content: "▾";
+}
+
+@container (width < 7.5rem) {
+  .teamSummary small {
+    display: none;
+  }
+
+  .teamStatic small {
+    display: none;
+  }
+
+  /* WR-5: the role icon yields first at the narrowest slot, like the role text did. */
+  .roleIcon {
+    display: none;
+  }
+}
+
+/* The collapsed rail's team (review S2): its initials in a 32 px square, with a menu of teams
+   in a popover when the member has several. */
+.teamIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--admin-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-md);
+  cursor: default;
+}
+
+button.teamIcon {
+  cursor: pointer;
+}
+
+.teamPopover {
+  z-index: 50;
+  min-width: 12rem;
+  max-width: min(18rem, 85vw);
+  padding: 0.25rem;
+  color: var(--admin-fg);
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-lg);
+  box-shadow: var(--kaiju-shadow-drawer);
+}
+
+.teamPopover ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teamPopover button {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--kaiju-radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.teamPopover button:hover:not(:disabled) {
+  background: var(--admin-panel);
+}
+
+.teamError {
+  margin: 0 0.5rem 0.25rem 1rem;
+  color: var(--admin-danger);
+  font-size: 0.8rem;
+}
+
+/* Threads, divider, Files; the rows' split is set inline from the divider's position. One column
+   exactly the rail's width: an auto column grew to a long title's length (KOBE-267). */
+.sections {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Files | Apps (KOBE-448): the section's tabs, a quiet underline for the chosen one. */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.tab {
+  margin-bottom: -1px;
+  padding: 0.25rem 0.5rem;
+  color: var(--admin-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--admin-fg);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--admin-fg);
+  border-bottom-color: var(--admin-accent);
+}
+
+/* A thread that could not be read (KOBE-453: the threads are a panel, the error stays in sight). */
+.listError {
+  padding: 0 0.5rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+/* A panel turned off on the top line (KOBE-419): kept mounted, not shown. */
+.section[hidden] {
+  display: none;
+}
+
+/* The Files region inside its tab's panel (KOBE-448): the panel's whole height. */
+.tabSection {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sectionBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sectionHeader {
+  display: flex;
+  gap: 0.125rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+}
+
+.sectionTitle {
+  flex: 1;
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.section:focus-visible .sectionTitle {
+  color: var(--admin-fg);
+  text-decoration: underline;
+}
+
+.scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0.5rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.group + .group {
+  margin-top: 0.25rem;
+}
+
+.groupHeading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.groupToggle {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.25rem;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--kaiju-radius-sm);
+  cursor: pointer;
+}
+
+.groupToggle:hover {
+  color: var(--admin-fg);
+}
+
+/* A thread row dragged over a project header (CE19): dropping moves it there. */
+.groupToggle[data-drop-target="true"] {
+  color: var(--admin-fg);
+  outline: 2px dashed var(--kaiju-brand-focus);
+  outline-offset: -2px;
+}
+
+.chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform 120ms ease;
+}
+
+.groupToggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.groupLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupCount {
+  font-weight: 400;
+}
+
+.loadMore {
+  margin: 0.5rem 0.25rem 0;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8rem;
+  background: none;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-md);
+  cursor: pointer;
+}
+
+/* The drop zone (KOBE-199): over the whole rail while files are dragged; never takes the events,
+   so the rail's enter/leave count sees its own children only. */
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  /* The Files tree's folders under it take drops into themselves (KOBE-304). */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  color: var(--admin-accent);
+  text-align: center;
+  background: color-mix(in srgb, var(--admin-panel) 88%, transparent);
+  border: 2px dashed var(--admin-accent);
+  border-radius: var(--kaiju-radius-lg);
+  pointer-events: none;
+}
+
+.dropText {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media (width >= 768px) {
+  .rail[data-collapsed] .dropText {
+    writing-mode: vertical-rl;
+  }
+}
+
+.dropNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+}
+
+/* Icon-action links in the rail (Team console, Export my conversations; KOBE-421) keep the
+   buttons' text colour. `.app a` (chat.module.css) is unlayered, so it beats Tailwind's
+   `text-foreground` utility; this rule is more specific and wins. */
+.rail a[data-slot] {
+  color: var(--foreground);
+}
+
+.rail a[data-slot]:hover {
+  color: var(--accent-foreground);
+}
+
+/* The Apps tab (KOBE-440, KOBE-448): the section's height, its list scrolling. */
+.appsSection {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 0.25rem;
+  outline: none;
+}
+
+.appsPending {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+}
+
+.appsSection[hidden] {
+  display: none;
+}
+
+.appsList {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.25rem 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* The Pickers section (KOBE-460): its dropdown over the live picker, which fills the tab like the
+   Files tree and scrolls inside its frame; the app list below keeps a share and scrolls too. */
+.pickers {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.appsSection[data-picker-live] .pickers {
+  flex: 1 1 0;
+}
+
+.appsSection[data-picker-live] .appsList {
+  flex: 0 1 auto;
+  max-height: 35%;
+  border-top: 1px solid var(--admin-border);
+}
+
+.pickerControl {
+  padding: 0 0.5rem 0.375rem 1rem;
+}
+
+.pickerSelect {
+  width: 100%;
+  min-width: 0;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-md);
+  background: var(--background);
+  color: inherit;
+  font-size: 0.85rem;
+}
+
+.pickers [data-kaiju-app-frame] {
+  margin: 0 0.5rem 0.5rem;
+}
+
+.pickerNote {
+  margin: 0 0.5rem 0.375rem 1rem;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+}
+
+.pickerNote p {
+  margin: 0 0 0.25rem;
+}
+
+.pickerRetry {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-md);
+  background: none;
+  color: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.appHint {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+}
+
+/* The Workspace Rail's accordion (KOBE-1129, WR-1, WR-2, WR-9, WR-10): headers stacked; the open
+   sections share the height by their weights (flex-grow, set inline), each scrolling on its own;
+   a divider between two open sections. Closed sections are their header only. */
+.accordion {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.accSection {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid var(--admin-border);
+}
+
+.accSection[hidden] {
+  display: none;
+}
+
+.accSection[data-open] {
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-height: 5.5rem;
+}
+
+.accHeader {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.125rem 0.25rem 0.125rem 0.375rem;
+}
+
+.accHeading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+}
+
+.accToggle {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-transform: uppercase;
+  background: none;
+  border: 0;
+  border-radius: var(--kaiju-radius-md);
+  cursor: pointer;
+}
+
+.accToggle:hover,
+.accToggle[aria-expanded="true"] {
+  color: var(--admin-fg);
+}
+
+.accToggle:focus-visible {
+  outline: 2px solid var(--ring, var(--admin-accent));
+  outline-offset: -2px;
+}
+
+.accChevron {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform 120ms ease;
+}
+
+.accToggle[aria-expanded="true"] .accChevron {
+  transform: rotate(90deg);
+}
+
+.accIcon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.accTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accCount {
+  flex-shrink: 0;
+  color: var(--admin-muted);
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+/* WR-9: the header's actions show on hover and focus on desktop, always on touch. */
+.accActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  align-items: center;
+  opacity: 0;
+}
+
+.accHeader:hover .accActions,
+.accHeader:focus-within .accActions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .accActions {
+    opacity: 1;
+  }
+}
+
+.accPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.accPanel[hidden] {
+  display: none;
+}
+
+.accDivider {
+  flex-shrink: 0;
+  height: 0.375rem;
+  margin-bottom: -0.1875rem;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.accDivider:hover,
+.accDivider:focus-visible {
+  background: var(--admin-accent);
+  outline: none;
+}
+
+/* An app's section (WR-4): its frame fills the panel and scrolls inside it. */
+.appSection {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.appSection [data-kaiju-app-frame] {
+  margin: 0 0.5rem 0.5rem;
+}
+
+/* The collapsed strip's section icons (WR-8), under the top icons. */
+.stripSections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--admin-border);
+}
+
+@media (width < 768px) {
+  .stripSections {
+    display: none;
+  }
+}

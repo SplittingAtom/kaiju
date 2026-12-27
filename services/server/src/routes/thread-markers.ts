@@ -23,8 +23,15 @@ const runMarkerSchema = z.strictObject({
   run_id: wireUuidSchema,
   /** How a message run that started ended without finishing (KOBE-290 adds Stop and failures). */
   status: z.enum(["interrupted", "budget_stopped", "cancelled", "failed"]),
-  /** A failed run's message: the server's own text for its failure code (never the sandbox's). */
+  /**
+   * A failed run's message: the server's own text for its failure code (never the sandbox's); a
+   * budget-stopped run's sentence (which budget). KOBE-1117 shows it on the answer.
+   */
   message: z.string().optional(),
+  /** A failed run's error code (`run.failed`), quoted in the answer's error Details (KOBE-1117). */
+  code: z.string().optional(),
+  /** The model alias the run used (`run.started`), for the same Details; absent when unknown. */
+  model: z.string().optional(),
   /** The prompt the run answered (Pi entry id), once mirrored; null if it never was. */
   user_entry_id: idSchema.nullable(),
   /** Where the run continued from; places a run whose prompt never reached the tree. */
@@ -107,13 +114,21 @@ type RunMarkerStatus = z.infer<typeof runMarkerSchema>["status"];
 async function runMarkers(tx: KaijuTx, teamId: string, threadId: string) {
   // Stopped and failed only once started: a deleted or never-started queued message is no turn.
   const res = await tx.execute<Row>(sql`
-    SELECT r.id, r.status, r.user_entry_id, r.parent_entry_id, f.message
+    SELECT r.id, r.status, r.user_entry_id, r.parent_entry_id, f.message, f.code, s.model
       FROM runs r
       LEFT JOIN LATERAL (
-        SELECT e.payload -> 'error' ->> 'message' AS message FROM run_events e
-         WHERE e.team_id = r.team_id AND e.run_id = r.id AND r.status = 'failed'
-           AND e.type = 'run.failed'
+        SELECT CASE WHEN e.type = 'run.failed' THEN e.payload -> 'error' ->> 'message'
+                    ELSE e.payload ->> 'message' END AS message,
+               CASE WHEN e.type = 'run.failed' THEN e.payload -> 'error' ->> 'code' END AS code
+          FROM run_events e
+         WHERE e.team_id = r.team_id AND e.run_id = r.id
+           AND ((r.status = 'failed' AND e.type = 'run.failed')
+                OR (r.status = 'budget_stopped' AND e.type = 'run.budget_stopped'))
          ORDER BY e.seq DESC LIMIT 1) f ON true
+      LEFT JOIN LATERAL (
+        SELECT e.payload ->> 'model' AS model FROM run_events e
+         WHERE e.team_id = r.team_id AND e.run_id = r.id AND e.type = 'run.started'
+         ORDER BY e.seq LIMIT 1) s ON true
      WHERE r.team_id = ${teamId}::uuid AND r.thread_id = ${threadId}::uuid AND r.kind = 'message'
        AND (r.status IN ('interrupted', 'budget_stopped')
             OR (r.status IN ('cancelled', 'failed') AND r.started_at IS NOT NULL))
@@ -123,10 +138,15 @@ async function runMarkers(tx: KaijuTx, teamId: string, threadId: string) {
     truncated,
     runs: rows.map((r) => {
       const message = text(r.message);
+      const code = text(r.code);
+      const model = text(r.model);
+      const told = r.status === "failed" || r.status === "budget_stopped";
       return {
         run_id: String(r.id),
         status: r.status as RunMarkerStatus,
-        ...(r.status === "failed" && message !== null ? { message } : {}),
+        ...(told && message !== null ? { message } : {}),
+        ...(r.status === "failed" && code !== null ? { code } : {}),
+        ...(model !== null ? { model } : {}),
         user_entry_id: text(r.user_entry_id),
         parent_entry_id: text(r.parent_entry_id),
       };

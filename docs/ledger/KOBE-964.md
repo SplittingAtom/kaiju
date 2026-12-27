@@ -1,6 +1,6 @@
 # KOBE-964: SKB-4 Skill builder extras: trigger test, test to case, improve from failures, select and ask
 
-- **Status:** in review (migration PR #909, feature PR stacked on it)
+- **Status:** merged (PRs #909, #910); earlier: in review (migration PR #909, feature PR stacked on it)
 - **Branch / worktree:** `kobe-964-trigger-test-usage-migration` (migration),
   `kobe-964-skill-builder-extras` (feature) in `../Kaiju-wt964`
 - **Depends on:** KOBE-961 (revisions, Undo), KOBE-962 (agent draft tools), KOBE-963 (builder tab);

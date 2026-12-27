@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import { expandedKey, splitProjectRows } from "../../lib/files/tree";
 import { ErrorNotice } from "../admin/error-notice";
@@ -13,6 +13,7 @@ import {
   NoProjects,
   ProjectsFilter,
   ProjectsHeader,
+  RefreshFiles,
   ShowAllProjects,
   useProjectsInTree,
   WorkspaceHeader,
@@ -26,19 +27,43 @@ import { createProjectsApi } from "../../lib/projects/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import { useNavigate } from "../shell/use-navigate";
 import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
-import { FolderErrors, FolderNote, RootHeader, Status } from "./file-browser-parts";
+import {
+  FolderErrors,
+  FolderNote,
+  RootHeader,
+  Status,
+  UploadButton,
+  takesUploads,
+} from "./file-browser-parts";
 import { FileBrowserDialog } from "./file-browser-dialogs";
+import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
 import { useFileActions } from "./use-file-actions";
 import { useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
+import { NotesSection } from "../memory/notes-section";
+import { RailSlot } from "../shell/shell-slots";
 
 /** The sandbox syncs shortly after it starts; read the listing again after this. */
 const DEFAULT_REFRESH_AFTER_WAKE_MS = 4000;
 
+/**
+ * Where the Workspace Rail's accordion (KOBE-1129) wants the parts that live in its other
+ * sections: the Projects list goes into the Projects section's panel, My Files' New folder and Upload into that
+ * section's header. null while the element is not on screen yet (nothing is rendered there).
+ */
+export interface FileBrowserSections {
+  readonly projects: HTMLElement | null;
+  readonly myFilesActions: HTMLElement | null;
+  /** The number of projects listed, for the Projects header's count (null: not read yet). */
+  readonly onProjectCount?: ((count: number | null) => void) | undefined;
+}
+
 type FileBrowserProps = {
   readonly api: FilesApi;
+  /** In the Workspace Rail's accordion: Projects and Upload go to their sections (WR-1, WR-9). */
+  readonly sections?: FileBrowserSections | undefined;
   /**
    * The threads that used each file (KOBE-612, TFM4): "Used in (N threads)" in a file's menu,
    * read in batches for the files on screen; choosing a thread opens it. Absent: no such item.
@@ -77,9 +102,16 @@ type FileBrowserProps = {
    * answer is why it could not, or undefined once it did. Absent: no such item.
    */
   readonly onMention?: ((entry: FileEntry) => string | undefined) | undefined;
-  /** A file opens in the artifact column (KOBE-268). */
+  /** A file opens in the canvas (KOBE-268). */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
-  /** A text file opens in the artifact column with its History (KOBE-877). */
+  /**
+   * A memory note opens in the canvas (KOBE-1053, MN-1): the Memory section below My
+   * files (My notes, the conversation's project notes). Absent: no Memory section.
+   */
+  readonly onOpenNote?: ((docId: string) => void) | undefined;
+  /** The note of the active `note` tab, marked in the Memory section. */
+  readonly openNoteId?: string | null | undefined;
+  /** A text file opens in the canvas with its History (KOBE-877). */
   readonly onHistory?: ((entry: FileEntry) => void) | undefined;
   /** A file or folder moved: open tabs of it follow (KOBE-304, ac-9). */
   readonly onMoved?: ((from: string, to: string) => void) | undefined;
@@ -92,7 +124,7 @@ type FileBrowserProps = {
 
 /**
  * The workspace rail's Files (KOBE-148, KOBE-304): a compact tree of the caller's synced
- * workspace with file-type icons. Files open in the artifact column (KOBE-268); each row has the
+ * workspace with file-type icons. Files open in the canvas (KOBE-268); each row has the
  * ⋯ menu (KOBE-292); files and folders move by drag and drop or Move to…, and rename with F2 or
  * the menu, through the server's move API, which decides; files dropped from the computer onto a
  * folder upload there (anywhere else on the rail they go to uploads/, KOBE-199).
@@ -104,6 +136,8 @@ export function FileBrowser({
   wakeKey = 0,
   showFolder = null,
   onOpenFile,
+  onOpenNote,
+  openNoteId = null,
   onHistory,
   onMoved,
   onMention,
@@ -116,6 +150,7 @@ export function FileBrowser({
   onPromoted,
   events,
   fileLinks,
+  sections,
 }: FileBrowserProps) {
   const heads = useProjectHeads(api);
   const tree = useFileTree(heads, expandedKey(api.teamId));
@@ -217,6 +252,11 @@ export function FileBrowser({
       setRepoPanel({ project, kind });
     },
   });
+  const projectCount = work.ready ? (work.all ?? work.rows.length) : null;
+  const onProjectCount = sections?.onProjectCount;
+  useEffect(() => {
+    onProjectCount?.(projectCount);
+  }, [onProjectCount, projectCount]);
   const repoProject =
     repoPanel === null
       ? undefined
@@ -227,30 +267,8 @@ export function FileBrowser({
     if (slug !== undefined) focusRow(`projects/${slug}`);
   };
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto px-2 py-1.5">
-      {waking && (
-        <p role="status" className="text-muted-foreground m-0 text-xs">
-          Showing the last synced files while your sandbox wakes.
-        </p>
-      )}
-      {limited !== null && (
-        <p role="status" className="text-muted-foreground m-0 text-xs">
-          {limited} Showing the last synced files; sending a message still works.
-        </p>
-      )}
-      <VolumeLostNotice api={api.rebuild} mode="check" />
-      <FolderErrors tree={tree} />
-      {act.actionError && <ErrorNotice error={act.actionError} />}
-      <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
-      {work.failed && (
-        <p role="alert" className="m-0 text-xs">
-          Your projects could not be read, so none shows as checked out.{" "}
-          <button type="button" className="underline" onClick={work.retry}>
-            Try again
-          </button>
-        </p>
-      )}
+  const projectsPart: ReactNode = (
+    <div className="flex flex-col gap-1">
       <div className="contents" onFocusCapture={enterTree("projects")}>
         <FileTreeView
           tree={projectsTree}
@@ -261,7 +279,7 @@ export function FileBrowser({
           onFocusChange={focusFrom.projects}
           header={() => (
             <>
-              <ProjectsHeader />
+              {sections === undefined && <ProjectsHeader />}
               {work.showFilter && <ProjectsFilter value={work.filter} onChange={work.setFilter} />}
             </>
           )}
@@ -305,6 +323,76 @@ export function FileBrowser({
           onClose={() => setProjectAction(null)}
         />
       )}
+    </div>
+  );
+  const upload = (files: FileList | null) =>
+    void act.uploadInto(focus.folder, { files: Array.from(files ?? []), folders: [] });
+  /** New folder's inline field (KOBE-1133): the folder it creates in, or closed. */
+  const [naming, setNaming] = useState<string | null>(null);
+  const closeNaming = () => {
+    setNaming(null);
+    sections?.myFilesActions?.querySelector<HTMLElement>("[data-kaiju-new-folder]")?.focus();
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto px-2 py-1.5">
+      {waking && (
+        <p role="status" className="text-muted-foreground m-0 text-xs">
+          Showing the last synced files while your sandbox wakes.
+        </p>
+      )}
+      {limited !== null && (
+        <p role="status" className="text-muted-foreground m-0 text-xs">
+          {limited} Showing the last synced files; sending a message still works.
+        </p>
+      )}
+      <VolumeLostNotice api={api.rebuild} mode="check" />
+      <FolderErrors tree={tree} />
+      {act.actionError && <ErrorNotice error={act.actionError} />}
+      {sections === undefined && (
+        <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
+      )}
+      {sections !== undefined && (
+        <RailSlot target={sections.myFilesActions}>
+          {takesNewFolder(focus.folder, checkedOut) && (
+            <NewFolderButton
+              folder={focus.folder}
+              busy={act.busy}
+              onClick={() => setNaming(focus.folder)}
+            />
+          )}
+          {takesUploads(focus.folder, checkedOut) && (
+            <UploadButton folder={focus.folder} busy={act.busy} onUpload={upload} />
+          )}
+          {onRefresh && <RefreshFiles onRefresh={onRefresh} syncing={syncing} />}
+        </RailSlot>
+      )}
+      {work.failed && (
+        <p role="alert" className="m-0 text-xs">
+          Your projects could not be read, so none shows as checked out.{" "}
+          <button type="button" className="underline" onClick={work.retry}>
+            Try again
+          </button>
+        </p>
+      )}
+      {sections === undefined ? (
+        projectsPart
+      ) : (
+        <RailSlot target={sections.projects}>{projectsPart}</RailSlot>
+      )}
+      {naming !== null && (
+        <NewFolderForm
+          key={naming}
+          folder={naming}
+          busy={act.busy}
+          onCancel={closeNaming}
+          onCreate={async (name) => {
+            const made = await act.createFolder(naming, name);
+            if (made) setNaming(null);
+            return made;
+          }}
+        />
+      )}
       <div className="contents" onFocusCapture={enterTree("mine")}>
         <FileTreeView
           tree={myTree}
@@ -318,15 +406,31 @@ export function FileBrowser({
               folder={focus.folder}
               busy={act.busy}
               checkedOut={checkedOut}
-              onUpload={(files) =>
-                void act.uploadInto(focus.folder, { files: Array.from(files ?? []), folders: [] })
-              }
+              onUpload={sections === undefined ? upload : undefined}
             />
           )}
         />
       </div>
       <Status tree={tree} empty={split.mine.length === 0} />
       <FolderNote folder={focus.folder} checkedOut={checkedOut} />
+      {onOpenNote && (
+        <NotesSection
+          teamId={api.teamId}
+          activeProjectId={activeProjectId}
+          projectName={
+            activeProjectId === null
+              ? undefined
+              : [...(workspaceProjects?.bySlug.values() ?? [])].find(
+                  (p) => p.id === activeProjectId,
+                )?.name
+          }
+          refreshKey={wakeKey}
+          openId={openNoteId}
+          onOpenNote={onOpenNote}
+          onCopied={reloadAll}
+          onOpenFile={onOpenFile}
+        />
+      )}
       <FileBrowserDialog
         dialog={act.dialog}
         busy={act.busy}

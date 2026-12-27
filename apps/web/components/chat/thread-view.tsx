@@ -63,7 +63,7 @@ export function statusLabel(state: ThreadState): ThreadStatusCue | undefined {
 /**
  * The conversation column's width (KOBE-418: 80rem, 1280 px; 44rem before): the messages, the run
  * notices, the steering panel, the composer and the gauge under it. It still shrinks to fit beside
- * the rail and an artifact column (the grid's 400 px floor, KOBE-305).
+ * the rail and a canvas (the grid's 400 px floor, KOBE-305).
  */
 export const THREAD_MAX_WIDTH = "80rem";
 const DRAFT_STATE = initialThreadState(null);

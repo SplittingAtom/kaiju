@@ -1,6 +1,6 @@
 # KOBE-103: drift notifications
 
-- **Status:** in review
+- **Status:** merged (PR #139)
 - **Branch / worktree:** `kobe-103-drift-notifications` in `../Kobe-wt103`
 - **Depends on:** KOBE-102 (PR #137; merge main again after it lands)
 

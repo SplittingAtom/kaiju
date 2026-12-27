@@ -46,6 +46,7 @@ const providerDiffers = (want: DesiredProvider, have: ObservedProvider) =>
   (want.baseUrl ?? "") !== (have.baseUrl ?? "") ||
   want.allowPrivateNetwork !== have.allowPrivateNetwork ||
   want.custom !== have.custom ||
+  want.promptCacheAutoInject !== have.promptCacheAutoInject ||
   (want.custom && want.keyless !== have.keyless);
 
 /** The desired per-minute request limit of a virtual key (KOBE-42), if any. */

@@ -1,6 +1,6 @@
 # KOBE-906: Smart Starters spend as Workspace spend (KOBE-894 follow-up)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #832)
 - **Branch / worktree:** `kobe-906-ss-usage` in `../Kaiju-wt906`.
 
 ## Decisions

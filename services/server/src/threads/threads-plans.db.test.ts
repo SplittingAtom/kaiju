@@ -1,5 +1,5 @@
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { createDb, searchThreads, withTeam, type KaijuDatabase, type KaijuTx } from "@kaiju/db";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
 import { lastMirroredEntryId, mirrorEntriesInTx, restoreParts } from "../sandbox-wire/entries.js";
@@ -361,6 +361,18 @@ describe("hot thread queries use the team-leading index with the break-glass pol
 
   it("run sweep across teams (KOBE-30)", async () => {
     const silent = { error: () => undefined } as unknown as Parameters<typeof sweepRuns>[2];
+    // A live run, so the sweep's finding queries run past its idle check (KOBE-1089).
+    const live = await admin.query<{ id: string }>(
+      `INSERT INTO runs (team_id, id, thread_id, trigger, status)
+       VALUES ($1, gen_random_uuid(), $2, 'user', 'queued') RETURNING id`,
+      [teamId, threadId],
+    );
+    onTestFinished(async () => {
+      await admin.query(`DELETE FROM runs WHERE team_id = $1 AND id = $2`, [
+        teamId,
+        live.rows[0]?.id,
+      ]);
+    });
     const statements = await capture(async () => {
       await sweepRuns(
         app.db,

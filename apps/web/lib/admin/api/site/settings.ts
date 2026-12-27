@@ -56,7 +56,25 @@ export interface SiteSettings {
    * default 80. Absent on older servers.
    */
   readonly agentsPublishMinOrbitScore?: number;
+  /**
+   * Where composer dictation is transcribed (KOBE-1070): `browser` (default) or `site_model`
+   * (the catalog transcription model `dictationModelAlias`). Absent on older servers.
+   */
+  readonly dictationProvider?: DictationProvider;
+  readonly dictationModelAlias?: string | null;
+  /**
+   * The most one connector resource read passes on, MiB (KOBE-1119, CR-6): 1 to
+   * `mcpResourceReadCeilingMib` (the chart's ceiling, read-only here), default 4. Absent on
+   * older servers.
+   */
+  readonly mcpResourceReadMaxMib?: number;
+  readonly mcpResourceReadCeilingMib?: number;
 }
+
+/** The read cap's default (CR-6); the server holds the bounds and validates them again. */
+export const RESOURCE_READ_DEFAULT_MIB = 4;
+
+export type DictationProvider = "browser" | "site_model";
 
 /** Bounds and defaults of file version retention (the server validates them again). */
 export const FILE_VERSION_RETENTION = {

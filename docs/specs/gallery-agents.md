@@ -1,5 +1,14 @@
 # Kobe — Gallery agents (D19, D21; KOBE-87, KOBE-494)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented, partly superseded.**
+>
+> - **Built by:** KOBE-87 (PR #87), KOBE-494 (PRs #386, #389); changed by KOBE-254 (PR #240) and KOBE-891 (PR #826).
+> - **Diverged from this spec:** KOBE-254 replaced the five gallery agents with one general-purpose agent (renamed Kaiju by KOBE-831); retired agents are archived, never deleted; KOBE-891: gallery agents show as tiles on the Agents page's Site tab, which replaced the Site console page.
+> - **Decisions changed later:** Chris 2026-10-23 (KOBE-494): D19/D21 amended, site admins edit gallery agents and an edit detaches the agent from its definition.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **D19/D21 amended by Chris, 2026-10-23** (KOBE-494). Ledger: `docs/ledger/KOBE-494.md`.
 
 ## 1. What the gallery is

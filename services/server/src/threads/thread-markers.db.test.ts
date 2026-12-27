@@ -128,6 +128,8 @@ describe("GET /v1/threads/{id}/markers", () => {
       [stopped, "cancelled", null],
       [failed, "failed", FAILURE_MESSAGES.model_not_configured],
     ]);
+    // KOBE-1117: the failure's code for the answer's Details; never on a stopped run.
+    expect(body.runs.map((r) => r.code ?? null)).toEqual([null, "model_not_configured"]);
     expect(JSON.stringify(res.json)).not.toContain("sandbox text");
   });
 

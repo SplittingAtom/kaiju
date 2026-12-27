@@ -12,6 +12,7 @@ import {
 } from "./legal-hold/index.js";
 import { withTeam } from "./with-team.js";
 import { pgCodeOf } from "./pg-errors.js";
+import { waitForLockWaiters } from "./test-support/database.js";
 
 /**
  * KOBE-17 legal hold in the data layer: the guard trigger (two-person rule for placing and
@@ -469,7 +470,7 @@ describe("held data survives purges (ac-1)", () => {
       // The approval blocks on the purge's shared lock...
       let approvedAt = 0;
       const approval = approve(id).then(() => (approvedAt = Date.now()));
-      await new Promise((r) => setTimeout(r, 300));
+      await waitForLockWaiters(admin, { description: "the approval to wait on the purge" });
       expect(approvedAt).toBe(0);
       // ...so the purge, which checked before the approval, may still delete.
       await purger.query(`DELETE FROM thread_entries WHERE team_id = $1 AND thread_id = $2`, [

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-628-sso-signin`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-628-sso-signin`, not pushed)
 - **Branch / worktree:** `kobe-628-sso-signin` in `../Kobe-wt628` (from group branch `kobe-sso` at
   e6f20a4c: KOBE-625 migrations, KOBE-626 providers, KOBE-627 mapping engine)
 - **Depends on:** KOBE-626, KOBE-627. Unblocks SSO-4 (KOBE-629 MFA trust), SSO-5 (KOBE-630

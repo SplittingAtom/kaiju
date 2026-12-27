@@ -63,7 +63,9 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 120
+  # Counts from the Job's start: scheduling, the server image's pull and Node's start on a cold
+  # node too (120 s ran out on a loaded CI runner, KOBE-1105). A refused class fails at once.
+  activeDeadlineSeconds: 300
   template:
     metadata:
       labels:

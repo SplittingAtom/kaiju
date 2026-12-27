@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
+import { waitForLockWaiters } from "@kaiju/db/testing";
+import { waitFor } from "@kaiju/protocol/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WORKSPACE_SYNC_PATH, type WorkspaceChange } from "@kaiju/protocol/sandbox-wire";
 import { sql, withTeam } from "@kaiju/db";
@@ -192,7 +194,7 @@ describe("database in-flight caps and lock timeouts", () => {
         [a.teamId, a.person.id],
       );
       const stuck = commit(e, a, [put("f.txt", "x")]);
-      await new Promise((r) => setTimeout(r, 100));
+      await waitForLockWaiters(locker, { description: "a's commit to wait on its row lock" });
       const res = await call(e, other, "GET", "/manifest");
       expect(res.status).toBe(503);
       expect(res.headers.get("retry-after")).toBe("1");
@@ -242,6 +244,22 @@ async function lockRow(b: Box): Promise<pg.Client> {
   );
   return locker;
 }
+/** Waits until two separate lock waits were seen (one timed out, a retry queued again). */
+async function waitForRetriedLockWait(description: string): Promise<void> {
+  const seen = new Set<string>();
+  await waitFor(
+    async () => {
+      const { rows } = await fx.admin.query<{ pid: number; started: string }>(
+        `SELECT a.pid, a.query_start::text AS started FROM pg_locks l
+         JOIN pg_stat_activity a ON a.pid = l.pid
+         WHERE NOT l.granted AND a.datname = current_database()`,
+      );
+      for (const r of rows) seen.add(`${r.pid}:${r.started}`);
+      return seen.size >= 2;
+    },
+    { timeout: 10_000, interval: 10, description },
+  );
+}
 async function unlock(locker: pg.Client): Promise<void> {
   await locker.query("ROLLBACK");
   await locker.end();
@@ -283,7 +301,7 @@ describe("one sandbox can't starve another's sync on a replica (re-review M1–M
     await locker.query("LOCK TABLE workspace_files IN ACCESS EXCLUSIVE MODE");
     try {
       const first = call(e, a, "GET", "/file?path=f.txt");
-      await new Promise((r) => setTimeout(r, 100));
+      await waitForLockWaiters(locker, { description: "the first read to wait on the table lock" });
       expect((await call(e, a, "GET", "/file?path=f.txt")).status).toBe(429);
       expect((await first).status).toBe(503); // its lock wait timed out
     } finally {
@@ -310,7 +328,7 @@ describe("one sandbox can't starve another's sync on a replica (re-review M1–M
     const locker = await lockRow(a); // a's own commit holds its workspace
     objects.open();
     try {
-      await new Promise((r) => setTimeout(r, 200)); // a's finishes are waiting on the lock
+      await waitForLockWaiters(fx.admin, { description: "a's finishes to wait on the row lock" });
       // a's finishes queue behind each other (one at a time); b's takes the other slot at once.
       const t0 = Date.now();
       expect((await upload(e, other, "b content")).status).toBe(201);
@@ -338,6 +356,8 @@ describe("one sandbox can't starve another's sync on a replica (re-review M1–M
     const finished = e.sync.settled().then(() => (settled = true));
     expect((await upload(e, b, "b1")).status).toBe(201);
     expect((await upload(e, b, "b2")).status).toBe(507); // no second concurrent collection
+    // A second collection would show only as a later delete call: no event marks its absence.
+    // eslint-disable-next-line kaiju/no-test-sleep -- the window is the assertion (nothing starts)
     await new Promise((r) => setTimeout(r, 200));
     expect(objects.deletes).toBe(1);
     expect(settled).toBe(false); // still holding the replica's one collection slot
@@ -367,7 +387,7 @@ describe("uploads: reservations and bounds", () => {
     );
     objects.open();
     // The finish times out on the lock (300 ms), backs off and retries; the lock goes meanwhile.
-    await new Promise((r) => setTimeout(r, 700));
+    await waitForRetriedLockWait("the finish to time out on the lock and wait again");
     await locker.query("ROLLBACK");
     await locker.end();
     expect((await pending).status).toBe(201);

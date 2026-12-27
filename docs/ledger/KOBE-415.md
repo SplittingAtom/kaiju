@@ -1,6 +1,6 @@
 # KOBE-415: CI flakes
 
-- **Status:** committed on `group-30-ci-flakes`, not pushed
+- **Status:** merged (PRs #323, #358); earlier: committed on `group-30-ci-flakes`, not pushed
 - **Scope:** every flake logged since 2026-10-19 (failed runs and the first attempts of re-runs),
   plus the original KOBE-415 (executor shard: sandbox not reconnected to the rolled server).
 

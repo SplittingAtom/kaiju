@@ -35,6 +35,10 @@ export type ExposedTool = z.infer<typeof pinnedToolSchema>;
 const toolsResponseSchema = z.object({
   connector: z.object({ id: z.string(), name: z.string() }),
   tools: z.array(pinnedToolSchema),
+  // KOBE-1120 (RS-2): the connector offers resources to this sandbox's agents (Site switch CR-1
+  // and Workspace switch CR-3 on); `initialize` then declares `resources: {}`. Absent from an
+  // older server: no resources.
+  resources: z.boolean().optional(),
 });
 export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 
@@ -83,6 +87,46 @@ const decisionSchema = z.discriminatedUnion("decision", [
   }),
 ]);
 export type CallDecision = z.infer<typeof decisionSchema>;
+
+/** KOBE-1120 (RS-2): the decide operations of a resource request (server: mcp/resources/decide.ts). */
+export type ResourceOp = "resource_list" | "resource_templates" | "resource_read";
+
+const resourceDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("allow"),
+    op: z.enum(["resource_list", "resource_templates", "resource_read"]),
+    connector: z.object({
+      id: z.string(),
+      name: z.string(),
+      url: z.string(),
+      auth_kind: z.enum(["oauth", "api_key", "none"]),
+      protocol: z.unknown().optional(),
+    }),
+    tool: z.object({ pi_name: z.string() }),
+    input_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    reason: z.string(),
+    approval_id: z.string().optional(),
+    // Reads: the most decoded content passed on (CR-6, the Site setting within the ceiling).
+    max_bytes: z.number().int().positive().optional(),
+    // Template listings: the approved templates (CR-2), the only ones passed on.
+    templates: z.array(z.record(z.string(), z.unknown())).max(1000).optional(),
+  }),
+  z.object({
+    decision: z.literal("deny"),
+    code: z.string(),
+    message: z.string(),
+    approval_failure: z.string().optional(),
+  }),
+]);
+export type ResourceDecision = z.infer<typeof resourceDecisionSchema>;
+
+export interface ResourceQuery {
+  readonly connectorId: string;
+  readonly op: ResourceOp;
+  readonly uri?: string;
+  readonly threadId?: string;
+  readonly toolCallId?: string;
+}
 
 /**
  * The built-in Kaiju connector's call answer (KOBE-619): the server decided and executed the call
@@ -167,6 +211,12 @@ export interface PolicyServer {
     builtin?: BuiltinServer,
   ): Promise<ServerAnswer<KaijuCallAnswer>>;
   decide(token: string, query: CallQuery): Promise<ServerAnswer<CallDecision>>;
+  /**
+   * KOBE-1120 (RS-2): the server's decision before an upstream `resources/list`,
+   * `resources/templates/list` or `resources/read`. Optional: older test doubles omit it (then
+   * no resource request is served).
+   */
+  decideResource?(token: string, query: ResourceQuery): Promise<ServerAnswer<ResourceDecision>>;
   /**
    * The sandbox's own user's API key or OAuth access token for a connector; never cached.
    * `refresh: "force"` (KOBE-778): the upstream refused the OAuth token; the server refreshes it.
@@ -608,6 +658,18 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
           ...(query.toolCallId === undefined ? {} : { tool_call_id: query.toolCallId }),
         },
         decisionSchema,
+      ),
+    decideResource: (token, query) =>
+      post(
+        `/connectors/${encodeURIComponent(query.connectorId)}/resources`,
+        token,
+        {
+          op: query.op,
+          ...(query.uri === undefined ? {} : { uri: query.uri }),
+          ...(query.threadId === undefined ? {} : { thread_id: query.threadId }),
+          ...(query.toolCallId === undefined ? {} : { tool_call_id: query.toolCallId }),
+        },
+        resourceDecisionSchema,
       ),
   };
 }

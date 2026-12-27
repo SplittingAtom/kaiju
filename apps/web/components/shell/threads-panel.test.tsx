@@ -30,7 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rail = () => screen.getByRole("complementary", { name: "Workspace" });
+const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" });
 const threadsButton = () => within(rail()).getByRole("button", { name: "Threads panel" });
 const panel = () => screen.findByRole("dialog", { name: "Threads" }, WAIT);
 const closed = () =>
@@ -149,8 +149,8 @@ describe("the Threads panel (ac-1, ac-5)", () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     await user.click(within(drawer).getByRole("button", { name: "Threads panel" }));
     const dialog = await panel();
     expect(within(dialog).getByRole("button", { name: "Close Threads" })).toBeTruthy();
@@ -251,8 +251,8 @@ describe("on a phone (review L7)", () => {
     openApp(fake);
     await composer();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Show the workspace" }));
-    const drawer = await screen.findByRole("dialog", { name: "Workspace" });
+    await user.click(screen.getByRole("button", { name: "Show the Workspace Rail" }));
+    const drawer = await screen.findByRole("dialog", { name: "Workspace Rail" });
     const threads = within(drawer).getByRole("button", { name: "Threads panel" });
     await user.click(threads);
     const dialog = await panel();
@@ -260,11 +260,13 @@ describe("on a phone (review L7)", () => {
     await user.keyboard("{Escape}");
     await closed();
     await waitFor(() => expect(document.activeElement).toBe(threads));
-    expect(screen.getByRole("dialog", { name: "Workspace" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Workspace Rail" })).toBeTruthy();
     await user.click(threads);
     await user.click(await within(await panel()).findByRole("button", { name: "Alpha" }, WAIT));
     await closed();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Workspace Rail" })).toBeNull(),
+    );
     expect(window.location.search).toBe(`?thread=${t}`);
   });
 });

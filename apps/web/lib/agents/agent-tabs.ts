@@ -1,5 +1,5 @@
 /**
- * The agent builder's tab in the artifact column (KOBE-1035, spec docs/specs/agent-builder.md
+ * The agent builder's tab in the canvas (KOBE-1035, spec docs/specs/agent-builder.md
  * §5.3, §11 choice 12): a tab of kind `agent`, `agent:<agentId>`, showing one agent's draft in the
  * shared editor at column width beside the chat. The server resolves the agent's scope (personal,
  * team) from the id, as `/v1/agents/:id` does. Like skill builders (`skill:<draftId>`) it is

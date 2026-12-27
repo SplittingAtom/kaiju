@@ -6,7 +6,7 @@ import { toolTurn } from "./support/gate5.js";
 
 /**
  * KOBE-463 (spec docs/specs/file-editor.md): a text file of the member's workspace opens in the
- * artifact column with Rendered and Raw modes; a Raw edit is saved at the version it was loaded
+ * canvas with Rendered and Raw modes; a Raw edit is saved at the version it was loaded
  * at; a save over a file that changed meanwhile shows the conflict notice and nothing is
  * overwritten; the composer shows the Viewing chip; the agent's `propose_file_edit` shows as a
  * card whose Review opens the inline diff, where one change is accepted, the other rejected, and
@@ -114,8 +114,11 @@ test("file editor: raw edit and save, conflict notice, viewing chip, proposal co
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("edited in raw\n");
     await expect(tab.getByText("Unsaved changes.")).toBeVisible();
+    // KOBE-1132 (CT-4): the file's tab says "unsaved" until it is saved.
+    await expect(page.getByRole("tab", { name: "notes.md, unsaved" })).toBeVisible();
     await tab.getByRole("button", { name: "Save", exact: true }).click();
     await expect(tab.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "notes.md", exact: true })).toBeVisible();
     expect((await workspace(page, "read", path)).text).toBe(`${BASE}edited in raw\n`);
 
     // Someone else saves meanwhile: this save is refused with the choices; Take theirs shows it.

@@ -1,6 +1,6 @@
 # KOBE-422: kobe restore refuses a freshly installed site: startup seeds gallery agents, so the target is never empty
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** found by KOBE-233 (failure 1)
 

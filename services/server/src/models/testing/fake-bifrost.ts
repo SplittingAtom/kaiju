@@ -79,6 +79,7 @@ export class FakeBifrost implements BifrostAdmin {
       allowPrivateNetwork: p.allowPrivateNetwork,
       keyless: p.keyless,
       custom: p.custom,
+      promptCacheAutoInject: p.promptCacheAutoInject,
     }));
   }
   async listKeys(provider: string) {

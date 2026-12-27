@@ -47,6 +47,7 @@ the family with no entry at all (the entry must exist, even if pending); malform
 | pnpm workspace (prod + dev)                        | `pnpm license:check` (CI `checks`)                                              | `tools/license-check/license-exceptions.json` |
 | Sandbox image: Python + npm packages               | `images/sandbox/collect-licenses.sh` + the same checker (CI `sandbox-image`)    | `images/sandbox/license-exceptions.json`      |
 | Orbit eval image: Python packages                  | the same script and checker (CI `orbit-eval-image`)                             | `images/orbit-eval/license-exceptions.json`   |
+| Skill scan image: Python + npm packages            | the same script and checker (CI `skill-scan-image`)                             | `images/skill-scan/license-exceptions.json`   |
 | Playwright suite (`e2e/browser/package-lock.json`) | `pnpm license:check` (inventory step)                                           | none                                          |
 | Images, chart and cluster components, assets       | `pnpm license:check` (inventory step: rows outside the family need an approval) | `tools/license-check/inventory.yaml`          |
 
@@ -67,7 +68,7 @@ drift. The sources:
 
   ```bash
   images/sandbox/collect-licenses.sh <image> > raw.json
-  node tools/license-check/dist/inventory-cli.js image-report sandbox raw.json   # or orbit-eval
+  node tools/license-check/dist/inventory-cli.js image-report sandbox raw.json   # or orbit-eval, skill-scan
   pnpm licenses:update
   ```
 
@@ -86,7 +87,7 @@ drift. The sources:
 
 Every Kaiju image ships `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md` under
 `/usr/share/doc/kaiju/`; `scripts/assert-image-licenses.sh` checks that they match the repository
-(CI `e2e` images job, `sandbox-image`, `orbit-eval-image`, `pnpm images:check`).
+(CI `e2e` images job, `sandbox-image`, `orbit-eval-image`, `skill-scan-image`, `pnpm images:check`).
 
 **Adding a dependency, image or service:** run `pnpm licenses:update` and commit the result; for a
 new image, chart component or external service add a row (or a `chartValues` entry) to

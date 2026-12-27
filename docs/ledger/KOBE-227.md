@@ -1,6 +1,6 @@
 # KOBE-227: Gate 5 — Conversation (v1.1): U17–U24 on k3d and on the real cluster
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** KOBE-204, KOBE-218, KOBE-226 (merged); the gate harness of KOBE-231/232
 

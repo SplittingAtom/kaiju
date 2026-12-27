@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  CopyPlusIcon,
   HistoryIcon,
   Columns2Icon,
   ArrowLeftRightIcon,
@@ -258,19 +259,20 @@ const LIST = [
     palette: true,
     readOnlySafe: true,
   },
-  // Shows the rail's Files section: its key, the palette and `/files`. The bar's Files button went
-  // with row two (KOBE-418); the rail itself shows the section.
+  // Opens and focuses the Workspace Rail's My Files section (KOBE-1129, WR-7): its key, the
+  // palette and `/files`. The bar's Files button went with row two (KOBE-418).
   {
     id: "files",
-    name: "Files",
+    name: "Open My Files",
     icon: FolderIcon,
     scope: "app",
     shortcut: "Mod+Shift+F",
     slash: "files",
     readOnlySafe: true,
   },
-  // Selects the rail's Apps tab (KOBE-844, Chris 2026-11-25; the tabs are back since KOBE-849): its
-  // key and the palette (no longer in the + menu, KOBE-975). Bound by the rail, which knows the apps.
+  // Opens and focuses the Workspace Rail's first app section (KOBE-1129, WR-7; KOBE-844 before):
+  // its key and the palette. Bound by the rail, which knows the apps; the palette also lists
+  // "Open <app>" for each app section.
   {
     id: "browse-apps",
     name: "Browse apps",
@@ -346,31 +348,36 @@ const LIST = [
   },
   {
     id: "toggle-rail",
-    name: "Collapse the rail",
+    name: "Collapse the Workspace Rail",
     icon: PanelLeftCloseIcon,
     scope: "rail",
     shortcut: "Mod+B",
     readOnlySafe: true,
   },
-  // The rail's top line (KOBE-419): each panel on or off; a toggle (aria-pressed). The last one on
-  // stays on.
+  // The Workspace Rail's top line (KOBE-419, KOBE-453): the Threads panel over the workspace. The
+  // Files panel toggle went with the accordion (KOBE-1129, WR-6).
   { id: "rail-threads", name: "Threads panel", icon: MessagesSquareIcon, scope: "rail" },
-  { id: "rail-files", name: "Files panel", icon: FolderIcon, scope: "rail" },
-  // The collapsed rail (48 px): expand at its top (where the expanded rail's collapse sits), new
-  // thread (above), threads and files; each expands it.
+  // The collapsed Workspace Rail (48 px): expand at its top (where the expanded rail's collapse
+  // sits), new thread (above), threads, then one icon per section (WR-8); each expands it.
   {
     id: "expand-rail",
-    name: "Expand the rail",
+    name: "Expand the Workspace Rail",
     icon: PanelLeftOpenIcon,
     scope: "rail",
     readOnlySafe: true,
   },
   { id: "show-threads", name: "Show threads", icon: MessagesSquareIcon, scope: "rail" },
-  { id: "show-files", name: "Show files", icon: FolderIcon, scope: "rail" },
-  // Only when the member's last tab is Apps (KOBE-440, KOBE-849): expands the rail at it.
+  // The collapsed strip's section icons (KOBE-1129, WR-8): each expands the Workspace Rail with its
+  // section open and focused. An app's icon is named for the app ("Show Lakehouse picker").
+  { id: "show-projects", name: "Show Projects", icon: FolderKanbanIcon, scope: "rail" },
+  { id: "show-files", name: "Show My Files", icon: FolderIcon, scope: "rail" },
+  { id: "show-memory", name: "Show Memory", icon: BrainIcon, scope: "rail" },
   { id: "show-apps", name: "Show apps", icon: AppWindowIcon, scope: "rail" },
-  // Under 768 px the rail is a drawer the bar opens (CE8, KOBE-201).
-  { id: "open-rail", name: "Show the workspace", icon: PanelLeftOpenIcon, scope: "rail" },
+  // An app section's header actions (WR-9): load the app again; open it in the canvas.
+  { id: "reload-app", name: "Reload", icon: RefreshCwIcon, scope: "rail" },
+  { id: "open-app-full", name: "Open full", icon: PanelRightOpenIcon, scope: "rail" },
+  // Under 768 px the Workspace Rail is a drawer the bar opens (CE8, KOBE-201).
+  { id: "open-rail", name: "Show the Workspace Rail", icon: PanelLeftOpenIcon, scope: "rail" },
   { id: "refresh-files", name: "Refresh files", icon: RefreshCwIcon, scope: "rail" },
   // The gear beside the Files panel's Projects heading (KOBE-844): the projects page. Its href is
   // passed where it renders, so it stays out of the palette (the bar's areas are listed there).
@@ -526,6 +533,9 @@ const LIST = [
     scope: "file-menu",
   },
   { id: "delete-file", name: "Delete", icon: Trash2Icon, scope: "file-menu" },
+  // A memory note's copy as an ordinary file of My files (KOBE-1056, MN-6): on the note's tab and
+  // its ⋯ menu in the Files panel's Memory section.
+  { id: "copy-note-to-files", name: "Copy to My files", icon: CopyPlusIcon, scope: "file-menu" },
   // A project's work (Workspaces CM8, FP1, FP4; KOBE-581): on a mounted project's row in Files
   // and on a project's header in the Threads panel, for editors and up.
   { id: "checkout-project", name: "Check out to edit", icon: PencilIcon, scope: "file-menu" },
@@ -705,7 +715,7 @@ const LIST = [
   },
   { id: "move-queued", name: "Move queued message", icon: GripVerticalIcon, scope: "composer" },
   { id: "delete-queued", name: "Delete queued message", icon: XIcon, scope: "composer" },
-  // Artifact column.
+  // Canvas.
   {
     id: "artifact-previous",
     name: "Previous version",
@@ -736,18 +746,18 @@ const LIST = [
   // Hides the column (its tabs stay) or shows it again; opens the newest artifact when none is.
   {
     id: "toggle-artifacts",
-    name: "Show or hide the artifact column",
+    name: "Show or hide the canvas",
     icon: PanelRightIcon,
     scope: "artifact",
     shortcut: "Mod+Shift+A",
     readOnlySafe: true,
   },
-  // KOBE-913: the artifact column folds to a strip on its left edge, the conversation to one on
-  // the window's right edge (820 px and up, with something open in the artifact column). Each
+  // KOBE-913: the canvas folds to a strip on its left edge, the conversation to one on
+  // the window's right edge (820 px and up, with something open in the canvas). Each
   // command is one toggle (its binding names the state); the expand icons sit on the strips.
   {
     id: "collapse-artifacts",
-    name: "Collapse the artifact column",
+    name: "Collapse the canvas",
     icon: PanelLeftCloseIcon,
     scope: "artifact",
     shortcut: "Mod+Shift+,",
@@ -755,7 +765,7 @@ const LIST = [
   },
   {
     id: "expand-artifacts",
-    name: "Expand the artifact column",
+    name: "Expand the canvas",
     icon: PanelLeftOpenIcon,
     scope: "artifact",
     readOnlySafe: true,

@@ -22,6 +22,7 @@ import {
   providerIdSchema,
   updateCatalogSchema,
   updateProviderSchema,
+  PROMPT_CACHE_ANTHROPIC_ONLY,
 } from "../models/schemas.js";
 import {
   listProviderModels,
@@ -263,6 +264,9 @@ export function siteModelsRoutes(
     }
     if (result.error === "base_url_required") {
       return invalidRequest(c, "This provider needs a base_url.");
+    }
+    if (result.error === "prompt_cache_not_supported") {
+      return invalidRequest(c, PROMPT_CACHE_ANTHROPIC_ONLY);
     }
     if (result.error === "key_required_for_new_endpoint") {
       return c.json(

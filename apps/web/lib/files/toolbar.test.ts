@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FOLD, foldTools, type FoldItem } from "./toolbar";
 
-/** KOBE-970: which tools fold into More as the artifact column narrows. */
+/** KOBE-970: which tools fold into More as the canvas narrows. */
 const layout = (available: number) => ({ available, more: 28, gap: 4, separator: 9 });
 
 // A `.py` file in the HTML-free case and an HTML file, as their editors build the row.

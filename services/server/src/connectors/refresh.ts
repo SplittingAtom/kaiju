@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
@@ -34,6 +35,7 @@ import {
   type ProbeCredential,
 } from "./probe-credential.js";
 import { refreshPrompts, type PromptRefresh } from "./prompt-refresh.js";
+import { refreshResources, type ResourceRefresh } from "./resource-refresh.js";
 import { loadSkills, writeSkillDrift } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { driftMovesSkills } from "./skill-sync/team.js";
@@ -57,8 +59,10 @@ import {
  * Periodic refresh (KOBE-102, spec D27): re-probes every pinned, active connector through the MCP
  * proxy and applies {@link applyDrift}. A connector whose probe fails, or whose live list cannot be
  * pinned unambiguously, keeps its snapshot as it was (a failure never offers anything new). One
- * server replica at a time runs a pass (advisory lock); a connector is written only if it still
- * has the probed URL, under a row lock, so an admin edit during the probe wins.
+ * server replica at a time runs a pass (advisory lock), and one per interval (KOBE-1087: the
+ * lock carries a pass lease, `withPassLease`, key {@link CONNECTOR_REFRESH_LEASE_KEY}); a
+ * connector is written only if it still has the probed URL, under a row lock, so an admin edit
+ * during the probe wins.
  *
  * A connector that needs a credential is probed with the one {@link chooseProbeCredential} picks
  * (KOBE-431: its site-wide key, else the own key of the site admin who last pinned or approved
@@ -86,6 +90,9 @@ import {
  *
  * Connector prompts (KOBE-988): after a pass that checked the tools, `prompts/list` with the same
  * credential and {@link refreshPrompts} (its own transaction under the connector's row lock).
+ *
+ * Connector resources (KOBE-1119): then the resource count and templates, the same way
+ * ({@link refreshResources}).
  */
 export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
 
@@ -93,6 +100,9 @@ export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
  * The advisory lock of one connector's refresh (KOBE-430): held by the periodic pass while it
  * checks that connector and by an admin's Re-probe, so the two never overlap.
  */
+/** The periodic pass's lease (`site_settings`, listed in `JOB_SETTING_KEYS`). */
+export const CONNECTOR_REFRESH_LEASE_KEY = "connectors.refresh.last_pass_at";
+
 export const connectorRefreshLockName = (connectorId: string): string =>
   `${CONNECTOR_REFRESH_LOCK}:${connectorId}`;
 
@@ -112,6 +122,8 @@ interface TemplatesSkipped {
   readonly skillsSkipped?: string;
   /** Connector prompts (KOBE-988): what the prompts part of the pass did, when it ran. */
   readonly prompts?: PromptRefresh;
+  /** Connector resources (KOBE-1119): what the resources part of the pass did, when it ran. */
+  readonly resources?: ResourceRefresh;
 }
 
 export interface SkillCounts {
@@ -569,7 +581,17 @@ export async function refreshConnector(
     { id: connectorId, name: row.name, url: row.url },
     secret,
   );
-  return prompts === undefined ? outcome : { ...outcome, prompts };
+  const resources = await refreshResources(
+    db,
+    prober,
+    { id: connectorId, name: row.name, url: row.url },
+    secret,
+  );
+  return {
+    ...outcome,
+    ...(prompts === undefined ? {} : { prompts }),
+    ...(resources === undefined ? {} : { resources }),
+  };
 }
 
 /** The periodic refresh's credential (KOBE-431), audited only when the choice changes. */
@@ -718,7 +740,10 @@ export function startConnectorRefresh(options: ConnectorRefreshOptions): () => P
       .then((outcome) => {
         if (outcome.ran) options.logger.info(outcome.value, "connectors refreshed");
       })
-      .catch((err: unknown) => options.logger.warn({ err }, "connector refresh pass failed"))
+      .catch((err: unknown) => {
+        countBackgroundFailure("connector-refresh");
+        options.logger.warn({ err }, "connector refresh pass failed");
+      })
       .finally(() => {
         running = false;
       });

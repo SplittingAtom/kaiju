@@ -1,6 +1,6 @@
 # KOBE-405: SMC4: Site console — memory proposal review
 
-- **Status:** committed locally on `kobe-405-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #600); earlier: committed locally on `kobe-405-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-405-sm` in `../Kobe-wt405` (on `kobe-403-sm`: #597 table, #599 API)
 - **Depends on:** KOBE-403 (Site API `/v1/site/memory/proposals`). No server, protocol or
   migration change.

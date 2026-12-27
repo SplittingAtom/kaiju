@@ -1,6 +1,6 @@
 # KOBE-690: Artifact and workspace HTML frames: block WebRTC, child frames and top-level loads
 
-- **Status:** in review (group 49, branch `group-49-sec-app`)
+- **Status:** merged (PR #639); earlier: in review (group 49, branch `group-49-sec-app`)
 - **Branch / worktree:** `group-49-sec-app` in `../Kobe-g49`
 - **Depends on:** KOBE-437 (the app frame decision this applies)
 

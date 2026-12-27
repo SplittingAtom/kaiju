@@ -129,7 +129,8 @@ export function rememberTool(transport: ToolsTransport): ToolDefinitionLike {
       "Save something to memory for later conversations: scope user (only you) or project (shared; a project member must approve it). Returns the stored version, or says the write waits for approval.",
     promptSnippet: "Save a durable fact or preference to memory",
     promptGuidelines: [
-      "Use remember for durable facts, preferences and decisions worth keeping; keep MEMORY.md a short index of the topic files and put detail in topic files.",
+      "Use remember for durable facts, preferences, decisions and working notes about the person or project; keep MEMORY.md a short index and put detail in topics/ files.",
+      "Deliverables, data, code and documents the person asked for go in workspace files, not memory.",
       "What you remember goes to Notes. Durable things become Memories when the person presses Learn; you never write Memories yourself.",
       "Never store secrets or credentials in memory.",
     ],

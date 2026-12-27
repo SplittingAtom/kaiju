@@ -1,6 +1,6 @@
 # KOBE-191: Model image capability and native_media on run.start
 
-- **Status:** in review (migration PR #162, feature PR below)
+- **Status:** merged (PRs #162, #174); earlier: in review (migration PR #162, feature PR below)
 - **Branch / worktree:** `kobe-191-model-image-capability` in `../Kobe-wt191`
 - **Depends on:** KOBE-144
 

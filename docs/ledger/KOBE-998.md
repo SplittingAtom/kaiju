@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (#947; #948 folded in)
+- **Status:** merged (PR #947); earlier: in review (#947; #948 folded in)
 - **Branch / worktree:** `kobe-998` in `../Kaiju-wt998` (invitations, members, memory stewards,
   budgets, Smart Starters); `kobe-998-git` (Git connections), both from `origin/main`
 - **Depends on:** KOBE-997 shared pieces (#937, merged). Each PR is mergeable on its own.

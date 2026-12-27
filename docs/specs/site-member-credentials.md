@@ -1,5 +1,14 @@
 # Site-level member credentials for MCP connectors
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-934, PRs #889, #891.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** Chris 2026-12-09: promoting an OAuth grant moves it (the old Workspace grant stops working); the user-tables exception is in CLAUDE.md (KOBE-934).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **approved** (Chris, 2026-12-09). Origin: KOBE-934 (requested 2026-12-07). The seven
 decisions in §2 are the owner's and binding; §3 onwards is the design that implements them.
 

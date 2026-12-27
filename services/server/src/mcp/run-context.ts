@@ -50,7 +50,10 @@ export interface ActiveRunContext {
  * doesn't have it off now. A run whose list was not recorded (from before KOBE-451, or started by
  * an older replica during a rollout) is checked against the thread's off set only.
  */
-export function runHasConnector(run: ActiveRunContext, connectorId: string): boolean {
+export function runHasConnector(
+  run: Pick<ActiveRunContext, "mcpConnectorIds" | "connectorsOff">,
+  connectorId: string,
+): boolean {
   // Turning one off mid-run applies at once: the thread's off set is read with every call.
   if (run.connectorsOff.includes(connectorId)) return false;
   return run.mcpConnectorIds === null || run.mcpConnectorIds.includes(connectorId);

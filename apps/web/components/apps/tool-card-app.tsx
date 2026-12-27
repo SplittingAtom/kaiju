@@ -4,7 +4,7 @@ import { Maximize2Icon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readAppResult, textReason, type AppResultView } from "../../lib/apps/app-results";
 import { appTabId } from "../../lib/apps/app-tabs";
-import { useArtifactPanel } from "../chat/artifact-state";
+import { useCanvas } from "../chat/canvas-state";
 import type { OnSide } from "./app-side-line";
 import { AppFrame, INLINE_HEIGHT, TEARDOWN_MS, type AppFrameHandle } from "./app-frame";
 import { useThreadApps, type ThreadApps } from "./thread-apps";
@@ -21,7 +21,7 @@ import { lookupAppResult, useAppWhere } from "./use-app-answer";
  *   `ui/resource-teardown`) beyond three; a torn-down card keeps its last height.
  * - At most 3 live per thread; further cards say "Show app", and a click retires the frame least
  *   recently in view.
- * - Expand moves the app into the artifact column (one live frame per card): until the tab
+ * - Expand moves the app into the canvas (one live frame per card): until the tab
  *   closes the card shows nothing and its host's header is one line that brings the tab forward
  *   (KOBE-976, `onSide`, `app-side-line.tsx`). An app a site admin placed there opens so by
  *   itself (KOBE-531, `use-app-placement.ts`). An expanded app keeps its card's slot
@@ -119,7 +119,7 @@ export function LiveApp({
   /** Told when the app opens in the side column and when it leaves it (KOBE-976). */
   readonly onSide?: OnSide | undefined;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<AppFrameHandle>(null);
   const near = useWithin(box, NEAR);

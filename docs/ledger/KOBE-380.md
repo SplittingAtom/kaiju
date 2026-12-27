@@ -1,6 +1,6 @@
 # KOBE-380: SMA5: Memory stewards — site_grants value, Workspace steward table, permissions.ts
 
-- **Status:** in review (local commits; coordinator opens the PR)
+- **Status:** merged (PRs #533, #534); earlier: in review (local commits; coordinator opens the PR)
 - **Branch / worktree:** `kobe-380-sm-stewards` in `../Kobe-wt380` (on `kobe-377-sm-contract`, PR #532)
 - **Depends on:** KOBE-376 (merged), KOBE-377 contract (PR #532). v1.3 wave A2; second serial
   migration, lands alone.

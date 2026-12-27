@@ -1,6 +1,6 @@
 # KOBE-34: Thread API
 
-- **Status:** in review
+- **Status:** merged (PR #16)
 - **Branch / worktree:** `kobe-34-thread-api` in `../Kobe-wt34`
 - **Depends on:** KOBE-29 (merged), KOBE-14 (merged); contracts PR #13 (merged)
 

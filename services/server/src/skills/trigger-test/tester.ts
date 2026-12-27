@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { sql, withTeam, type KaijuDb } from "@kaiju/db";
 import {
+  roundUsd,
   SERVER_CALL_LIMITS,
   TRIGGER_TEST_GENERATED_EACH,
   TRIGGER_TEST_PROMPT_MAX_CHARS,
@@ -80,7 +81,6 @@ export interface TriggerTesterOptions {
 }
 
 const tokens = (chars: number) => Math.ceil(chars / 4);
-const roundUsd = (x: number) => Math.round(x * 1_000_000) / 1_000_000;
 
 /** The calls a test makes: with the member's `prompts` (n > 0) one, else two. */
 export const callsFor = (prompts: number) => (prompts > 0 ? 1 : 2);

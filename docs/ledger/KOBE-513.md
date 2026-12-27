@@ -1,6 +1,6 @@
 # KOBE-513: Sandbox session tokens signed with Ed25519; proxies hold public keys only
 
-- **Status:** in review (group `hardening-2`, not pushed)
+- **Status:** merged (PR #408); earlier: in review (group `hardening-2`, not pushed)
 - **Branch / worktree:** `group-hardening-2` in `../Kobe-g-hardening-2`
 - **Depends on:** none (no migration, no protocol change)
 

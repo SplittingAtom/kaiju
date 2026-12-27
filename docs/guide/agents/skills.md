@@ -59,7 +59,7 @@ the Workbench as a private draft.
 
 ### The skill builder beside the chat
 
-The skill builder shows one draft in the artifact column, next to the conversation. It opens:
+The skill builder shows one draft in the canvas, next to the conversation. It opens:
 
 - by itself, when the agent first starts a draft in your conversation (after **Make a skill
   from this** or `/skill`); your cursor stays in the message box. While you build an agent beside
@@ -70,7 +70,7 @@ The skill builder shows one draft in the artifact column, next to the conversati
   beside chat** next to one of your skills, which makes a draft of its latest version first.
 
 The builder belongs to the conversation it was opened in: it is one of that conversation's tabs
-in the artifact column (named after the draft, with a wand icon when the column is collapsed),
+in the canvas (named after the draft, with a wand icon when the column is collapsed),
 comes back when you return to it, and shows while that conversation is on screen (also when two
 conversations share the screen). Escape inside one of its fields stays in the field. At the top
 are the draft's name, **Open in Workbench** (the same draft on the full-width Workbench page) and
@@ -341,7 +341,10 @@ Nothing happens until you **Save**. A change you stage shows as a tile marked **
   says it can't be placed: the scanner still gates everything, and Save only acts as the Workspace
   admin and as the Site Registry approval for you.
 - A Catalog skill that is **Deprecated** is marked as such; installing one in a Workspace asks
-  **Install a deprecated skill?** first, and **Cancel** stages nothing.
+  **Install a deprecated skill?** first: **Install anyway** stages the install, **Cancel** stages
+  nothing.
+- A skill still waiting for review shows **Waiting for review**, and a tile you
+  staged for removal shows **Pending removal** with **Undo removal of** _skill_.
 - Anything the server would refuse (for example the skill is already there) is shown on the tile.
 
 **Save** opens a summary of every copy, move and remove with its scan result; **Apply changes**

@@ -1,6 +1,6 @@
 # KOBE-235: KOBE-228 follow-ups: tool HOME without egress, kobe-pi dir squatting, ~ in Pi file tools
 
-- **Status:** PR open
+- **Status:** merged (PR #220)
 - **Branch / worktree:** `kobe-235-sandbox-home-followups` in `../Kobe-wt235`
 - **Depends on:** KOBE-228, KOBE-244 (#213 review). Executor off only.
 

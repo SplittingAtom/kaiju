@@ -1,6 +1,6 @@
 # KOBE-990: MCP-1 spike: MCP 2026-07-28 compatibility
 
-- **Status:** in review (research only; no product code, no guide change)
+- **Status:** merged (PR #955); earlier: in review (research only; no product code, no guide change)
 - **Branch / worktree:** `kobe-990` in `../Kobe-wt990`
 - **Depends on:** nothing. MCP-2..6 (KOBE-983, 985, 986, 987, 988) depend on its outcome.
 - **Docs:** no guide change: nothing a member, admin or agent sees changes. **release-note: none**

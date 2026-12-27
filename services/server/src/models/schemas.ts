@@ -1,8 +1,10 @@
 import {
   INPUT_MODALITIES,
   LONG_PROMPT_TOKENS_RANGE,
+  MAX_USD_PER_AUDIO_MINUTE,
   MAX_USD_PER_MTOK,
   MODEL_ALIAS_PATTERN,
+  MODEL_CAPABILITIES,
   MODEL_CONTEXT_WINDOW_RANGE,
   MODEL_OUTPUT_TOKENS_RANGE,
   MODEL_PROVIDER_KINDS,
@@ -60,6 +62,9 @@ export const baseUrlSchema = z
   }, "base_url must be an http(s) URL without credentials, query or fragment")
   .transform((v) => v.replace(/\/+$/, ""));
 
+export const PROMPT_CACHE_ANTHROPIC_ONLY =
+  "prompt_cache_auto_inject is only for Anthropic providers";
+
 export const addProviderSchema = z
   .strictObject({
     kind: z.enum(MODEL_PROVIDER_KINDS, { error: "kind is not a supported provider kind" }),
@@ -69,8 +74,13 @@ export const addProviderSchema = z
     base_url: baseUrlSchema.optional(),
     api_key: apiKeySchema.optional(),
     allow_private_network: z.boolean().default(false),
+    /** KOBE-1068: the gateway's automatic prompt caching (Anthropic providers only). */
+    prompt_cache_auto_inject: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
+    if (v.prompt_cache_auto_inject && v.kind !== "anthropic") {
+      ctx.addIssue({ code: "custom", message: PROMPT_CACHE_ANTHROPIC_ONLY });
+    }
     if (v.kind === "openai_compatible") {
       if (!v.id) ctx.addIssue({ code: "custom", message: "id is required for this kind" });
       // KOBE-659: the chart's in-cluster embedding service is the gateway provider `kaiju-local`.
@@ -99,6 +109,7 @@ export const updateProviderSchema = z
     /** A new key; null removes it (only for kinds that work without one). */
     api_key: apiKeySchema.nullable().optional(),
     allow_private_network: z.boolean().optional(),
+    prompt_cache_auto_inject: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "nothing to change");
 export type UpdateProviderInput = z.infer<typeof updateProviderSchema>;
@@ -143,6 +154,16 @@ const priceFields = {
   cache_read_usd_per_mtok: priceSchema.optional(),
   cache_write_usd_per_mtok: priceSchema.optional(),
   long_prompt: longPromptSchema.optional(),
+  /** KOBE-1070: a transcription model's price in dollars per minute of audio; null clears it. */
+  usd_per_audio_minute: z
+    .number({ error: "the audio price is a number (dollars per minute)" })
+    .min(0, "prices cannot be negative")
+    .max(
+      MAX_USD_PER_AUDIO_MINUTE,
+      `the audio price is at most ${MAX_USD_PER_AUDIO_MINUTE} dollars per minute`,
+    )
+    .nullable()
+    .optional(),
 };
 
 /**
@@ -180,6 +201,13 @@ export const addCatalogSchema = z.strictObject({
   model: modelSchema,
   label: labelSchema.optional(),
   input_modalities: inputModalitiesSchema.optional(),
+  /**
+   * KOBE-1070: `chat` (default) or `transcription` (composer dictation's model, chosen in the
+   * Site settings; never in a picker or a Workspace). Fixed once added.
+   */
+  capability: z
+    .enum(MODEL_CAPABILITIES, { error: "capability is chat or transcription" })
+    .optional(),
   ...priceFields,
   ...tokenLimitFields,
 });

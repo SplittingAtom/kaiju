@@ -1,20 +1,28 @@
 ---
 title: Keyboard shortcuts and the command palette
-summary: Every keyboard shortcut in Kaiju and how to use the command palette (Ctrl+K or Cmd+K) to search actions, threads and files.
+summary: Every keyboard shortcut in Kaiju and how to use the command palette (Ctrl+K or Cmd+K) to search actions, threads, files and memory notes.
 section: Reference
 order: 1
 audience: member
 ---
 
 Almost everything in Kaiju can be done from the keyboard. The command palette finds any action,
-thread or file by name, and a set of fixed shortcuts covers the most common actions. Shortcuts
+thread, file or memory note by name, and a set of fixed shortcuts covers the most common actions. Shortcuts
 cannot be changed.
 
 ## The command palette
 
 Press **Ctrl+K** (**Cmd+K** on a Mac), or type `/search` in the message box, to open **Search
-actions, threads and files**. Type a few letters of what you want (an action like "Archive", a
-thread's title, a file name) and press Enter. Actions that cannot run right now say why.
+actions, threads, files and notes**. Type a few letters of what you want (an action like
+"Archive", a thread's title, a file name, a note's path) and press Enter. Actions that cannot run
+right now say why.
+
+Under **Notes** the palette lists your own memory notes in this workspace and the notes of this
+workspace's projects you can read, matched by their path (not by what they say). Each shows its
+file name and where it lives (**My notes** or the project's name, then its folder); choosing one
+opens it as a tab in the canvas. Other members' personal notes never appear. While memory
+is turned off for the workspace there is no **Notes** group. The file and note searches share
+one limit: if you search very fast for a while, the palette pauses searching for a few seconds.
 
 Press **?** (when you are not typing in a text box) or type `/shortcuts` to see the shortcuts
 sheet.
@@ -25,13 +33,13 @@ sheet.
 
 | Keys                               | Action                                                                |
 | ---------------------------------- | --------------------------------------------------------------------- |
-| Mod+K                              | Search actions, threads and files                                     |
+| Mod+K                              | Search actions, threads, files and notes                              |
 | ?                                  | Keyboard shortcuts                                                    |
 | Mod+Shift+O                        | New conversation (Mod+N also works when Kaiju is installed as an app) |
-| Mod+B                              | Collapse or expand the rail                                           |
-| Mod+Shift+F                        | Show the files                                                        |
-| Mod+Shift+A                        | Show or hide the artifact column                                      |
-| Mod+Shift+,                        | Collapse or expand the artifact column                                |
+| Mod+B                              | Collapse or expand the Workspace Rail                                 |
+| Mod+Shift+F                        | Open My Files in the Workspace Rail                                   |
+| Mod+Shift+A                        | Show or hide the canvas                                               |
+| Mod+Shift+,                        | Collapse or expand the canvas                                         |
 | Mod+Shift+.                        | Collapse or expand the conversation                                   |
 | Mod+Shift+D                        | Show or hide all details in the answers                               |
 | Mod+[ and Mod+]                    | Previous and next conversation                                        |
@@ -42,7 +50,7 @@ sheet.
 | Mod+.                              | Stop                                                                  |
 | Mod+Shift+E, or Up in an empty box | Edit your last message                                                |
 | Mod+Shift+L                        | Learn from this chat (new messages since the last pass)               |
-| Mod+Shift+X                        | Browse apps: the rail's Apps tab (when you have picker apps)          |
+| Mod+Shift+X                        | Open the first app in the Workspace Rail (when you have picker apps)  |
 | @                                  | Mention one of your files in the message                              |
 | /                                  | Slash commands, at the start of the message box                       |
 
@@ -93,6 +101,9 @@ completion](../files/file-editor.md#code-completion).
   and Page Up/Down; Home and End go to the ends and Enter goes back to the default.
 - A Python file's run pane (Run Output, Log, Variables) is a set of tabs: Left and Right move
   between them, Home and End go to the first and last.
+- The canvas's tabs are one stop: Left and Right move between them, Home and End go to the first
+  and last, Delete closes the focused tab and Shift+F10 (or the Menu key) opens its menu (Close,
+  Close others, Close to the right, Copy path). See [The canvas](../getting-started/layout.md#the-canvas).
 - Menus and tabs follow the usual arrow-key navigation.
 - In the PDF viewer, with the pages focused: Mod+F finds in the document (Enter and Shift+Enter
   step through the matches, Escape closes the search), Mod+= and Mod+- zoom, Mod+0 fits the width.

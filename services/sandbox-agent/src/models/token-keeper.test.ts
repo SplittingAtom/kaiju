@@ -35,7 +35,8 @@ function harness(grants: (TokenGrant | Error)[]) {
     if (!timer) throw new Error("no timer");
     now += timer.ms;
     timer.fn();
-    await new Promise((r) => setTimeout(r, 0));
+    // A fake clock: let the fired timer's promise chain run (no time passes).
+    await new Promise((r) => setImmediate(r));
   };
   return { keeper, timers, trades, fire, now: () => now };
 }

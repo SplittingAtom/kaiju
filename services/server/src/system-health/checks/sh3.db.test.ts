@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { periodStarts, sql, withTeam, type KaijuDb } from "@kaiju/db";
+import { waitFor } from "@kaiju/protocol/testing";
 import { runWithAuditContext } from "../../audit/context.js";
 import { createPgReconcileLock, type ReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { createTeamWithAdmin } from "../../teams/members.js";
@@ -90,10 +91,13 @@ describe("database checks as the app role (ac-1)", () => {
     try {
       await other.query(`BEGIN`);
       await other.query(`SELECT 1`);
-      await new Promise((r) => setTimeout(r, 1_200));
       await h.admin.query(`GRANT pg_read_all_stats TO ${appRole}`);
       const t = parseThresholds('{"pg_long_tx":{"minutesYellow":0.01,"minutesRed":60}}');
-      const r = await pgLongTxCheck.run(ctx({ thresholds: t }));
+      // Yellow once the other transaction is older than 0.6 s.
+      const r = await waitFor(async () => {
+        const res = await pgLongTxCheck.run(ctx({ thresholds: t }));
+        return res.status === "yellow" && res;
+      }, "the other role's transaction to pass the yellow threshold");
       expect(r.status).toBe("yellow");
       expect(r.label).toMatch(/^Oldest open transaction: \d+ s$/);
     } finally {
@@ -528,6 +532,7 @@ describe("runner writes from two replicas (KOBE-949, ac-3)", () => {
                     const res = await t.execute(q as Parameters<typeof t.execute>[0]);
                     if (first) {
                       first = false;
+                      // eslint-disable-next-line kaiju/no-test-sleep -- simulated latency of a slow database
                       await new Promise((ok) => setTimeout(ok, ms));
                     }
                     return res;
@@ -591,12 +596,19 @@ describe("runner writes from two replicas (KOBE-949, ac-3)", () => {
     const t0 = Date.now();
     let newerWritten!: () => void;
     const after = new Promise<void>((ok) => (newerWritten = ok));
+    let olderChecking = false;
     const older = new SystemHealthRunner({
       db,
       lock: always,
       log: quiet,
       // Its pass read the table before the newer pass wrote, and writes after it.
-      checks: [def("stale", async () => (await after, { status: "red", label: "down" }))],
+      checks: [
+        def("stale", async () => {
+          olderChecking = true;
+          await after;
+          return { status: "red", label: "down" };
+        }),
+      ],
       now: () => new Date(t0),
       providerCalls: async () => ({ calls: 0, errors: 0 }),
     });
@@ -609,7 +621,7 @@ describe("runner writes from two replicas (KOBE-949, ac-3)", () => {
       providerCalls: async () => ({ calls: 0, errors: 0 }),
     });
     const pending = older.tick();
-    await new Promise((ok) => setTimeout(ok, 100));
+    await waitFor(() => olderChecking, "the older pass to run its check");
     await newer.tick();
     newerWritten();
     await pending;

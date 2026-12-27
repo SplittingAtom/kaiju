@@ -1,5 +1,14 @@
 # Kobe — Site theming and branding (plan)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Partially implemented (optional parts open).**
+>
+> - **Built by:** KOBE-497..503 (T1..T7), KOBE-555; PRs #400, #401, #402, #464.
+> - **Diverged from this spec:** Decisions made while building are listed in the spec (dark accent per scheme, SVG rule, `branding.show_name`, server URL default); KOBE-498 kept the existing `--ring` and composer focus values.
+> - **Decisions changed later:** 2026-11-07: TH10 amended to ship fonts (Outfit, JetBrains Mono, SIL OFL 1.1; KOBE-555).
+> - **Open:** KOBE-504 (T8, token overrides and export/import) and KOBE-505 (T9, one neutral palette), both optional, backlog.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-28** (TH1–TH12 binding; TH9 amended to six presets with the
 default called `default`). Tickets T1–T9 are filed as KOBE-497–505 (T1 = KOBE-497 … T9 = KOBE-505; label `theming`). Companion document:
 [`docs/theming.md`](../theming.md), the catalogue of everything a theme can change (the target

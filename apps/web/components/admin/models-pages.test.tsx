@@ -257,6 +257,42 @@ describe("site: models and providers", () => {
     );
   });
 
+  it("turns on gateway prompt caching for an Anthropic provider only (KOBE-1068)", async () => {
+    const ANTHROPIC = {
+      ...OLLAMA,
+      id: "anthropic",
+      kind: "anthropic",
+      name: "Anthropic",
+      base_url: null,
+      gateway_provider: "anthropic",
+      prompt_cache_auto_inject: false,
+    };
+    const calls = stubApi({
+      "GET /v1/site/models": [200, { ...MODELS, providers: [OLLAMA, ANTHROPIC] }],
+      "PATCH /v1/site/models/providers/anthropic": [
+        200,
+        { provider: { ...ANTHROPIC, prompt_cache_auto_inject: true } },
+      ],
+    });
+    renderSite(<SiteModelsPage />);
+    const user = userEvent.setup();
+    await providersTab(user);
+    await user.click(await screen.findByRole("button", { name: "Edit Anthropic" }));
+    const form = screen.getByRole("form", { name: "Edit Anthropic" });
+    const box = within(form).getByLabelText("Gateway prompt caching");
+    expect(box).toHaveProperty("checked", false);
+    await user.click(box);
+    await user.click(within(form).getByRole("button", { name: "Save Anthropic" }));
+    await screen.findByText(/Saved Anthropic/);
+    expect(bodyOf(calls.find((c) => c.method === "PATCH"))).toEqual({
+      prompt_cache_auto_inject: true,
+    });
+    // Other kinds have no such setting.
+    await user.click(await screen.findByRole("button", { name: "Edit Ollama Cloud" }));
+    const ollama = screen.getByRole("form", { name: "Edit Ollama Cloud" });
+    expect(within(ollama).queryByLabelText("Gateway prompt caching")).toBeNull();
+  });
+
   it("adds a catalog model picked from the provider's list, and asks the provider again", async () => {
     const calls = stubApi({
       "GET /v1/site/models": [200, { ...MODELS, catalog: [] }],

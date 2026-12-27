@@ -169,7 +169,7 @@ describe("Postgres CPU throttling rules (KOBE-1004)", () => {
     );
     expect(throttled.expr).toContain("container_cpu_cfs_throttled_periods_total");
     expect(throttled.expr).toContain("container_cpu_cfs_periods_total");
-    for (const r of rs.filter((x) => x.record)) {
+    for (const r of rs.filter((x) => x.record?.startsWith("kaiju:postgres_cpu"))) {
       expect(r.expr).toContain('namespace="kaiju"');
       expect(r.expr).toContain('pod=~"kaiju-pg-[0-9]+"');
       expect(r.expr).toContain('container="postgres"');
@@ -234,10 +234,11 @@ describe("Postgres CPU throttling rules (KOBE-1004)", () => {
     expect(expr).toContain('namespace="ops"');
   });
 
-  it("refuses the rule with an external Postgres or with metrics off", () => {
-    expect(renderError({ "metrics.prometheusRule.enabled": "true" })).toMatch(
-      /prometheusRule.*postgres\.mode=cnpg/,
-    );
+  // KOBE-1072: the rule now has groups that do not need the bundled Postgres.
+  it("leaves the throttling group out with an external Postgres, and refuses with metrics off", () => {
+    const external = rules(render({ "metrics.prometheusRule.enabled": "true" }));
+    expect(external.some((r) => r.alert === "KaijuPostgresCPUThrottling")).toBe(false);
+    expect(external.some((r) => r.alert === "KaijuServiceDown")).toBe(true);
     expect(renderError({ ...RULE, "metrics.enabled": "false" })).toMatch(/metrics\.enabled/);
   });
 

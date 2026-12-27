@@ -177,7 +177,7 @@ describe.skipIf(!PI_AVAILABLE || !EXECUTOR_BUILT)(
       await until(() => checks(t).length > 0, 30_000);
       answer(t, checks(t)[0] as CheckFrame, "deny");
       expect(await toolEnd(t, "b1")).toMatchObject({ isError: true });
-      await new Promise((r) => setTimeout(r, 300));
+      // The tool's end comes after anything the executor would have run.
       expect(existsSync(path.join(t.workspace, "ran.txt"))).toBe(false);
     }, 90_000);
 

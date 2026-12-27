@@ -258,8 +258,7 @@ describe("cancellation", () => {
     expect(
       (await post(a, { method: "notifications/cancelled", params: { requestId: 5 } })).status,
     ).toBe(202);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(fake.order).not.toContain("POST notifications/cancelled");
+    // Checked after the real cancel: cancelledUpstream() wants exactly one cancellation upstream.
     const cancel = await post(a, { method: "notifications/cancelled", params: { requestId: 4 } });
     expect(cancel.status).toBe(202);
     await stopped(await pending);
@@ -319,9 +318,13 @@ describe("cancel landing on the replica that does not hold the call (KOBE-1023)"
     const pending = post(holder, callBody(9));
     await until(() => fake.calls().length === 1);
     await post(app(), { method: "notifications/cancelled", params: { requestId: 10 } });
-    await new Promise((r) => setTimeout(r, 300));
-    expect(fake.order).not.toContain("POST notifications/cancelled");
     await post(app(), { method: "notifications/cancelled", params: { requestId: 9 } });
     await stopped(await pending);
+    // The cancel for 9 is the sentinel: once its session ended, only it reached the upstream.
+    await until(() => fake.order.at(-1) === "DELETE");
+    expect(fake.order.slice(fake.order.lastIndexOf("POST tools/call") + 1)).toEqual([
+      "POST notifications/cancelled",
+      "DELETE",
+    ]);
   });
 });

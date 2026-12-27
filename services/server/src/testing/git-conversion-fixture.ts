@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect } from "vitest";
 import { withTestLoopback } from "@kaiju/address-policy/testing";
 import { GIT_SITE_ENABLED_KEY, loadEnvelope, withTeam, type Envelope } from "@kaiju/db";
 import { gitConversionViewSchema, type GitConversionView } from "@kaiju/protocol";
+import { waitFor } from "@kaiju/protocol/testing";
 import { rawRequest } from "../connectors/oauth/http.js";
 import { conversionDeps } from "../git/conversion/deps.js";
 import type { ConversionDeps } from "../git/conversion/runner.js";
@@ -198,8 +199,11 @@ export const start = (p: Person, projectId: string, body: Record<string, unknown
   p.browser.request("POST", `/v1/projects/${projectId}/repo-conversion`, body);
 
 export async function until(check: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !check(); i += 1) await new Promise((r) => setTimeout(r, 25));
-  expect(check()).toBe(true);
+  await waitFor(check, {
+    timeout: 5000,
+    interval: 25,
+    description: "the git conversion condition",
+  });
 }
 
 export async function settled(p: Person, projectId: string): Promise<GitConversionView> {

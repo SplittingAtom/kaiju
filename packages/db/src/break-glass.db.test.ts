@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { BreakGlassDenied, readWithBreakGlass, type BreakGlassRead } from "./break-glass/read.js";
 import { createDb } from "./client.js";
 import { pgCodeOf } from "./pg-errors.js";
+import { waitForLockWaiters } from "./test-support/database.js";
 
 /**
  * KOBE-16 break-glass in the data layer: the guard trigger (two-person rule, roles, time box,
@@ -303,7 +305,9 @@ describe("break_glass_grants guard trigger", () => {
         mallory,
       ]);
       const selfApproval = errorCode(approve(id, requester));
-      await new Promise((r) => setTimeout(r, 200));
+      await waitForLockWaiters(admin, {
+        description: "the self-approval to wait on the promotion",
+      });
       await promoter.query("COMMIT");
       // The approval waited for the promotion and then saw a second active admin.
       expect(await selfApproval).toBe("42501");
@@ -549,12 +553,15 @@ describe("readWithBreakGlass", () => {
       await blocker.query("BEGIN");
       await blocker.query(`SELECT pg_advisory_xact_lock(hashtextextended('kobe.audit_log', 0))`);
       const inFlight = read(id, { kind: "threads", limit: 5 });
-      await new Promise((r) => setTimeout(r, 200));
+      await waitForLockWaiters(admin, { description: "the read to wait on the audit chain lock" });
       const revoke = appClient.query(
         `UPDATE break_glass_grants SET status = 'revoked', decided_by = $2 WHERE id = $1 RETURNING status`,
         [id, approver],
       );
-      await new Promise((r) => setTimeout(r, 200));
+      await waitForLockWaiters(admin, {
+        count: 2,
+        description: "the revocation to queue behind the read's grant lock",
+      });
       await blocker.query("COMMIT");
       const [result] = await Promise.all([inFlight, revoke]);
       expect(result.kind).toBe("threads");
@@ -604,7 +611,17 @@ describe("readWithBreakGlass", () => {
       await blocker.query("BEGIN");
       await blocker.query(`SELECT pg_advisory_xact_lock(hashtextextended('kobe.audit_log', 0))`);
       const inFlight = read(id, { kind: "threads", limit: 5 });
-      await new Promise((r) => setTimeout(r, 2000));
+      await waitForLockWaiters(admin, { description: "the read to wait on the audit chain lock" });
+      await waitFor(
+        async () =>
+          (
+            await admin.query<{ expired: boolean }>(
+              `SELECT expires_at < now() AS expired FROM break_glass_grants WHERE id = $1`,
+              [id],
+            )
+          ).rows[0]?.expired,
+        { description: "the grant to expire" },
+      );
       await blocker.query("COMMIT");
       const result = await inFlight;
       if (result.kind !== "threads") throw new Error("kind");

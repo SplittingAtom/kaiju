@@ -1,6 +1,6 @@
 # KOBE-75: 47a: Resolver: effective model, approval floor, skills, connectors (pure function)
 
-- **Status:** in review
+- **Status:** merged (PR #67)
 - **Branch / worktree:** `kobe-75-resolver` in `../Kobe-wt75`
 - **Depends on:** none (KOBE-76 wires it into run start)
 

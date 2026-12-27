@@ -1,6 +1,6 @@
 # KOBE-822: Two Dependabot bumps dropped from KOBE-821: jose 6.2.18 and @assistant-ui/react 0.15.37
 
-- **Status:** in review
+- **Status:** merged (PR #768)
 - **Branch / worktree:** `group-170-kobe-822-bumps` in `../Kobe-g170`
 - **Depends on:** KOBE-821 (the wave that dropped them); replaces Dependabot PRs #660 and #658
 - **Migrations / endpoints:** none.

@@ -210,3 +210,4 @@ export class AddressPolicy implements AddressChecker {
     return addresses.every((a) => this.check(a, options) === "allowed") ? "allowed" : "forbidden";
   }
 }
+export * from "./resolve.js";

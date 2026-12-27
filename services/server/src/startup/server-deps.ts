@@ -175,6 +175,7 @@ function apiServerDeps(
     eventStream: { poolMax: config.dbPools.streamMax },
     retentionPaused: config.retentionPaused,
     usageRetentionMonths: config.retentionSweeps.runUsageMonths,
+    mcpResourceReadCeilingMib: config.mcpResourceReadCeilingMib,
     brandingDefaults: config.branding ?? {},
     ...authSettings,
     ...(approvalKey ? { approvalKeys: approvalKeyring(approvalKey) } : {}),

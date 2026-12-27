@@ -8,7 +8,8 @@ import type { SaveWho } from "./service.js";
  * every item it writes a version of (`Op.saved`) and, after the commit, hands them here
  * (`afterCommit` in items/context.ts), whichever write path ran: the item routes, To review,
  * proposals, Undo, import. The server registers its `MemoryEmbeddings` for its database at
- * start (`deps.ts`); without one (a test, a tool) nothing is embedded and Build vectors catches up.
+ * start (`deps/memory.ts`); without one (a test, a tool) nothing is embedded and Build vectors
+ * catches up.
  *
  * Keyed by the database handle, not a module global, so two servers in one process (the
  * multi-replica tests) each embed with their own service.

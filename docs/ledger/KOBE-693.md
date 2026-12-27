@@ -1,6 +1,6 @@
 # KOBE-693: mcp-proxy internal routes on their own port, registered URLs only, split keys
 
-- **Status:** in review (group 49, branch `group-49-sec-app`)
+- **Status:** merged (PR #639); earlier: in review (group 49, branch `group-49-sec-app`)
 - **Branch / worktree:** `group-49-sec-app` in `../Kobe-g49`
 - **Depends on:** KOBE-694 (same files in the proxy)
 

@@ -42,6 +42,7 @@ export async function openHarness(
       | "connectors"
       | "connectorProbe"
       | "appCaller"
+      | "appIconFetch"
       | "envelope"
       | "sso"
       | "modelTokenDefaults"
@@ -50,6 +51,8 @@ export async function openHarness(
       | "brandingDefaults"
       | "serverCalls"
       | "approvalKeys"
+      | "runs"
+      | "sandboxWire"
     > = {},
   /** App options that need the deps (e.g. the Orbit eval runner, KOBE-93). */
   appOptions?: (deps: ServerDeps) => AppOptions,

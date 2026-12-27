@@ -1,6 +1,6 @@
 # Contracts cleanup: approval floor key + agent-reported contract gaps
 
-- **Status:** in review
+- **Status:** merged (PR #42)
 - **Branch / worktree:** `chore-contracts-cleanup` in `../Kobe-wt-contracts2`
 - **Depends on:** KOBE-24, KOBE-30, KOBE-35, KOBE-46 (merged); KOBE-36 (#32, open) reported items
 

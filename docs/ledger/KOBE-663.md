@@ -1,6 +1,6 @@
 # KOBE-663: Learn spec: composer missing after closing To review (intermittent on gate1)
 
-- **Status:** in review (local commit, not pushed)
+- **Status:** merged (PR #606); earlier: in review (local commit, not pushed)
 - **Branch / worktree:** `kobe-663-sm` in `../Kobe-wt663`
 - **Depends on:** KOBE-395, KOBE-396, KOBE-661
 

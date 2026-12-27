@@ -1,6 +1,6 @@
 # KOBE-517: Bump Next.js 16.3.8 -> 16.4.3 (web image CRITICALs)
 
-- **Status:** committed on group branch `group-hardening-1` (no PR of its own; supersedes Dependabot PR #172)
+- **Status:** merged (PR #407); earlier: committed on group branch `group-hardening-1` (no PR of its own; supersedes Dependabot PR #172)
 - **Depends on:** KOBE-512 (Trivy gate)
 
 ## Decisions

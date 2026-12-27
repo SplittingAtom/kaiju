@@ -2,8 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress: migration PR #579; contract, gateway, server, web, harness and docs
-  committed on `kobe-409-sm`; ac-1 numbers wait for a reachable embedding endpoint (gate1)
+- **Status:** merged (PRs #579, #586, #592); earlier: in progress: migration PR #579; contract, gateway, server, web, harness and docs committed on `kobe-409-sm`; ac-1 numbers wait for a reachable embedding endpoint (gate1)
 - **Branch / worktree:** `kobe-409-sm` in `../Kobe-wt409`
 - **Depends on:** KOBE-408 (earned: recall@8 0.573), KOBE-659 (in-cluster embedding model)
 

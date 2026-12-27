@@ -1,6 +1,6 @@
 # KOBE-764: GIT-8: Sandbox agent: git configuration, authorship, guide page for agents
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #692); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-102-git-8-sandbox-git` in `../Kobe-g102`, stacked on
   `group-99-git-7-egress-git` (KOBE-763)
 - **Depends on:** spec `docs/specs/workspace-git.md` G11, G13, GQ10; KOBE-763's proxy contract

@@ -11,38 +11,19 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import { describeFileError, formatBytes } from "../../lib/files/format";
-import { fileVersion } from "../../lib/files/outside-change";
 import { TEXT_PREVIEW_MAX_BYTES } from "../../lib/files/preview";
 import { defaultSaveAsPath, saveAsProblem } from "../../lib/files/save-as";
+import { saveOver } from "../../lib/files/save-over";
 import { ErrorNotice } from "../admin/error-notice";
 import { TOOL_BUTTON } from "./editor-toolbar";
 
 export const CHANGED_AGAIN_NOTE =
   "That file changed again while you decided, so nothing was saved. Replace again to save over the newest version.";
-const UNKNOWN_VERSION: ApiError = {
-  status: 409,
-  code: "version_conflict",
-  message: "Could not read that file's version, so nothing was saved. Try again.",
-};
-
 type Step =
   | { readonly kind: "edit" }
   | { readonly kind: "saving" }
   | { readonly kind: "exists"; readonly path: string }
   | { readonly kind: "error"; readonly error: ApiError };
-
-/** Saves `text` at `path` over the version there now (Replace); "conflict": it moved on again. */
-async function replace(
-  api: FilesApi,
-  path: string,
-  text: string,
-): Promise<"saved" | "conflict" | ApiError> {
-  const version = await fileVersion(api, path);
-  if (version.kind === "unknown") return UNKNOWN_VERSION;
-  const res = await api.save(path, version.kind === "version" ? version.sha256 : "", text);
-  if (res.ok) return "saved";
-  return res.error.code === "version_conflict" ? "conflict" : describeFileError(res.error);
-}
 
 export function SaveAsForm({
   api,
@@ -98,13 +79,13 @@ export function SaveAsForm({
   const confirmReplace = async (at: string) => {
     setStep({ kind: "saving" });
     setNote(null);
-    const result = await replace(api, at, text);
-    if (result === "saved") return onSaved(at);
+    const result = await saveOver(api, at, text);
     if (result === "conflict") {
       setNote(CHANGED_AGAIN_NOTE);
       setStep({ kind: "exists", path: at });
       return;
     }
+    if ("saved" in result) return onSaved(at);
     setStep({ kind: "error", error: result });
   };
   const busy = step.kind === "saving";

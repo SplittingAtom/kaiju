@@ -1,6 +1,6 @@
 # KOBE-720: @kobe/protocol: sideEffects false, sandbox-wire behind a subpath export, split frames.ts
 
-- **Status:** in review (group 61, branch `group-61-web-splits-protocol`)
+- **Status:** merged (PR #661); earlier: in review (group 61, branch `group-61-web-splits-protocol`)
 - **Branch / worktree:** `group-61-web-splits-protocol` in `../Kobe-g61`
 - **Depends on:** none
 

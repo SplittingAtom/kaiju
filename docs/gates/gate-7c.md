@@ -45,8 +45,8 @@ as any other Site memory to non-curators). One is left for the decisions below.
 
 No thread-derived text crosses to the Site (SM20): only the confirmed statement and justification.
 
-- **Probe:** [`services/server/src/site-wall-probe.db.test.ts`](../../services/server/src/site-wall-probe.db.test.ts)
-  (server DB test; runs in CI's DB job and in `pnpm verify` with `KOBE_TEST_DATABASE_URL`).
+- **Probe:** [`services/server/src/audit/site-wall-probe.db.test.ts`](../../services/server/src/audit/site-wall-probe.db.test.ts)
+  (server DB test; runs in CI's DB job and in `pnpm verify` with `KAIJU_TEST_DATABASE_URL`).
 - **Reusable detector:** [`services/server/src/testing/site-wall-probe.ts`](../../services/server/src/testing/site-wall-probe.ts)
   (`SiteWallProbe`, `findLeaks`, `siteTableRows`, `canary`): a case-insensitive search for canary
   strings and ids, plus forbidden fields (`evidence`, `quote`, `rationale`, `source_thread_id`,

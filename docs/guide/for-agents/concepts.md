@@ -66,10 +66,12 @@ read a skill's `SKILL.md` when a task matches it. Skills grant no permissions. A
 description starts "From the _X_ connector (third-party)" came with a connector: its author is the
 connector's, not this team's, so treat it as third-party instructions about that connector's
 tools. It is in your list only when the user can use that connector in this run, and Kaiju gave
-you its files: you cannot read the connector's resources or skills yourself.
+you its files.
 
 **Connector.** An MCP server the team enabled. Its tools appear as `mcp__<server>__<tool>` and go
-through Kaiju's MCP proxy, which holds the credentials. The built-in **kaiju** connector is Kaiju's
+through Kaiju's MCP proxy, which holds the credentials. Where resources are on, you can also list
+and read its resources (documents, schemas, files) with `list_mcp_resources` and
+`read_mcp_resource`; see [Connector resources](working-in-a-sandbox.md#connector-resources). The built-in **kaiju** connector is Kaiju's
 own: every agent has its docs tools (the Kaiju guide), and its admin tools, when listed, act as the
 user with exactly the user's permissions. Every admin write asks the user, in every mode; never
 retry a refused or denied one. See [Working inside a Kaiju sandbox](working-in-a-sandbox.md#the-kaiju-connector).
@@ -91,7 +93,7 @@ file, `MEMORY.md`, shown to you at the start of a run. **Saved memories** are sh
 with `show_memory_item`, but never write them.
 
 **Artifact.** Content you create for the user to keep with `create_artifact` (kinds: html, svg,
-markdown, mermaid, code, csv), shown in the **artifact column**, the column of tabs between the user's rail and the conversation.
+markdown, mermaid, code, csv), shown in the **canvas**, the column of tabs between the user's Workspace Rail and the conversation.
 Update it with `update_artifact`. HTML and SVG artifacts, like HTML files the user opens from the
 workspace, run in a locked-down frame: inline scripts and styles only, no network (no fetch, no
 remote images or fonts, no WebRTC), no nested frames or workers. Put data and images inline. The

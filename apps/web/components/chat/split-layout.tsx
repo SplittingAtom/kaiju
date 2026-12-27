@@ -300,7 +300,7 @@ const sameRect = (a: DOMRect | null, b: DOMRect | null) =>
 /**
  * The column and the panel while a thread is dragged (KOBE-940): measured at the drag's start
  * and again on a window resize or a drag moving over the page (a frame at most apart), so the band
- * follows the column when the artifact column opens or the window crosses a width mid-drag.
+ * follows the column when the canvas opens or the window crosses a width mid-drag.
  * Ends with the drag, or with the next press when the browser lost the drag's end (its row went
  * away), so the band never stays over the column.
  */

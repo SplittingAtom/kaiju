@@ -25,6 +25,8 @@ export interface ObservedProvider {
   /** Custom (OpenAI-compatible) provider without keys. */
   readonly keyless: boolean;
   readonly custom: boolean;
+  /** Bifrost's automatic prompt caching (`prompt_cache.auto_inject`) is on (KOBE-1068). */
+  readonly promptCacheAutoInject: boolean;
 }
 
 export interface ObservedCustomer {
@@ -65,6 +67,11 @@ export interface ProviderSpec {
   readonly keyless: boolean;
   readonly baseUrl: string | undefined;
   readonly allowPrivateNetwork: boolean;
+  /**
+   * KOBE-1068: Bifrost adds one `cache_control` marker to a request that carries none (a request
+   * with any marker of its own, such as Pi's, is forwarded unchanged).
+   */
+  readonly promptCacheAutoInject: boolean;
 }
 
 export interface KeySpec {
@@ -197,6 +204,9 @@ const providerBody = (spec: ProviderSpec): Json => ({
     retry_backoff_max: 5000,
   },
   concurrency_and_buffer_size: { concurrency: 1000, buffer_size: 5000 },
+  // Always sent: Bifrost keeps an omitted block as it was, and null removes it (KOBE-1068), so
+  // no `x-bf-prompt-cache-auto-inject` header can turn caching on for a provider that has it off.
+  prompt_cache: spec.promptCacheAutoInject ? { auto_inject: true } : null,
   ...(spec.custom
     ? { custom_provider_config: { base_provider_type: "openai", is_key_less: spec.keyless } }
     : {}),
@@ -275,6 +285,7 @@ export function createHttpBifrostAdmin(options: HttpBifrostAdminOptions): Bifros
           allowPrivateNetwork: net.allow_private_network === true,
           keyless: custom.is_key_less === true,
           custom: p.custom_provider_config != null,
+          promptCacheAutoInject: record(p.prompt_cache).auto_inject === true,
         };
       });
     },

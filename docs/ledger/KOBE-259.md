@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review: migration PR #244, feature PR stacked on it
+- **Status:** merged (PRs #244, #245); earlier: in review: migration PR #244, feature PR stacked on it
 - **Branch / worktree:** `kobe-259-migration` (PR #244) and `kobe-259-per-model-output-limit` in `../Kobe-wt259`
 - **Depends on:** KOBE-258 (runs that stop at the output limit fail `model_output_limit`; unchanged here)
 

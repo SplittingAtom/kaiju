@@ -16,11 +16,13 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
+import type { ConnectorToolExposure } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
 import { dropPrompts } from "./prompt-store.js";
+import { dropResourceTemplates, RESOURCE_TEMPLATE_WAITING } from "./resource-store.js";
 import { dropSkills } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { dropTemplates } from "./template-store.js";
@@ -118,6 +120,12 @@ export interface ConnectorView {
   /** Skills it lists (KOBE-1018), any state, and those waiting for a Site admin's review. */
   readonly skillsCount: number;
   readonly skillsWaitingCount: number;
+  /**
+   * Its resource templates (KOBE-1119), and those waiting for a Site admin (KOBE-1122): new ones
+   * and changes of approved ones (not one a Site admin turned off).
+   */
+  readonly resourceTemplatesCount: number;
+  readonly resourceTemplatesWaitingCount: number;
   /** Why the last periodic refresh was skipped (e.g. `auth_required`, KOBE-431); null when it ran. */
   readonly refreshSkipped: string | null;
   /** When the periodic refresh last probed it; null before the first pass. */
@@ -134,6 +142,8 @@ export interface ConnectorView {
   readonly linkOrigins: readonly string[];
   /** KOBE-986 (EL-2): whether its server may ask members for input during a call. */
   readonly elicitationEnabled: boolean;
+  /** KOBE-1067: how its tools reach the model (`auto`, `direct`, `deferred`). */
+  readonly toolExposure: ConnectorToolExposure;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -173,6 +183,15 @@ const columns = {
     sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND (cs.state = 'proposed' OR (cs.state = 'drifted' AND cs.proposed ? 'manifest_hash')))`.mapWith(
       Number,
     ),
+  resourceTemplatesCount:
+    sql<number>`(SELECT count(*) FROM connector_resource_templates rt WHERE rt.connector_id = "connectors"."id")`.mapWith(
+      Number,
+    ),
+  /** Resource templates to review (KOBE-1122): pending ones and drifted approvals. */
+  resourceTemplatesWaitingCount:
+    sql<number>`(SELECT count(*) FROM connector_resource_templates rt WHERE rt.connector_id = "connectors"."id" AND ${RESOURCE_TEMPLATE_WAITING})`.mapWith(
+      Number,
+    ),
   refreshSkipped: connectors.refreshSkipped,
   refreshedAt: connectors.refreshedAt,
   templatesSkipped: connectors.templatesSkipped,
@@ -180,6 +199,7 @@ const columns = {
   protocolVersion: connectors.protocolVersion,
   linkOrigins: connectors.linkOrigins,
   elicitationEnabled: connectors.elicitationEnabled,
+  toolExposure: connectors.toolExposure,
   createdAt: connectors.createdAt,
   updatedAt: connectors.updatedAt,
 } as const;
@@ -292,6 +312,10 @@ export async function updateConnector(
       set.templatesSkipped = null;
       set.skillsSkipped = null;
       set.promptsSkipped = null;
+      // KOBE-1119: another server's resources were never looked at: off again, nothing pinned.
+      set.resourcesEnabled = false;
+      set.resourcesListed = null;
+      set.resourcesSkipped = null;
       // A different server may speak another protocol: the new pin records it (KOBE-1012).
       Object.assign(set, protocolColumns(undefined), { protocolRecheckAt: null });
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
@@ -312,6 +336,8 @@ export async function updateConnector(
       await queueConnectorSkillSync(tx, id, "connector_changed");
       // And its prompts (KOBE-988): another server's prompts are new prompts.
       await dropPrompts(tx, id);
+      // And its resource templates (KOBE-1119).
+      await dropResourceTemplates(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
     }
     if (input.iconUrl !== undefined && input.iconUrl !== current.iconUrl) {

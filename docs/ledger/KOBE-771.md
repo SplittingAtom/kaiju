@@ -1,6 +1,6 @@
 # KOBE-771: OpenAPI request and response bodies for the catalog operations; SCIM and auth routes allowlisted one by one
 
-- **Status:** in progress (commits on `group-81-openapi-bodies`, not pushed)
+- **Status:** merged (PR #678); earlier: in progress (commits on `group-81-openapi-bodies`, not pushed)
 - **Branch / worktree:** `group-81-openapi-bodies` in `../Kobe-g81`
 - **Depends on:** KOBE-727 (catalog and coverage guard)
 

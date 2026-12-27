@@ -54,6 +54,7 @@ describe("ModelFile (agent side)", () => {
       run_id: null,
     });
     const before = await stat(file.path);
+    // eslint-disable-next-line kaiju/no-test-sleep -- mtime resolution: a rewrite now would show as a new mtime
     await new Promise((r) => setTimeout(r, 20));
     await file.update({ token: "u".repeat(40) });
     expect((await stat(file.path)).mtimeMs).toBe(before.mtimeMs);

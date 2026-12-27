@@ -45,6 +45,12 @@ function startFromLocation():
   return { prompt: takePrompt(id), sourceRunId: id };
 }
 
+/** The explainer line under each tab (KOBE-1058, MN-7). */
+const MEMORIES_ABOUT =
+  "Short facts you or the agent saved. Kaiju uses them to personalise its answers.";
+const NOTES_ABOUT =
+  "Longer note files the agent writes, such as MEMORY.md and topics/. They also show in the Memory section of the Files panel.";
+
 /**
  * The one Memory page (`/me/memory`, the bar's My memory; KOBE-384, SM5): **Memories** (default,
  * the Me editor) and **Notes** (the memory files of KOBE-158, unchanged, with the project picker
@@ -97,7 +103,15 @@ export function MyMemoryPage() {
           <TabsTrigger value="workbench">Workbench</TabsTrigger>
         </TabsList>
         {/* Kept mounted while Notes is shown, so an unsent memory and the Undo bar survive. */}
-        <TabsContent value="memories" forceMount hidden={tab !== "memories"}>
+        <TabsContent
+          value="memories"
+          forceMount
+          hidden={tab !== "memories"}
+          aria-describedby="memory-tab-memories-about"
+        >
+          <p id="memory-tab-memories-about" className="m-0 mb-3 text-sm text-console-muted">
+            {MEMORIES_ABOUT}
+          </p>
           <ReviewSection teamId={teamId} threadId={reviewThread} autoFocus={forReview} />
           <MyProposals teamId={teamId} focusId={proposal} />
           <MySiteProposals teamId={teamId} focusId={siteProposal} />
@@ -108,7 +122,10 @@ export function MyMemoryPage() {
           {/* KOBE-1036: the agent suggestion switch (Agent builder 5.13). */}
           <AgentSuggestionSetting teamId={teamId} />
         </TabsContent>
-        <TabsContent value="notes">
+        <TabsContent value="notes" aria-describedby="memory-tab-notes-about">
+          <p id="memory-tab-notes-about" className="m-0 mb-3 text-sm text-console-muted">
+            {NOTES_ABOUT}
+          </p>
           <ProjectPicker
             value={projectId}
             onChange={(id) => {

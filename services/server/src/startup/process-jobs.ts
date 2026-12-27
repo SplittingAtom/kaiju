@@ -17,9 +17,13 @@ import { SchedulerRunner } from "../scheduler/runner.js";
 import type { SkillEvalHub } from "../skills/evals/events.js";
 import { reapSkillEvals, SKILL_EVAL_REAPER_MS } from "../skills/evals/reaper.js";
 import { reapAgentScenarios } from "../agents/scenarios/reaper.js";
-import type { AgentScenarioRunner } from "../agents/scenarios/runner.js";
+import {
+  AGENT_SCENARIO_SWEEP_LEASE_KEY,
+  type AgentScenarioRunner,
+} from "../agents/scenarios/runner.js";
+import { sweepOnLease } from "../pass-lease.js";
 import { LateScanner, SKILL_LATE_SCAN_LOCK, SKILL_LATE_SCAN_MS } from "../skills/late-scan.js";
-import type { SkillEvalRunner } from "../skills/evals/runner.js";
+import { SKILL_EVAL_SWEEP_LEASE_KEY, type SkillEvalRunner } from "../skills/evals/runner.js";
 import { SKILL_MIRROR_SWEEP_MS, type SkillMirror } from "../skills/mirror/runner.js";
 import type { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
@@ -78,6 +82,29 @@ export interface ProcessJobsContext {
 }
 
 const job = (name: string, start: () => () => unknown): ProcessJob => ({ name, start });
+
+/**
+ * The eval and scenario runners' timer tick (KOBE-1089, perf P10): each sweep runs on one replica
+ * with room per interval (pass lease), not on every replica; kicks still sweep at once. Without a
+ * database pool (tests) the tick is a kick.
+ */
+function timedEvalSweeps(c: ProcessJobsContext, skillEvalRunner: SkillEvalRunner): void {
+  const pool = c.deps?.database.pool;
+  if (!pool) return c.kickSkillEvals();
+  fireAndLog(
+    c.log,
+    "skill eval sweep",
+    sweepOnLease(pool, SKILL_EVAL_SWEEP_LEASE_KEY, SKILL_EVAL_SWEEP_MS, skillEvalRunner),
+  );
+  const scenarios = c.agentScenarioRunner;
+  if (scenarios) {
+    fireAndLog(
+      c.log,
+      "agent scenario sweep",
+      sweepOnLease(pool, AGENT_SCENARIO_SWEEP_LEASE_KEY, SKILL_EVAL_SWEEP_MS, scenarios),
+    );
+  }
+}
 
 /**
  * A sweep on an interval (unref'd, so it never holds the process open); a failed pass is logged
@@ -201,7 +228,7 @@ function skillJobs(c: ProcessJobsContext): ProcessJob[] {
     // sandboxes deleted, before the database pool closes (review M2).
     jobs.push(
       job("skill-eval-sweep", () => {
-        const timer = setInterval(c.kickSkillEvals, SKILL_EVAL_SWEEP_MS);
+        const timer = setInterval(() => timedEvalSweeps(c, skillEvalRunner), SKILL_EVAL_SWEEP_MS);
         timer.unref();
         return async () => {
           clearInterval(timer);

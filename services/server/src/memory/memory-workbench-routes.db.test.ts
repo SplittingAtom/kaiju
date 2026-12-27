@@ -158,6 +158,32 @@ describe("Site console: Site admins and Site stewards (ac-1, MW-15, MW-16)", () 
     }
   });
 
+  it("refuses a Workspace that is not active, even one they are a member of (KOBE-1095)", async () => {
+    const closing = await fx.team(`mwd-${randomBytes(2).toString("hex")}`, admin, [
+      siteAdmin,
+      siteSteward,
+    ]);
+    // `fx.team` made it their active Workspace; the other tests use `team`.
+    for (const p of [admin, siteAdmin, siteSteward]) await fx.activate(p, team);
+    for (const state of ["pending_deletion", "deleting"] as const) {
+      // Past the deletion guard trigger: only the state matters here.
+      await fx.admin.query(`SET session_replication_role = replica`);
+      try {
+        await fx.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [closing, state]);
+      } finally {
+        await fx.admin.query(`SET session_replication_role = origin`);
+      }
+      for (const who of [siteAdmin, siteSteward]) {
+        const res = await who.browser.post(SITE, { prompt, workspace_id: closing });
+        expect(res.status, res.text).toBe(409);
+        expect(res.json).toMatchObject({ code: "workspace_pending_deletion", state });
+      }
+    }
+    // A non-member still learns nothing about the Workspace's state.
+    const res = await siteAdmin.browser.post(SITE, { prompt, workspace_id: otherTeam });
+    expect((res.json as { code: string }).code).toBe("not_a_member");
+  });
+
   it("Site layers only: Policy and Site memories, no Workspace", async () => {
     const res = await siteSteward.browser.post(SITE, { prompt, site_layers_only: true });
     expect(res.status, res.text).toBe(200);

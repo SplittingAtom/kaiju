@@ -159,7 +159,11 @@ describe("thread kernels on the wire (KOBE-464)", () => {
     h = await startHarness({ kernels: k.manager });
     h.server.send(execute("sleep", "cmd-run"));
     await until(() => k.control.launched.length === 1);
-    await new Promise((r) => setTimeout(r, 20));
+    await until(
+      () => k.control.executed.some((e) => e.endsWith(":sleep")),
+      5000,
+      "the cell to run",
+    );
     h.server.send({ v: 1, type: "notebook.interrupt", command_id: "cmd-int", thread_id: THREAD });
     await h.server.waitFor((f) => f.type === "command.result" && f.command_id === "cmd-int");
     const run = await h.server.waitFor(

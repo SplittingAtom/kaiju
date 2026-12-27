@@ -29,6 +29,7 @@ import {
 } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
 import { DateTime } from "./parts";
+import { useSettleReport } from "../ui/settle-gate";
 
 /**
  * Active sessions on the console homes (KOBE-851): what is running now, with CPU and memory from
@@ -131,6 +132,7 @@ function usePolled<T>(load: () => Promise<{ ok: true; data: T } | { ok: false }>
       });
   }, [load]);
   useVisiblePoll(refresh, SESSIONS_REFRESH_MS);
+  useSettleReport(data !== null || failed);
   return { data, failed };
 }
 

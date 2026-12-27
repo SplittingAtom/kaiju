@@ -1,6 +1,6 @@
 # KOBE-882: Large MCP results spilled to Pi's private /tmp are unreadable by the agent's tools
 
-- **Status:** in review
+- **Status:** merged (PR #794)
 - **Branch / worktree:** `kobe-882-spill-file` in `../Kaiju-wt882`
 - **Depends on:** KOBE-71, KOBE-166/167 (partner uid + executor), KOBE-196 (Pi's private TMPDIR)
 

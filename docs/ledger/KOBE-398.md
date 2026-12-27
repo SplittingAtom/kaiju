@@ -1,6 +1,6 @@
 # KOBE-398: SMB10: Add to project notes (editors, owners, Team admins)
 
-- **Status:** in review (commits on `kobe-398-sm`; coordinator opens the PR)
+- **Status:** merged (PR #588); earlier: in review (commits on `kobe-398-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-398-sm` in `../Kobe-wt398` (based on `kobe-396-sm`, PR #585)
 - **Depends on:** KOBE-396 (To review). No migration, no protocol change.
 

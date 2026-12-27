@@ -1,6 +1,6 @@
 # KOBE-722: Type-aware lint: no-floating-promises and no-misused-promises (review CODE-37)
 
-- **Status:** in review
+- **Status:** merged (PR #701)
 - **Branch / worktree:** `group-112-typed-lint` in `../Kobe-g112`
 - **Depends on:** none (the fire-and-forget and CI tickets landed first)
 

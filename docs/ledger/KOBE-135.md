@@ -1,6 +1,6 @@
 # KOBE-135: Flaky egress-proxy upgrade test (hang expects 504, gets 502)
 
-- **Status:** in review
+- **Status:** merged (PR #117)
 - **Branch / worktree:** `kobe-135-egress-upgrade-504-flake` in `../Kobe-wt135`
 - **Depends on:** none
 

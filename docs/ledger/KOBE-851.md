@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (committed on the branch; the coordinator pushes and opens the PR)
+- **Status:** merged (PR #750); earlier: in review (committed on the branch; the coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-153-admin-overview-sessions` in `../Kobe-g153`
 - **Depends on:** none. KOBE-850 (attention area, `../Kobe-g152`) also edits `overview.tsx`:
   this ticket adds one import and one line (`<ActiveSessions kind={kind} />` right before the

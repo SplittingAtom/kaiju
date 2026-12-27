@@ -9,9 +9,10 @@ import type { GroupKind, ThreadGroup } from "../../lib/chat/thread-groups";
 import { HitNotes } from "../chat/hit-note";
 import { THREAD_ITEM, TRASH_ITEM } from "../chat/thread-item";
 import { InlineLink } from "./text-links";
+import { ThreadRowsSkeleton } from "./thread-list-loading";
 import { useProjectGroupMenu } from "../projects/project-group-menu";
 import chat from "../chat/chat.module.css";
-import styles from "./rail.module.css";
+import styles from "./workspace-rail.module.css";
 
 const HINTS: Partial<Readonly<Record<GroupKind, ReactNode>>> = {
   scheduled: (
@@ -188,7 +189,8 @@ export function NodeList(props: NodeListProps) {
         : "No threads here yet. Save one here from its ⋯ menu, or drag it onto the folder.";
   return (
     <>
-      {!loading && groups.length === 0 && <p className={chat.hint}>{empty}</p>}
+      {groups.length === 0 &&
+        (loading ? <ThreadRowsSkeleton /> : <p className={chat.hint}>{empty}</p>)}
       {groups.map((g) => (
         <Group
           key={g.key}

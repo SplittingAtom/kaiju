@@ -104,7 +104,7 @@ describe("run.start → Pi prompt → pi.event stream", () => {
     h.server.send(frame);
     h.server.send(frame);
     await h.server.waitFor(settled());
-    await new Promise((r) => setTimeout(r, 100));
+    await h.server.roundTrip();
     expect(h.server.frames("command.result").filter((f) => f.command_id === "dup-1")).toHaveLength(
       1,
     );

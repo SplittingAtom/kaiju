@@ -1,6 +1,6 @@
 # KOBE-779: Memory write paths: every save embedded; candidate scope; stale update refused
 
-- **Status:** in review (group 74, branch `group-74-memory-write-paths`)
+- **Status:** merged (PR #670); earlier: in review (group 74, branch `group-74-memory-write-paths`)
 - **Branch / worktree:** `group-74-memory-write-paths` in `../Kobe-g74`
 - **Depends on:** none
 

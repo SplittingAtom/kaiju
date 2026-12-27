@@ -32,7 +32,7 @@
   - The CSS guard (`app/console-css-guard.test.ts`) lists every file allowed to import
     `chat-global.css`.
 
-- **Status:** in review (group branch `group-skills-b`, one PR for Phase B)
+- **Status:** merged (PR #316); earlier: in review (group branch `group-skills-b`, one PR for Phase B)
 - **Depends on:** KOBE-321
 
 ## What shipped

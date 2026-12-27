@@ -1,6 +1,6 @@
 # KOBE-675: Gate 7 on k3d (e2e gate7 shard, U39–U54)
 
-- **Status:** in review (draft PR #623)
+- **Status:** merged (PR #623); earlier: in review (draft PR #623)
 - **Branch / worktree:** `kobe-675-gate7-k3d` in `../Kobe-wt675`
 - **Depends on:** v1.3 Phases A–D merged (KOBE-413 writes the rest of docs/gates/gate-7.md)
 

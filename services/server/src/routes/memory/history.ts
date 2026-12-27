@@ -59,7 +59,7 @@ export function memoryHistoryRoutes(kit: MemoryKit): Hono<{ Variables: TeamVaria
           version: restored.version,
         },
       });
-      return { ok: true, value: await detail(tx, blobs, teamId, id.data) };
+      return { ok: true, value: await detail(tx, blobs, teamId, id.data, true) };
     });
   });
 

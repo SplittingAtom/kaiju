@@ -1,6 +1,6 @@
 # KOBE-521: Model gateway: replace the shared master secret for run-token and server-call keys
 
-- **Status:** in review (group `hardening-3`, not pushed)
+- **Status:** merged (PR #425); earlier: in review (group `hardening-3`, not pushed)
 - **Branch / worktree:** `group-hardening-3` in `../Kobe-g-hardening-3`
 - **Depends on:** KOBE-513 (Ed25519 session-token machinery). No migration.
 

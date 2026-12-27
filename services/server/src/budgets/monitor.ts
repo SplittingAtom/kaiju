@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import { PartialPassError, untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   BUDGET_THRESHOLDS,
@@ -94,7 +95,11 @@ export class BudgetMonitor {
       if (!(await this.sweepAll())) throw new PartialPassError("budget sweep");
     };
     this.timer = setInterval(
-      () => void track(pass).catch(() => undefined),
+      () =>
+        void track(pass).catch(() => {
+          // Logged where it failed (the sweep or a team's evaluation).
+          countBackgroundFailure("budgets");
+        }),
       this.options.intervalMs ?? BUDGET_SWEEP_MS,
     );
     this.timer.unref();

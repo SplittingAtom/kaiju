@@ -17,7 +17,8 @@ screen; in a new conversation, send a message first ("Send a message first: code
 conversation's kernel, in your sandbox."). Only the conversation's owner can run code.
 
 The sandbox comes with Python 3.12 and a data stack including pandas, NumPy, DuckDB, PyArrow,
-Matplotlib, openpyxl, python-docx, ReportLab and pypdf. DuckDB is version 2, where some 1.x Python
+Matplotlib, seaborn, Plotly, SciPy, scikit-learn, statsmodels, openpyxl, XlsxWriter, python-docx,
+python-pptx, ReportLab, pypdf and pdfplumber. DuckDB is version 2, where some 1.x Python
 code no longer works: relations have no `fetchone()`, an unread `con.execute(...)` result blocks
 other queries on the connection, and Arrow results come from `con.sql(query).to_arrow_table()`.
 [Working in a sandbox](../for-agents/working-in-a-sandbox.md) lists the changes; upstream's

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { createDb, type KaijuDatabase } from "./client.js";
 import {
   CEILING_CHANGED,
@@ -144,7 +145,8 @@ describe("liveness and change hints", () => {
       .catch(() => undefined);
     await app.db.transaction((tx) => notifyEgressChanged(tx, null));
     await withTeam(app.db, teamB, (tx) => notifyEgressChanged(tx, teamB));
-    await new Promise((r) => setTimeout(r, 200));
+    // Hints arrive in commit order: once the last committed one is here, a leak would be too.
+    await waitFor(() => heard.includes(teamB), "the last committed hint");
     await listener.end();
     expect(heard).toEqual([CEILING_CHANGED, teamB]);
   });

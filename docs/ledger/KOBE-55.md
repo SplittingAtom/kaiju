@@ -2,7 +2,7 @@
 
 <!-- Binding for KOBE-127..131. Change it only through the coordinator. -->
 
-- **Status:** in progress, split into KOBE-127 (55a) → KOBE-128 (55b) ∥ KOBE-129 (55c) ∥ KOBE-130 (55d) → KOBE-131 (55e)
+- **Status:** done: every part merged (KOBE-127 #102, KOBE-128 #104, KOBE-129 #105, KOBE-130 #103, KOBE-131 #106); earlier: in progress, split into KOBE-127 (55a) → KOBE-128 (55b) ∥ KOBE-129 (55c) ∥ KOBE-130 (55d) → KOBE-131 (55e)
 - **Spec:** D25 (artifacts), D13 (kobe-tools), D15 (blobs in S3), D18 (retention/export)
 - **Out of scope:** share to project (needs KOBE-57), `share_file` (KOBE-54), `remember`/`recall`
   (KOBE-56), React/TSX artifacts, running code. A Python script is a `code` artifact: shown, not run.

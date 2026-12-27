@@ -1,6 +1,6 @@
 # KOBE-782: Skill evals and drafts: lock the draft on Save version and eval start, settle executions of closed eval runs, page listReviews; P2-12 eval rights
 
-- **Status:** in review (group 79, branch `group-79-skills-scan-evals`)
+- **Status:** merged (PR #685); earlier: in review (group 79, branch `group-79-skills-scan-evals`)
 - **Branch / worktree:** `group-79-skills-scan-evals` in `../Kobe-g79`
 - **Depends on:** KOBE-781 (same branch)
 

@@ -1,5 +1,14 @@
 # Skills over MCP: use the skills that connectors ship (KOBE-983, MCP-2)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-1016..1020 (MS-A..MS-E; spec KOBE-983, PR #966), KOBE-1027; PRs #967, #970, #975, #978, #980, #985.
+> - **Diverged from this spec:** KOBE-1020: the skill origin rides in `parent_ref`, not a new `skill_drafts.origin` column; KOBE-1018: fetch checks and override reasons are recorded differently from the separate review events of the spec; KOBE-1020 left out the §9 'turned off in N Workspaces' Catalog line; KOBE-1027 built it through a new tenancy exception.
+> - **Decisions changed later:** CLAUDE.md exception KOBE-1020/1027 (user-approved 2026-12-20): `connector_skill_optout_summary`.
+> - **Open:** none. The status line below ('nothing is built') is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: decisions answered by Chris 2026-12-16 (MS-1..MS-9, §13); spec only, nothing is built
 before approval. Lane: MCP-2 of the MCP lane (after MCP-1a/1b, KOBE-1011/1012, both
 merged), before MCP-3..6.

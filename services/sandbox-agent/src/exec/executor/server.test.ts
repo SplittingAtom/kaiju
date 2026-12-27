@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { serveExecutor } from "./server.js";
 
 type Frame = Record<string, unknown>;
@@ -289,7 +290,17 @@ describe("robustness", () => {
     const pid = Number((await readFile(pidFile, "utf8")).trim());
     t.input.end();
     await t.executor.done;
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(
+      () => {
+        try {
+          process.kill(pid, 0);
+          return false;
+        } catch {
+          return true;
+        }
+      },
+      { timeout: 5000, description: `the command's process ${pid} to be gone` },
+    );
     expect(() => process.kill(pid, 0)).toThrow();
   });
 });

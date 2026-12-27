@@ -1,6 +1,6 @@
 # KOBE-956: MWB-1 Memory Workbench engine: previewRunMemory shared with the run path
 
-- **Status:** in review (draft PR)
+- **Status:** merged (PR #898); earlier: in review (draft PR)
 - **Branch / worktree:** `kobe-956-memory-preview-engine` in `../Kaiju-wt956`
 - **Depends on:** KOBE-955 (spec `docs/specs/memory-workbench.md`, approved 2026-12-09)
 

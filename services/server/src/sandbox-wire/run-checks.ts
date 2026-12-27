@@ -60,6 +60,24 @@ export class RunChecks {
     return "ok";
   }
 
+  /**
+   * `run` for a report that may also come once just after the run ended (`repo.status`, KOBE-1093):
+   * live | ended (a lease of this connection that ended, or a run it held that just ended; no
+   * error sent) | violation (anything never leased here: the connection is closing).
+   */
+  leasedHere(runId: string, threadId: string, frameType: string): "live" | "ended" | "violation" {
+    const lease = this.#h.leases.get(runId);
+    if (lease) {
+      if (lease.threadId === threadId) return lease.ended ? "ended" : "live";
+      this.#h.violate("unknown_thread", frameType);
+      return "violation";
+    }
+    const recent = this.#h.recentlyEnded.match(runId, threadId);
+    if (recent === "match") return "ended";
+    this.#h.violate(recent === "thread_mismatch" ? "unknown_thread" : "unknown_run", frameType);
+    return "violation";
+  }
+
   thread(threadId: string, frameType: string): boolean {
     if (this.#h.threads.has(threadId)) return true;
     this.#h.violate("unknown_thread", frameType);

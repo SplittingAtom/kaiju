@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed on `group-1-fixes` (group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-209 (markers), KOBE-217 (Regenerate with…), KOBE-279 (model_change on real Pi)
 

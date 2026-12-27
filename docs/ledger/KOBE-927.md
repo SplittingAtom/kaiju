@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #TBD)
+- **Status:** merged (PR #849); earlier: in review (PR #TBD)
 - **Branch / worktree:** `kobe-927-affected-ci` in `../Kaiju-wt927`
 - **Depends on:** none (KOBE-721 split, KOBE-300 db shards, KOBE-823 uncached guards kept)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #763); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-165-dw7-object-storage` in `../Kobe-g165`, stacked on
   `group-164-dw6-deletion-job` (DW-6, KOBE-793) and `group-162-dw3-request-api` (DW-3)
 - **Spec:** `docs/specs/delete-workspace.md` §5.7 step 12, §5.8, §5.16; review g164 L3.

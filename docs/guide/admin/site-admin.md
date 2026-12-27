@@ -32,6 +32,7 @@ next refresh; the other cards are not affected.
 | **MCP App templates to approve**             | Connectors (templates changed upstream)                                   |
 | **Connector skills to review**               | Connectors (new skills a connector ships, and changes of approved ones)   |
 | **Connector prompts to review**              | Connectors (new prompts a connector offers, and changes of approved ones) |
+| **Connector resource templates to review**   | Connectors (new resource templates, and changes of approved ones)         |
 | **Connectors failing their check**           | Connectors (the last periodic check failed)                               |
 | **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                             |
 | **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began        |
@@ -140,7 +141,7 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
   sign-ins (**Unlink**) and **Expect SSO link**: their next sign-in from the chosen provider links
   automatically when its verified address matches theirs and lies in one of the provider's
   verified domains (once, within 14 days). The Owner and Admins link only by signing in themselves.
-  **Sign-in protection** notices at the top: an account that had 10 failed password or
+  Sign-in protection notices at the top of **Users**: an account that had 10 failed password or
   authenticator-code attempts in 15 minutes (from any address, counted together) gets one attempt
   a minute until the 15 minutes are over, and shows **Sign-in slowed**. Kaiju never locks an
   account; passkeys and single sign-on still work. A password reset, or signing in with the
@@ -189,7 +190,8 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
     withdrawn. Deactivated users and accounts whose email address isn't verified (for example a
     single sign-on account whose provider didn't vouch for the address) can't be added: invite
     those people instead.
-  - **Change a team role** or **Remove** a member (red icon), with the same rules and effects as the Team
+  - Change a member's role in the **Team role** column (**Change the role of** _name_), or
+    **Remove** a member (red icon), with the same rules and effects as the Team
     console: a team always keeps one active team admin; a removed member's schedules there pause,
     their sandbox is cleaned up and their shared threads go private.
   - **Take over** (icon) a membership the identity provider manages: it can't be changed or removed
@@ -326,7 +328,10 @@ nothing to change; their audit log and records are kept).
   requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
   admins get an email when a deletion stops. A step that keeps failing is
   retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
-  stops and shows the last error. Fix the cause, then **Confirm deletion** again to go on.
+  stops and shows the last error. An error Kaiju did not expect shows its kind and code, for
+  example `unexpected error (Error: network, ECONNREFUSED)` or
+  `unexpected error (KubeApiError: kubernetes, HTTP 409)`, never its message (which can name
+  internal hosts); the server log has the whole error. Fix the cause, then **Confirm deletion** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
 - On versioned storage the deleted files become old versions, which the bucket's lifecycle rule
@@ -419,15 +424,58 @@ whether one stopped (see the install guide's "Workspace deletion").
   calls already recorded keep the price they were charged, and each call records the price it
   used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
   `models.prices.refreshed` for a refresh).
+- **Model settings.** A catalog model's editor also sets **Shown as (optional)** (the name
+  members see), **Accepts images (vision).** (image attachments reach the model only when it is
+  on), **Reasons before answering (a thinking model).**, and the **Output limit (tokens,
+  optional)** and **Context window (tokens, optional)**. For a thinking model, **Thinking** sets
+  **How the gateway sets it** (the mechanism the provider documents for the model, never guessed
+  from its name), **The model can turn thinking off**, **Allow thinking**, the **Default level**
+  and the **Highest level people may pick**: the gateway writes the run's level into every call,
+  so neither the sandbox nor the agent can raise it, and team admins can only lower the maximum.
+  A provider's **Edit** form can **Remove the stored key** (where a key is optional) and, for a
+  provider at an address you enter, **Allow private network addresses**.
+- **Dictation** (on the **Models** tab): where the composer's mic turns speech into text, for
+  every member. **Composer dictation** is **Browser (default)**: each member's browser
+  recognizes the speech itself (Chrome and Edge send the audio to their vendor; Kaiju never gets
+  it). **Site model** sends each recording through Kaiju's model gateway to the **Transcription
+  model** you choose instead, so the audio stays with a provider your Site picked; **Save
+  dictation** applies it. Only a catalog model **Used for** **Dictation (transcription)** can be
+  chosen: add one with **Add a model** (for example OpenAI's `whisper-1` or
+  `gpt-4o-mini-transcribe`, or a Whisper server behind an OpenAI-compatible provider that offers
+  `/v1/audio/transcriptions`) and give it a **Price per minute of audio (USD)**. Such a model shows
+  a **Dictation** badge, is in no Workspace's model list and cannot be enabled there or used by
+  agents; what it is used for cannot change once added. Each recording (at most 2 minutes and
+  4 MiB, 20 a minute per member) is charged to the dictating member's model budget by the minute
+  (the duration the provider reports, else the recording's length), with any token prices the
+  model also has, and shows as **Dictation** in **Usage and spend**; a member whose budget is used
+  up is told so. Kaiju stores neither the audio nor the text. Changes are in the audit log
+  (`site.settings.updated` with `dictation_provider` or `dictation_model_alias`). See
+  [Dictate a message](../chat/composer.md#dictate-a-message).
+- **Gateway prompt caching** (Anthropic providers only, off by default). Anthropic charges less
+  for the part of a prompt it has cached, but only when the call marks where that part ends.
+  Agents mark their own prompts already, so most of an agent's input is read from the cache. With
+  **Gateway prompt caching** on (the provider's **Edit** form; its details show **On** or
+  **Off**), the model gateway marks the start of the prompt for a call that marks nothing itself,
+  such as a conversation title or follow-up suggestions; calls that carry their own marks are
+  sent unchanged. A mark costs a little extra the first time (a cache write) and saves on every
+  repeat within a few minutes, and a prompt shorter than Anthropic's minimum is not cached at all,
+  so it pays off only for calls that repeat a long prompt. **Usage and spend** counts the cached
+  tokens under **Cached input**. Changes are in the audit log
+  (`models.provider.changed` with `cacheMarks`).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  artifact column or the rail). The list (**Registered connectors (4)**) shows each connector's
+  canvas or the Workspace Rail). The list (**Registered connectors (4)**) shows each connector's
   **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
   **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
   The **+** beside the heading (**Register a connector**) opens the form in a panel at the side
   (**Name**, **Server URL**, **Icon URL (optional)**, **Authentication**, and **Whose key** for an
-  API key); **Register connector** saves it. Each row's icons, with a tooltip naming the
+  API key); **Register connector** saves it. The **Icon URL** (https) is also the icon of the
+  connector's apps in members' Workspace Rail: Kaiju's server fetches it (public addresses only,
+  at most 64 KiB, kept for an hour) and checks it like a logo upload (PNG, JPEG, WebP, ICO, or an
+  SVG drawn in the theme colour; an SVG with scripts, links or other refused content is not
+  used), so members' browsers never load it from the other site. Without a usable icon the apps
+  show a generic app icon. Each row's icons, with a tooltip naming the
   connector, are **Review tools** (only when tools or app templates await approval, with a dot
   and how many in its name) or **Apps** (approved app templates), **Site key** (for a connector
   with a site-wide key, with a dot when it is not set or must be re-entered after the server URL
@@ -561,6 +609,19 @@ whether one stopped (see the install guide's "Workspace deletion").
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,
   token or key. Each change of the switch is recorded (`mcp.connector.elicitation_set`), and each
   answered question (`mcp.elicitation.answered`: how and by whom, never the question or answer).
+- **How the agent sees its tools.** A connector's tools reach the agent in one of two ways.
+  **Direct**: the agent sees every tool, with its full description and fields, on every model
+  call. **Deferred**: the agent sees only the connector's name and a `tool_search` tool, looks up
+  the tools it needs, and those then stay available for the rest of that conversation. Deferred
+  keeps every model call much smaller for a connector with many tools (a 30-tool connector was
+  about 70% of a call's size), at the cost of one look-up step; a weak model may look up the
+  wrong tool. **Automatic** (the default) is deferred when a conversation is offered more than
+  15 of the connector's tools (after the Workspace's exposure and the agent's tool list),
+  otherwise direct; the hint under the choice says which it is with all pinned tools. An agent
+  whose tool list leaves out `tool_search` always gets its connectors direct. The choice is in
+  **Review**, applies from each conversation's next message, and is recorded
+  (`mcp.connector.tool_exposure_set`). It changes only what the agent sees: every call, looked up
+  or not, is still checked by policy and asks for approval as before.
 - **Prompts.** **Prompts of** _connector_ in a connector's details lists the prompts its server
   offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
   tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you
@@ -578,6 +639,30 @@ whether one stopped (see the install guide's "Workspace deletion").
   are audited (`mcp.connector.prompt_reviewed`), as are the first listing, changes and checks that
   could not run (`mcp.connector.prompts_pinned`, `mcp.connector.prompts_drift`,
   `mcp.connector.prompts_skipped`); no prompt text is recorded.
+- **Resources.** Many MCP servers publish resources: documents, schemas, table descriptions and
+  files, each with an address (a URI). **Resources of** _connector_ in a connector's details shows
+  what the last check saw (**Offers resources (37 listed, 2 templates)**, **No resources**, or
+  **Not checked yet**) and the switch **Let agents read its resources**, off by default. On,
+  agents in every Workspace that enabled the connector can list and read its resources, unless a
+  Workspace admin turns them off there; turning it on or off is audited
+  (`mcp.connector.resources_set`). Reads are read-only, use the member's own access to the
+  connector (or the organization's key), and need no approval unless a Workspace rule asks for
+  one. Kaiju keeps no copy of what an agent reads, and the audit log records only a hash of each
+  address, never the address or the content (`mcp.resource_read`, `mcp.resource_list`).
+  Listed resources are data, often different for each member, so they are counted, not
+  approved. **Resource templates** (patterns such as `db://tables/{table}` that tell an agent
+  which addresses exist) are pinned like tools and listed under **Resource templates** in the
+  row's **Review**: a new one shows **New, awaiting review** and agents cannot list it until you
+  **Approve** it; one you approved that the server then changed shows **Changed, awaiting
+  review** and is held until you approve it again. **View diff** on a changed template opens a
+  side panel with its definition (address pattern, name, title, type and description) as a red
+  and green diff against the one you approved, with **Approve** and **Turn off** in the panel.
+  **Turn off** keeps a template from agents even if its server lists it again. Templates waiting
+  for review count in the row's **Review** dot and on the home page's **Connector resource
+  templates to review** card. Reviews are audited (`mcp.connector.resource_template_reviewed`),
+  as are the first listing, changes and checks that could not run
+  (`mcp.connector.resource_templates_pinned`, `mcp.connector.resource_templates_drift`,
+  `mcp.connector.resource_templates_skipped`). The largest read is a setting (below).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
   own connected account, so until someone connects, a new one shows 0 tools and a **Connect your
   account** icon with a dot ("no tools yet") in its row. The server is reached through Kaiju's connector policy like any other.
@@ -637,8 +722,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   marking a domain internal (same cluster). **Add a domain** (the **+** by **Custom domains**)
   takes the **Domain** and an optional **Note**; the red **Delete** _domain_ icon removes it from
   every team that enabled it, after asking. See [Internet access](../internet-and-approvals/internet-access.md).
-- **Policy floor**: site-wide deny and ask rules, the minimum approval mode every team inherits,
-  and remember limits. **Agent and kernel variables** sets the default for whether an agent that
+- **Policy floor**: site-wide deny and ask rules every team inherits; **Approval defaults** (**Ask
+  before shell and file writes inside the sandbox**, for the ask-on-write mode: deny and ask rules
+  and the ask-all mode apply either way); and **Remember limits**. **Agent and kernel variables** sets the default for whether an agent that
   reads the Variables tab of an open Python file sees the values of strings, bytes and containers
   (off by default: it gets names, types and sizes, and only the values of numbers, booleans and
   None). A team can choose otherwise. See
@@ -659,7 +745,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   the log shows today's name next to each. Search, time presets, Follow, export of the filtered
   view and event links are in [Reading the audit log](audit-log.md).
 - **Usage and spend**: spend by team, user, agent and model, and the site budget every team's
-  spend counts against. Smart Starters refreshes, paid by each workspace rather than a member,
+  spend counts against; **Site budget limits** also sets **Requests per minute per user** (1 to
+  10,000; **Save site budget**), the ceiling for each Workspace's own rate. Smart Starters refreshes, paid by each workspace rather than a member,
   appear as one **Smart Starters (Workspace)** line under users (summed over the workspaces; the
   per-team rows show each workspace's share).
 - **Retention maximum**: the longest retention any team may choose. What else Kaiju deletes on its
@@ -718,7 +805,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   only** uses keyword search alone, because meaning search needs a workspace to pay for it. Agents,
   projects and **Whose view** › **A member** are offered for your active workspace only; for
   another workspace the preview shows all members' view without an agent or project. Personal
-  memories and notes are only counted, never shown, as in the Team console. **Change** on a row
+  memories and notes are only counted, never shown, as in the Team console. A workspace that is
+  scheduled for deletion or being deleted is not previewed: the Workbench says so instead.
+  **Change** on a row
   edits a Site memory in place and runs the preview again (only Site admins change Policy). Each
   preview counts against your limit of 20 a minute; a preview records nothing and changes nothing.
   The memory switches stay under **Settings**.
@@ -774,20 +863,22 @@ whether one stopped (see the install guide's "Workspace deletion").
   proved multi-factor authentication, for Microsoft Entra through a Conditional Access
   authentication context, and is refused otherwise; see
   [Single sign-on](single-sign-on.md#multi-factor-authentication)), and the site's
-  memory switches and settings: **Allow memory** (the master switch: off means no notes, no
-  memories and no Site Policy anywhere; it is the only switch that stops Policy), project notes, memories, **Portable preferences**, **Learn from this chat**
+  memory switches and settings: **Allow memory on this site** (the master switch: off means no notes, no
+  memories and no Site Policy anywhere; it is the only switch that stops Policy), project notes (**Allow project notes on this site**), memories (**Allow memories on this site**), **Portable preferences**, **Learn from this chat**
   and **Members may propose to the Site**, each also needing the workspace's own switch;
   **Nudge to learn** (site only: the composer's **+** dot pulses once after about 10 new messages
   or a correction, never starting learning itself; see
   [Memory](../memory.md#learn-from-this-chat)); the
-  **learning model** (used by workspaces without their own, where enabled; learning never falls back
-  to another model or the conversation's model), **where memories for each message go** (memory
+  **Learning model (model alias)** (used by workspaces without their own, where enabled; learning never falls back
+  to another model or the conversation's model), **Where memories for each message go** (memory
   placement: with each message, kept, by default; with the newest message only; a held set in the
-  system prompt plus changes, re-picked every 20 messages by default; or in the system prompt;
+  system prompt plus changes, re-picked every 20 messages by default (**Re-pick the held set every
+  (messages, 2 to 200)**); or in the system prompt;
   see [Memory placement](../memory.md#memory-placement)), the context budget (4 to 16 KiB), scope limits (by default 300 memories per person in each workspace, 50 portable preferences per person, 1,000 per workspace and 1,000 on the Site; saving stops at the limit and nothing is ever removed to make room, and curators are told when a workspace or the Site reaches 80%), versions kept per memory (default 50; older versions are pruned on edit, except versions a run used and while a legal hold applies: a Site-wide hold for Site memories),
   the stale threshold, **Not used after** (days without a run receiving a memory before the
-  Quality tab flags it, default 90), the retention window and learning rate limits. Turning a switch off deletes
-  nothing. See [Memory](../memory.md#switches-that-control-memory). The **embedding model**
+  Quality tab flags it, default 90), the retention window and the **Rate limits** (**Learning passes per person per hour** and
+  **Memory saves per person per minute**). Turning a switch off deletes
+  nothing. See [Memory](../memory.md#switches-that-control-memory). The **Embedding model (gateway model)**
   (search by meaning) sends every run message (up to 4,000 characters) and every saved memory to
   its provider, and **Build vectors** sends the memories of every workspace, every member's portable
   memories and the Site's (saving a new model starts it too, whether or not you have an active
@@ -796,15 +887,24 @@ whether one stopped (see the install guide's "Workspace deletion").
   organization may send that to (the in-cluster model keeps it in your cluster). See
   [Search by meaning](../memory.md#search-by-meaning). The **Kaiju connector** setting is **Off**, **Docs only** (the
   default) or **Docs and admin tools**; see below. It does not affect agents' git host tools,
-  which follow **Git connections**. **Kaiju admin limits** set how many admin reads
-  per minute (default 60) and admin changes per hour (default 30) one person's agents may make,
+  which follow **Git connections**. **Kaiju admin limits (per person)** set how many admin reads (**Admin reads per person per
+  minute**, default 60) and admin changes (**Admin writes per person per hour**, default 30) one
+  person's agents may make,
   1 to 10,000 each; they apply to the next call, and every change is audited. **Git
   connections**: whether Workspaces may connect git organizations (on by default; off stops every
-  connection without deleting it) and the **allowed git hosts** (empty allows any host); see
+  connection without deleting it) and the **Allowed git hosts** (empty allows any host); see
   [Git organizations](git-organizations.md#site-admins-allow-git-connections-and-limit-hosts). **Connector input requests: wait for an answer (minutes)**: how long a
   question a connector asks a member during a tool call waits before Kaiju declines it, 1 to 30,
   default 10; a tool call's own shorter time limit wins (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
+  **Largest resource read (MiB)**: the most one read of a connector resource passes on to an
+  agent, 4 MiB by default; you can raise or lower it from 1 MiB to your Site's ceiling, which
+  the hint shows (16 MiB unless your operator changed it). A larger resource gives the agent an
+  error instead of its content. Every change is audited (`site.settings.updated`).
+  **Audit log privacy**: **Keep IP addresses and user agents for (hours)**, 1 to 8760, default 12
+  (**Save retention**): after that the client IP address and user agent are erased from audit
+  events; the events stay and the audit chain still verifies, and data under a legal hold is kept
+  until the hold is released.
 - **Isolation**: whether agents can run. Kaiju refuses to run agents unless the cluster offers a
   gVisor or Kata sandbox runtime; this page shows the check and how to fix it.
 - **Backup and restore**: how to back up and restore the site, and the last restore.

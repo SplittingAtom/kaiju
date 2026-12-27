@@ -1,6 +1,6 @@
 # KOBE-302: Compaction marker does not open to its summary on click; row-menus spec misses Share
 
-- **Status:** committed on the group branch
+- **Status:** merged (PR #305); earlier: committed on the group branch
 - **Branch / worktree:** `group-4-composer` in `../Kobe-g4`
 - **Depends on:** KOBE-209 (markers), KOBE-208 (Detail toggle), KOBE-221 (Share)
 

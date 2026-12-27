@@ -1,6 +1,6 @@
 # KOBE-463: File editor: render/raw editor, viewed-file chip and inline diff with per-change commit (web)
 
-- **Status:** in review (group branch, no PR yet)
+- **Status:** merged (PRs #339, #340); earlier: in review (group branch, no PR yet)
 - **Branch / worktree:** `group-15-file-editor` in `../Kobe-wt462`
 - **Depends on:** KOBE-462 (save route, `viewing`, `propose_file_edit`; spec
   [docs/specs/file-editor.md](../specs/file-editor.md)).

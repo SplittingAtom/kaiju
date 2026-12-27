@@ -19,11 +19,11 @@ Two runs, both required:
 
 ```bash
 # CI: after the gate1-prep install, with the browser checks in Chromium
-KOBE_E2E_SHARD=gate1-prep KOBE_IMAGE_TAG=<tag> e2e/run.sh && KOBE_GATEAPPS_BROWSER=1 e2e/gate-apps.sh
+KAIJU_E2E_SHARD=gate1-prep KAIJU_IMAGE_TAG=<tag> e2e/run.sh && KAIJU_GATEAPPS_BROWSER=1 e2e/gate-apps.sh
 
 # API checks only; then judge a Playwright report made elsewhere
-KOBE_GATEAPPS_BROWSER=0 e2e/gate-apps.sh
-KOBE_GATEAPPS_RESULTS=<results.json> e2e/gate-apps.sh
+KAIJU_GATEAPPS_BROWSER=0 e2e/gate-apps.sh
+KAIJU_GATEAPPS_RESULTS=<results.json> e2e/gate-apps.sh
 ```
 
 **What it creates (k3d).** Namespace `kobe-gate-apps-infra` with the `fake-mcp` pod and Service;
@@ -52,7 +52,7 @@ The script prints one section per part; the verdict line is `Kobe Explorer Gate 
 | 6   | After Confirm and Enter, the message carries `app_context`; the run's input holds the fenced `<app-context source="connector:e2e-apps" untrusted="true">` block; the answer streams.                                                                                                                                                                                                                                  | browser test 1                             |
 | 7   | A reload rebuilds the app with no app call (the stored result, never the upstream).                                                                                                                                                                                                                                                                                                                                   | browser test 1                             |
 | 8   | Expand moves the app into the artifact column (the tool call becomes one line that brings the tab forward, KOBE-976); closing the tab brings it back.                                                                                                                                                                                                                                                                 | browser test 1                             |
-| —   | **Frame isolation (KOBE-437 ac-1)**: from the frame, fetch, XHR, WebSocket, a remote image, a form post, `window.open`, top navigation, cookies, storage and the parent DOM all fail; the header CSP alone isolates it. `KOBE_REQUIRE_APP=1`: no app is a failure.                                                                                                                                                    | `app-frame.spec.ts`                        |
+| —   | **Frame isolation (KOBE-437 ac-1)**: from the frame, fetch, XHR, WebSocket, a remote image, a form post, `window.open`, top navigation, cookies, storage and the parent DOM all fail; the header CSP alone isolates it. `KAIJU_REQUIRE_APP=1`: no app is a failure.                                                                                                                                                   | `app-frame.spec.ts`                        |
 
 ### Launched through the API (spec §11 a, 9–10; no web launcher since KOBE-975)
 
@@ -85,9 +85,9 @@ the runbook's screenshots, audit rows and the thread's entries.
 ## Notes
 
 - The k3d spec and the gate install share one spec (`e2e/browser/tests/gate-apps/explorer.spec.ts`):
-  the app, its tree path, the "Use in chat" text and the prompt come from `KOBE_APPS_*` variables
+  the app, its tree path, the "Use in chat" text and the prompt come from `KAIJU_APPS_*` variables
   (`e2e/browser/README.md`).
 - If check 2 fails (the card is text), Pi altered the arguments: compare `pi_input` with the
   upstream's `CALL` line. The product fails safe (text); the gate reports it as a finding.
-- Firefox's WebRTC behaviour (spec §3, residual risk) is measured with `KOBE_ALL_BROWSERS=1` in the
+- Firefox's WebRTC behaviour (spec §3, residual risk) is measured with `KAIJU_ALL_BROWSERS=1` in the
   Playwright container at the gate install.

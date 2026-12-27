@@ -1,6 +1,6 @@
 # KOBE-163: 57e: Share thread to project, read-only view and fork
 
-- **Status:** in review
+- **Status:** merged (PR #195)
 - **Branch / worktree:** `kobe-163-share-thread-project` in `../Kobe-wt163`
 - **Depends on:** [KOBE-161](KOBE-161.md) (`viewerProjectIds`, `findThread` reader access). No migration.
 

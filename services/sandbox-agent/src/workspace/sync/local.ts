@@ -32,6 +32,12 @@ export async function applyPulledCheckouts(
       known: (rel) => s.known.has(rel),
       remove: (rel) => removeFile(s.o.root, rel, next),
       evict: (rel) => evict(s, rel),
+      // KOBE-1103: the path is workspace-relative and only the error code is logged (no secrets).
+      modeFailed: (rel, error) =>
+        s.o.logger.warn(
+          { path: rel, code: (error as { code?: unknown } | null)?.code ?? "unknown" },
+          "project checkout: folder mode not set",
+        ),
     },
     previous,
     next,

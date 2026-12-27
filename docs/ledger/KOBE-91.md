@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #76)
 - **Branch / worktree:** `kobe-91-orbit-export-endpoint` in `../Kobe-wt91`
 - **Depends on:** KOBE-90 (mapper, merged), KOBE-84 (builder, merged), KOBE-75/44 (model resolution)
 

@@ -1,6 +1,6 @@
 # KOBE-921: Column collapse buttons on the outer edges; context gauge on the collapsed strip
 
-- **Status:** in review (PR shared with KOBE-920)
+- **Status:** merged (PR #848); earlier: in review (PR shared with KOBE-920)
 - **Branch / worktree:** `kobe-920-921-diffs-tab-collapse-edges` in `../Kaiju-wt920`
 - **Depends on:** KOBE-913 (PR #839)
 

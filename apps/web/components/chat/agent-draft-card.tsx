@@ -15,7 +15,7 @@ import {
 } from "../../lib/agents/draft-saves";
 import { ErrorNotice } from "../admin/error-notice";
 import { Button } from "../ui/button";
-import { useArtifactPanel } from "./artifact-state";
+import { useCanvas } from "./canvas-state";
 import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
 import { useThreadReadOnly } from "./use-thread-read-only";
 import styles from "./chat.module.css";
@@ -63,7 +63,7 @@ export function AgentDraftCard({
 }
 
 function SavedCard({ save }: { readonly save: RecordedAgentDraftSave }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const readOnly = useThreadReadOnly();
   const created = save.status === "created";
   const agentId = save.agentId;
@@ -132,7 +132,7 @@ function ProposalCard({
   readonly name: string;
   readonly proposal: Camelized<AgentDraftProposal>;
 }) {
-  const panel = useArtifactPanel();
+  const panel = useCanvas();
   const readOnly = useThreadReadOnly();
   const session = useContext(ChatSessionContext);
   const threadId = useKaijuExtras()?.state.threadId ?? null;

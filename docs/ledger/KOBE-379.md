@@ -1,6 +1,6 @@
 # KOBE-379: SMA4: memory/checks.ts — secret scan, instruction lint, Policy conflict, warnings
 
-- **Status:** in review (local commits; coordinator opens the PR)
+- **Status:** merged (PR #541); earlier: in review (local commits; coordinator opens the PR)
 - **Branch / worktree:** `kobe-379-sm-checks` in `../Kobe-wt379`, on `kobe-378-sm-item-store`
   (PR #540, not merged yet; rebase keeps only the KOBE-379 commits)
 - **Depends on:** KOBE-378 (item store). v1.3 wave A5. No migration.

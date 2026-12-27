@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import tls from "node:tls";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 
 /**
  * KOBE-182: a syslog collector whose certificate comes from a private CA. The chart value
@@ -170,7 +171,7 @@ describe.skipIf(!enabled)("syslog over TLS to a private CA (KOBE-182)", () => {
   it("delivers once NODE_EXTRA_CA_CERTS names the CA bundle", async () => {
     const { stdout } = await sendFromChild({ NODE_EXTRA_CA_CERTS: pki.ca });
     expect(stdout.trim()).toBe("delivered");
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => received.length > 0, "the collector to receive the record");
     expect(received).toHaveLength(1);
     expect(received[0]).toMatch(/\[kaiju@32473 seq="42"/);
   });

@@ -1,6 +1,6 @@
 # KOBE-691: Security dependency refresh (review SEC-2, SEC-13)
 
-- **Status:** in review (group 50, branch `group-50-sec-platform`)
+- **Status:** merged (PR #628); earlier: in review (group 50, branch `group-50-sec-platform`)
 - **Branch / worktree:** `group-50-sec-platform` in `../Kobe-g50`
 - **Depends on:** none
 

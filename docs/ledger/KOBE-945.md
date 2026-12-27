@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #870)
 - **Branch / worktree:** `kobe-945-944-flakes` in `../Kaiju-wt945`
 - **Depends on:** none
 

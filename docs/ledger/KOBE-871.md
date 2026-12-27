@@ -1,6 +1,6 @@
 # KOBE-871: Tool cards: live elapsed-time counter to a tenth of a second while a tool runs
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #784)
 - **Branch / worktree:** `kobe-871-tool-elapsed` in `../Kaiju-wt871`
 - **Depends on:** none
 

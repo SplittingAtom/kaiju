@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { WorkspaceFileChange } from "@kaiju/protocol";
-import type { ArtifactTabs } from "../../lib/chat/artifact-tabs";
+import type { CanvasTabs } from "../../lib/chat/canvas-tabs";
 import { filePathOfTab } from "../../lib/files/preview";
 import type { WorkspaceChangeFeed } from "../../lib/files/remote-changes";
 
@@ -14,7 +14,7 @@ import type { WorkspaceChangeFeed } from "../../lib/files/remote-changes";
  */
 export function useFollowMoves(
   feed: WorkspaceChangeFeed | undefined,
-  tabs: ArtifactTabs,
+  tabs: CanvasTabs,
   follow: (from: string, to: string) => void,
 ): void {
   const key = useMemo(

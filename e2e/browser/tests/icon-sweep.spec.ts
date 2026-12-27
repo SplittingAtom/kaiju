@@ -255,7 +255,7 @@ async function scanChatExtras(page: Page, record: (state: string) => Promise<voi
     });
   });
   await tryState("workspace drawer", async () => {
-    const open = page.getByRole("button", { name: "Show the workspace" });
+    const open = page.getByRole("button", { name: "Show the Workspace Rail" });
     if (!(await open.isVisible())) throw new Error("no drawer");
     await open.click();
   });

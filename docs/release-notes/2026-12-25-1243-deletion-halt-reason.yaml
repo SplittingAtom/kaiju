@@ -1,0 +1,5 @@
+title: A stopped workspace deletion says why
+summary: When a workspace deletion stops after repeated failures on an error Kaiju did not expect, its last error now names the kind and code (for example a network or Kubernetes error) instead of only "unexpected error".
+guide: admin/site-admin.md#deleting-a-workspace
+audience: admin
+icon: wrench

@@ -1,6 +1,6 @@
 # KOBE-178: 65c Auto-mode semantics: deny-don't-wait and skipped-action report
 
-- **Status:** in review (PR # in the PR description)
+- **Status:** merged (PR #226); earlier: in review (PR # in the PR description)
 - **Branch / worktree:** `kobe-178-auto-mode-deny` in `../Kobe-wt178`
 - **Depends on:** KOBE-174, 176, 177 (all merged). No migration. FLAG: approvals/policy, Opus review.
 

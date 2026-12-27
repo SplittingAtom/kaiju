@@ -23,6 +23,7 @@ import {
   workspaceBodySchema as smartStartersBodySchema,
 } from "../../../routes/smart-starters.js";
 import { querySchema as usageQuerySchema } from "../../../routes/usage.js";
+import { workspaceRailLayoutSchema } from "../../../workspace-rail/layout.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
 import { TeamSessions } from "./session-usage.js";
@@ -316,6 +317,20 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
   "put /v1/team/context-starters/hide": {
     body: named("ContextStartersHideBody", contextStarterHideBodySchema),
     response: named("ContextStartersHide", contextStarterMemberSchema),
+  },
+  "get /v1/team/workspace-rail": {
+    response: named(
+      "WorkspaceRailLayoutAnswer",
+      z.object({ layout: workspaceRailLayoutSchema.nullable() }),
+    ),
+  },
+  "put /v1/team/workspace-rail": {
+    body: named("WorkspaceRailLayout", workspaceRailLayoutSchema),
+    response: named(
+      "WorkspaceRailLayoutAnswer",
+      z.object({ layout: workspaceRailLayoutSchema.nullable() }),
+    ),
+    errors: ["413"],
   },
   "get /v1/team/smart-starters/chips": {
     response: named("SmartStarterChips", smartStarterChipsSchema),

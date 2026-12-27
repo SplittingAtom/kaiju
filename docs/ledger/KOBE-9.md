@@ -1,6 +1,6 @@
 # KOBE-9: Server isolation startup check
 
-- **Status:** in review (PR #10)
+- **Status:** merged (PR #10)
 - **Branch / worktree:** `kobe-9-isolation-startup` in `../Kobe-wt9`
 - **Depends on:** KOBE-6 (merged)
 

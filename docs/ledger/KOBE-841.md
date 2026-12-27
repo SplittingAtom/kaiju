@@ -1,6 +1,6 @@
 # KOBE-841: Context panel: readable formatting, Formatted/Raw, download, legend filter, collapse, memory row
 
-- **Status:** in review (committed on the branch; coordinator pushes and opens the PR)
+- **Status:** merged (PR #740); earlier: in review (committed on the branch; coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-143-context-panel` in `../Kobe-g143`
 - **Depends on:** KOBE-470/471 (context viewer), KOBE-382 (memories in context)
 

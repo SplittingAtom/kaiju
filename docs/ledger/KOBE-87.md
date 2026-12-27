@@ -1,6 +1,6 @@
 # KOBE-87: Gallery mechanism: read-only gallery agents and fork to team
 
-- **Status:** in review (PR #87)
+- **Status:** merged (PR #87)
 - **Branch / worktree:** `kobe-87-gallery` in `../Kobe-wt87`
 - **Depends on:** KOBE-45/46 (agents, versions), KOBE-86 (team suspension), KOBE-84/97 (builder)
 

@@ -1,6 +1,6 @@
 # KOBE-460: Rail Apps tab: a Pickers section on top (dropdown + live picker), the app list below
 
-- **Status:** in review (group branch, not pushed)
+- **Status:** merged (PRs #331, #332, #333); earlier: in review (group branch, not pushed)
 - **Branch / worktree:** `group-13-rail-pickers` in `../Kobe-wt460`
 - **Depends on:** KOBE-436/437/439/440 (app calls, frame route, composer bridge, rail apps), KOBE-448
 

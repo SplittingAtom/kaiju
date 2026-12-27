@@ -7,7 +7,7 @@ import { Button } from "../ui/console";
 
 /**
  * "Open beside chat" on a Skills page over the chat (KOBE-963, spec §6.3): the draft's builder
- * opens in the artifact column, in the conversation on screen (the focused pane's), and the panel
+ * opens in the canvas, in the conversation on screen (the focused pane's), and the panel
  * closes (asking first about unsaved edits). Pending edits are written first. Only inside the panel
  * over the workspace, where there is a chat to open it beside.
  */

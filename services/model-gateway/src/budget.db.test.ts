@@ -36,6 +36,7 @@ import { BudgetGate } from "./budget-gate.js";
 import { createModelGateway } from "./gateway.js";
 import { ByteBudget, CallLimiter, RequestRate } from "./limits.js";
 import { ModelsListener } from "./listener.js";
+import { waitForModelsListeners } from "./testing/listeners.js";
 import { PrincipalCache } from "./principals.js";
 import { DbUsageSink } from "./usage/sink.js";
 
@@ -190,7 +191,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => shim.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(shim.address() as AddressInfo).port}`;
   // The listener is connected before the test relies on hints.
-  await new Promise((r) => setTimeout(r, 500));
+  await waitForModelsListeners(inject("appUrl"), 1);
 });
 afterAll(async () => {
   shim.closeAllConnections();

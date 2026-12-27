@@ -1,6 +1,6 @@
 # KOBE-78: 49a: Skill bundles: tables, versions, zip and SKILL.md upload API
 
-- **Status:** in review
+- **Status:** merged (PR #72)
 - **Branch / worktree:** `kobe-78-skill-bundles` in `../Kobe-wt78`
 - **Depends on:** KOBE-46 (version model), KOBE-27 (object store). Scanner (KOBE-79) not called.
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (local commits, not pushed)
+- **Status:** merged (PR #450); earlier: in progress (local commits, not pushed)
 - **Branch / worktree:** `kobe-543-tree-server` in `../Kobe-wt543` (from `kobe-542-tree-protocol`)
 - **Depends on:** KOBE-542 (protocol shapes)
 

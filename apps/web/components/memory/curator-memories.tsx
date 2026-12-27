@@ -13,6 +13,7 @@ import { ItemRow, type Done, type FocusAfter } from "./item-row";
 import { UndoBar, UsageNotice } from "./my-memories";
 import { PolicyBudget } from "./policy-budget";
 import { useCuratedList } from "./use-curated-list";
+import { useSettleReport } from "../ui/settle-gate";
 
 export type { ListedScope, SharedScope } from "./curator-filters";
 
@@ -53,6 +54,7 @@ export function CuratorMemories({
   const curate = scopes.find((s) => s.scope === filters.scope)?.curate === true;
   const site = filters.scope === "site";
   const { state, pageError, load, more, place, refreshUsage } = useCuratedList(api, filters, site);
+  useSettleReport(state.status !== "loading");
   const panel = useEntityPanel<MemoryItem>();
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 # KOBE-79: 49b static skill scanner (pure library)
 
-- **Status:** in review
+- **Status:** merged (PR #68)
 - **Branch / worktree:** `kobe-79-skill-scanner` in `../Kobe-wt79`
 - **Depends on:** none (KOBE-80 calls it on upload)
 

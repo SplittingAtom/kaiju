@@ -1,6 +1,6 @@
 # KOBE-465: Notebooks: notebook and Python IDE in the artifact column (web)
 
-- **Status:** in review (group branch `group-21-notebook-web`, not pushed)
+- **Status:** merged (PRs #345, #347, #349); earlier: in review (group branch `group-21-notebook-web`, not pushed)
 - **Branch / worktree:** `group-21-notebook-web` in `../Kobe-wt465`
 - **Depends on:** KOBE-464 (kernel, routes, events; merged #343), KOBE-463 (file editor, review).
 - **Spec:** [docs/specs/notebooks.md](../specs/notebooks.md) §3 (output frame) and §4 (the web).

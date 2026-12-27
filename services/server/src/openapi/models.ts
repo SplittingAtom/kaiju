@@ -65,6 +65,10 @@ export const teamModelResponseSchema = z.strictObject({
       cache_write_usd_per_mtok: price,
     })
     .nullable(),
+  /** KOBE-1070: always `chat` here (transcription models are the Site's, never a team's). */
+  capability: z.literal("chat"),
+  /** KOBE-1070: a transcription model's price per audio minute; null for chat models. */
+  usd_per_audio_minute: price,
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   /** The team enabled it: members' agents and threads may use it. */

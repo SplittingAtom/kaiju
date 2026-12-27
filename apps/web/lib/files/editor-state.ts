@@ -1,5 +1,5 @@
 /**
- * The file editor's state shared across the artifact column (KOBE-463), held by the chat session
+ * The file editor's state shared across the canvas (KOBE-463), held by the chat session
  * so it survives a tab or thread switch: unsaved drafts per file (the column warns before one is
  * lost) and the agent's proposals under review. Immutable snapshots, so `useSyncExternalStore`
  * readers re-render only on a change.
@@ -95,6 +95,9 @@ export class EditDraftStore extends Snapshots<EditDraft> {
   hasAny(): boolean {
     return this.map.size > 0;
   }
+
+  /** Every draft, by key: the same map until a draft changes (for `useSyncExternalStore`). */
+  snapshot = (): ReadonlyMap<string, EditDraft> => this.map;
 
   /** A file or folder moved (`from` -> `to`): its drafts follow. */
   move(from: string, to: string): void {

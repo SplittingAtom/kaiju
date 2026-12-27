@@ -1,6 +1,6 @@
 # KOBE-965: SKB-5 Skill builder guide pages and gate1 browser spec
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PRs #912, #913)
 - **Branch / worktree:** `kobe-965-skill-builder-docs` in `../Kaiju-wt965`
 - **Depends on:** KOBE-961, 962, 963, 964 (all merged); spec `docs/specs/skill-builder.md` §8, §9
 

@@ -61,14 +61,23 @@ describe("withDbWriteTracking (KOBE-967)", () => {
 
   it("keeps concurrent scopes apart", async () => {
     const seen: boolean[] = [];
+    // Both scopes are in flight at once: each waits here until the other has arrived.
+    let arrived = 0;
+    let meet: () => void = () => undefined;
+    const both = new Promise<void>((r) => (meet = r));
+    const barrier = () => {
+      arrived += 1;
+      if (arrived === 2) meet();
+      return both;
+    };
     await Promise.all([
       withDbWriteTracking(async () => {
         recordPossibleCommit();
-        await new Promise((r) => setTimeout(r, 5));
+        await barrier();
         seen.push(mayHaveCommitted() === true);
       }),
       withDbWriteTracking(async () => {
-        await new Promise((r) => setTimeout(r, 5));
+        await barrier();
         seen.push(mayHaveCommitted() === false);
       }),
     ]);

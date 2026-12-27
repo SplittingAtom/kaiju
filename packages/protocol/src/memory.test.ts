@@ -7,6 +7,8 @@ import {
   EVENT_PAYLOAD_SCHEMAS,
   memoryDocDetailSchema,
   memoryListResponseSchema,
+  memorySearchQuerySchema,
+  memorySearchResponseSchema,
   memoryPathSchema,
   memorySettingsSchema,
   MEMORY_RECALL_MAX_ITEMS,
@@ -303,10 +305,16 @@ describe("panel API", () => {
     expect(
       memoryDocDetailSchema.safeParse({
         ...doc,
+        project_id: null,
+        can_edit: true,
         content: "x",
         versions: [{ version: 1, size_bytes: 1, created_at: TS, source: "agent" }],
       }).success,
     ).toBe(true);
+    // KOBE-1055: the editor needs the project and whether the caller may change it.
+    expect(memoryDocDetailSchema.safeParse({ ...doc, content: "x", versions: [] }).success).toBe(
+      false,
+    );
     expect(
       memorySettingsSchema.safeParse({ memory_enabled: true, project_memory_enabled: false })
         .success,
@@ -378,5 +386,37 @@ describe("recall over items and show_memory_item (KOBE-399)", () => {
     };
     expect(memoryResultFrameSchema.safeParse(result).success).toBe(true);
     expect(decodeServerFrame(JSON.stringify(result)).ok).toBe(true);
+  });
+});
+
+describe("note path search (KOBE-1059)", () => {
+  it("bounds the query and limit", () => {
+    expect(memorySearchQuerySchema.parse({ q: "plan", limit: "5" })).toEqual({
+      q: "plan",
+      limit: 5,
+    });
+    for (const bad of [
+      {},
+      { q: "" },
+      { q: "x".repeat(101) },
+      { q: "a\u0000" },
+      { q: "a", limit: "21" },
+      { q: "a", x: "1" },
+    ]) {
+      expect(memorySearchQuerySchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it("answers ids, scopes, paths and titles only", () => {
+    const hit = {
+      id: "00000000-0000-4000-8000-000000000001",
+      scope: "project",
+      path: "a/b.md",
+      title: "P",
+    };
+    expect(memorySearchResponseSchema.safeParse({ notes: [hit] }).success).toBe(true);
+    expect(
+      memorySearchResponseSchema.safeParse({ notes: [{ ...hit, content: "x" }] }).success,
+    ).toBe(false);
   });
 });

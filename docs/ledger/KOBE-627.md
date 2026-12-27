@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-627-sso-mapping`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-627-sso-mapping`, not pushed)
 - **Branch / worktree:** `kobe-627-sso-mapping` in `../Kobe-wt627` (from group branch `kobe-sso`)
 - **Depends on:** KOBE-625 (tables, `idp:<uuid>` check, audit schemas). Unblocks SSO-3 (KOBE-628,
   calls the engine at sign-in) and SSO-8 (KOBE-632, calls it on SCIM group changes).

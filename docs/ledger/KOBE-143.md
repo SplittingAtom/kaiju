@@ -1,6 +1,6 @@
 # KOBE-143: 53c Upload API (S3-first, limits, per-team quota)
 
-- **Status:** in review
+- **Status:** merged (PR #134)
 - **Branch / worktree:** `kobe-143-upload-api` in `../Kobe-wt143`
 - **Depends on:** KOBE-141 (contract), KOBE-142 (tables)
 

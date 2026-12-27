@@ -1,6 +1,6 @@
 # KOBE-954: event-stream readers tolerate control events before their tool.call
 
-- **Status:** in review (PR #893)
+- **Status:** merged (PR #893)
 - **Branch / worktree:** `kobe-954-event-order-readers` in `../Kaiju-wt954`
 - **Depends on:** KOBE-953 (#886)
 

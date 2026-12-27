@@ -1,6 +1,6 @@
 # KOBE-220: C2: Pin, archive, move to project
 
-- **Status:** committed on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
+- **Status:** merged (PR #291); earlier: committed on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
 - **Branch / worktree:** `group-3-phase-c-org` in `../Kobe-g3`
 - **Depends on:** KOBE-215 (`pinned_at`, `archived_at`, `threads_owner_pinned_idx`), KOBE-198
   (rail groups), KOBE-161 (`canCreateInProject`), KOBE-292 (row menu, command registry)

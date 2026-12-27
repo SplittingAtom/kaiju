@@ -11,7 +11,7 @@ import { FileBrowser } from "./file-browser";
 import { TREE_DRAG_TYPE } from "./file-tree";
 
 /**
- * KOBE-304: the Files tree on its own (the rail and the artifact column are covered by
+ * KOBE-304: the Files tree on its own (the rail and the canvas are covered by
  * rail-files.test and file-viewer.test): lazy folders, remembered expansion, icons, the ARIA tree
  * keys, read-only project mounts, Show more, drag and drop, Move to…, Rename and computer drops.
  */

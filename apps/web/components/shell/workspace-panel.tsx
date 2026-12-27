@@ -12,7 +12,7 @@ import styles from "./workspace-panel.module.css";
 /**
  * A panel over the workspace (KOBE-452): the consoles, Agents, Skills and the My area open
  * here, a large centred overlay (about 90% of the window, the workspace dimmed and inert behind
- * it); under 820 px a full-screen sheet. The rail, the artifact column and the conversation stay
+ * it); under 820 px a full-screen sheet. The rail, the canvas and the conversation stay
  * mounted underneath, so a run keeps streaming and the draft and scroll stay as they were.
  *
  * A modal dialog named by its heading: focus moves in when it opens and stays in (the rest of the

@@ -1,12 +1,12 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the artifact column (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone.
+summary: What the top bar, the Workspace Rail (its Projects, My Files, Memory and app sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
 section: Getting started
 order: 2
 audience: member
 ---
 
-Kaiju's screen has four parts: a bar along the top, the rail on the left, the artifact column in
+Kaiju's screen has four parts: a bar along the top, the Workspace Rail on the left, the canvas in
 the centre (while something is open in it) and the conversation on the right. Each column is a
 floating card you can show, hide or collapse to a slim strip.
 This page tells you what lives where.
@@ -27,23 +27,27 @@ From left to right:
   page from its contents; **Close** or Escape takes you back to the conversation as you left it.
   Each page has its own address (`/docs/<page>`), so you can share a link to it.
 - **Dark theme**: switches between light and dark. See [Appearance](../appearance.md).
-- **Profile** (the person icon at the right end): **Projects**, **My memory** (its **Memories** and
-  **Notes** tabs), **My schedules**, **My connectors**, **My approvals**, **My shared cases**,
-  **Sign-in methods** (your organization's sign-ins linked to your account, with **Unlink**; shown
-  when your site uses single sign-on) and **Sign out**, each with its icon. `/memory` and
+- **Profile** (the person icon at the right end): **Projects**, **My memory** (its **Memories**,
+  **Notes** and **Workbench** tabs), **My schedules**, **My connectors**, **My approvals**, **My
+  shared cases**, **Sign-in methods** (your organization's sign-ins linked to your account, with
+  **Unlink**; without single sign-on the page says it is not set up on this site), **My settings**
+  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md)),
+  **What's new** (the release notes, see [What's new](../whats-new.md)) and **Sign out**, each with
+  its icon. `/memory` and
   `/schedules` in the message box, and the command palette, open My memory and My schedules too.
 
-## The rail
+## The Workspace Rail
 
-The rail is the left column. Its top line holds, in order:
+The Workspace Rail is the left column. Its top line holds, in order:
 
-- the **Workspace** switcher (the workspace's name; a menu when you belong to several);
+- the **Workspace** switcher (the Workspace's name; a menu when you belong to several), followed
+  by an icon for your role there: a shield for **Team admin**, a pencil for **Contributor**, a
+  person for **Member**. Hover or focus the icon to read the role; screen readers hear it too;
 - **New conversation**;
 - **Threads panel**, which opens your conversations over the screen (see
   [The Threads panel](../chat/threads-panel.md));
-- **Files panel**, which shows or hides your files in the rail;
 - **Team console**, shown only to team admins (see [Team admin overview](../admin/team-admin.md));
-- **Collapse the rail** (Ctrl+B or Cmd+B toggles it).
+- **Collapse the Workspace Rail** (Ctrl+B or Cmd+B toggles it).
 
 Switching Workspace opens your most recently active conversation in that Workspace (the one you
 last used there, in any tab or on any device; pinned ones count, archived ones do not), or a new
@@ -52,32 +56,61 @@ a link or address naming a conversation that is not in the current Workspace (de
 another Workspace) opens a new conversation with the notice "That conversation is not in this
 Workspace". Switch to its Workspace to open it.
 
-Below the top line are two tabs. **Files** shows the workspace tree: your projects and **My
-files**. The gear icon beside the **Projects** heading (**Manage projects**) opens the projects
-page. **Apps** appears only when a site admin has placed an app in the rail for you; it runs one
-picker app you choose from its list. With the keyboard, Left and Right (or Home and End) move
-between the tabs. **Mod+Shift+X** and the command palette's **Browse apps** also select the Apps
-tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
-you used last. See [Connectors and apps](../connectors-and-apps.md).
+### Sections
 
-Drag the rail's right edge to make it wider or narrower. As it narrows, the Files rows keep their
-names: file sizes and badges such as a project's role hide first, and names are shortened only
-after that; hover a row to see what is hidden. See
-[Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+Below the top line the Workspace Rail is a list of sections, each with a header you click to open
+or close it:
 
-**Collapse the rail** leaves a strip of icons: **Expand the rail**, your workspace's initials (its
-name and your role on hover; a menu of your workspaces when you have several), **New
-conversation**, **Show threads**, **Show files** (or **Show apps** when you were last on Apps) and,
-for team admins, **Team console**.
+- **Projects**: the Workspace's projects, with how many there are. **Manage projects** (the gear
+  in the header) opens the projects page.
+- **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
+  **New folder** opens a name field above your files and creates the folder in the folder you are
+  in (Enter or **Create** creates it, Escape or **Cancel** closes the field); it is not offered in
+  `uploads/` or in a project you have not checked out.
+- **Memory**: your notes and, in a project conversation, the project's notes (see
+  [Memory](../memory.md)). Hidden when memory is switched off for you.
+- One section for each picker app a site admin placed in the Workspace Rail, in the order they
+  placed them, each with its app's own icon (the connector's icon; a generic app icon when it
+  has none or Kaiju cannot use it), with **Reload** and, once the app has opened, **Open full** (it opens in the
+  canvas). An app runs only while its section is open: closing the section unloads it. An app
+  that needs your own key shows **Add your key** under the sections instead.
+
+You can open several sections at once. Open sections share the Workspace Rail's height and each
+scrolls on its own; drag the line between two open sections (or focus it and use the Up and Down
+arrow keys) to give one more room, and double-click it to share the room equally again. On a
+desktop a section's header actions appear when you hover or focus the header; on a touch screen
+they always show.
+
+Which sections are open, and their heights, are remembered for you in each Workspace, on any
+device you sign in on. The first time you open a Workspace, **Projects** and **My Files** are
+open (and, if you last used the old Apps tab, that app too).
+
+With the keyboard, each section header is a button: Enter or Space opens or closes it, Up and
+Down move to the previous or next header, Home and End to the first and last. **Mod+Shift+F**
+opens and focuses **My Files**; **Mod+Shift+X** (or **Browse apps** in the command palette) opens
+and focuses the first app section, and the palette lists **Open** _app_ for each app section. See
+[Connectors and apps](../connectors-and-apps.md).
+
+Drag the Workspace Rail's right edge to make it wider or narrower (it widens a little while an app
+section is open). As it narrows, the file rows keep their names: file sizes and badges such as a
+project's role hide first, and names are shortened only after that; hover a row to see what is
+hidden. See [Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+
+**Collapse the Workspace Rail** leaves a strip of icons: **Expand the Workspace Rail**, your
+Workspace's initials (its name and your role on hover; a menu of your Workspaces when you have
+several), **New conversation**, **Show threads**, for team admins **Team console**, then one icon
+per section (**Show Projects**, **Show My Files**, **Show Memory** and one per app, with the app's
+icon). Each section
+icon expands the Workspace Rail with that section open and focused.
 
 ## The conversation column
 
 The conversation column, on the right, is the conversation on screen; it takes all the room
-beside the rail while the artifact column is closed. At the top are its title (for a conversation in
+beside the Workspace Rail while the canvas is closed. At the top are its title (for a conversation in
 a project, "Project / name"; click the name to rename it) and the **Conversation tree** button.
 The thread's other actions are in its row menu in the Threads panel, in the command palette and as
 slash commands. If the
-thread was forked from another one, a lineage strip above it links back to the original. The
+thread was forked from another one, a lineage chip above it names the original and the message it forked at, and opens the family. The
 message box sits at the bottom with its toolbar: the **+** menu, the agent, the model and the
 thinking level. Under it a context gauge shows how full the model's context is; click it to see
 what the model was sent (see [The Context panel](../chat/context-panel.md)). See
@@ -98,7 +131,7 @@ box; both can run at the same time. To open a second one:
   the panel and the column's lower edge (its right edge when side by side).
 
 The two sit one above the other (stacked) by default, and side by side when the window is 1,280
-pixels or wider and the artifact column is closed or collapsed. **Split** → **Side by side** or
+pixels or wider and the canvas is closed or collapsed. **Split** → **Side by side** or
 **Stacked** switches; drag the line between them (or focus it and use the arrow keys, Home and End;
 Enter puts it back to half and half) to resize. Kaiju remembers your choice and the line's
 position on any device you sign in on, separately for wide and medium windows. **New
@@ -117,10 +150,10 @@ The strip shows the conversation's title and glows like the collapsed conversati
 [Collapsing the columns](#collapsing-the-columns)): steady green while the agent works, pulsing
 green while it waits for you, red after a failure. Click the strip (**Open this conversation**) to
 bring it back; its run, draft and scroll carry on while it is collapsed. With something open in the
-artifact column you can collapse the second one too: the two strips then stack on the window's
-right edge and the artifact column takes the width. Collapsing the artifact column while both are
+canvas you can collapse the second one too: the two strips then stack on the window's
+right edge and the canvas takes the width. Collapsing the canvas while both are
 collapsed opens the one you last worked in, and collapsing the last open conversation while the
-artifact column is collapsed expands the artifact column, so there is always something to read.
+canvas is collapsed expands the canvas, so there is always something to read.
 **Collapse the conversation** (Ctrl+Shift+., Cmd+Shift+. on a Mac) collapses both at once, and
 expanding it brings both back. Opening a conversation in split shows it, even from a collapsed
 column. Kaiju remembers which one is collapsed with your other column choices.
@@ -140,32 +173,45 @@ Quick question". A conversation counts as seen only while you can read it: one t
 (or, below 820 pixels, the one switched away) gets the red new-activity dot when a run ends there,
 as the collapsed conversation column does; opening it clears the dot.
 
-Each conversation keeps its own open tabs in the artifact column. With two conversations on
+Each conversation keeps its own open tabs in the canvas. With two conversations on
 screen, the column shows both conversations' tabs together, the first conversation's first; when
 one is collapsed (or, below 820 pixels, switched away) it shows only the other one's, and closing
 a conversation takes its tabs out of the column. A file or artifact you open from a conversation
 (its answer, its files, the badges under its title) becomes that conversation's tab only; one you
-open from the Files panel or the command palette goes to the conversation you last worked in. A
+(or memory note) open from the Workspace Rail or the command palette goes to the conversation you last worked in. A
 new conversation, in either place, starts with no tabs of its own, even while the other
 conversation's tabs are showing. Closing a tab closes it for every conversation on screen that has
 it open. The "Viewing _file_" chip, and the file sent with your message, appear only in a
 conversation that has that file's tab open.
 
-## The artifact column
+## The canvas
 
-The centre column, between the rail and the conversation, holds tabs for things you open: files
-from the Files panel, artifacts the agent made, app cards, notebooks, skill drafts and agent drafts. Each
+The centre column, between the Workspace Rail and the conversation, holds tabs for things you open: files
+from the Workspace Rail, artifacts the agent made, app cards, notebooks, skill drafts and agent drafts. Each
 conversation remembers its own tabs, in this browser, and the column shows those of the
 conversation on screen (of both, with [two conversations at once](#two-conversations-at-once)). It
 keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
-artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
-narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
-its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
+canvas** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
+narrower. **Collapse the canvas** (at the right end of its tabs) folds it to a slim strip on
+its left edge, beside the Workspace Rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
 pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there, with the tabs in one row on
 top and, under them, one row of tools for the open file (icon buttons; the less-used ones move into
 a **⋯** menu when the column is narrow); see [Editing files](../files/file-editor.md) and
 [The file toolbar](../files/file-editor.md#the-file-toolbar).
+
+The tabs look like folder cards, each slightly behind its neighbour; the selected one sits in front,
+a little higher, in bold, and joins the content below it. Each shows an icon for what it holds (a
+file's type, a note, an HTML artifact, a PDF, an image, a skill or agent builder) before its name;
+hover to see the full path or name. The close icon (×) shows when you point at or focus a tab, and
+always on the selected one (on a touch screen, only on the selected one). A tab with unsaved
+changes shows a dot in its place, and screen readers call it "unsaved"; pointing at the dot turns
+it into the close icon, and closing still asks before your changes are lost. A middle-click or
+Delete on the focused tab also closes it. Right-click a tab, or press and hold it on a touch
+screen, for **Close**, **Close others**, **Close to the right** and, for a file, **Copy path**.
+When many tabs are open they overlap more closely, down to an icon and a few letters each; beyond
+that the row scrolls sideways, keeping the selected tab in view, and **… N more** lists every
+open tab. With two conversations at once, each pane's canvas has its own row of tabs.
 
 A skill draft opens as the
 [skill builder](../agents/skills.md#the-skill-builder-beside-the-chat): a tab named after the
@@ -200,23 +246,23 @@ of the file as it was then, which says when the file has changed since; see
 
 ## Collapsing the columns
 
-While something is open in the artifact column, either column can fold to a slim strip so the
+While something is open in the canvas, either column can fold to a slim strip so the
 other gets the room:
 
-- **Collapse the artifact column**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
-  Mac). The column becomes a strip on its left edge, beside the rail, with **Expand the artifact
-  column** at the top and an icon for each open tab below it (point at one to see its name).
+- **Collapse the canvas**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
+  Mac). The column becomes a strip on its left edge, beside the Workspace Rail, with **Expand the
+  canvas** at the top and an icon for each open tab below it (point at one to see its name).
   Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
 - **Collapse the conversation**, at the left of the conversation's title line, or
   Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
-  the artifact column takes all the width beside the rail, or the whole width when the rail is
+  the canvas takes all the width beside the Workspace Rail, or the whole width when the Workspace Rail is
   collapsed too. Click the strip, or press the same keys, to expand it again. Your draft and the
   running answer carry on while it is collapsed.
 
-On a US keyboard the keys are the ones with < and >: left for the artifact column, right for the
+On a US keyboard the keys are the ones with < and >: left for the canvas, right for the
 conversation. The same keys, and the command palette, expand the column again. Only one column is
 collapsed at a time: collapsing one expands the other. The conversation can't be collapsed while
-the artifact column is closed or hidden, since nothing else would be left to read; if the artifact
+the canvas is closed or hidden, since nothing else would be left to read; if the artifact
 column closes while the conversation is collapsed, the conversation comes back. With two
 conversations in the column, each also collapses on its own; see
 [Two conversations at once](#two-conversations-at-once).
@@ -226,7 +272,7 @@ word as well as a glow:
 
 - **Running**: a steady green glow while the agent works.
 - **Approval**, **Interrupted** or **Queue paused**: a pulsing green glow while the agent waits
-  for you: an approval to decide, an interrupted answer to **Retry** or **Continue**, or a paused
+  for you: an approval to decide, an interrupted answer to **Retry from last entry** or **Continue without retry**, or a paused
   queue. Screen readers hear the same, for example "Conversation collapsed: waiting for your
   approval".
 - **Failed**: a red glow that flashes for three seconds (twice a second) and then stays red until
@@ -243,17 +289,43 @@ instead, written down the strip.
 With reduced motion turned on in your system settings the glows don't pulse or flash; with
 high-contrast (forced colours) mode the strip keeps a plain border. Kaiju remembers what you
 collapsed on any device you sign in on, separately for wide windows (1100 pixels and more) and
-medium ones (820 to 1100 pixels). Below 820 pixels nothing collapses: the artifact column is a
+medium ones (820 to 1100 pixels). Below 820 pixels nothing collapses: the canvas is a
 sheet over the conversation there.
+
+## Notifications
+
+Short confirmations and background events show as notifications (toasts): **Copied**, a thread
+moved to Trash, a deleted note, what **Learn from this chat** found, a keyboard shortcut that
+can't run right now. They appear at the bottom centre of the conversation column, just above the
+message box, never over the canvas or the rail; on a phone they appear at the top of the screen,
+clear of the keyboard. Each has a small icon and coloured edge for its kind (done, information,
+warning, error).
+
+- A confirmation goes after about 4 seconds, one with a button (**Undo**, **Review now**) after 8
+  seconds, and an error stays until you close it. **Undo** is offered where the change can be
+  undone anyway (a thread moved to Trash, a deleted note).
+- Pointing at a notification or moving the keyboard focus into it holds it; it then gets its full
+  time again. **Alt+T** moves the focus to the notifications, Tab moves between their buttons,
+  **Escape** closes the one you are in and puts the focus back where it was, and **Close** closes
+  it too.
+- At most three show at a time, stacked; point at the stack to spread it out. A newer notification
+  of the same kind replaces the older one instead of piling up.
+- Screen readers announce each notification once, politely.
+
+Messages about the conversation itself (a failed run, tools left out, an approval) and a form's
+own errors and confirmations stay where they happen.
 
 ## On a phone
 
-Below 768 pixels wide the rail becomes a drawer. The bar shows a button with the workspace's name
-(**Show the workspace**) that opens it, and a **Menu** button for the rest of the bar. Close the
-drawer with **Close the workspace**. Wide-only features, such as the lines between threads and
+Below 768 pixels wide the Workspace Rail becomes a drawer. The bar shows a button with the
+Workspace's name (**Show the Workspace Rail**) that opens it, and a **Menu** button for the rest of
+the bar. Close the drawer with **Close the Workspace Rail**. In the drawer the same sections are
+listed, but only one is open at a time: opening one closes the others, and the open one fills the
+drawer. Wide-only features, such as the lines between threads and
 files in the Threads panel, are not shown on narrow screens; their lists still work.
 
 ## Getting around by keyboard
 
-Press Ctrl+K (Cmd+K) to search actions, threads and files, or **?** to see every shortcut. See
+Press Ctrl+K (Cmd+K) to search actions, threads, files and your memory notes (by path; a note
+opens as a tab in the canvas), or **?** to see every shortcut. See
 [Keyboard shortcuts](../reference/keyboard-shortcuts.md).

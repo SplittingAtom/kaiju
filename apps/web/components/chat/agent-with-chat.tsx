@@ -4,7 +4,7 @@ import { useAui } from "@assistant-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { agentTabId, onAgentWithChatRequest } from "../../lib/agents/agent-tabs";
 import { startAgentWithChat } from "../../lib/agents/from-conversation";
-import { openTab, readTabs, tabsKey, writeTabs } from "../../lib/chat/artifact-tabs";
+import { openTab, readTabs, tabsKey, writeTabs } from "../../lib/chat/canvas-tabs";
 import { IconAction } from "../shell/icon-action";
 import { useChatSession } from "./kaiju-runtime";
 import styles from "./chat.module.css";

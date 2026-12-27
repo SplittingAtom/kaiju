@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   readGitConnections,
   readGitSiteSettings,
@@ -206,7 +207,10 @@ export class GitHealthJob {
       if (this.running) return;
       this.running = true;
       this.current = this.runOnce()
-        .catch((err: unknown) => this.d.logger.error({ err }, "git connection health pass failed"))
+        .catch((err: unknown) => {
+          countBackgroundFailure("git-health");
+          this.d.logger.error({ err }, "git connection health pass failed");
+        })
         .finally(() => {
           this.running = false;
         });

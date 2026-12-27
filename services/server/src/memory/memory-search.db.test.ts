@@ -32,6 +32,7 @@ class ProbedObjects extends MemoryObjects {
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
     try {
       await this.probe?.(key);
+      // eslint-disable-next-line kaiju/no-test-sleep -- simulated object-store latency so gets overlap
       await sleep(2);
       if (this.failGets) throw new Error("object store down");
       return await super.get(key, options);

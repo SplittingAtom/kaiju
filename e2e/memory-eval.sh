@@ -17,6 +17,11 @@
 #     The scratch database needs pgvector on that server (it is enabled as the superuser).
 #     KOBE-664: both reports add a "recall tool" column: recall@8 of what the agent's
 #     recall({ query }) answers for each query (keyword-only, then hybrid with the same vector).
+#     KOBE-1075 spike: with the hybrid endpoint also set KAIJU_EVAL_RERANK_URL (a llama.cpp server
+#     started with --reranking; POST <url>/reranking) and the report adds recall@8 and MRR before
+#     and after reranking the top N hybrid candidates, with the rerank call's latency:
+#       KAIJU_EVAL_RERANK_MODEL  label for the report;  KAIJU_EVAL_RERANK_N  e.g. 8,16,32
+#     Results and the go/no-go: docs/ledger/KOBE-1075.md.
 #
 #   e2e/memory-eval.sh cache
 #     Replays the 20 messages of e2e/fixtures/memory-cache/turns.json in one new thread on a

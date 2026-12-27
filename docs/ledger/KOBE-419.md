@@ -1,6 +1,6 @@
 # KOBE-419: Workspace rail header: team selector, Threads and Files panel toggles, and the Team admin button on the rail's top line
 
-- **Status:** committed on the group branch (not pushed)
+- **Status:** merged (PRs #310, #311); earlier: committed on the group branch (not pushed)
 - **Branch / worktree:** `group-9-layout` in `../Kobe-g9`
 - **Depends on:** KOBE-418 (one-row bar), KOBE-305 (rail width, server prefs), KOBE-198/199/304
   (rail Files, drop zone, tree), KOBE-202 (layout preferences)

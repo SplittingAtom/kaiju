@@ -1,6 +1,6 @@
 # KOBE-175: 64e Web: schedules page and Scheduled folder
 
-- **Status:** in review
+- **Status:** merged (PR #223)
 - **Branch / worktree:** `kobe-175-schedules-web` in `../Kobe-wt175`
 - **Depends on:** KOBE-171 (contract), KOBE-173 (API). apps/web only; no server or migration changes.
 

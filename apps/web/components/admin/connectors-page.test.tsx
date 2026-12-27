@@ -587,8 +587,8 @@ describe("app placement (KOBE-531)", () => {
     expect(select.value).toBe("chat");
     expect([...select.options].map((o) => o.text)).toEqual([
       "Chat card",
-      "Artifact column",
-      "Rail",
+      "Canvas",
+      "Workspace Rail",
     ]);
     await userEvent.selectOptions(select, "artifacts");
     expect(await within(card).findByText("Saved.")).toBeTruthy();

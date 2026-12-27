@@ -1,6 +1,6 @@
 # KOBE-273: Tracing on gate1: Langfuse backend and end-to-end run traces
 
-- **Status:** in review
+- **Status:** merged (PR #284)
 - **Branch / worktree:** `kobe-273-tracing-langfuse` in `../Kobe-wt273`
 - **Depends on:** KOBE-10 (tracing); user chose Langfuse on 2026-10-14
 

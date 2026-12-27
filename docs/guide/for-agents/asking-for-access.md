@@ -38,6 +38,15 @@ credentials for a connector, and the call then fails with "This Workspace needs 
 for this server.": the user adds a key or connects in the **This Workspace** row. The user may also have switched a connector off for this conversation (**+** →
 **Connectors**).
 
+Some connectors' tools are not in your tool list at first: a site admin can set a connector's
+tools to be looked up (always, or automatically when it offers more than 15). Such connectors are
+listed in your system prompt under `<mcp_servers>`, as `mcp__<server> (tool_search)`. Call
+`tool_search` with a few words for what you need (for example "invoice by number"); the best
+matches, eight at most unless you pass `limit`, are added to your tools from your next step and
+stay there for the rest of the conversation. Call a tool only after it was loaded: before that, a
+call fails with "Tool … not found". Looked-up tools are checked and approved exactly like any
+other connector tool.
+
 ## What to tell the user
 
 When you need something you do not have, stop, say exactly what and why, and tell the user how to

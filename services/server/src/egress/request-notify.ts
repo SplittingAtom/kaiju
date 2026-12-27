@@ -1,3 +1,4 @@
+import { countBackgroundFailure } from "@kaiju/telemetry";
 import {
   and,
   egressRequestNotifications,
@@ -275,6 +276,7 @@ export async function sweepEgressRequestNotifications(
       .where(teamStateIn(WORKING_TEAM_STATES));
     for (const { id } of all) sent += await deliverEgressRequestNotifications(deps, id);
   } catch (err) {
+    countBackgroundFailure("egress-requests");
     logger.error({ err }, "egress request notification sweep failed");
   }
   return sent;

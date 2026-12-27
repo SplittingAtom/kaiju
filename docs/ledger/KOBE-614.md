@@ -1,6 +1,6 @@
 # KOBE-614: Threads panel polish (spacing, icons, row pill, resizable workspace rail)
 
-- **Status:** ready for review (agent done; not pushed)
+- **Status:** merged (PR #524); earlier: ready for review (agent done; not pushed)
 - **Branch / worktree:** `kobe-614-threads-polish` in `../Kobe-wt614` (from main `1ceb0b5a`)
 - **Depends on:** KOBE-610..613 (the three-rail Threads panel, spec `docs/specs/thread-file-map.md`)
 

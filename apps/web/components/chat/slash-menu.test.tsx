@@ -82,7 +82,7 @@ describe("the / menu lists the bound actions (ac-1)", { timeout: 30_000 }, () =>
     const names = options.map((o) => o.getAttribute("aria-label"));
     // Registry order; each binding's own state (no projects to move to yet).
     expect(names).toEqual([
-      "/files, Files",
+      "/files, Open My Files",
       "/compact, Compact this thread",
       "/model model, Model for this conversation",
       "/thinking level, Thinking level for this conversation, unavailable: This conversation's model has no thinking levels to choose.",

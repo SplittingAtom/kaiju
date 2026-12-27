@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #766); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-168-dw10-cli-docs` in `../Kobe-g168`, stacked on
   `group-167-dw9-settlement` (DW-9, with DW-8, DW-7, DW-6); DW-4 (`group-163-dw4-console-ui`,
   PR #761) not merged here, its docs read so nothing contradicts them

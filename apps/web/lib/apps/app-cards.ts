@@ -18,9 +18,18 @@ export interface RailApp {
    * also offered in the rail's Pickers. Absent from an older server means `chat`.
    */
   readonly placement?: AppPlacement;
+  /**
+   * The app's own icon (KOBE-1134): its connector's Icon URL as the server checked it by the logo
+   * rules. Null or absent (an older server): the generic app icon. Checked again before use
+   * (`components/apps/app-icon.tsx`).
+   */
+  readonly icon?: AppIcon | null;
 }
 
-/** Where an MCP App opens: the card, the artifact column (the card a stub), or also the rail. */
+/** Inline-safe SVG markup (the themed variant) or a raster `data:` URL. */
+export type AppIcon = { readonly svg: string } | { readonly image: string };
+
+/** Where an MCP App opens: the card, the canvas (the card a stub), or also the rail. */
 export type AppPlacement = "chat" | "artifacts" | "rail";
 
 export interface MissingKeyApp {

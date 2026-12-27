@@ -1,6 +1,7 @@
 import http from "node:http";
 import net from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { waitFor } from "@kaiju/protocol/testing";
 import { randomUUID } from "node:crypto";
 import { SYSTEM_ACTOR, auditStandalone, type AuditEntry } from "@kaiju/db";
 import { AUDIT_FORWARD_LOCK, AuditForwarder, backoffMs } from "./forward/forwarder.js";
@@ -272,7 +273,10 @@ describe("forwarding", () => {
 
     const sent = [await record("fwd-1"), await record("fwd-2"), await record("fwd-3")];
     await forwarder.runOnce();
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(
+      () => c.otlp.records.length >= sent.length && syslogSeqs(c.syslog).length >= sent.length,
+      "both collectors to receive the three events",
+    );
     expect(c.otlp.records.map(seqOf)).toEqual(sent.map((s) => s.seq));
     expect(syslogSeqs(c.syslog)).toEqual(sent.map((s) => s.seq));
 

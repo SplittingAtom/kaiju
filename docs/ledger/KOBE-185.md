@@ -1,6 +1,6 @@
 # KOBE-185: Upload follow-ups (sync counts against the team quota; chart values)
 
-- **Status:** in review
+- **Status:** merged (PR #148)
 - **Branch / worktree:** `kobe-185-upload-followups` in `../Kobe-wt185`
 - **Depends on:** KOBE-143, KOBE-27
 

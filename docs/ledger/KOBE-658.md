@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (local commits on `kobe-658-sm`; coordinator pushes and opens the PR)
+- **Status:** merged (PR #576); earlier: in progress (local commits on `kobe-658-sm`; coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-658-sm` in `../Kobe-wt658`
 - **Depends on:** KOBE-383, KOBE-387 (done); `tool_only` waits for KOBE-399
 

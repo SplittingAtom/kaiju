@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkConnectorUrl, RESOLVE_TIMEOUT_MS, type ConnectorUrlPolicy } from "./url-policy.js";
+import {
+  checkConnectorUrl,
+  connectorResolver,
+  RESOLVE_TIMEOUT_MS,
+  type ConnectorUrlPolicy,
+} from "./url-policy.js";
 
 const resolving =
   (...addresses: string[]) =>
@@ -104,5 +109,56 @@ describe("checkConnectorUrl DNS deadline", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("connector host resolution (KOBE-1100)", () => {
+  // A stub pod resolver: relative names get the cluster search domains, absolute ones do not.
+  const records: Record<string, string> = {
+    "kaiju-postgres-rw.kaiju.svc.cluster.local.": "10.43.0.5",
+    "mcp.example.com.": "93.184.216.34",
+  };
+  const search = ["kaiju.svc.cluster.local", "svc.cluster.local", "cluster.local"];
+  const asked: string[] = [];
+  const resolve4 = async (name: string) => {
+    asked.push(name);
+    const hit = name.endsWith(".")
+      ? records[name]
+      : search.map((d) => records[`${name}.${d}.`]).find(Boolean);
+    if (!hit) throw new Error("ENOTFOUND");
+    return [hit];
+  };
+  const resolve6 = async (): Promise<string[]> => {
+    throw new Error("ENODATA");
+  };
+  // allowedInternalCidrs covers the cluster address, so only resolution can refuse the name.
+  const internal = policy({
+    allowedInternalCidrs: ["10.43.0.0/16"],
+    resolve: connectorResolver({ resolve4, resolve6 }),
+  });
+
+  it("refuses a short name that only search domains would complete", async () => {
+    const r = await checkConnectorUrl("https://kaiju-postgres-rw/mcp", internal);
+    expect(r).toMatchObject({ ok: false, code: "host_unresolvable" });
+  });
+
+  it("refuses a partial name that resolves only through a search domain", async () => {
+    const r = await checkConnectorUrl("https://kaiju-postgres-rw.kaiju/mcp", internal);
+    expect(r).toMatchObject({ ok: false, code: "host_unresolvable" });
+  });
+
+  it("accepts a public name, queried as an absolute name", async () => {
+    asked.length = 0;
+    const r = await checkConnectorUrl("https://mcp.example.com/mcp", internal);
+    expect(r).toEqual({ ok: true, url: "https://mcp.example.com/mcp" });
+    expect(asked).toEqual(["mcp.example.com."]);
+  });
+
+  it("keeps the address rules: a private address is still refused", async () => {
+    const r = await checkConnectorUrl(
+      "https://kaiju-postgres-rw.kaiju.svc.cluster.local/mcp",
+      policy({ resolve: connectorResolver({ resolve4, resolve6 }) }),
+    );
+    expect(r).toMatchObject({ ok: false, code: "address_not_allowed" });
   });
 });

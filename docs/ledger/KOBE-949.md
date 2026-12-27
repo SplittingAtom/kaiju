@@ -1,6 +1,6 @@
 # KOBE-949: System health SH-3 follow-ups: mail check index, per-Workspace walks, first-insert race
 
-- **Status:** in review (migration PR first, then the feature PR stacked on it)
+- **Status:** merged (PRs #882, #883); earlier: in review (migration PR first, then the feature PR stacked on it)
 - **Branch / worktree:** `kobe-949-mail-indexes` (migration only) and `kobe-949-sh3-followups` in
   `../Kaiju-wt949`
 - **Depends on:** KOBE-930 (SH-3), KOBE-948 (`not_configured`)

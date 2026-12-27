@@ -1,6 +1,6 @@
 # KOBE-738: Object storage docs: lifecycle rules, versioning and object lock; bucket check (STO-6)
 
-- **Status:** in review (group 60)
+- **Status:** merged (PR #652); earlier: in review (group 60)
 - **Branch / worktree:** `group-60-storage-ops` in `../Kobe-g60`
 - **Depends on:** none
 

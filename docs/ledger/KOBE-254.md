@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #240)
 - **Branch / worktree:** `kobe-254-single-kobe-agent` in `../Kobe-wt254`
 - **Depends on:** KOBE-87 (seed, retire), KOBE-89 (the five agents it replaces), KOBE-111 (grants)
 

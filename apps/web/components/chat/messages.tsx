@@ -21,8 +21,8 @@ import { CheckIcon, CopyIcon, WandSparklesIcon, XIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import {
-  branchPoint,
   branchPointOfMeta,
+  retryPoint,
   type KaijuMessageMeta,
   type SkippedReport,
 } from "../../lib/chat/tree";
@@ -45,6 +45,7 @@ import {
   AnswerFeedbackScope,
 } from "./answer-feedback";
 import { MessageFooter } from "./message-footer";
+import { RunEndBlock } from "./run-error-block";
 import { AnswerBlockedNotices } from "./answer-blocked";
 import { ForkAction } from "./fork-dialog";
 import { ContinueAction, useDimmed } from "./continue-from";
@@ -330,7 +331,8 @@ export function UserMessage() {
 function useCanRegenerate(): boolean {
   const parentId = useAuiState((s) => s.message.parentId);
   const extras = useKaijuExtras();
-  return extras !== undefined && branchPoint(extras.projection, parentId) !== undefined;
+  // KOBE-1117: a prompt Pi never saved (its run failed first) is sent again as it was.
+  return extras !== undefined && retryPoint(extras.projection, parentId) !== undefined;
 }
 
 export function AssistantMessage() {
@@ -358,6 +360,8 @@ function AppCardMessage() {
 
 function AnswerMessage({ meta }: { readonly meta: KaijuMessageMeta | undefined }) {
   const running = useAuiState((s) => s.message.status?.type === "running");
+  // KOBE-1117 (ES-4): a run that failed, hit its budget or was stopped left this answer unfinished.
+  const incomplete = useAuiState((s) => s.message.status?.type === "incomplete");
   const readOnly = isReadOnlyThread(useKaijuExtras());
   const canRegenerate = useCanRegenerate();
   const dimmed = useDimmed();
@@ -366,6 +370,7 @@ function AnswerMessage({ meta }: { readonly meta: KaijuMessageMeta | undefined }
       data-role="assistant"
       aria-busy={running}
       data-kaiju-dimmed={dimmed || undefined}
+      data-kaiju-incomplete={incomplete || undefined}
       className={cn(
         "group/answer animate-in fade-in slide-in-from-bottom-1 relative duration-150",
         dimmed && "opacity-50",
@@ -373,7 +378,9 @@ function AnswerMessage({ meta }: { readonly meta: KaijuMessageMeta | undefined }
     >
       <AnswerFeedbackScope>
         <AnswerDetailScope>
-          <h3 className="sr-only">The agent said</h3>
+          <h3 className="sr-only">
+            {incomplete ? "The agent said (incomplete)" : "The agent said"}
+          </h3>
           <MessageMarkers place="before" className="mb-2" />
           <AnswerParts>
             {running && (
@@ -383,6 +390,7 @@ function AnswerMessage({ meta }: { readonly meta: KaijuMessageMeta | undefined }
             )}
           </AnswerParts>
           <AnswerBlockedNotices />
+          <RunEndBlock canRetry={!readOnly && canRegenerate} />
           <div className="ms-2 flex min-h-7.5 items-center gap-2 pe-2 pt-1.5">
             <ActionBarPrimitive.Root
               hideWhenRunning

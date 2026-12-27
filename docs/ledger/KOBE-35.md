@@ -1,6 +1,6 @@
 # KOBE-35: Policy engine and tool rules
 
-- **Status:** in review (PR #22)
+- **Status:** merged (PR #22)
 - **Branch / worktree:** `kobe-35-policy-engine` in `../Kobe-wt35`
 - **Depends on:** KOBE-14 (merged), contracts wave 0 (merged, `packages/protocol` policy/tools/glob)
 

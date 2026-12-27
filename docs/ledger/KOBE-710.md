@@ -1,6 +1,6 @@
 # KOBE-710: Split sandbox/provider.ts into provider/\* parts (review CODE-5)
 
-- **Status:** in review (group 72, branch `group-72-volume-lost-provider-split`)
+- **Status:** merged (PR #675); earlier: in review (group 72, branch `group-72-volume-lost-provider-split`)
 - **Branch / worktree:** `group-72-volume-lost-provider-split` in `../Kobe-g72`
 - **Depends on:** KOBE-739 (same branch, the commit before: its `volumeHealth`/`discardLostVolume`
   were moved too)

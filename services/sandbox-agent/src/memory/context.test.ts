@@ -47,6 +47,15 @@ describe("memoryContextText", () => {
     expect(text).toMatch(/count only here in the system prompt/);
   });
 
+  it("says notes are for durable facts and working notes, deliverables go in files (KOBE-1056)", () => {
+    const text = memoryContextText(ctx(), NONCE) ?? "";
+    const usage = text.split("\n").find((l) => l.includes("remember")) ?? "";
+    expect(usage).toMatch(/working notes/);
+    expect(usage).toMatch(/deliverables, data, code and documents/i);
+    expect(usage).toMatch(/workspace files/);
+    expect(usage.length).toBeLessThanOrEqual(200);
+  });
+
   it("uses a different nonce each run", () => {
     const nonce = (t: string | undefined) => /MEMORY ([0-9a-f]{16})>>>/.exec(t ?? "")?.[1];
     expect(nonce(memoryContextText(ctx()))).not.toBe(nonce(memoryContextText(ctx())));

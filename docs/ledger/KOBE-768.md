@@ -1,6 +1,6 @@
 # KOBE-768: GIT-12: Files panel: Repos among Projects with the git icon, host link, branch and ahead/behind; Convert to repo dialog
 
-- **Status:** in review (committed on the branch, not pushed; the coordinator lands it)
+- **Status:** merged (PR #698); earlier: in review (committed on the branch, not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-109-git-12-files-panel` in `../Kobe-g109`, stacked on
   `group-108-git-11-commit-flow` (KOBE-766 mirror + KOBE-767 commit flow)
 - **Depends on:** spec `docs/specs/workspace-git.md` G16, G17, G19, G20, GQ12, GQ13; KOBE-765..767

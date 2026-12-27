@@ -135,9 +135,9 @@ describe("System health RBAC (KOBE-928, spec 6.1)", () => {
     expect(reads).toHaveLength(2);
   });
 
-  it("gives the app role no pg_read_all_stats on the bundled Cluster: migrations refuse any membership (KOBE-967)", () => {
+  it("gives the app role no pg_read_all_stats on the bundled Cluster: migrations refuse any membership but QuickSetup's (KOBE-967, KOBE-1092)", () => {
     const cluster = byKind(ms, "Cluster")[0];
-    expect(cluster?.spec.managed.roles[0].inRoles).toBeUndefined();
+    expect(cluster?.spec.managed.roles[0].inRoles).toEqual(["kobe_quick_setup"]);
   });
 });
 

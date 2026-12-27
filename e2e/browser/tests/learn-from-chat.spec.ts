@@ -76,7 +76,8 @@ test("Learn from this chat in the + menu, /learn and the ? sheet", async ({ chat
   } else {
     await learn.click();
     await expect(plus).toHaveAttribute("data-kaiju-learn-state", "spinner");
-    const notice = page.locator("[data-kaiju-learn-notice]");
+    // Learn's notices and the memory toast are sonner toasts (KOBE-1115).
+    const notice = page.getByTestId("kaiju-learn");
     await expect(notice).toContainText("Kaiju is learning from this chat");
     // The pass ends with the notice saying how it went (KOBE-661). When it found something, the
     // new-memory toast shows above the composer (KOBE-900) with Review now, which opens the review
@@ -89,7 +90,7 @@ test("Learn from this chat in the + menu, /learn and the ? sheet", async ({ chat
     }).toPass({ timeout: PASS_TIMEOUT_MS });
     test.info().annotations.push({ type: "learn", description: outcome });
     if (FOUND_SOMETHING.test(outcome)) {
-      const toast = page.locator("[data-kaiju-memory-toast]");
+      const toast = page.getByTestId("kaiju-memory-toast");
       await expect(toast).toBeVisible();
       await expect(toast).toContainText(/new memor(y|ies) discovered/i);
       await shoot(page, "memory-toast", toast);

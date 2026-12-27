@@ -1,0 +1,5 @@
+title: New folder in My Files
+summary: The My Files header in the Workspace Rail now has New folder. Type a name and press Enter to create an empty folder in the folder you are in.
+guide: files/workspaces-and-projects.md#my-files
+audience: member
+icon: folder

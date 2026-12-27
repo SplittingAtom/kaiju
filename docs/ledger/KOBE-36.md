@@ -1,6 +1,6 @@
 # KOBE-36: kobe-policy Pi extension
 
-- **Status:** in review
+- **Status:** merged (PR #32)
 - **Branch / worktree:** `kobe-36-policy-extension` in `../Kobe-wt36`
 - **Depends on:** KOBE-35 (policy engine, merged), KOBE-23 (sandbox agent + fd-3 channel, merged),
   contracts (`packages/protocol`). KOBE-24 (server side of `policy.check`) is built in parallel.

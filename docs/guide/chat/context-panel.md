@@ -65,6 +65,14 @@ Click a section's heading to collapse it to the heading and its token count; cli
 it. **Collapse all** and **Expand all** do it for every section, which makes a long context easy to
 scan by size.
 
+## Open a memory index
+
+Under **Saved memory**, each index the model got (your notes, and the project's when the
+conversation is in a project) has an **Open** link on the heading. It opens that `MEMORY.md` as a
+note tab beside the conversation (a sheet on a phone), where you can read and edit it (see
+[Memory](../memory.md)). A link that is greyed out says why: notes are off, or the conversation is
+not in a project. It only opens notes you can open yourself.
+
 ## How many tokens memories use
 
 **Memory** is always in the totals list with its tokens, even when the call had none (it then

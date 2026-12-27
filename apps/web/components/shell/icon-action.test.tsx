@@ -67,9 +67,9 @@ describe("IconAction", () => {
         <IconAction command="edit" />
       </>,
     );
-    expect(screen.getByRole("button", { name: "Files" }).getAttribute("aria-keyshortcuts")).toBe(
-      "Control+Shift+F Meta+Shift+F",
-    );
+    expect(
+      screen.getByRole("button", { name: "Open My Files" }).getAttribute("aria-keyshortcuts"),
+    ).toBe("Control+Shift+F Meta+Shift+F");
     const detail = screen.getByRole("button", { name: "Show all details" });
     expect(detail.hasAttribute("aria-keyshortcuts")).toBe(false);
     // Edit has no key of its own: the last message's Edit shows edit-last-message's.
@@ -188,7 +188,7 @@ describe("command registry", () => {
       learn: "Mod+Shift+L",
       // KOBE-844: Browse apps; it selects the rail's Apps tab since KOBE-849.
       "browse-apps": "Mod+Shift+X",
-      // KOBE-913: collapse the artifact column or the conversation (the < and > keys).
+      // KOBE-913: collapse the canvas or the conversation (the < and > keys).
       "collapse-artifacts": "Mod+Shift+,",
       "collapse-conversation": "Mod+Shift+.",
       // KOBE-919: the split's keys, Mod+Alt chords (the sheet's Two conversations section).
