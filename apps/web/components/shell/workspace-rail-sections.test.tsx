@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { AppWindowIcon, BrainIcon, FolderIcon, FolderKanbanIcon } from "lucide-react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  FIRST_VISIT,
+  withSection,
+  type RailLayout,
+  type SectionId,
+} from "../../lib/shell/workspace-rail-sections";
+import { RailAccordion, sectionHeaderId, type RailSection } from "./workspace-rail-sections";
+
+/** KOBE-1129: the Workspace Rail's accordion (WR-1, WR-2, WR-4, WR-7, WR-9, WR-10). */
+const mounts = { app: 0, appUnmounts: 0 };
+
+function AppProbe() {
+  useState(() => {
+    mounts.app += 1;
+    return 0;
+  });
+  return <p>app frame</p>;
+}
+
+const SECTIONS: readonly RailSection[] = [
+  {
+    id: "projects",
+    title: "Projects",
+    icon: FolderKanbanIcon,
+    count: 3,
+    keepMounted: true,
+    actions: <button type="button">Manage projects</button>,
+    content: <p>project rows</p>,
+  },
+  { id: "my-files", title: "My Files", icon: FolderIcon, keepMounted: true, content: <p>files</p> },
+  { id: "memory", title: "Memory", icon: BrainIcon, keepMounted: true, content: <p>notes</p> },
+  { id: "app:lake", title: "Lake picker", icon: AppWindowIcon, content: <AppProbe /> },
+];
+
+function Harness({
+  single = false,
+  initial = FIRST_VISIT,
+  onResize = () => undefined,
+  sections = SECTIONS,
+}: {
+  readonly single?: boolean;
+  readonly initial?: RailLayout;
+  readonly onResize?: (next: RailLayout) => void;
+  readonly sections?: readonly RailSection[];
+}) {
+  const [layout, setLayout] = useState(initial);
+  return (
+    <RailAccordion
+      sections={sections}
+      layout={layout}
+      single={single}
+      onToggle={(id: SectionId, open: boolean) =>
+        setLayout((l) => withSection(l, id, open, { single }))
+      }
+      onResize={(next) => {
+        onResize(next);
+        setLayout(next);
+      }}
+    />
+  );
+}
+
+const header = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+
+describe("RailAccordion", () => {
+  it("is a WAI-ARIA accordion: headers in order, aria-expanded and aria-controls (WR-1, WR-7)", () => {
+    render(<Harness />);
+    const buttons = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-expanded"))
+      .map((b) => b.textContent);
+    expect(buttons).toEqual(["Projects3", "My Files", "Memory", "Lake picker"]);
+    const projects = header("Projects");
+    expect(projects.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(projects.getAttribute("aria-controls") ?? "");
+    expect(panel?.getAttribute("role")).toBe("region");
+    expect(panel?.getAttribute("aria-labelledby")).toBe(sectionHeaderId("projects"));
+    expect(header("Memory").getAttribute("aria-expanded")).toBe("false");
+    // WR-9: the header's actions sit beside the toggle, not inside it.
+    expect(screen.getByRole("button", { name: "Manage projects" }).closest("h3")).toBeNull();
+  });
+
+  it("moves between headers with Up, Down, Home and End; Enter and Space toggle (WR-7)", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    header("Projects").focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(header("My Files"));
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(header("Lake picker"));
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(header("Projects"));
+    await user.keyboard("{ArrowUp}{Home}");
+    expect(document.activeElement).toBe(header("Projects"));
+    await user.keyboard("{Enter}");
+    expect(header("Projects").getAttribute("aria-expanded")).toBe("false");
+    await user.keyboard(" ");
+    expect(header("Projects").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps several open with a divider between them, and keeps files mounted when closed (WR-2)", async () => {
+    const user = userEvent.setup();
+    const onResize = vi.fn();
+    render(<Harness onResize={onResize} />);
+    const divider = screen.getByRole("separator", { name: "Resize Projects and My Files" });
+    fireEvent.keyDown(divider, { key: "ArrowDown" });
+    expect(onResize).toHaveBeenCalledTimes(1);
+    await user.click(header("Projects"));
+    // Closed but kept: hidden, not unmounted.
+    const rows = screen.getByText("project rows", { selector: "p" });
+    expect(rows.closest("[role='region']")?.hasAttribute("hidden")).toBe(true);
+    expect(screen.queryByRole("separator")).toBeNull();
+  });
+
+  it("loads an app only while its section is open (WR-4)", async () => {
+    const user = userEvent.setup();
+    mounts.app = 0;
+    render(<Harness />);
+    expect(screen.queryByText("app frame")).toBeNull();
+    await user.click(header("Lake picker"));
+    expect(screen.getByText("app frame")).toBeTruthy();
+    expect(mounts.app).toBe(1);
+    await user.click(header("Lake picker"));
+    expect(screen.queryByText("app frame")).toBeNull();
+    await user.click(header("Lake picker"));
+    expect(mounts.app).toBe(2);
+  });
+
+  it("opens one section at a time on a phone (WR-10)", async () => {
+    const user = userEvent.setup();
+    render(<Harness single />);
+    // The stored layout has two open: the phone shows the first only.
+    expect(header("Projects").getAttribute("aria-expanded")).toBe("true");
+    expect(header("My Files").getAttribute("aria-expanded")).toBe("false");
+    await user.click(header("Memory"));
+    expect(header("Memory").getAttribute("aria-expanded")).toBe("true");
+    expect(header("Projects").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("separator")).toBeNull();
+  });
+
+  it("leaves out a hidden section's header (Memory switched off)", () => {
+    render(
+      <Harness
+        sections={SECTIONS.map((s) =>
+          s.id === "memory" ? { ...s, hidden: true, eager: true } : s,
+        )}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /^Memory/ })).toBeNull();
+    // Its eager content is still mounted (it reports whether memory is on).
+    expect(screen.getByText("notes", { selector: "p" })).toBeTruthy();
+  });
+});

@@ -17,7 +17,7 @@ import { useViewportHeight } from "../chat/use-viewport-height";
 const css = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const SHELL = css("./shell.module.css");
 const CHAT = css("../chat/chat.module.css");
-const RAIL = css("./rail.module.css");
+const RAIL = css("./workspace-rail.module.css");
 const GLOBAL = css("../../app/chat-global.css");
 
 /** Every declaration block whose selector list names `selector`, media blocks included. */
@@ -443,8 +443,11 @@ describe("rail width (KOBE-267)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("the sections grid is one column exactly the rail's width", () => {
-    expect(declares(RAIL, ".sections", "grid-template-columns: minmax(0, 1fr);")).toBe(true);
+  it("the sections column is exactly the rail's width (KOBE-1129: an accordion)", () => {
+    expect(declares(RAIL, ".sections", "flex-direction: column;")).toBe(true);
+    expect(declares(RAIL, ".accordion", "min-width: 0;")).toBe(true);
+    expect(declares(RAIL, ".accSection", "min-width: 0;")).toBe(true);
+    expect(declares(RAIL, ".accPanel", "min-width: 0;")).toBe(true);
   });
 
   it("nothing in the rail is sized by a title's length: every level may shrink", () => {

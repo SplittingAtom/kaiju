@@ -42,7 +42,7 @@ import { RefreshSkipped } from "./connector-refresh-skipped";
 const PLACEMENT_LABELS: Readonly<Record<string, string>> = {
   chat: "Chat card",
   artifacts: "Canvas",
-  rail: "Rail",
+  rail: "Workspace Rail",
 };
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {

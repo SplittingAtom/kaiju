@@ -40,7 +40,7 @@ async function openCleanup() {
   await composer();
   const user = userEvent.setup();
   await user.click(
-    within(screen.getByRole("complementary", { name: "Workspace" })).getByRole("button", {
+    within(screen.getByRole("complementary", { name: "Workspace Rail" })).getByRole("button", {
       name: "Threads panel",
     }),
   );

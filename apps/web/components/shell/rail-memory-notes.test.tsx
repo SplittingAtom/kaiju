@@ -21,6 +21,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();
+  // KOBE-1129: Memory is its own Workspace Rail section, closed on a first visit.
+  fake.railLayout = { open: ["projects", "my-files", "memory"], sizes: {} };
   vi.stubGlobal("fetch", fake.fetch);
 });
 afterEach(() => {
@@ -50,7 +52,7 @@ describe("Memory in the Files panel", () => {
     const t = thread();
     openApp(fake, t);
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "topics" }));
     await user.click(within(mine).getByRole("button", { name: "trips" }));
@@ -72,7 +74,7 @@ describe("Memory in the Files panel", () => {
   it("shows no Memory section when memory is off", async () => {
     fake.memoryOff.add("user");
     openApp(fake, thread());
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     await waitFor(() =>
       expect(
         fake.requests.some((r) => r.method === "GET" && r.path.startsWith("/v1/memory?scope=user")),
@@ -86,7 +88,7 @@ describe("Memory in the Files panel", () => {
     fake.memoryNotes.push({ id: NOTE, scope: "user", path: "prefs.md", content: "tea\n" });
     openApp(fake, thread());
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "Open note prefs.md" }));
     await user.click(await screen.findByRole("button", { name: "Raw" }));
@@ -121,7 +123,7 @@ describe("Memory in the Files panel", () => {
     });
     openApp(fake, thread());
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "Open note team.md" }));
     expect(
@@ -134,7 +136,7 @@ describe("Memory in the Files panel", () => {
     fake.memoryNotes.push({ id: NOTE, scope: "user", path: "prefs.md", content: "tea\n" });
     openApp(fake, thread());
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "Open note prefs.md" }));
     await user.click(await screen.findByRole("button", { name: "Raw" }));

@@ -17,6 +17,8 @@ export const workspace = defineDomain({
     "project_commits",
     "project_tree_entries",
     "project_checkouts",
+    // The Workspace Rail's open sections per member (KOBE-1129, WR-3).
+    "workspace_rail_layouts",
   ],
   siteWide: [],
   grants: {},

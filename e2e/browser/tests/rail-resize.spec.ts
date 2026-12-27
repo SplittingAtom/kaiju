@@ -80,7 +80,7 @@ test("rail resize: drag, reload, keys, Mod+B, reset, narrow widths, beside a fil
   const rail = page.locator('[data-shell-region="rail"]');
   const conversation = page.locator('[data-shell-region="conversation"]');
   const column = page.locator('[data-shell-region="artifact"]');
-  const handle = page.getByRole("separator", { name: "Resize the workspace rail" });
+  const handle = page.getByRole("separator", { name: "Resize the Workspace Rail" });
   await expect(handle).toBeVisible();
   await expect(handle).toHaveAttribute("aria-orientation", "vertical");
   await expectWidth(rail, 280);

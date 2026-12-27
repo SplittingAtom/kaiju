@@ -1,8 +1,9 @@
 import { RUN_TIMEOUT_MS, SHELL_TIMEOUT_MS } from "../support/constants.js";
-import { expect, FILES_TOGGLE, test, type Chat } from "../support/chat.js";
+import { expect, sectionHeader, test, type Chat } from "../support/chat.js";
 import {
   preferences,
   putPreferences,
+  railLayout,
   regions,
   secondBrowser,
   toolTurn,
@@ -107,18 +108,15 @@ test("U17: rail state (width, tab, section) and artifact width persist across tw
     await columnHandle.focus();
     await page.keyboard.press("Home");
     await expect.poll(() => widthOf(artifact)).toBeLessThanOrEqual(360 + SLACK_PX);
-    // The rail (CE7's "rail state and divider" since KOBE-453/448: the threads are a panel and
-    // the rail is one Files | Apps section): its width, its tab where the team has apps, then
-    // collapsed (Mod+B).
-    const railHandle = page.getByRole("separator", { name: "Resize the workspace rail" });
+    // The Workspace Rail (CE7's "rail state and divider"; KOBE-1129: its sections): its width,
+    // Projects closed (its sections are saved per member per Workspace), then collapsed (Mod+B).
+    const railHandle = page.getByRole("separator", { name: "Resize the Workspace Rail" });
     await railHandle.focus();
     await page.keyboard.press("Home");
     await expect.poll(() => widthOf(rail)).toBeLessThanOrEqual(200 + SLACK_PX);
-    const appsTab = page
-      .getByRole("tablist", { name: "Files and apps" })
-      .getByRole("tab", { name: "Apps", exact: true });
-    const tabs = await appsTab.isVisible();
-    if (tabs) await appsTab.click();
+    const projects = sectionHeader(page, "Projects");
+    await projects.click();
+    await expect(projects).toHaveAttribute("aria-expanded", "false");
     await page.locator("body").press("ControlOrMeta+b");
     await expect.poll(() => widthOf(rail)).toBeLessThanOrEqual(48 + SLACK_PX);
 
@@ -128,10 +126,10 @@ test("U17: rail state (width, tab, section) and artifact width persist across tw
     await expect
       .poll(async () => (await preferences(page))["artifact_width"])
       .toBeLessThanOrEqual(360 + SLACK_PX);
-    if (tabs) await expect.poll(async () => (await preferences(page))["rail_tab"]).toBe("apps");
+    await expect.poll(async () => (await railLayout(page)).open.includes("projects")).toBe(false);
 
     // The second browser, signed in on its own, gets the same layout: collapsed, then expanded
-    // at the same width on the same tab.
+    // at the same width with the same sections.
     await second.reload();
     await expect(second.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,
@@ -140,32 +138,11 @@ test("U17: rail state (width, tab, section) and artifact width persist across tw
     await expect.poll(() => widthOf(r2.rail)).toBeLessThanOrEqual(48 + SLACK_PX);
     await second.locator("body").press("ControlOrMeta+b");
     await expect.poll(() => widthOf(r2.rail)).toBeGreaterThan(200 - SLACK_PX);
-    if (tabs) {
-      const tabs2 = second.getByRole("tablist", { name: "Files and apps" });
-      await expect(tabs2.getByRole("tab", { name: "Apps", exact: true })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      // A live picker on the Apps tab widens the shown rail to 400 px, unsaved (KOBE-460/461):
-      // the member's own 200 px shows on Files (the tab is restored below).
-      await tabs2.getByRole("tab", { name: "Files", exact: true }).click();
-    }
+    await expect(sectionHeader(second, "Projects")).toHaveAttribute("aria-expanded", "false");
+    await expect(sectionHeader(second, "My Files")).toHaveAttribute("aria-expanded", "true");
     await expect.poll(() => widthOf(r2.rail)).toBeLessThanOrEqual(200 + SLACK_PX);
-
-    // The section's visibility: hidden here, the rail is its strip there too.
-    await page.locator("body").press("ControlOrMeta+b");
-    const filesToggle = page
-      .locator("[data-rail-header]")
-      .getByRole("button", { name: FILES_TOGGLE });
-    await filesToggle.click();
-    await expect.poll(() => widthOf(rail)).toBeLessThanOrEqual(48 + SLACK_PX);
-    await expect.poll(async () => (await preferences(page))["rail_panels"]).toBe("threads");
-    await second.reload();
-    await expect(second.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
-      timeout: SHELL_TIMEOUT_MS,
-    });
-    await expect.poll(() => widthOf(r2.rail)).toBeLessThanOrEqual(48 + SLACK_PX);
-    await expect(second.locator("#kaiju-rail-files")).toBeHidden();
+    // Projects open again for the next specs.
+    await sectionHeader(second, "Projects").click();
 
     // The artifact width applies once a column opens there: the same thread's artifact, reopened
     // from the thread's artifact list (the open set itself is per browser, CE6).

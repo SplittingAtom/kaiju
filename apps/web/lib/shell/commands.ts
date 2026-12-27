@@ -259,19 +259,20 @@ const LIST = [
     palette: true,
     readOnlySafe: true,
   },
-  // Shows the rail's Files section: its key, the palette and `/files`. The bar's Files button went
-  // with row two (KOBE-418); the rail itself shows the section.
+  // Opens and focuses the Workspace Rail's My Files section (KOBE-1129, WR-7): its key, the
+  // palette and `/files`. The bar's Files button went with row two (KOBE-418).
   {
     id: "files",
-    name: "Files",
+    name: "Open My Files",
     icon: FolderIcon,
     scope: "app",
     shortcut: "Mod+Shift+F",
     slash: "files",
     readOnlySafe: true,
   },
-  // Selects the rail's Apps tab (KOBE-844, Chris 2026-11-25; the tabs are back since KOBE-849): its
-  // key and the palette (no longer in the + menu, KOBE-975). Bound by the rail, which knows the apps.
+  // Opens and focuses the Workspace Rail's first app section (KOBE-1129, WR-7; KOBE-844 before):
+  // its key and the palette. Bound by the rail, which knows the apps; the palette also lists
+  // "Open <app>" for each app section.
   {
     id: "browse-apps",
     name: "Browse apps",
@@ -347,31 +348,36 @@ const LIST = [
   },
   {
     id: "toggle-rail",
-    name: "Collapse the rail",
+    name: "Collapse the Workspace Rail",
     icon: PanelLeftCloseIcon,
     scope: "rail",
     shortcut: "Mod+B",
     readOnlySafe: true,
   },
-  // The rail's top line (KOBE-419): each panel on or off; a toggle (aria-pressed). The last one on
-  // stays on.
+  // The Workspace Rail's top line (KOBE-419, KOBE-453): the Threads panel over the workspace. The
+  // Files panel toggle went with the accordion (KOBE-1129, WR-6).
   { id: "rail-threads", name: "Threads panel", icon: MessagesSquareIcon, scope: "rail" },
-  { id: "rail-files", name: "Files panel", icon: FolderIcon, scope: "rail" },
-  // The collapsed rail (48 px): expand at its top (where the expanded rail's collapse sits), new
-  // thread (above), threads and files; each expands it.
+  // The collapsed Workspace Rail (48 px): expand at its top (where the expanded rail's collapse
+  // sits), new thread (above), threads, then one icon per section (WR-8); each expands it.
   {
     id: "expand-rail",
-    name: "Expand the rail",
+    name: "Expand the Workspace Rail",
     icon: PanelLeftOpenIcon,
     scope: "rail",
     readOnlySafe: true,
   },
   { id: "show-threads", name: "Show threads", icon: MessagesSquareIcon, scope: "rail" },
-  { id: "show-files", name: "Show files", icon: FolderIcon, scope: "rail" },
-  // Only when the member's last tab is Apps (KOBE-440, KOBE-849): expands the rail at it.
+  // The collapsed strip's section icons (KOBE-1129, WR-8): each expands the Workspace Rail with its
+  // section open and focused. An app's icon is named for the app ("Show Lakehouse picker").
+  { id: "show-projects", name: "Show Projects", icon: FolderKanbanIcon, scope: "rail" },
+  { id: "show-files", name: "Show My Files", icon: FolderIcon, scope: "rail" },
+  { id: "show-memory", name: "Show Memory", icon: BrainIcon, scope: "rail" },
   { id: "show-apps", name: "Show apps", icon: AppWindowIcon, scope: "rail" },
-  // Under 768 px the rail is a drawer the bar opens (CE8, KOBE-201).
-  { id: "open-rail", name: "Show the workspace", icon: PanelLeftOpenIcon, scope: "rail" },
+  // An app section's header actions (WR-9): load the app again; open it in the canvas.
+  { id: "reload-app", name: "Reload", icon: RefreshCwIcon, scope: "rail" },
+  { id: "open-app-full", name: "Open full", icon: PanelRightOpenIcon, scope: "rail" },
+  // Under 768 px the Workspace Rail is a drawer the bar opens (CE8, KOBE-201).
+  { id: "open-rail", name: "Show the Workspace Rail", icon: PanelLeftOpenIcon, scope: "rail" },
   { id: "refresh-files", name: "Refresh files", icon: RefreshCwIcon, scope: "rail" },
   // The gear beside the Files panel's Projects heading (KOBE-844): the projects page. Its href is
   // passed where it renders, so it stays out of the palette (the bar's areas are listed there).

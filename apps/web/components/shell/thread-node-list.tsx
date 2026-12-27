@@ -12,7 +12,7 @@ import { InlineLink } from "./text-links";
 import { ThreadRowsSkeleton } from "./thread-list-loading";
 import { useProjectGroupMenu } from "../projects/project-group-menu";
 import chat from "../chat/chat.module.css";
-import styles from "./rail.module.css";
+import styles from "./workspace-rail.module.css";
 
 const HINTS: Partial<Readonly<Record<GroupKind, ReactNode>>> = {
   scheduled: (

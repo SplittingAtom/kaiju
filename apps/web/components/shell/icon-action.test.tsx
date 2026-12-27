@@ -67,9 +67,9 @@ describe("IconAction", () => {
         <IconAction command="edit" />
       </>,
     );
-    expect(screen.getByRole("button", { name: "Files" }).getAttribute("aria-keyshortcuts")).toBe(
-      "Control+Shift+F Meta+Shift+F",
-    );
+    expect(
+      screen.getByRole("button", { name: "Open My Files" }).getAttribute("aria-keyshortcuts"),
+    ).toBe("Control+Shift+F Meta+Shift+F");
     const detail = screen.getByRole("button", { name: "Show all details" });
     expect(detail.hasAttribute("aria-keyshortcuts")).toBe(false);
     // Edit has no key of its own: the last message's Edit shows edit-last-message's.

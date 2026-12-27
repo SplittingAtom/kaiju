@@ -27,7 +27,7 @@ roles (owner, editor, reader) are separate; team admins can do everything in eve
 
 ## Open the Team console
 
-Team admins see **Team console** on the rail's top line (`/admin/team`). It acts on the active
+Team admins see **Team console** on the Workspace Rail's top line (`/admin/team`). It acts on the active
 workspace; switch workspace first to manage another.
 
 While the workspace is scheduled for deletion, every Team console page opens with the banner

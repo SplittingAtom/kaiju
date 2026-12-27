@@ -29,9 +29,9 @@ const railVar = () => grid().style.getPropertyValue(RAIL_WIDTH_VAR);
 const stored = () => fake.preferences["rail_width"];
 const puts = () => fake.requests.filter((r) => r.method === "PUT" && r.path === PREFERENCES_PATH);
 const SAVED = { timeout: 3000 };
-const handle = () => screen.queryByRole("separator", { name: "Resize the workspace rail" });
+const handle = () => screen.queryByRole("separator", { name: "Resize the Workspace Rail" });
 const mustHandle = () => must(handle());
-const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace"]'));
+const aside = () => must(document.querySelector<HTMLElement>('aside[aria-label="Workspace Rail"]'));
 
 function box(left: number, width: number): DOMRect {
   return { left, width, right: left + width, top: 0, height: 800, x: left, y: 0 } as DOMRect;
@@ -259,7 +259,7 @@ describe("with the rest of the shell (ac-4)", () => {
     }
     resizeWindow(960);
     const user = userEvent.setup();
-    await user.click(within(aside()).getByRole("button", { name: "Show files" }));
+    await user.click(within(aside()).getByRole("button", { name: "Show My Files" }));
     await waitFor(() => expect(aside().hasAttribute("data-drawer")).toBe(true));
     expect(handle()).toBeNull();
     // The stored width is untouched and comes back on a wide window.

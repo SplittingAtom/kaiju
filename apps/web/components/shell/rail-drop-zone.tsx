@@ -14,7 +14,7 @@ import {
 } from "../../lib/files/drop";
 import { ErrorNotice } from "../admin/error-notice";
 import type { RailApi } from "./rail-state";
-import styles from "./rail.module.css";
+import styles from "./workspace-rail.module.css";
 
 /**
  * The whole rail is the drop zone (CE5, KOBE-199): while files are dragged over it, a full-rail
@@ -183,7 +183,7 @@ export function useRailDropZone(api: FilesApi, rail: RailApi) {
         return showPanel("files");
       }
       setShowFolder((prev) => ({ path: WORKSPACE_DROP_FOLDER, seq: (prev?.seq ?? 0) + 1 }));
-      reveal("files");
+      reveal("my-files");
     },
     [reveal, setCollapsed, showPanel],
   );

@@ -23,7 +23,7 @@ const NO_THREADS = "There are no other conversations.";
 /** The rail's own toggle (Mod+B): collapses or expands it, as its button does (saved when docked). */
 function railBinding(rail: RailApi): MenuBinding {
   return {
-    label: rail.collapsed ? "Expand the rail" : "Collapse the rail",
+    label: rail.collapsed ? "Expand the Workspace Rail" : "Collapse the Workspace Rail",
     onSelect: () => rail.toggle(!rail.collapsed),
   };
 }
@@ -78,10 +78,10 @@ export function AppCommands() {
   const detail = useDetail();
   const theme = useTheme();
   // KOBE-819: a Repo conversion notice in the bell (outside the rail) shows the Files panel.
-  useEffect(() => (rail ? onShowFilesRequest(() => rail.reveal("files")) : undefined), [rail]);
+  useEffect(() => (rail ? onShowFilesRequest(() => rail.reveal("my-files")) : undefined), [rail]);
   useBindCommands({
     ...(rail
-      ? { files: { onSelect: () => rail.reveal("files") }, "toggle-rail": railBinding(rail) }
+      ? { files: { onSelect: () => rail.reveal("my-files") }, "toggle-rail": railBinding(rail) }
       : {}),
     ...(panel ? { "toggle-artifacts": artifactsBinding(panel) } : {}),
     ...(columns ? columnsBindings(columns) : {}),

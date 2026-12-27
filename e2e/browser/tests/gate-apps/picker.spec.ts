@@ -1,16 +1,15 @@
 import type { FrameLocator, Locator, Page, Request } from "@playwright/test";
-import { expect, test, type Chat } from "../support/chat.js";
+import { expect, sectionHeader, sectionPanel, test, type Chat } from "../support/chat.js";
 import { RUN_TIMEOUT_MS } from "../support/constants.js";
 import { pageApi } from "../support/gate5.js";
 
 /**
- * KOBE-460 (spec MA3 as amended 2026-10-20): a picker app live in the rail's Apps tab, in a real
- * Chromium against a deployment. The member picks it from the Pickers dropdown, chooses a table
- * in it, and the composer shows the text; nothing is sent and nothing is written to a thread. The
- * rail widens to at least 400 px while the picker shows and comes back to the member's width on
- * None; a collapsed rail and a phone's drawer still work. The dropdown opens on the member's last
- * pick while live, else on the first live picker; a remembered None stays None (KOBE-461; the
- * "never chose" default cannot be set up here, the API stores None, so it is a component test).
+ * KOBE-460 (spec MA3 as amended 2026-10-20), KOBE-1129 (WR-4): a picker app live in its own
+ * Workspace Rail section, in a real Chromium against a deployment. The member opens the app's
+ * section, chooses a table in it, and the composer shows the text; nothing is sent and nothing is
+ * written to a thread. The rail widens to at least 400 px while an app section is open and comes
+ * back to the member's width when it closes (the frame unloads); the open section is kept across
+ * a reload; the collapsed strip's app icon and a phone's drawer still work.
  *
  * On the gate install the picker is the Catalyst connector's "Lakehouse Picker". The app and its
  * path come from the environment (the repository is public; nothing here names a host):
@@ -68,21 +67,20 @@ async function openWithPicker(chat: Chat, page: Page): Promise<App> {
   return picker as App;
 }
 
-const appsPanel = (page: Page) => page.getByRole("tabpanel", { name: "Apps", exact: true });
-const pickerSelect = (page: Page) => appsPanel(page).getByRole("combobox", { name: "Picker" });
+/** The app's section in the Workspace Rail (header and panel). */
+const appPanel = (page: Page, app: App) => sectionPanel(page, `app:${app.appId}`);
+const appHeader = (page: Page, app: App) => sectionHeader(page, app.title).first();
 const frameOf = (page: Page, app: App): FrameLocator =>
-  appsPanel(page).frameLocator(`iframe[title="${app.title} (app from ${app.connectorName})"]`);
+  appPanel(page, app).frameLocator(`iframe[title="${app.title} (app from ${app.connectorName})"]`);
 const railWidth = async (page: Page) =>
   (await page.locator("#kaiju-workspace-rail").boundingBox())?.width ?? 0;
 
-async function showApps(page: Page, chat: Chat): Promise<void> {
-  await chat.showBothPanels("apps");
-  await expect(appsPanel(page)).toBeVisible();
-}
-
-/** The member's choice is stored server-side: leave None for the other specs. */
-async function pickNone(page: Page): Promise<void> {
-  await pageApi(page, "PUT", "/v1/me/preferences", { rail_picker: null });
+/** The open sections are stored per member per Workspace: leave the app closed for other specs. */
+async function closeApps(page: Page): Promise<void> {
+  await pageApi(page, "PUT", "/v1/team/workspace-rail", {
+    open: ["projects", "my-files"],
+    sizes: {},
+  });
 }
 
 function watchSends(page: Page): () => number {
@@ -95,8 +93,8 @@ function watchSends(page: Page): () => number {
   return () => sent.length;
 }
 
-async function choose(page: Page, app: App): Promise<FrameLocator> {
-  await pickerSelect(page).selectOption(app.appId);
+async function openApp(page: Page, chat: Chat, app: App): Promise<FrameLocator> {
+  await chat.openSection(app.title);
   const frame = frameOf(page, app);
   await expect(frame.getByRole(ITEM_ROLE, { name: PATH[0] ?? "", exact: true })).toBeVisible({
     timeout: RUN_TIMEOUT_MS,
@@ -118,22 +116,21 @@ async function noPageScroll(page: Page): Promise<void> {
 }
 
 test.afterEach(async ({ page }) => {
-  await pickNone(page).catch(() => undefined);
+  await closeApps(page).catch(() => undefined);
 });
 
-test("pick the picker, choose a table: the composer shows the text and nothing is sent", async ({
+test("open the app's section, choose a table: the composer shows the text and nothing is sent", async ({
   chat,
   page,
 }) => {
   await page.setViewportSize(WIDE);
   const app = await openWithPicker(chat, page);
   const sends = watchSends(page);
-  await showApps(page, chat);
   const own = await railWidth(page);
-  // No app list under the picker since KOBE-559: the tab is the Pickers section alone.
-  await expect(appsPanel(page).getByTitle(new RegExp(`^Open ${app.title} from `))).toHaveCount(0);
+  // Closed: no frame at all (WR-4: closed apps cost nothing).
+  await expect(appPanel(page, app).locator("iframe")).toHaveCount(0);
 
-  const frame = await choose(page, app);
+  const frame = await openApp(page, chat, app);
   await expect.poll(() => railWidth(page)).toBeGreaterThanOrEqual(Math.max(own, PICKER_PX) - 1);
   await noPageScroll(page);
   await pickTable(frame);
@@ -142,67 +139,59 @@ test("pick the picker, choose a table: the composer shows the text and nothing i
   await page.waitForTimeout(1_000);
   expect(sends(), "no thread was created and nothing was sent").toBe(0);
 
-  // None: the frame goes and the member's own width comes back.
-  await pickerSelect(page).selectOption("");
-  await expect(appsPanel(page).locator("iframe")).toHaveCount(0);
+  // Closing the section unloads the frame and the member's own width comes back.
+  await appHeader(page, app).click();
+  await expect(appPanel(page, app).locator("iframe")).toHaveCount(0);
   await expect.poll(() => railWidth(page)).toBeLessThanOrEqual(own + 1);
 });
 
-test("the choice is kept; a collapsed rail keeps the picker and widens again when expanded", async ({
+test("the open section is kept; the collapsed strip's app icon opens it again", async ({
   chat,
   page,
 }) => {
   await page.setViewportSize(WIDE);
   const app = await openWithPicker(chat, page);
-  await showApps(page, chat);
-  await choose(page, app);
+  await openApp(page, chat, app);
   await page.reload();
   await expect(chat.composer).toBeVisible({ timeout: RUN_TIMEOUT_MS });
-  await expect(pickerSelect(page)).toHaveValue(app.appId);
+  await expect(appHeader(page, app)).toHaveAttribute("aria-expanded", "true", {
+    timeout: RUN_TIMEOUT_MS,
+  });
   await expect(
     frameOf(page, app).getByRole(ITEM_ROLE, { name: PATH[0] ?? "", exact: true }),
   ).toBeVisible({ timeout: RUN_TIMEOUT_MS });
 
-  await chat.railHeader.getByRole("button", { name: "Collapse the rail" }).click();
+  await chat.railHeader.getByRole("button", { name: "Collapse the Workspace Rail" }).click();
   await expect.poll(() => railWidth(page)).toBeLessThan(100);
-  await page.getByRole("button", { name: "Show apps" }).click();
-  await expect(appsPanel(page)).toBeVisible();
+  // Collapsed: the frame is removed like a closed section's.
+  await expect(appPanel(page, app).locator("iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: `Show ${app.title}` }).click();
+  await expect(appHeader(page, app)).toBeFocused();
   await expect.poll(() => railWidth(page)).toBeGreaterThanOrEqual(PICKER_PX - 1);
   await expect(
     frameOf(page, app).getByRole(ITEM_ROLE, { name: PATH[0] ?? "", exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: RUN_TIMEOUT_MS });
 });
 
-test("a phone: the picker runs in the drawer and fills the draft; no page scroll", async ({
+test("a phone: the app runs in the drawer, one section open, and fills the draft", async ({
   chat,
   page,
 }) => {
   const app = await openWithPicker(chat, page);
   await page.setViewportSize(PHONE);
-  await page.getByRole("button", { name: "Show the workspace" }).click();
-  const drawer: Locator = page.getByRole("dialog", { name: "Workspace" });
+  await page.getByRole("button", { name: "Show the Workspace Rail" }).click();
+  const drawer: Locator = page.getByRole("dialog", { name: "Workspace Rail" });
   await expect(drawer).toBeVisible();
-  const tab = drawer.getByRole("tab", { name: "Apps", exact: true });
-  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-  const frame = await choose(page, app);
+  const frame = await openApp(page, chat, app);
+  // WR-10: opening it closed the others.
+  await expect(drawer.locator("[data-kaiju-section][data-open]")).toHaveCount(1);
   const box = await drawer.boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(PHONE.width);
   await noPageScroll(page);
   await pickTable(frame);
   // The focus is inside the app's frame now, where the page can't hear Escape: close the drawer
   // the way a phone user does.
-  await drawer.getByRole("button", { name: "Close the workspace" }).click();
+  await drawer.getByRole("button", { name: "Close the Workspace Rail" }).click();
   await expect(drawer).toHaveCount(0);
   await expect(chat.composer).toHaveValue(new RegExp(TEXT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-});
-
-test("a remembered None stays None on load (KOBE-461)", async ({ chat, page }) => {
-  await page.setViewportSize(WIDE);
-  await openWithPicker(chat, page);
-  await pickNone(page);
-  await page.reload();
-  await expect(chat.composer).toBeVisible({ timeout: RUN_TIMEOUT_MS });
-  await showApps(page, chat);
-  await expect(pickerSelect(page)).toHaveValue("");
-  await expect(appsPanel(page).locator("iframe")).toHaveCount(0);
 });

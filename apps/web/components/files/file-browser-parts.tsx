@@ -29,9 +29,9 @@ export function RootHeader({
   readonly folder: string;
   readonly busy: boolean;
   readonly checkedOut: ReadonlySet<string> | undefined;
-  onUpload(files: FileList | null): void;
+  /** Absent: Upload sits in the Workspace Rail's My Files header instead (KOBE-1129, WR-9). */
+  readonly onUpload?: ((files: FileList | null) => void) | undefined;
 }) {
-  const label = `Upload a file to ${where(folder)}`;
   return (
     <div
       {...{ [DROP_FOLDER_ATTR]: "" }}
@@ -45,29 +45,46 @@ export function RootHeader({
     >
       <FolderIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">My files</span>
-      {takesUploads(folder, checkedOut) && (
-        <label
-          className={cn(
-            "hover:bg-muted flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md",
-            busy && "pointer-events-none opacity-50",
-          )}
-          title={label}
-        >
-          <UploadIcon aria-hidden className="size-3.5" />
-          <input
-            type="file"
-            multiple
-            className="sr-only"
-            disabled={busy}
-            aria-label={label}
-            onChange={(e) => {
-              onUpload(e.currentTarget.files);
-              e.currentTarget.value = "";
-            }}
-          />
-        </label>
+      {onUpload && takesUploads(folder, checkedOut) && (
+        <UploadButton folder={folder} busy={busy} onUpload={onUpload} />
       )}
     </div>
+  );
+}
+
+/** Upload (into the focused folder): My files' top row, or the My Files section's header. */
+export function UploadButton({
+  folder,
+  busy,
+  onUpload,
+}: {
+  readonly folder: string;
+  readonly busy: boolean;
+  onUpload(files: FileList | null): void;
+}) {
+  const label = `Upload a file to ${where(folder)}`;
+  return (
+    <label
+      className={cn(
+        "hover:bg-muted flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md",
+        busy && "pointer-events-none opacity-50",
+      )}
+      title={label}
+      data-kaiju-upload
+    >
+      <UploadIcon aria-hidden className="size-3.5" />
+      <input
+        type="file"
+        multiple
+        className="sr-only"
+        disabled={busy}
+        aria-label={label}
+        onChange={(e) => {
+          onUpload(e.currentTarget.files);
+          e.currentTarget.value = "";
+        }}
+      />
+    </label>
   );
 }
 
@@ -75,7 +92,7 @@ export function RootHeader({
  * Whether Upload may target `folder`: inside a project, whether it takes files (a checked-out
  * project's own folder does, CM3); elsewhere today's read-only rule.
  */
-function takesUploads(folder: string, checkedOut: ReadonlySet<string> | undefined): boolean {
+export function takesUploads(folder: string, checkedOut: ReadonlySet<string> | undefined): boolean {
   return projectSlugOf(folder) !== undefined
     ? canUploadInto(folder, checkedOut)
     : !isReadOnlyPath(folder);
@@ -92,7 +109,7 @@ export function FolderNote({
   return (
     <p className="text-muted-foreground m-0 text-xs">
       {folder === WORKSPACE_DROP_FOLDER
-        ? "Drop files on the rail to add them here. Files your threads attached are read-only."
+        ? "Drop files on the Workspace Rail to add them here. Files your threads attached are read-only."
         : projectSlugOf(folder) !== undefined
           ? "This project is read-only here: check it out to change its files."
           : "This folder is read-only: files here cannot be uploaded or deleted."}

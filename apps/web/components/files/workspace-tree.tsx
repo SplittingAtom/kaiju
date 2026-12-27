@@ -281,22 +281,36 @@ export function WorkspaceHeader({
       <h4 className="m-0 min-w-0 flex-1 truncate text-xs font-medium" title={name || undefined}>
         {name ? `Workspace: ${name}` : "Workspace"}
       </h4>
-      {onRefresh && (
-        <IconAction
-          command="refresh-files"
-          size="sm"
-          side="right"
-          variant="ghost"
-          className="text-foreground shrink-0"
-          aria-disabled={syncing}
-          aria-busy={syncing}
-          description={syncing ? "Syncing your sandbox…" : undefined}
-          onClick={syncing ? undefined : onRefresh}
-        >
-          {syncing ? <RefreshCwIcon aria-hidden className="size-4 animate-spin" /> : undefined}
-        </IconAction>
-      )}
+      {onRefresh && <RefreshFiles onRefresh={onRefresh} syncing={syncing} />}
     </div>
+  );
+}
+
+/**
+ * Refresh files (KOBE-461), busy while the sandbox pushes (KOBE-599): the tree's top row, or the
+ * Workspace Rail's My Files header (KOBE-1129, WR-9).
+ */
+export function RefreshFiles({
+  onRefresh,
+  syncing = false,
+}: {
+  onRefresh(): void;
+  readonly syncing?: boolean | undefined;
+}) {
+  return (
+    <IconAction
+      command="refresh-files"
+      size="sm"
+      side="right"
+      variant="ghost"
+      className="text-foreground shrink-0"
+      aria-disabled={syncing}
+      aria-busy={syncing}
+      description={syncing ? "Syncing your sandbox…" : undefined}
+      onClick={syncing ? undefined : onRefresh}
+    >
+      {syncing ? <RefreshCwIcon aria-hidden className="size-4 animate-spin" /> : undefined}
+    </IconAction>
   );
 }
 

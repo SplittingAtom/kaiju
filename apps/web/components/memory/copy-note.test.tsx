@@ -22,6 +22,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();
+  // KOBE-1129: Memory is its own Workspace Rail section, closed on a first visit.
+  fake.railLayout = { open: ["projects", "my-files", "memory"], sizes: {} };
   vi.stubGlobal("fetch", fake.fetch);
   fake.memoryNotes.push({
     id: NOTE,
@@ -44,7 +46,7 @@ function thread() {
 }
 
 async function openNoteTab(user: ReturnType<typeof userEvent.setup>) {
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
   const mine = await within(files).findByRole("group", { name: "My notes" });
   await user.click(within(mine).getByRole("button", { name: "topics" }));
   await user.click(within(mine).getByRole("button", { name: "Open note markets.md" }));
@@ -119,7 +121,7 @@ describe("Copy to My files", () => {
   it("copies from the note's ⋯ menu in the Memory section", async () => {
     openApp(fake, thread());
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "topics" }));
     await user.click(within(mine).getByRole("button", { name: "Actions for note markets.md" }));
@@ -135,7 +137,7 @@ describe("Copy to My files", () => {
   it("says so when the note is gone, and writes nothing", async () => {
     openApp(fake, thread());
     const user = userEvent.setup();
-    const files = await screen.findByRole("region", { name: "Files" });
+    const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const mine = await within(files).findByRole("group", { name: "My notes" });
     await user.click(within(mine).getByRole("button", { name: "topics" }));
     fake.memoryNotes.splice(0, 1);

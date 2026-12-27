@@ -259,6 +259,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   // Context-aware starters (KOBE-1001): generated chip text only; the hide goes with the membership.
   context_starter_cache: batch("settings", 11),
   context_starter_member_prefs: cascade("team_members"),
+  // The Workspace Rail's open sections (KOBE-1129): a member's own layout goes with the membership.
+  workspace_rail_layouts: cascade("team_members"),
   // Parked connector tasks (KOBE-987): ids and states only; a deleted thread only clears thread_id.
   connector_tasks: batch("settings", 12),
 

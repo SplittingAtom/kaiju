@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { callAppTool } from "../../lib/apps/app-api";
 import type { RailApp } from "../../lib/apps/app-cards";
 import type { ToolCallAnswer } from "../../lib/apps/host-bridge";
-import styles from "./rail.module.css";
+import styles from "./workspace-rail.module.css";
 
 /**
  * A rail picker's opening tool result (KOBE-460 fix). A card gets its tool input and result from

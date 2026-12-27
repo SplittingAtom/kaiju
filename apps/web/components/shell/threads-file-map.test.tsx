@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const rail = () => screen.getByRole("complementary", { name: "Workspace" });
+const rail = () => screen.getByRole("complementary", { name: "Workspace Rail" });
 
 async function openPanel() {
   openApp(fake);

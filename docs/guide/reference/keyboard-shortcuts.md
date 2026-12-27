@@ -36,8 +36,8 @@ sheet.
 | Mod+K                              | Search actions, threads, files and notes                              |
 | ?                                  | Keyboard shortcuts                                                    |
 | Mod+Shift+O                        | New conversation (Mod+N also works when Kaiju is installed as an app) |
-| Mod+B                              | Collapse or expand the rail                                           |
-| Mod+Shift+F                        | Show the files                                                        |
+| Mod+B                              | Collapse or expand the Workspace Rail                                 |
+| Mod+Shift+F                        | Open My Files in the Workspace Rail                                   |
 | Mod+Shift+A                        | Show or hide the canvas                                               |
 | Mod+Shift+,                        | Collapse or expand the canvas                                         |
 | Mod+Shift+.                        | Collapse or expand the conversation                                   |
@@ -50,7 +50,7 @@ sheet.
 | Mod+.                              | Stop                                                                  |
 | Mod+Shift+E, or Up in an empty box | Edit your last message                                                |
 | Mod+Shift+L                        | Learn from this chat (new messages since the last pass)               |
-| Mod+Shift+X                        | Browse apps: the rail's Apps tab (when you have picker apps)          |
+| Mod+Shift+X                        | Open the first app in the Workspace Rail (when you have picker apps)  |
 | @                                  | Mention one of your files in the message                              |
 | /                                  | Slash commands, at the start of the message box                       |
 

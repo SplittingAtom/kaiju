@@ -151,7 +151,7 @@ async function mount() {
   render(
     <ChatApp fetchFn={fetchFn} eventSource={fake.eventSource} uploadTransport={attachTransport} />,
   );
-  const rail = await screen.findByRole("complementary", { name: "Workspace" });
+  const rail = await screen.findByRole("complementary", { name: "Workspace Rail" });
   await screen.findByRole("heading", { name: "Finance" });
   // Files on screen lists them and wakes once (KOBE-461); the counts below start after that.
   await waitFor(() => expect(wakes).toBe(1));
@@ -165,12 +165,12 @@ const leaveTo = (clientX: number, clientY: number) =>
     document.body.dispatchEvent(new MouseEvent("dragleave", { bubbles: true, clientX, clientY }));
   });
 const overlay = () => screen.queryByText("Drop to add to your files");
-const filesRegion = () => screen.getByRole("region", { name: "Files" });
+const filesRegion = () => screen.getByRole("group", { name: "Workspace Rail sections" });
 
 describe("rail drop zone: overlay (ac-1)", () => {
   it("shows over the whole rail while files are dragged, without flicker over its children", async () => {
     const rail = await mount();
-    const threads = within(rail).getByRole("region", { name: "Files" });
+    const threads = within(rail).getByRole("group", { name: "Workspace Rail sections" });
     fireEvent.dragEnter(rail, files(fileOf("a.txt")));
     expect(overlay()).toBeTruthy();
     fireEvent.dragEnter(threads, files(fileOf("a.txt")));
@@ -205,7 +205,9 @@ describe("rail drop zone: overlay (ac-1)", () => {
 
   it("covers the collapsed rail too", async () => {
     const rail = await mount();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Collapse the rail" }));
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Collapse the Workspace Rail" }));
     fireEvent.dragOver(rail, files(fileOf("a.txt")));
     expect(overlay()).toBeTruthy();
   });
@@ -326,10 +328,10 @@ describe("rail drop zone: errors and touch (ac-3)", () => {
   it("reports a file over the size limit and adds the others; a collapsed rail opens to show it", async () => {
     const rail = await mount();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Collapse the rail" }));
+    await user.click(screen.getByRole("button", { name: "Collapse the Workspace Rail" }));
     answers.push(refusal(413, "file_too_large", "Files over 1048576 bytes are not accepted."));
     fireEvent.drop(rail, files(fileOf("huge.iso"), fileOf("ok.txt")));
-    const region = await screen.findByRole("region", { name: "Files" }); // the rail opened
+    const region = await screen.findByRole("group", { name: "Workspace Rail sections" }); // the rail opened
     const alert = await within(region).findByRole("alert");
     expect(alert.textContent).toContain("huge.iso: That file is too large to upload.");
     expect(await within(region).findByText("ok.txt")).toBeTruthy();

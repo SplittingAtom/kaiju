@@ -19,6 +19,8 @@ const OPAQUE_KEYS: ReadonlySet<string> = new Set([
   "input",
   // KOBE-826: Pi server segments (`kobe_git` → `kaiju_git`) are values, not field names.
   "renamedToolSegments",
+  // KOBE-1129: the Workspace Rail's section shares are keyed by section ids (`app:<app id>`).
+  "sizes",
 ]);
 
 type CamelKey<S extends string> = S extends `${infer Head}_${infer Tail}`

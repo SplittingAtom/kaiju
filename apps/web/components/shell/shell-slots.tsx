@@ -79,3 +79,19 @@ export function ShellSlot({
   const target = useContext(TargetsContext)?.[name] ?? null;
   return target === null ? null : createPortal(children, target);
 }
+
+/**
+ * A slot of the Workspace Rail (KOBE-1129): an element of one of its accordion sections (the
+ * Projects panel, the My Files header's actions) that the file browser, mounted in My Files,
+ * fills so the parts keep its state. Inside the chat root like every shell slot; nothing while
+ * the element is not on screen yet.
+ */
+export function RailSlot({
+  target,
+  children,
+}: {
+  readonly target: HTMLElement | null;
+  readonly children: ReactNode;
+}) {
+  return target === null ? null : createPortal(children, target);
+}

@@ -155,7 +155,7 @@ conversation on a Repo:
   to see unpushed commits, then push them as a branch or `git format-patch` them); they are not
   synced or backed up anywhere else.
 - Kaiju reports the working copy's branch, how many commits it is ahead of and behind the host, and
-  whether it has uncommitted changes, so the user sees it in their Files panel (on the Repo's row,
+  whether it has uncommitted changes, so the user sees it in their Workspace Rail (on the Repo's row,
   next to the git icon).
 - **Converting a project to a Repo is the user's step**, not yours: there is no tool for it. The
   project's owner or a Workspace admin uses **Convert to repo…** on the project's menu in the Files

@@ -23,6 +23,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();
+  // KOBE-1129: Memory is its own Workspace Rail section, closed on a first visit.
+  fake.railLayout = { open: ["projects", "my-files", "memory"], sizes: {} };
   vi.stubGlobal("fetch", fake.fetch);
 });
 afterEach(() => {
