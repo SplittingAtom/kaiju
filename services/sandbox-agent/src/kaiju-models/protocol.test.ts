@@ -87,6 +87,15 @@ describe("kaiju-models protocol", () => {
     expect(parseModelFile(JSON.stringify({ ...valid, model })).model).toEqual(model);
   });
 
+  it("parses whether the model accepts images when the agent wrote it (KOBE-1144)", () => {
+    for (const accepts_images of [true, false]) {
+      const model = { ...valid.model, accepts_images };
+      expect(parseModelFile(JSON.stringify({ ...valid, model })).model).toEqual(model);
+    }
+    const bad = { ...valid.model, accepts_images: "no" };
+    expect(parses(JSON.stringify({ ...valid, model: bad }))).toBe(false);
+  });
+
   const withLimits = (limits: object) =>
     JSON.stringify({ ...valid, model: { ...valid.model, ...limits } });
 

@@ -429,8 +429,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
   `models.prices.refreshed` for a refresh).
 - **Model settings.** A catalog model's editor also sets **Shown as (optional)** (the name
-  members see), **Accepts images (vision).** (image attachments reach the model only when it is
-  on), **Reasons before answering (a thinking model).**, and the **Output limit (tokens,
+  members see), **Accepts images (vision).** (image attachments, and images an agent reads from a
+  connector resource or opens with its tools, reach the model only when it is on; for a model
+  without it, a resource image is saved as a file in the sandbox and the agent gets its path), **Reasons before answering (a thinking model).**, and the **Output limit (tokens,
   optional)** and **Context window (tokens, optional)**. For a thinking model, **Thinking** sets
   **How the gateway sets it** (the mechanism the provider documents for the model, never guessed
   from its name), **The model can turn thinking off**, **Allow thinking**, the **Default level**

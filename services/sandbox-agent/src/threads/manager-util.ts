@@ -12,10 +12,12 @@ export const SLOW_COMMANDS = new Set(["compact", "abort"]);
 export function runModelOf(frame: RunStartFrame | undefined): RunModel | null {
   const model = frame?.config?.model;
   const limits = frame?.config?.model_limits;
+  const images = frame?.config?.model_accepts_images;
   if (model?.gateway_model === undefined || model.api === undefined) return null;
   return {
     gatewayModel: model.gateway_model,
     api: model.api,
+    ...(images === undefined ? {} : { acceptsImages: images }),
     ...(limits === undefined
       ? {}
       : {

@@ -202,7 +202,10 @@ out. They are read-only and need no internet access.
   lists one page of its resources as JSON (`uri`, `name`, and `title`, `description`, `mimeType`
   and `size` when the server gives them); pass `nextCursor` back as `cursor` for the next page.
   Without `server` it lists every page of every connector that offers resources, with `errors`
-  naming any that failed. A long listing is cut like any long result (below).
+  naming any that failed, but at most 1000 entries per connector: a connector with more gets an
+  entry in `truncated` at the start of the JSON (`{"server": …, "listed": 1000, "omitted": N}`)
+  and a `note`. To see the rest, list that connector alone with `server` and follow `nextCursor`.
+  A long listing is cut like any long result (below).
 - **`list_mcp_resource_templates`** (only in your tool list when a connector of this run has
   templates a site admin approved) lists address patterns such as `db://tables/{table}`. Fill in
   the pattern and read the URI you made.
@@ -217,7 +220,12 @@ What a read gives you:
   `…N chars truncated…` in the middle, the total size as a token count and line count, and
   `[Full output: /tmp/kaiju-pi-…/out/pi-mcp-….txt (read it with offset/limit)]` with the whole
   text (see **Truncated tool output** in [Your environment](#your-environment)).
-- **An image** (`image/png`, `image/jpeg` and other `image/` types) comes back as an image.
+- **An image** (`image/png`, `image/jpeg` and other `image/` types) comes back as an image when
+  this run's model accepts images. When it does not (a site admin lists it as text only), the image
+  is saved to a file like other binary content below, and you get the same
+  `[Binary resource <uri> (image/png, <size>) saved to …]` line instead of the picture. With such
+  a model, an image any other tool returns (for example `read` on a PNG) reaches you as
+  `(tool image omitted: model does not support images)`: inspect the file with Python instead.
 - **Other binary content** is saved to a file, and you get only
   `[Binary resource <uri> (<type>, <size>) saved to /tmp/kaiju-pi-…/out/pi-mcp-….<ext>]`. Process
   it with `bash` or Python, or copy it into `/workspace` if the user wants to keep it: the file

@@ -23,8 +23,13 @@ import {
 
 const RUN_TOKEN_WAIT_MS = 5_000;
 
+/** The same limits (KOBE-259) and image input (KOBE-1144): else Pi gets the model again. */
 function sameModelLimits(a: ModelFileModel, b: ModelFileModel): boolean {
-  return a.max_output_tokens === b.max_output_tokens && a.context_window === b.context_window;
+  return (
+    a.max_output_tokens === b.max_output_tokens &&
+    a.context_window === b.context_window &&
+    a.accepts_images === b.accepts_images
+  );
 }
 
 /** The registration logic of kaiju-models, apart from `index.ts` so tests can load it without Pi. */

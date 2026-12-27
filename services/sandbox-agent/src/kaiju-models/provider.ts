@@ -115,7 +115,9 @@ export function kaijuModel(gatewayUrl: string, model: ModelFileModel): Model {
     // native vendor APIs advertise it. Either way the model gateway writes the run's level in
     // the form the site admin chose for the model, replacing what Pi sends (KOBE-260).
     reasoning: api !== "openai-completions",
-    input: ["text", "image"],
+    // KOBE-1144: the catalog's image input. A text-only model gets no images: Pi replaces them
+    // with a note, and kaiju-exec saves an image read from a connector resource as a file.
+    input: model.accepts_images === false ? ["text"] : ["text", "image"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     // KOBE-259: the catalog's limits (or the site defaults), resolved by the server. Pi sends
     // `maxTokens` as each call's `max_tokens`, clamped to what the window leaves after the input.

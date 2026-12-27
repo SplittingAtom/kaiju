@@ -223,6 +223,17 @@ describe("kaiju provider", () => {
     expect([DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_CONTEXT_WINDOW]).toEqual([16_384, 128_000]);
   });
 
+  it("declares image input unless the catalog says the model is text-only (KOBE-1144)", () => {
+    const base = { gateway_model: "ollama/glm-5.3", api: "openai-completions" } as const;
+    expect(kaijuModel("http://gw", { ...base, accepts_images: false }).input).toEqual(["text"]);
+    expect(kaijuModel("http://gw", { ...base, accepts_images: true }).input).toEqual([
+      "text",
+      "image",
+    ]);
+    // An older server says nothing: images, as before.
+    expect(kaijuModel("http://gw", base).input).toEqual(["text", "image"]);
+  });
+
   it("sends the current token as the API key and the active run as x-kaiju-run-id", async () => {
     const { provider, model, calls } = setup([{ text: "hi" }]);
     const { events, result } = await collect(

@@ -3,6 +3,7 @@ import type { ExecTransport } from "./client.js";
 import { connect } from "./connect.js";
 import { tmpdir } from "node:os";
 import { OUTPUT_DIR_ENV, TOOL_HOME_ENV } from "./protocol.js";
+import { PI_OUTPUT_FILES, resourceResult, type ResourceEvent } from "./resources.js";
 import { handOverSpills, outputFilesIn, type SpillDirs, type ToolResultLike } from "./spill.js";
 import { registerExecTools, type ExtensionApiLike, type PiToolFactories } from "./tools.js";
 
@@ -45,6 +46,11 @@ export default function kaijuExec(pi: ExtensionApiLike): void {
     piCodingAgent as unknown as PiToolFactories,
     process.cwd(),
     homes,
+  );
+  // KOBE-1144/1145: connector resource results (images for a text-only model, capped listings),
+  // registered first so the output files they write are handed over below like Pi's own.
+  pi.on?.("tool_result", (event, ctx) =>
+    resourceResult(event as ResourceEvent, ctx, PI_OUTPUT_FILES),
   );
   const dirs = spillDirs;
   const channel = transport;

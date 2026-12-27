@@ -266,6 +266,7 @@ export async function promoteInTx(
         { type: "context.omitted", payload: { items: markRepeated(items, previous) } },
       ]);
     }
+    const acceptsImages = await modelAcceptsImages(tx, model?.alias);
     return {
       transitions,
       plan: withViewing(
@@ -279,14 +280,9 @@ export async function promoteInTx(
                 model,
                 resolution.limits,
                 thinkingLevel,
+                acceptsImages,
               ),
-              await listRunAttachments(
-                tx,
-                teamId,
-                threadId,
-                next.id,
-                await modelAcceptsImages(tx, model?.alias),
-              ),
+              await listRunAttachments(tx, teamId, threadId, next.id, acceptsImages),
             ),
             await projectRunContext(tx, { teamId, userId: thread.ownerUserId }, thread.projectId),
           ),
@@ -404,12 +400,18 @@ function planOf(
   model: RunModelConfig | undefined,
   modelLimits: CatalogTokenLimits | undefined,
   thinkingLevel: ThinkingLevel | undefined,
+  acceptsImages: boolean,
 ): StartPlan {
   // The run's level replaces anything the resolver had (the server decides it, KOBE-260).
-  const { model: _requested, thinking_level: _thinking, ...rest } = resolved.config ?? {};
+  const {
+    model: _requested,
+    model_accepts_images: _images,
+    thinking_level: _thinking,
+    ...rest
+  } = resolved.config ?? {};
   const config = {
     ...rest,
-    ...(model === undefined ? {} : { model }),
+    ...(model === undefined ? {} : { model, model_accepts_images: acceptsImages }),
     ...(model === undefined || thinkingLevel === undefined
       ? {}
       : { thinking_level: thinkingLevel }),
@@ -459,18 +461,21 @@ export async function restartPlanInTx(
   const recorded = await recordedThinkingLevel(tx, run.teamId, run.id);
   const thinkingLevel =
     recorded === undefined ? undefined : startThinkingLevel(resolution, recorded);
+  const acceptsImages = await modelAcceptsImages(tx, resolution.model?.alias);
   return withViewing(
     withAppCards(
       withProject(
         withAttachments(
-          planOf(thread, run, resolved, resolution.model, resolution.limits, thinkingLevel),
-          await listRunAttachments(
-            tx,
-            run.teamId,
-            thread.id,
-            run.id,
-            await modelAcceptsImages(tx, resolution.model?.alias),
+          planOf(
+            thread,
+            run,
+            resolved,
+            resolution.model,
+            resolution.limits,
+            thinkingLevel,
+            acceptsImages,
           ),
+          await listRunAttachments(tx, run.teamId, thread.id, run.id, acceptsImages),
         ),
         await projectRunContext(
           tx,
