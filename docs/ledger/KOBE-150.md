@@ -1,6 +1,6 @@
 # KOBE-150: 54d Server share_file handler, files API and file.shared event
 
-- **Status:** in review
+- **Status:** merged (PR #152)
 - **Branch / worktree:** `kobe-150-share-file-server` in `../Kobe-wt150`
 - **Depends on:** KOBE-147 (contract), KOBE-149 (agent side), KOBE-142 (`files`), KOBE-143 (quota)
 

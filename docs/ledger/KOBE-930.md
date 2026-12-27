@@ -1,6 +1,6 @@
 # KOBE-930: System health SH-3: database, services and security checks
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #873)
 - **Branch / worktree:** `kobe-930-system-health` in `../Kaiju-wt930`
 - **Depends on:** KOBE-928 (SH-1 engine, merged); runs beside KOBE-929 (SH-2)
 

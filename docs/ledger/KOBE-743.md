@@ -1,6 +1,6 @@
 # KOBE-743: Storage chores: S3 single-request cap, workspace growth, plain-HTTP S3 warning, test leftovers
 
-- **Status:** in review (group 60)
+- **Status:** merged (PR #652); earlier: in review (group 60)
 - **Branch / worktree:** `group-60-storage-ops` in `../Kobe-g60`
 - **Depends on:** none
 

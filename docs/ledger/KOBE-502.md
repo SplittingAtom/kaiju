@@ -1,6 +1,6 @@
 # KOBE-502: Theming T6: docs
 
-- **Status:** in review (branch `kobe-502-theming-docs` on `group-theming-3`; not pushed)
+- **Status:** merged (PR #402); earlier: in review (branch `kobe-502-theming-docs` on `group-theming-3`; not pushed)
 - **Worktree:** `../Kobe-wt502`. Docs only; no code changed.
 
 ## Done

@@ -1,5 +1,14 @@
 # Agent builder: create and edit agents from the chat and the artifact column
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-1030..1040 and KOBE-1045 (AGB-1..8 and follow-ups; spec from KOBE-1021, PR #987); PRs #988..#1006.
+> - **Diverged from this spec:** KOBE-1031: one Publish… button above all sections, not in History (§5.3); KOBE-1030: draft-level rows follow the owning team, not the agent scope (§6.1); KOBE-1035/1037 left out the Test UI, Ask Kaiju on a selection, Make team-owned and the 'what changed' note; KOBE-1039, 1040 and 1045 added them.
+> - **Decisions changed later:** Chris 2026-12-20 (KOBE-1033): with no Orbit evaluator, versions that widen power or reach a team are refused (409 `orbit_unavailable`); team-owned versions always need Orbit.
+> - **Open:** none. The status line below (awaiting approval) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: decisions answered (Chris, 2026-12-16, AB-1..AB-23, asked one at a time), awaiting
 approval; requested by Chris (KOBE-1021, second of the artifact rail specs after the skill builder,
 `docs/specs/skill-builder.md` SB-7). Build after the MCP lane (KOBE-1016..1020, then 985..988).

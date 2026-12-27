@@ -1,6 +1,6 @@
 # KOBE-395: SMB7: Learn in the + menu, dot/count on +, /learn, /learn all, ⌘⇧L, palette
 
-- **Status:** in review (commits on `kobe-395-sm`; coordinator opens the PR)
+- **Status:** merged (PR #582); earlier: in review (commits on `kobe-395-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-395-sm` in `../Kobe-wt395` (based on `kobe-393-sm`, PR #581)
 - **Depends on:** KOBE-393 (learning pass execution)
 

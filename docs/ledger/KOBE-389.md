@@ -1,6 +1,6 @@
 # KOBE-389: SMB1 Passes, candidates, watermarks, dismissals and team proposals schema
 
-- **Status:** in review (local commits; not pushed)
+- **Status:** merged (PR #574); earlier: in review (local commits; not pushed)
 - **Branch / worktree:** `kobe-389-sm` in `../Kobe-wt389`
 - **Depends on:** KOBE-388 (Gate A; main bc236e00, migrations up to 0227)
 

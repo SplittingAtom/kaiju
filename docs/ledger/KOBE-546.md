@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the group PR)
+- **Status:** merged (PR #453); earlier: in review (not pushed; the coordinator opens the group PR)
 - **Branch / worktree:** `kobe-546-tree-panel` in `../Kobe-wt546`, from `kobe-545-tree-projection`
   (merged again after its review fixes) and `kobe-545-lineage-fork-point` (fork rows' `forked_at_entry_id`)
 - **Depends on:** KOBE-544 (local head), KOBE-545 (projection, layout, `branches` read, lane tokens),

@@ -1,6 +1,6 @@
 # KOBE-694: allowedInternalCidrs must not override the always-denied ranges
 
-- **Status:** in review (group 49, branch `group-49-sec-app`)
+- **Status:** merged (PR #639); earlier: in review (group 49, branch `group-49-sec-app`)
 - **Branch / worktree:** `group-49-sec-app` in `../Kobe-g49`
 
 ## Decisions

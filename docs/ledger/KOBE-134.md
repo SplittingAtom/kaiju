@@ -1,6 +1,6 @@
 # KOBE-134: Flaky e2e: gate1 shard gets "wget: bad address traefik.kube-system"
 
-- **Status:** in review
+- **Status:** merged (PR #115)
 - **Branch / worktree:** `kobe-134-traefik-dns-flake` in `../Kobe-wt134`
 - **Depends on:** none
 

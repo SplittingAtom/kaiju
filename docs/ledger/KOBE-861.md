@@ -1,6 +1,6 @@
 # KOBE-861: Dependency major bump: mermaid 11 -> 12 (Dependabot #302)
 
-- **Status:** in review
+- **Status:** merged (PR #772)
 - **Branch / worktree:** `group-178-kobe-861-mermaid12` in `../Kobe-g178`
 - **Replaces:** Dependabot PR #302 (11.17.2 -> 12.2.0); the lock resolves **12.4.0** (latest 12.x,
   range `^12.4.0`)

@@ -1,6 +1,6 @@
 # KOBE-76: 47b: Run start uses the resolver and passes the result into Pi session config
 
-- **Status:** in review
+- **Status:** merged (PR #71)
 - **Branch / worktree:** `kobe-76-run-start-resolver` in `../Kobe-wt76`
 - **Depends on:** KOBE-75 (merged)
 

@@ -1,6 +1,6 @@
 # KOBE-455: One app-launch rule: the rail Apps tab uses useAppLaunch
 
-- **Status:** in review (group branch `group-37-app-launch-rule`)
+- **Status:** merged (PR #366); earlier: in review (group branch `group-37-app-launch-rule`)
 - **Branch / worktree:** `group-37-app-launch-rule` in `../Kobe-wt455`
 - **Depends on:** KOBE-440, KOBE-451, KOBE-458
 

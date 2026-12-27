@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #105)
 - **Branch / worktree:** `kobe-129-server-artifacts` in `../Kobe-wt129`
 - **Depends on:** KOBE-127 (PR #102, contract; this branch is stacked on it until it merges)
 - **Design:** [KOBE-55.md](KOBE-55.md) D-1, D-2, D-3, D-5, D-6, D-8

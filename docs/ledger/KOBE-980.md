@@ -1,6 +1,6 @@
 # KOBE-980: CI flakes that bounce PRs out of the merge queue
 
-- **Status:** in review
+- **Status:** merged (PR #925)
 - **Branch / worktree:** `kobe-980-ci-flakes` in `../Kaiju-wt980`
 - **Depends on:** none
 

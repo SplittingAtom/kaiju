@@ -1,6 +1,6 @@
 # KOBE-732: Timeouts between server, Postgres and S3 (review STO-2)
 
-- **Status:** in review (group 51, branch `group-51-storage-db`)
+- **Status:** merged (PR #641); earlier: in review (group 51, branch `group-51-storage-db`)
 - **Branch / worktree:** `group-51-storage-db` in `../Kobe-g51`
 - **Depends on:** none
 

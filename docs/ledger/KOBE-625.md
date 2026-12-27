@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-625-sso-migration`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-625-sso-migration`, not pushed)
 - **Branch / worktree:** `kobe-625-sso-migration` in `../Kobe-wt625` (from group branch `kobe-sso`)
 - **Depends on:** spec `docs/specs/sso-oidc-scim.md` (SSO1–SSO10). Unblocks SSO-2 (KOBE-626) and
   SSO-6 (KOBE-627).

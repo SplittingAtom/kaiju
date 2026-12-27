@@ -1,6 +1,6 @@
 # KOBE-476: My Agents two-tab creator, icon picker, connector tool allow/deny, admin Dangerous mode
 
-- **Status:** in review (not pushed; coordinator opens the PR)
+- **Status:** merged (PR #368); earlier: in review (not pushed; coordinator opens the PR)
 - **Branch / worktree:** `group-39-agent-creator` in `../Kobe-wt476`
 - **Spec:** [`docs/specs/agent-creator.md`](../specs/agent-creator.md) (AC1–AC4); approvals doc amended.
 - **Migration:** none (frontmatter and tool manifest are jsonb; audit actions are an allowlist in code).

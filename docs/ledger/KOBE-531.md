@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commits in the worktree; the coordinator opens the PR)
+- **Status:** merged (PRs #431, #433); earlier: in review (commits in the worktree; the coordinator opens the PR)
 - **Branch / worktree:** `kobe-531-app-placement` in `../Kobe-wt531`
 - **Depends on:** KOBE-433/434 (templates and review), KOBE-438/440 (cards, Expand), KOBE-460 (rail Pickers)
 

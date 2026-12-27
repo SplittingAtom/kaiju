@@ -1,6 +1,6 @@
 # KOBE-983: MCP-2 research + spec: Skills over MCP (SEP-2640, `io.modelcontextprotocol/skills`)
 
-- **Status:** in review, PR #966 (spec only; no product code; decisions answered 2026-12-16)
+- **Status:** merged (PR #966); earlier: in review, PR #966 (spec only; no product code; decisions answered 2026-12-16)
 - **Branch / worktree:** `kobe-983-mcp-skills-spec` in `../Kobe-wt983`
 - **Depends on:** KOBE-990 (spike), KOBE-1011 (dual-era upstream client), KOBE-1012 (stored
   protocol per connector); all merged.

@@ -8,7 +8,7 @@
   folders (db, server) in parallel → TLF-4 KOBE-535 lineage strip (web) and TLF-5 KOBE-536 Threads
   panel (web) → TLF-6 KOBE-537 browser checks and ledger.
 - **Lanes:** two (the cap): lineage (533 → 535) and folders (534 → 536). 532 lands first on its own.
-- **Status:** filed, nothing started.
+- **Status:** done 2026-11-01 (KOBE-532..537 merged, PRs #436..#445; see `docs/specs/thread-lineage-and-folders.md` and the ticket ledgers). Earlier: filed, nothing started.
 
 ## Kickoff prompt (paste into a new Claude Code session at the repo root)
 

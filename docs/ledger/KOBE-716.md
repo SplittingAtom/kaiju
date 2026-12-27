@@ -1,6 +1,6 @@
 # KOBE-716: Web chat: split thread-controller.ts, tree.ts, chat-app.tsx (review CODE-10)
 
-- **Status:** in review (group 54, local commits)
+- **Status:** merged (PR #645); earlier: in review (group 54, local commits)
 - **Branch / worktree:** `group-54-web-chat` in `../Kobe-g54`
 - **Depends on:** none (KOBE-717 follows on the same branch)
 

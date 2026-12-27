@@ -1,6 +1,6 @@
 # KOBE-593: PC-6 Browser spec and docs for projects in conversations
 
-- **Status:** in review (coordinator runs the spec on gate1)
+- **Status:** merged (PR #512); earlier: in review (coordinator runs the spec on gate1)
 - **Branch / worktree:** `kobe-593-browser-spec-docs` in `../Kobe-wt593`
 - **Depends on:** KOBE-586..591 (merged into this branch); KOBE-592 (proposal card, parallel)
 

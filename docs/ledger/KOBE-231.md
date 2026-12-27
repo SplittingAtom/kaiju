@@ -1,6 +1,6 @@
 # KOBE-231: G3a: e2e/gate3.sh — Phase 3 product gate, all five criteria end to end
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** none open (KOBE-156..158, 162..164, 152 are merged; their checks run green-or-filed)
 

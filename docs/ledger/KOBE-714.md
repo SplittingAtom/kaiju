@@ -1,6 +1,6 @@
 # KOBE-714: Split model-gateway gateway.ts into gateway/ modules (review CODE-9)
 
-- **Status:** in review (group 56, branch `group-56-gateway-proxy-splits` in `../Kobe-g56`)
+- **Status:** merged (PR #650); earlier: in review (group 56, branch `group-56-gateway-proxy-splits` in `../Kobe-g56`)
 - **Depends on:** none
 
 ## Plan

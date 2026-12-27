@@ -1,6 +1,6 @@
 # KOBE-126: Reconcile loop gets 403: sandbox-manager ClusterRole lacks get/list on team-namespace objects
 
-- **Status:** in review
+- **Status:** merged (PR #109)
 - **Branch / worktree:** `kobe-126-reconcile-rbac` in `../Kobe-wt126`
 - **Depends on:** KOBE-115 (reconcile loop). Upgrade e2e is KOBE-116, not here.
 

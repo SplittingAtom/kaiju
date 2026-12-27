@@ -1,6 +1,6 @@
 # KOBE-102: periodic refresh and drift re-approval
 
-- **Status:** in review
+- **Status:** merged (PR #137)
 - **Branch / worktree:** `kobe-102-connector-drift-reapproval` in `../Kobe-wt102`
 - **Depends on:** KOBE-101 (probe and pins)
 

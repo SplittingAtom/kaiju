@@ -1,6 +1,6 @@
 # ci-speed: split the k3d e2e check into parallel shards
 
-- **Status:** in review
+- **Status:** merged (PR #57)
 - **Branch / worktree:** `ci-speed-e2e-split` in `../Kobe-wt-ci-speed`
 - **Depends on:** nothing (no Hadron ticket)
 

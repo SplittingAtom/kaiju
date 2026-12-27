@@ -1,6 +1,6 @@
 # KOBE-164: 57f: Web: projects UI and e2e
 
-- **Status:** in review
+- **Status:** merged (PR #214)
 - **Branch / worktree:** `kobe-164-projects-ui` in `../Kobe-wt164`
 - **Depends on:** [KOBE-161](KOBE-161.md) (API, roles), [KOBE-162](KOBE-162.md) (files),
   [KOBE-163](KOBE-163.md) (share, read-only, fork), [KOBE-158](KOBE-158.md) (memory panel). No migration.

@@ -1,6 +1,6 @@
 # KOBE-933: Switching Workspace shows "No thread with that id"
 
-- **Status:** in review (PR #855)
+- **Status:** merged (PR #855)
 - **Branch / worktree:** `kobe-933-workspace-switch-thread` in `../Kaiju-wt933`
 - **Depends on:** none
 

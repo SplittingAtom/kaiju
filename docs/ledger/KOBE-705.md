@@ -1,6 +1,6 @@
 # KOBE-705: Stop swallowing fire-and-forget failures (review CODE-27, CODE-41)
 
-- **Status:** in review (group 55)
+- **Status:** merged (PR #646); earlier: in review (group 55)
 - **Branch / worktree:** `group-55-listen-connections` in `../Kobe-g55`
 
 ## Decisions

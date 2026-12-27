@@ -1,6 +1,6 @@
 # KOBE-654: MCP-UI badge tooltip does not open on keyboard focus
 
-- **Status:** committed locally, not pushed
+- **Status:** merged (PR #615); earlier: committed locally, not pushed
 - **Branch / worktree:** `kobe-654-badge-tooltip` in `../Kobe-wt654`
 - **Depends on:** KOBE-640
 

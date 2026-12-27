@@ -1,6 +1,6 @@
 # KOBE-188: Memory retention, purge and offboarding
 
-- **Status:** in review
+- **Status:** merged (PR #185)
 - **Branch / worktree:** `kobe-188-memory-retention` in `../Kobe-wt188`
 - **Depends on:** KOBE-155 (memory service), KOBE-154 (tables, guards), KOBE-18, KOBE-28, KOBE-183. No migration.
 

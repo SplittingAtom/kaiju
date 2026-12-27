@@ -1,6 +1,6 @@
 # KOBE-122: Chat agent picker
 
-- **Status:** in review
+- **Status:** merged (PR #88)
 - **Branch / worktree:** `kobe-122-chat-agent-picker` in `../Kobe-wt122`
 - **Depends on:** KOBE-86 (suspension), KOBE-76 (pinning), KOBE-44 (model picker)
 

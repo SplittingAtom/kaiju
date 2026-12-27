@@ -1,6 +1,6 @@
 # KOBE-94: Orbit scores in inventory, version history and gallery (52c)
 
-- **Status:** in review (PR in the final report)
+- **Status:** merged (PR #93); earlier: in review (PR in the final report)
 - **Branch / worktree:** `kobe-94-orbit-scores` in `../Kobe-wt94`
 - **Depends on:** KOBE-93 (`orbit_evals`), KOBE-86 (inventory), KOBE-84 (builder), KOBE-87/89 (gallery)
 - **Migrations:** `0063_gallery_agent_scores` (generated: table), `0064_orbit_evals_scope_gallery` (custom: scope

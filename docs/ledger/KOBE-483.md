@@ -1,6 +1,6 @@
 # KOBE-483: A late frame for a just-ended run closes the whole sandbox connection
 
-- **Status:** in review (group-43, not pushed)
+- **Status:** merged (PR #373); earlier: in review (group-43, not pushed)
 - **Branch / worktree:** `group-43-late-frame` in `../Kobe-wt483`
 - **Depends on:** none
 

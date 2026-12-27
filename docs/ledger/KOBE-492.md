@@ -1,6 +1,6 @@
 # KOBE-492: Sync conflicts are reported to the agent and the member
 
-- **Status:** committed locally (migration + feature + review fixes, not pushed)
+- **Status:** merged (PRs #387, #390); earlier: committed locally (migration + feature + review fixes, not pushed)
 - **Branch / worktree:** `kobe-492-sync-conflicts` in `../Kobe-wt492`
 - **Depends on:** KOBE-488 (agent-files pairing idea), KOBE-462/463 (file editor review)
 

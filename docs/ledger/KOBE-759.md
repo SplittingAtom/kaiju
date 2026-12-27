@@ -1,6 +1,6 @@
 # KOBE-759: GIT-3: Provider adapter: Gitea and Forgejo (one adapter, version check)
 
-- **Status:** in review (no PR yet; the coordinator lands it)
+- **Status:** merged (PR #689); earlier: in review (no PR yet; the coordinator lands it)
 - **Branch / worktree:** `group-97-git-3-gitea-adapter` in `../Kobe-g97`, with
   `group-96-git-2-github-adapter` (KOBE-758) merged in
 - **Depends on:** spec `docs/specs/workspace-git.md` (G3, G6, G7, G11, §9, GQ7); KOBE-758's

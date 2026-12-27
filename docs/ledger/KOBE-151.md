@@ -1,6 +1,6 @@
 # KOBE-151: 54e Web: workspace file browser panel
 
-- **Status:** in review
+- **Status:** merged (PR #154)
 - **Branch / worktree:** `kobe-151-file-browser-panel` in `../Kobe-wt151`
 - **Depends on:** KOBE-148 (API, merged); KOBE-184 (paging, legal_hold: PR #150, not merged at start)
 

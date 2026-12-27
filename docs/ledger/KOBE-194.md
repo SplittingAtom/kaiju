@@ -1,6 +1,6 @@
 # KOBE-194: Composer attachment follow-ups
 
-- **Status:** in review
+- **Status:** merged (PR #211)
 - **Branch / worktree:** `kobe-194-composer-followups` in `../Kobe-wt194`
 - **Depends on:** KOBE-145. Web only, no migration.
 

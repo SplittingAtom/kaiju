@@ -1,6 +1,6 @@
 # KOBE-482: Test harness: a separate test database per agent lane
 
-- **Status:** in review (group-42, not pushed)
+- **Status:** merged (PR #372); earlier: in review (group-42, not pushed)
 - **Branch / worktree:** `group-42-lane-test-dbs` in `../Kobe-wt482`
 - **Depends on:** none
 

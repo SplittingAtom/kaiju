@@ -1,6 +1,6 @@
 # KOBE-912: Default theme: Catalyst-style grey light-mode page and blue icons (Default and Catalyst presets)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #838)
 - **Branch / worktree:** `kobe-912-default-theme` in `../Kaiju-wt912`
 - **Depends on:** none (runs before the KOBE-898 icon sweep)
 

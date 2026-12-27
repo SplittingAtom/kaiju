@@ -1,6 +1,6 @@
 # KOBE-969: drop the unused column skill_drafts.agent_told_rev
 
-- **Status:** in review (PR #1011)
+- **Status:** merged (PR #1011)
 - **Branch / worktree:** `kobe-969-904-cleanup` in `../Kobe-wt969` (with KOBE-904)
 
 ## Done

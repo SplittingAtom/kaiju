@@ -1,6 +1,6 @@
 # KOBE-124: Preselect the gallery Assistant as the default agent
 
-- **Status:** in review
+- **Status:** merged (PR #92)
 - **Branch / worktree:** `kobe-124-default-assistant` in `../Kobe-wt124`
 - **Depends on:** KOBE-89, KOBE-122. **Migrations:** none.
 

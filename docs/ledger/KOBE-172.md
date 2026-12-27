@@ -1,6 +1,6 @@
 # KOBE-172: 64b Migration: schedules table, fire dedup index, threads.schedule_id
 
-- **Status:** in review
+- **Status:** merged (PR #216)
 - **Branch / worktree:** `kobe-172-schedules-migration` in `../Kobe-wt172`
 - **Depends on:** KOBE-171 (contract). Blocks 173-176.
 

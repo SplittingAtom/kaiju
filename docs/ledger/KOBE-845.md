@@ -1,6 +1,6 @@
 # KOBE-845: KOBE-840 follow-up: composer focus and Learn-dot browser specs fail on the test install
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #744); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-147-kobe-840-followup` in `../Kobe-g147`
 - **Depends on:** KOBE-840 (merged)
 

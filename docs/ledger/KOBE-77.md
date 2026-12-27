@@ -1,6 +1,6 @@
 # KOBE-77: 47c: Notices for omitted connectors and skills
 
-- **Status:** in review
+- **Status:** merged (PR #73)
 - **Branch / worktree:** `kobe-77-omission-notices` in `../Kobe-wt77`
 - **Depends on:** KOBE-76 (merged)
 

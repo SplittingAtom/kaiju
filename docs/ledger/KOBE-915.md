@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #847)
 - **Branch / worktree:** `kobe-915-threads-activity-dots` in `../Kaiju-wt915`
 - **Depends on:** none
 

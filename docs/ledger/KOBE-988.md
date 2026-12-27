@@ -1,6 +1,6 @@
 # KOBE-988: MCP-6 connector prompts as slash commands
 
-- **Status:** in review
+- **Status:** merged (PR #979)
 - **Branch / worktree:** `kobe-988-mcp-prompts` in `../Kobe-wt988`
 - **Depends on:** KOBE-990 (spike, MCP-6 notes), KOBE-1011/1012 (dual-era client), KOBE-1017 (site-wide store pattern)
 - **D27 amendment:** prompts approved by Chris 2026-12-19 (coordinator's brief): binding.

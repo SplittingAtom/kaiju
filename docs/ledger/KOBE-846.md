@@ -1,6 +1,6 @@
 # KOBE-846: Context panel layout: full-height vertical gauge between the list and a right rail
 
-- **Status:** in review (committed on the branch; coordinator pushes and opens the PR)
+- **Status:** merged (PR #745); earlier: in review (committed on the branch; coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-148-context-layout` in `../Kobe-g148`
 - **Depends on:** KOBE-841 (legend filter), KOBE-842 (conversation stats), KOBE-471 (viewer)
 

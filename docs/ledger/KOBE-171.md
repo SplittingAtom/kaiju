@@ -1,6 +1,6 @@
 # KOBE-171: 64a Schedules contract (recurrence, CRUD, cap, errors, Scheduled marker)
 
-- **Status:** in review
+- **Status:** merged (PR #132)
 - **Branch / worktree:** `kobe-171-schedules-contract` in `../Kobe-wt171`
 - **Depends on:** none. Blocks KOBE-172 (migration), 173 (API), 174 (runner), 175 (web), 176 (scheduled-run contract). Spec D32.
 

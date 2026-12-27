@@ -1,6 +1,6 @@
 # KOBE-500: Theming T4: themed first paint
 
-- **Status:** in review (group branch `group-theming-1`, not pushed)
+- **Status:** merged (PR #401); earlier: in review (group branch `group-theming-1`, not pushed)
 - **Branch / worktree:** `kobe-500-themed-first-paint` in `../Kobe-wt500`
 - **Depends on:** KOBE-497 (contract), KOBE-498 (tokens); KOBE-499's protocol maths cherry-picked
 

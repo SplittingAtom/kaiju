@@ -1,6 +1,6 @@
 # KOBE-69: CI migration upgrade-path test (main -> branch)
 
-- **Status:** in review
+- **Status:** merged (PR #119)
 - **Branch / worktree:** `kobe-69-migration-upgrade-path` in `../Kobe-wt69`
 - **Depends on:** KOBE-8
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (coordinator pushes and opens the PR)
+- **Status:** merged (PR #502); earlier: in review (coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-582-removal-spec-docs` in `../Kobe-wt582`
 - **Depends on:** KOBE-576..581 (merge of main with PR #501 before the PR)
 

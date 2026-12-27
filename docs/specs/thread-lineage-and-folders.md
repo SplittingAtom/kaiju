@@ -1,5 +1,13 @@
 # Kobe — Thread lineage and thread folders
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-532..537 (TLF-1..TLF-6), KOBE-538, KOBE-1113; PRs #436..#445, #1067.
+> - **Diverged from this spec:** KOBE-536: after Archive the focus goes to the Archived node; KOBE-1113 restored the fork-point excerpt (TL3) in the lineage strip, which had been lost.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-31** (Q1–Q6 in §7; TL1–TL9 and TF1–TF12 below reflect them).
 Hadron spec `71dcf77b-f3ef-4458-be76-54bebf3647ad`; tickets filed 2026-11-01: TLF-1 KOBE-532, TLF-2
 KOBE-533, TLF-3 KOBE-534, TLF-4 KOBE-535, TLF-5 KOBE-536, TLF-6 KOBE-537 (lane brief:

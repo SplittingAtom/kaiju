@@ -1,5 +1,14 @@
 # Kobe — Projects in conversations (Workspaces follow-up)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented (gate not run).**
+>
+> - **Built by:** KOBE-586..593 (PC-0..PC-6 and KOBE-586); PRs #510, #511, #512; gate document PR #513.
+> - **Diverged from this spec:** KOBE-591/592: agents can also propose edits to the member's My files, not only to the conversation's project.
+> - **Decisions changed later:** Chris 2026-11-09: restricted project visibility removed (PC-0, KOBE-587); KOBE-586 (promote a My files folder) folded in.
+> - **Open:** the gate KOBE-594 is still backlog. The status line below (in progress) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **in progress** (§11: every question answered by Chris on 2026-11-09; tickets KOBE-587..593
 and KOBE-586, gate KOBE-594, filed 2026-11-09).
 Requested by Chris, 2026-11-09; items marked _(Chris)_ are his, the rest are proposals within them. Written against main `3a893e08` (gate1

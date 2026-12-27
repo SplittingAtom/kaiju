@@ -1,6 +1,6 @@
 # KOBE-834: Email and notification subjects use the Site's app name
 
-- **Status:** in review (stacked on KOBE-833, PR #735)
+- **Status:** merged (PRs #735, #736); earlier: in review (stacked on KOBE-833, PR #735)
 - **Branch / worktree:** `group-139-subject-app-name` in `../Kobe-g139`
 - **Depends on:** KOBE-833 (base branch `group-138-rename-20-skills`)
 

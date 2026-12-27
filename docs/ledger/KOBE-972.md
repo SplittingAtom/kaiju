@@ -1,6 +1,6 @@
 # KOBE-972: Audit log viewer for the Site and Workspace audit panes
 
-- **Status:** in review (three stacked PRs: index → server → web)
+- **Status:** merged (PRs #943, #944, #945); earlier: in review (three stacked PRs: index → server → web)
 - release-note: none for the index and server PRs: the server PR only adds two items to the Site guide's list of hidden fields; the web PR adds the viewer's note.
 - **Branch / worktree:** `kobe-972-index`, `kobe-972`, `kobe-972-web` in `../Kaiju-wt972`
 - **Depends on:** KOBE-970/971 (queue order only, AL-4). KOBE-997 (shared console panel) was not

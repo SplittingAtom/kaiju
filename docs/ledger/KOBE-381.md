@@ -1,6 +1,6 @@
 # KOBE-381: SMA6: Switches — memory.enabled as master, new switches and settings
 
-- **Status:** in review (local commit; coordinator opens the PR)
+- **Status:** merged (PR #536); earlier: in review (local commit; coordinator opens the PR)
 - **Branch / worktree:** `kobe-381-sm-switches` in `../Kobe-wt381` (on `kobe-380-sm-stewards`)
 - **Depends on:** KOBE-376 (merged), KOBE-377 contract (merged), KOBE-380 (permissions). v1.3 wave A3.
 

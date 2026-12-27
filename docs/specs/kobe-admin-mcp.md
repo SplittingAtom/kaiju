@@ -1,5 +1,14 @@
 # Kobe — Admin and docs from the conversation (Kobe MCP server)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-618..624 (KA-1..KA-7), PR #527.
+> - **Diverged from this spec:** KOBE-619: the tool catalog lives in `services/server/src/kobe-mcp/`, not `packages/protocol`; KOBE-620: result paging is capped at 50; KOBE-621: some team console tools were left out; invites send the real invitation email; KOBE-623: the per-thread switch cannot turn off the docs tools.
+> - **Decisions changed later:** KOBE-826 (RN-13) renamed the built-in connector to `kaiju` (tools `mcp__kaiju__*`).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions KA1–KA8 by Chris 2026-11-11 (§10); ready for tickets** (KA-1..KA-7 in §11). Hadron spec `aebf89f6`; tickets KA-1 KOBE-618, KA-2 KOBE-619, KA-3 KOBE-620, KA-4 KOBE-621, KA-5 KOBE-622, KA-6 KOBE-623, KA-7 KOBE-624. Requested by Chris, 2026-11-11. Written against main `435cdb67`, with the
 user guide of branch `kobe-docs` (PR #526, KOBE-616/617) assumed merged.
 

@@ -1,6 +1,6 @@
 # KOBE-184: File browser follow-ups (stream uploads, paging cursor, legal_hold, live listing)
 
-- **Status:** in review
+- **Status:** merged (PRs #145, #150)
 - **Branch / worktree:** `kobe-184-files-contract-paging` (contract), `kobe-184-file-browser-followups` (feature), `../Kobe-wt184`
 - **Depends on:** KOBE-143, KOBE-148, KOBE-147
 

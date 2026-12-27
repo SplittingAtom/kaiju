@@ -1,6 +1,6 @@
 # KOBE-276: Turn shared thumbs-down answers into Orbit eval cases (member consent)
 
-- **Status:** implemented on `group-2-quality` (not pushed), console pages included; gate1 checks pending
+- **Status:** merged (PR #307); earlier: implemented on `group-2-quality` (not pushed), console pages included; gate1 checks pending
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2` (group branch with KOBE-274/275)
 - **Depends on:** KOBE-275 (answer_feedback), KOBE-93 (eval gate), KOBE-92 (eval image)
 - **Migrations:** `0112_agent_eval_cases` (generated), `0113_agent_eval_cases_rls` (custom);

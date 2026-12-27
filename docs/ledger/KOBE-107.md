@@ -1,6 +1,6 @@
 # KOBE-107: Envelope encryption for connector credentials (61a)
 
-- **Status:** in review
+- **Status:** merged (PR #95)
 - **Branch / worktree:** `kobe-107-envelope-encryption` in `../Kobe-wt107`
 - **Depends on:** none. Feeds KOBE-108 (storage) and the MCP connectors work (KOBE-61).
 

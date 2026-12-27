@@ -1,6 +1,6 @@
 # KOBE-976: MCP app tool calls: one transcript line when the app opens in the side column
 
-- **Status:** in review
+- **Status:** merged (PR #933)
 - **Branch / worktree:** `kobe-976` in `../Kaiju-wt976`
 
 ## Plan

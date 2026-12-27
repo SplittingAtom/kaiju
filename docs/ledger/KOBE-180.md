@@ -1,6 +1,6 @@
 # KOBE-180: 65e Lifecycle and governance: team-admin pause, deactivation, removal, inventory
 
-- **Status:** in review (PR # in the PR description)
+- **Status:** merged (PR #235); earlier: in review (PR # in the PR description)
 - **Branch / worktree:** `kobe-180-schedule-lifecycle` in `../Kobe-wt180`
 - **Depends on:** KOBE-172..174, 177, 178 (merged). No migration. FLAG: authz and deactivation path, Opus review.
 

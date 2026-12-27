@@ -1,6 +1,6 @@
 # KOBE-19: Audit export and SIEM forwarding
 
-- **Status:** in review
+- **Status:** merged (PR #129)
 - **Branch / worktree:** `kobe-19-audit-export` in `../Kobe-wt19`
 - **Depends on:** KOBE-15
 

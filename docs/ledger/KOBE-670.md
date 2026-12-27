@@ -1,6 +1,6 @@
 # KOBE-670: Show "Set by the Site" on Site memories for members (Gate C decision 9)
 
-- **Status:** in review (committed locally on `kobe-670-sm`; coordinator pushes)
+- **Status:** merged (PR #610); earlier: in review (committed locally on `kobe-670-sm`; coordinator pushes)
 - **Branch / worktree:** `kobe-670-sm` in `../Kobe-wt670`
 - **Depends on:** KOBE-399 (Open in Memory), KOBE-382 (Memories in context), KOBE-385 (curator lists), KOBE-403 (provenance rules)
 

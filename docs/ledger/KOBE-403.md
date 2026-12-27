@@ -1,6 +1,6 @@
 # KOBE-403: SMC2: Site proposal service — two steps, request changes, merge, provenance
 
-- **Status:** committed locally on `kobe-403-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #599); earlier: committed locally on `kobe-403-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-403-sm` in `../Kobe-wt403` (on `kobe-402-sm`, migration PR #597)
 - **Depends on:** KOBE-402 (table), KOBE-645 (notification kinds/machinery)
 

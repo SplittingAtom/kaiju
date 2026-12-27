@@ -1,6 +1,6 @@
 # KOBE-847: Threads panel: no hover card or tooltip on conversation rows
 
-- **Status:** in review (committed on the branch; coordinator pushes and opens the PR)
+- **Status:** merged (PR #746); earlier: in review (committed on the branch; coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-149-threads-no-hover` in `../Kobe-g149`
 
 ## Change

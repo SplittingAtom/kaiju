@@ -1,6 +1,6 @@
 # KOBE-817: Scheduler logs an error at start that KOBE_APPROVAL_KEY is not set
 
-- **Status:** in review
+- **Status:** merged (PR #700)
 - **Branch / worktree:** `group-111-small-followups` in `../Kobe-g111`
 
 ## Decisions

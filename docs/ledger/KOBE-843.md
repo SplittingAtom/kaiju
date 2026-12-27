@@ -1,6 +1,6 @@
 # KOBE-843: My memory and My schedules in the profile menu; an icon for every profile menu item
 
-- **Status:** in review (committed on the branch, not pushed)
+- **Status:** merged (PR #741); earlier: in review (committed on the branch, not pushed)
 - **Branch / worktree:** `group-145-profile-menu` in `../Kobe-g145`
 - **Depends on:** none
 

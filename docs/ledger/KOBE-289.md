@@ -1,6 +1,6 @@
 # KOBE-289: More remember choices on approvals, My approvals page, admin limits
 
-- **Status:** in progress (group 2, branch `group-2-quality`, not pushed)
+- **Status:** merged (PRs #307, #308); earlier: in progress (group 2, branch `group-2-quality`, not pushed)
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2`
 - **Depends on:** KOBE-37 (approvals), KOBE-35 (policy engine), KOBE-294 (console primitives)
 

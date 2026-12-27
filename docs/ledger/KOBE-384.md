@@ -1,6 +1,6 @@
 # KOBE-384: SMA9 Memory panel tabs (Memories / Notes) and Me editor
 
-- **Status:** committed locally (coordinator pushes / opens the PR)
+- **Status:** merged (PR #561); earlier: committed locally (coordinator pushes / opens the PR)
 - **Branch / worktree:** `kobe-384-sm-panel` in `../Kobe-wt384`, on `kobe-379-sm-checks` (PR #541)
 - **Depends on:** KOBE-378 (item store API, on main), KOBE-379 (checks, PR #541)
 - **Migrations:** none. **Server changes:** none (the item API had everything needed).

@@ -1,6 +1,6 @@
 # KOBE-86: 48c: Agent inventory and suspend
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #75)
 - **Branch / worktree:** `kobe-86-agent-inventory` in `../Kobe-wt86`
 - **Depends on:** KOBE-45/46 (agents, pins), KOBE-76 (run-start resolver), KOBE-84 (builder), KOBE-43 (`run_usage`)
 

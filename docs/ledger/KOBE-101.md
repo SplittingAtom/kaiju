@@ -1,6 +1,6 @@
 # KOBE-101: probe and pin a connector's tools
 
-- **Status:** in review
+- **Status:** merged (PR #121)
 - **Branch / worktree:** `kobe-101-connector-probe-pin` in `../Kobe-wt101`
 - **Depends on:** KOBE-100 (registry)
 

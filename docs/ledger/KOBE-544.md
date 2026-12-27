@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the group PR)
+- **Status:** merged (PR #449); earlier: in review (not pushed; the coordinator opens the group PR)
 - **Branch / worktree:** `kobe-544-local-head` in `../Kobe-wt544`, from `kobe-542-tree-protocol`
 - **Depends on:** KOBE-542 (protocol shapes); KOBE-543 (server: `leaf_entry_id` on the wire,
   `thread_busy` under queued runs) runs in parallel; built against the protocol and the fake.

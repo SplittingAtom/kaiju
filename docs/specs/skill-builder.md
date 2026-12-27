@@ -1,5 +1,13 @@
 # Skill builder: create and iterate on skills from the chat and the artifact column
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-961..965 (SKB-1..SKB-5; spec KOBE-925, PR #896), fix KOBE-982; PRs #903..#913, #916, #917.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Open:** none. The status line below (awaiting approval) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: decisions answered (2026-12-09), awaiting approval; requested by Chris (KOBE-925, first
 of the artifact rail specs). Decisions marked **SB-n (Chris)** are his (SB-7..SB-15 answered one at
 a time on 2026-12-09); SB-Dn are coordinator defaults.

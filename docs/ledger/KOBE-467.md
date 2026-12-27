@@ -1,6 +1,6 @@
 # KOBE-467: File editor: edit and regenerate resend the viewed file
 
-- **Status:** in review (group branch, not pushed)
+- **Status:** merged (PR #357); earlier: in review (group branch, not pushed)
 - **Branch / worktree:** `group-31-viewing-regenerate` in `../Kobe-wt467`
 - **Depends on:** KOBE-462/463 (viewed-file context), KOBE-473 (one viewed file per run)
 

@@ -1,6 +1,6 @@
 # KOBE-394: SMB6 — extractor prompt v1 and recorded-response CI fixtures
 
-- **Status:** in review (commit on `kobe-394-sm`; coordinator opens the PR)
+- **Status:** merged (PR #577); earlier: in review (commit on `kobe-394-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-394-sm` in `../Kobe-wt394`
 - **Depends on:** KOBE-390 (contract, merged #572)
 

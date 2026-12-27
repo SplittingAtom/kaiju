@@ -1,6 +1,6 @@
 # KOBE-22: agent-sandbox provider: namespaces, NetworkPolicy, quotas, warm pool
 
-- **Status:** in review (PR #20)
+- **Status:** merged (PR #20)
 - **Branch / worktree:** `kobe-22-sandbox-provider` in `../Kobe-wt22`
 - **Depends on:** KOBE-6, KOBE-21, KOBE-14, KOBE-9 (merged); contracts PR #13 (merged)
 

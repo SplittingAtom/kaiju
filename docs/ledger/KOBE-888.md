@@ -1,6 +1,6 @@
 # KOBE-888: Spill handover hardening (KOBE-882 review LOWs): path source, partial copies, streaming
 
-- **Status:** in review
+- **Status:** merged (PR #835)
 - **Branch / worktree:** `kobe-888-spill-hardening` in `../Kaiju-wt888`
 - **Depends on:** KOBE-882 (spill handover), KOBE-890 (Pi 1.6.1)
 

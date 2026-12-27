@@ -1,6 +1,6 @@
 # KOBE-115: Reconcile team-namespace objects on server start and on an interval
 
-- **Status:** in review
+- **Status:** merged (PR #97)
 - **Branch / worktree:** `kobe-115-namespace-reconcile` in `../Kobe-wt115`
 - **Depends on:** KOBE-22 (convergence), KOBE-71 (PSA labels), KOBE-93 (eval policy). Part of KOBE-72.
 

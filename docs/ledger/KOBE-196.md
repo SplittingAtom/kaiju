@@ -1,6 +1,6 @@
 # KOBE-196: Pi's HOME and TMPDIR private; nothing Pi loads is writable by the partner uid
 
-- **Status:** in review
+- **Status:** merged (PR #178)
 - **Branch / worktree:** `kobe-196-executor-tmp-home` in `../Kobe-wt167`
 - **Depends on:** KOBE-167 (merged, PR #161). Source: isolation review of #161 (CRITICAL-1, MEDIUM-1, LOWs).
   The executor stays default OFF (chart `sandbox.toolExecutor.enabled: false`).

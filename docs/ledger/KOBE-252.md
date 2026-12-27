@@ -1,6 +1,6 @@
 # KOBE-252: Scheduler: index the latest schedule.skip lookup (KOBE-180 dedupe)
 
-- **Status:** committed on `group-1-fixes` (group G1), not pushed
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (group G1), not pushed
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-180 (skip dedupe, schedule offboarding), KOBE-174 (runner), 0087
 

@@ -1,6 +1,6 @@
 # KOBE-385: SMA10: Workspace and Site Memories consoles — editors, Policy, import, export
 
-- **Status:** in review (local commit; coordinator opens the PR)
+- **Status:** merged (PR #565); earlier: in review (local commit; coordinator opens the PR)
 - **Branch / worktree:** `kobe-385-sm-consoles` in `../Kobe-wt385`, on `kobe-384-sm-panel`
   (KOBE-384 on KOBE-379; neither merged yet; rebase keeps only the KOBE-385 commit)
 - **Depends on:** KOBE-379, KOBE-380, KOBE-384. v1.3 wave A7. No migration, no contract change.

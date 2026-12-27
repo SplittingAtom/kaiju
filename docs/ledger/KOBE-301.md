@@ -1,6 +1,6 @@
 # KOBE-301: Status colour and activity cues
 
-- **Status:** committed on the group branch (not pushed)
+- **Status:** merged (PR #305); earlier: committed on the group branch (not pushed)
 - **Branch / worktree:** `group-4-composer` in `../Kobe-g4`
 - **Depends on:** KOBE-282 (theme tokens, `data-theme`), KOBE-281 (chat portals, untouched)
 

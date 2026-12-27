@@ -1,6 +1,6 @@
 # KOBE-450: Composer controls below the composer after the first prompt; slash commands for Pi's built-ins
 
-- **Status:** in review (group G11b, branch `group-11b-composer`, not pushed)
+- **Status:** merged (PR #326); earlier: in review (group G11b, branch `group-11b-composer`, not pushed)
 - **Branch / worktree:** `group-11b-composer` in `../Kobe-g11b`, from main 4f7388a4
 - **Decisions:** Chris 2026-10-20 (ticket note): Kobe-safe Pi commands only; the Agent stays
   changeable after the first prompt under today's rules, only its position moves.

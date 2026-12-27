@@ -1,6 +1,6 @@
 # KOBE-855: Evaluate Pi 1.6 in the sandbox (RPC mode) before changing the 1.4.x pin
 
-- **Status:** in review (branch committed, not pushed). Pi stays at 1.4.0 on this branch.
+- **Status:** merged (PR #779); earlier: in review (branch committed, not pushed). Pi stays at 1.4.0 on this branch.
 - **Branch / worktree:** `group-181-kobe-855-pi16-eval` in `../Kobe-g181`. The 1.6.0 trial is the
   local-only branch `k855-pi16-scratch`, three commits on top of this branch:
   - `df73fb950`: Pi 1.6.0, undici override 8.12.4.

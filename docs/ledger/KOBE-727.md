@@ -1,6 +1,6 @@
 # KOBE-727: OpenAPI completeness guard (review CODE-39)
 
-- **Status:** in review (group 66 branch `group-66-repo-splits-openapi`)
+- **Status:** merged (PR #662); earlier: in review (group 66 branch `group-66-repo-splits-openapi`)
 - **Branch / worktree:** `group-66-repo-splits-openapi` in `../Kobe-g66`
 - **Depends on:** none
 

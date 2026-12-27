@@ -1,5 +1,14 @@
 # Rename: Kobe becomes Kaiju
 
+> **Build status (KOBE-1051 review, 2026-12-26): Partially implemented.**
+>
+> - **Built by:** KOBE-745..753 (RN-1..RN-9) and KOBE-824..833 (RN-11..RN-20); PRs #642, #707, #708, #718..#723, #726..#735, #737.
+> - **Diverged from this spec:** KOBE-745: names that existing installs persist keep `kobe` (`scripts/rename/allowlist.txt`); §8.1 was amended; KOBE-829: the old MCP Apps names are still sent and accepted.
+> - **Decisions changed later:** Chris 2026-11-24 (KOBE-824): stored names move from 'keep' to 'migrate' (RN-11..RN-20, §11).
+> - **Open:** KOBE-754 (RN-10: remove the `KOBE_*` and `x-kobe-team` fallbacks) and KOBE-838 (old MCP Apps names), both backlog.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **approved** (Chris, 2026-11-21): every recommendation in §9 accepted. Hadron spec
 `7423e332`; tickets RN-1..RN-10 filed (§10). Amended 2026-11-24 (KOBE-824) with the owner's answers to the
 questions the inventory raised (§11), which add RN-11..RN-20. Work starts after the 2026-11-20 review tickets and the

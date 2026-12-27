@@ -1,6 +1,6 @@
 # KOBE-459: Skills Workbench: Define, Test and Eval tabs; a wide, resizable editor rail
 
-- **Status:** in review (group branch, not pushed)
+- **Status:** merged (PR #330); earlier: in review (group branch, not pushed)
 - **Branch / worktree:** `group-12-workbench-tabs` in `../Kobe-wt459`
 - **Depends on:** KOBE-321/323/328 (Workbench, test pane, evals), KOBE-305 (splitter), KOBE-452 (panels)
 

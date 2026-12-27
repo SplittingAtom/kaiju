@@ -1,6 +1,6 @@
 # KOBE-43: run_usage ledger and dashboards
 
-- **Status:** in review
+- **Status:** merged (PR #56)
 - **Branch / worktree:** `kobe-43-run-usage` in `../Kobe-wt43`
 - **Depends on:** KOBE-40 (shim, `UsageSink`), KOBE-41 (Pi wiring, advisory `x-kobe-run-id`)
 

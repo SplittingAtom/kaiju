@@ -1,6 +1,6 @@
 # KOBE-173: 64c Schedules API (CRUD, recurrence engine, DST next-occurrence, cap)
 
-- **Status:** in review
+- **Status:** merged (PR #219)
 - **Branch / worktree:** `kobe-173-schedules-api` in `../Kobe-wt173`
 - **Depends on:** KOBE-171 (contract), 172 (table). Blocks 174 (runner), 175 (web). No migration.
 

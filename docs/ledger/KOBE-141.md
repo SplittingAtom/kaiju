@@ -1,6 +1,6 @@
 # KOBE-141: 53a Uploads contract (upload API, limits, errors, attachments frame)
 
-- **Status:** in review
+- **Status:** merged (PR #122)
 - **Branch / worktree:** `kobe-141-uploads-contract` in `../Kobe-wt141`
 - **Depends on:** none. Blocks KOBE-143 (53c upload API), KOBE-144 (53d submit), KOBE-145 (53e web). Spec D26.
 

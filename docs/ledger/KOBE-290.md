@@ -1,6 +1,6 @@
 # KOBE-290: A prompt whose run ends before Pi's first turn ends is lost after reload
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-288 (the waiting note follows run state), KOBE-258 (entry sync), KOBE-178 (server-written entries)
 

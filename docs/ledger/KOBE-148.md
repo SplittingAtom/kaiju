@@ -1,6 +1,6 @@
 # KOBE-148: 54b Workspace file browser API (list, download, upload, delete)
 
-- **Status:** in review
+- **Status:** merged (PR #133)
 - **Branch / worktree:** `kobe-148-file-browser-api` in `../Kobe-wt148`
 - **Depends on:** KOBE-27 (workspace sync), KOBE-142 (files table, unused here), KOBE-147 (contract, PR #125)
 

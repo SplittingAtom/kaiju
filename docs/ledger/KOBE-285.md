@@ -1,6 +1,6 @@
 # KOBE-285: Playwright browser suite for the v1.1 Phase A/B surfaces, run against a deployment
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own). Not in CI.
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own). Not in CI.
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-205 (scroll), KOBE-206 (steering), KOBE-209 (markers), KOBE-211 (gauge),
   KOBE-213 (compact now), KOBE-214 (root edit), KOBE-216 (fork), KOBE-217 (regenerate with),

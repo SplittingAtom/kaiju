@@ -1,6 +1,6 @@
 # KOBE-909: Two more places read the unpublished draft agent name (KOBE-905 follow-up)
 
-- **Status:** in review
+- **Status:** merged (PR #836)
 - **Branch / worktree:** `kobe-909-draft-names` in `../Kaiju-wt909`
 - **Depends on:** KOBE-905 (PR #827; this branch builds on its helpers)
 

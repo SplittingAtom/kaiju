@@ -1,6 +1,6 @@
 # KOBE-668: Readers' suggestions: `stale` (thread moved) apart from `expired` (30 days)
 
-- **Status:** in review (local commit on `kobe-668-sm`; coordinator opens the PR)
+- **Status:** merged (PR #621); earlier: in review (local commit on `kobe-668-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-668-sm` in `../Kobe-wt668`, based on `kobe-665-sm` (migration 0234
   in the merge queue; unchanged here).
 - **Decision:** Chris, Gate B decision 13 (2026-11-19): separate states.

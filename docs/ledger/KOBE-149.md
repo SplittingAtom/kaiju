@@ -1,6 +1,6 @@
 # KOBE-149: 54c share_file in kobe-tools and the agent broker
 
-- **Status:** in review
+- **Status:** merged (PR #141)
 - **Branch / worktree:** `kobe-149-share-file-tool` in `../Kobe-wt149`
 - **Depends on:** KOBE-147 (files contract, merged). Server handler is KOBE-150 (not here).
 

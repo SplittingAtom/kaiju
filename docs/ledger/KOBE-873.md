@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (one PR for both tickets)
+- **Status:** merged (PR #786); earlier: in review (one PR for both tickets)
 - **Branch / worktree:** `kobe-873-html-review` in `../Kaiju-wt873`
 - **Spec:** `docs/specs/html-iteration.md` (PR #785), decisions HI7, HI8 and section 6 (Chris,
   2026-12-04)

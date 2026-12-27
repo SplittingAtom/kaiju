@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #887)
 - **Branch / worktree:** `kobe-673-recall-vectors` in `../Kaiju-wt673`
 - **Depends on:** KOBE-664 (duplicate, merged: commit bff7cc2d8)
 

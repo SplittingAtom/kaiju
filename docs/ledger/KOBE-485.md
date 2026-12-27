@@ -1,6 +1,6 @@
 # KOBE-485: Text artifacts open in the file editor (read-only) with Edit as file
 
-- **Status:** in review (group-45, not pushed)
+- **Status:** merged (PRs #375, #377); earlier: in review (group-45, not pushed)
 - **Branch / worktree:** `group-45-artifact-editor` in `../Kobe-wt485`
 - **Depends on:** KOBE-463 (file editor), KOBE-462 (workspace save), KOBE-148/199 (upload path)
 

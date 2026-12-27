@@ -1,6 +1,6 @@
 # KOBE-182: KOBE-19 follow-ups: forwarding health in the admin UI, syslog private CA chart value, real enterprise number
 
-- **Status:** committed on `group-1-fixes` (group G1, last ticket), not pushed
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (group G1, last ticket), not pushed
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-19 (audit export and forwarding)
 

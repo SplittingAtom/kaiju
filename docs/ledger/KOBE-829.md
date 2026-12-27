@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #731); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-134-rename-16-apps` in `../Kobe-g134`, stacked on
   `group-133-rename-15-local-models` (KOBE-828, PR #730) on KOBE-827 (PR #729)
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answer A6 (new names; the old ones still accepted);

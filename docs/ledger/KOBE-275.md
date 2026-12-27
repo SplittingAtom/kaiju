@@ -1,6 +1,6 @@
 # KOBE-275: Answer feedback: thumbs up/down per answer, agent-owner quality totals, Langfuse scores
 
-- **Status:** implemented on `group-2-quality` (not pushed), console page included; gate1 checks pending
+- **Status:** merged (PR #307); earlier: implemented on `group-2-quality` (not pushed), console page included; gate1 checks pending
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2` (group branch with KOBE-274, no own PR)
 - **Depends on:** KOBE-274 (run trace ids), KOBE-273 (gate1 Langfuse), KOBE-221 (team share)
 

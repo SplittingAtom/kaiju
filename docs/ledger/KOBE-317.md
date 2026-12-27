@@ -27,7 +27,7 @@
   backfill must freeze every existing agent version (team, site/gallery, personal) at what it
   resolves to on migration day; gallery versions name only Kobe skills, which stay unfrozen.
 
-- **Status:** in review (group branch, Skills v1.2 Phase A)
+- **Status:** merged (PR #315); earlier: in review (group branch, Skills v1.2 Phase A)
 - **Branch / worktree:** `group-skills-a` in `../Kobe-skA`
 - **Depends on:** KOBE-310, 312, 314, 315 (same branch)
 

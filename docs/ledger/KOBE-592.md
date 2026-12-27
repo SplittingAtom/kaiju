@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (built on waves 1-2, KOBE-591)
+- **Status:** merged (PR #512); earlier: in review (built on waves 1-2, KOBE-591)
 - **Branch / worktree:** `kobe-592-proposal-card` in `../Kobe-wt592`
 - **Depends on:** KOBE-591 (server routes and event fields)
 

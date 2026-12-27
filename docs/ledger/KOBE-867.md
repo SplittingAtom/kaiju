@@ -1,6 +1,6 @@
 # KOBE-867: Dependabot wave 2026-11-30, seven patch and minor bumps in one branch
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #775); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-171-deps-wave` in `../Kobe-g171`
 - **Depends on:** none. Majors are KOBE-856..861, Pi is KOBE-855, jose and assistant-ui are KOBE-822.
 - **Closing the PRs:** after merge, close #749, #715, #714, #713, #712, #710 and #709 (ac-3).

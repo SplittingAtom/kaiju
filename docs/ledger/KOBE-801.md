@@ -1,6 +1,6 @@
 # KOBE-801: Centre panel: display PDF files
 
-- **Status:** in review (group 83, branch `group-83-pdf-and-viewers`, no PR yet)
+- **Status:** merged (PR #680); earlier: in review (group 83, branch `group-83-pdf-and-viewers`, no PR yet)
 - **Branch / worktree:** `group-83-pdf-and-viewers` in `../Kobe-g83`
 - **Depends on:** none
 

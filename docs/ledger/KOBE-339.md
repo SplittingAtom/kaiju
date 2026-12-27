@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-297 (`runs.skills_used`, `skill_refs` with semver), KOBE-275 (ratings and
   its minimum-raters rule), KOBE-336 (catalog cards), KOBE-338

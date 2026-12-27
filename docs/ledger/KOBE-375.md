@@ -1,6 +1,6 @@
 # KOBE-375: Third-party license inventory and NOTICE for Apache-2.0 compliance
 
-- **Status:** in progress (group branch `group-2-quality`, no PR yet)
+- **Status:** merged (PR #307); earlier: in progress (group branch `group-2-quality`, no PR yet)
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2`
 - **Depends on:** none
 

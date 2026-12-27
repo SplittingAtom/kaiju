@@ -1,6 +1,6 @@
 # KOBE-488: Badges under the thread title for every artifact and file the agent created
 
-- **Status:** in review (committed on the branch; coordinator pushes)
+- **Status:** merged (PRs #379, #396); earlier: in review (committed on the branch; coordinator pushes)
 - **Branch / worktree:** `kobe-488-thread-badges` in `../Kobe-wt488`
 - **Depends on:** KOBE-130 (badge row), KOBE-484 (open_file, file tabs), KOBE-485 (artifact editor)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #760); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-162-dw3-request-api` in `../Kobe-g162`, stacked on
   `group-161-dw2-state-everywhere` (DW-2, KOBE-789)
 - **Depends on:** DW-1 (KOBE-788, guard 0265/0266), DW-2 (KOBE-789), DW-5 (0267). Spec

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (local commits on the branch; not pushed)
+- **Status:** merged (PR #575); earlier: in review (local commits on the branch; not pushed)
 - **Branch / worktree:** `kobe-659-embed` in `../Kobe-wt659`
 - **Depends on:** none. Consumed by KOBE-409 (gateway `/v1/embeddings`, Site setting, selector).
 

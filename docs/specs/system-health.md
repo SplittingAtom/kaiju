@@ -1,5 +1,14 @@
 # Kaiju — System health (Site console)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-928..931 (SH-1..SH-4; origin KOBE-637, PR #851), follow-ups KOBE-948..951; PRs #857, #859, #872, #873, #877..#883.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** Chris 2026-12-08 (KOBE-948): a check for a feature that is not set up shows Not configured and is left out of the overall status; node names may appear in check output (Site admins only).
+> - **Open:** none. The status line below (draft) is out of date.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **draft 2026-12-07 for KOBE-637**. Everything marked _(default)_ is the author's proposal
 and stands until Chris decides otherwise (section 8). Builds on the minimal registry of KOBE-852
 (AO-3); it extends that registry, it does not replace it.

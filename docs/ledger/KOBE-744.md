@@ -1,6 +1,6 @@
 # KOBE-744: Flaky web run: Radix hover-card timer fires after teardown (draft-project.test.tsx)
 
-- **Status:** in review (group 54, local commits)
+- **Status:** merged (PR #645); earlier: in review (group 54, local commits)
 - **Branch / worktree:** `group-54-web-chat` in `../Kobe-g54`
 - **Depends on:** none
 

@@ -1,6 +1,6 @@
 # KOBE-958: MWB-3 Memory Workbench UI at member, Workspace and Site level
 
-- **Status:** in review
+- **Status:** merged (PR #900)
 - **Branch / worktree:** `kobe-958-memory-workbench-ui` in `../Kaiju-wt958`
 - **Depends on:** KOBE-956 (engine, PR #898), KOBE-957 (API, PR #899)
 

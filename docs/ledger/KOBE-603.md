@@ -1,6 +1,6 @@
 # KOBE-603: EA-2: Same-cluster hosts: internal patterns and cluster-ingress targets
 
-- **Status:** in review (branch commit, not pushed)
+- **Status:** merged (PR #517); earlier: in review (branch commit, not pushed)
 - **Branch / worktree:** `kobe-603-egress` in `../Kobe-wt603`
 - **Depends on:** KOBE-602 (column `egress_domains.internal`, `egress.blocked.reason` in the
   protocol and relay). Spec: `docs/specs/egress-access.md` §3 (proxy part), §4.

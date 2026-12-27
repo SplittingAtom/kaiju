@@ -1,6 +1,6 @@
 # KOBE-169: Interim fix: block the agent/models.json provider redirect
 
-- **Status:** in review
+- **Status:** merged (PR #130)
 - **Branch / worktree:** `kobe-169-models-json-interim` in `../Kobe-wt169` (based on KOBE-165, PR #126)
 - **Depends on:** KOBE-165. Structural fix: KOBE-166/167/168 (paired tool uid).
 

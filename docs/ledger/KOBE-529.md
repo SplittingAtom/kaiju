@@ -1,6 +1,6 @@
 # KOBE-529: Perf: workspace writes sit above the 300 ms p95 budget
 
-- **Status:** in review (group branch; not pushed by the ticket agent)
+- **Status:** merged (PR #428); earlier: in review (group branch; not pushed by the ticket agent)
 - **Branch / worktree:** `kobe-529-perf` in `../Kobe-wt529`
 - **Depends on:** KOBE-525 (route spans, baseline doc, latency queries)
 

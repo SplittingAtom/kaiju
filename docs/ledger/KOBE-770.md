@@ -1,6 +1,6 @@
 # KOBE-770: memory-learn-pass.db.test 'two replicas starting at once' let both passes through — product or test?
 
-- **Status:** in review (group 58, branch `group-58-flaky-tests` in `../Kobe-g58`)
+- **Status:** merged (PRs #648, #651); earlier: in review (group 58, branch `group-58-flaky-tests` in `../Kobe-g58`)
 - **Depends on:** none
 
 ## Verdict: a product race (and a test that could not see it)

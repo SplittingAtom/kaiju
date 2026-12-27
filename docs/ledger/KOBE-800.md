@@ -1,6 +1,6 @@
 # KOBE-800: Server-run tools are decided only under the run the sandbox names
 
-- **Status:** in review (group 77)
+- **Status:** merged (PR #681); earlier: in review (group 77)
 - **Branch / worktree:** `group-77-policy-rules` in `../Kobe-g77` (on `group-73-policy-tools-allow`)
 - **Depends on:** KOBE-776/777 (`decideAcrossRuns`, `acrossSandboxRuns`), KOBE-783 (same group)
 

@@ -1,6 +1,6 @@
 # KOBE-894: Smart Starters SS-B: generation job
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #821)
 - **Branch / worktree:** `kobe-894-smart-starters-job` in `../Kaiju-wt894`, PR #821 (on main
   after SS-A, PR #818, merged).
 - **Depends on:** KOBE-893 (tables, settings). SS-C (KOBE-895) serves the rows, SS-D (KOBE-896)

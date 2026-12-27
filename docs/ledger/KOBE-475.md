@@ -1,6 +1,6 @@
 # KOBE-475: Workspace sync re-uploads content missing from the object store; honest message on read
 
-- **Status:** in review (group branch, not pushed)
+- **Status:** merged (PRs #351, #352); earlier: in review (group branch, not pushed)
 - **Branch / worktree:** `group-25-missing-blobs` in `../Kobe-wt475`
 - **Depends on:** KOBE-27 (workspace sync), KOBE-148 (file browser), KOBE-268 (file tabs)
 

@@ -1,6 +1,6 @@
 # KOBE-728: Split e2e/run.sh and e2e/gate7/client.mjs (review CODE-12)
 
-- **Status:** in review (branch `group-68-e2e-script-splits`, not pushed)
+- **Status:** merged (PR #663); earlier: in review (branch `group-68-e2e-script-splits`, not pushed)
 - **Kind:** refactor, no behaviour change. Neither script can run outside CI (k3d), so equivalence is proved statically.
 
 ## Layout

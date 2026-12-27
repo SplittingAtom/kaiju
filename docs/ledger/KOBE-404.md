@@ -1,6 +1,6 @@
 # KOBE-404: SMC3: Workspace-side UI — Propose to Site and confirmation queue
 
-- **Status:** committed locally on `kobe-404-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #602); earlier: committed locally on `kobe-404-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-404-sm` in `../Kobe-wt404` (on `kobe-403-sm`: #597 table, #599 API)
 - **Depends on:** KOBE-403 (`/v1/memory/site-proposals`, unchanged here)
 

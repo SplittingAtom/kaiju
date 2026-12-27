@@ -1,6 +1,6 @@
 # KOBE-985: MCP-3 progress and cancellation for connector tool calls
 
-- **Status:** in review
+- **Status:** merged (PR #968)
 - **Branch / worktree:** `kobe-985-mcp-progress-cancel` in `../Kobe-wt985`
 - **Depends on:** KOBE-1011..1014 (MCP-1a..1d, merged); spike notes in `KOBE-990.md` (MCP-3)
 

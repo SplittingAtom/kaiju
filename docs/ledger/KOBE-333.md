@@ -55,7 +55,7 @@
   blocklist (admin-only actions in `skillReviewAllows`). 341: the scanner toggle is
   `site_skill_settings.scanner.external`; the Job runs in the Registry team's namespace.
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-330 (settings, rules), KOBE-332 (`submissionRight`), KOBE-310 (SkillStore
   `export`), KOBE-324 (catalog scorecard), KOBE-309 (provenance)

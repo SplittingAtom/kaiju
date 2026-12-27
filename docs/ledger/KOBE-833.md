@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #735); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-138-rename-20-skills` in `../Kobe-g138`, stacked on
   `group-137-rename-19-branches` (KOBE-832, PR #734) on #733
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answer A12 (new versions with the new name, with an

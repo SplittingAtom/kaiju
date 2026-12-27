@@ -1,6 +1,6 @@
 # KOBE-82: 49e: Materialize effective skills into the sandbox and register them with Pi
 
-- **Status:** in review
+- **Status:** merged (PR #84)
 - **Branch / worktree:** `kobe-82-skill-materialization` in `../Kobe-wt82`
 - **Depends on:** KOBE-76 (resolver at run start), KOBE-78 (canonical zip), KOBE-80/81 (approval, blocklist)
 - **Migrations:** none.

@@ -1,6 +1,6 @@
 # KOBE-117: Contract: run-bound model-gateway tokens
 
-- **Status:** in review
+- **Status:** merged (PR #96)
 - **Branch / worktree:** `kobe-117-run-token-contract` in `../Kobe-wt117`
 - **Depends on:** none. Unblocks KOBE-118 (mint, deliver, enforce).
 

@@ -1,6 +1,6 @@
 # KOBE-813: Add rate limits where none exist
 
-- **Status:** in review (group 91 branch `group-91-rl-missing-limits`, on `group-85-rate-limit-store`)
+- **Status:** merged (PR #688); earlier: in review (group 91 branch `group-91-rl-missing-limits`, on `group-85-rate-limit-store`)
 - **Branch / worktree:** `group-91-rl-missing-limits` in `../Kobe-g91`
 - **Depends on:** KOBE-809 (durable limiter, `kobe_rate_limits`)
 

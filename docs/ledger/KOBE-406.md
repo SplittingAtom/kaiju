@@ -1,6 +1,6 @@
 # KOBE-406: SMC5: Wall probe — no thread-derived text crosses to the Site
 
-- **Status:** committed locally on `kobe-406-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #601); earlier: committed locally on `kobe-406-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-406-sm` in `../Kobe-wt406` (on `kobe-403-sm`)
 - **Depends on:** KOBE-402 (table), KOBE-403 (service/API)
 

@@ -1,5 +1,13 @@
 # Kaiju — Creating and revising HTML pages in a conversation
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-873..880 (P1..P5b), KOBE-920; PRs #786, #795, #797, #799, #800, #814, #815, #848.
+> - **Diverged from this spec:** KOBE-920: proposed file edits open on the Diffs tab (an amendment to HI8).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-12-04** (section 6). Builds on the file editor spec
 ([file-editor.md](file-editor.md), FE1–FE12), artifacts (D25) and the workspace frame (KOBE-268).
 

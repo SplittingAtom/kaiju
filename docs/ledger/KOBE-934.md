@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (migration PR #889; feature PR stacked)
+- **Status:** merged (PRs #889, #891); earlier: in review (migration PR #889; feature PR stacked)
 - **Branch / worktree:** `kobe-934-site-member-credentials` (spec + migration),
   `kobe-934-site-credentials-feature` (stacked feature) in `../Kaiju-wt934`
 - **Depends on:** none

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #764); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-166-dw8-k8s-teardown` in `../Kobe-g166`, stacked on
   `group-164-dw6-deletion-job` (DW-6, KOBE-793) and DW-3 (KOBE-790)
 - **Depends on:** DW-6 (the `kubernetes` later-step hook). Spec `docs/specs/delete-workspace.md`

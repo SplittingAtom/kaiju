@@ -1,6 +1,6 @@
 # KOBE-187: Flaky e2e: gate2 ac-4 break-glass reads under the grant fail once
 
-- **Status:** in review
+- **Status:** merged (PR #153)
 - **Branch / worktree:** `kobe-187-gate2-breakglass-flake` in `../Kobe-wt187`
 - **Depends on:** none
 

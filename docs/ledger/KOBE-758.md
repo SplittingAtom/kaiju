@@ -1,6 +1,6 @@
 # KOBE-758: GIT-2: Provider adapters: GitHub (App tokens and fine-grained tokens, github.com and Enterprise Server)
 
-- **Status:** in review (group 96, branch `group-96-git-2-github-adapter`, not pushed)
+- **Status:** merged (PR #689); earlier: in review (group 96, branch `group-96-git-2-github-adapter`, not pushed)
 - **Branch / worktree:** `group-96-git-2-github-adapter` in `../Kobe-g96`
 - **Depends on:** spec `docs/specs/workspace-git.md` (G5, G6, §9). Parallel: GIT-1 (KOBE-757,
   tables), GIT-3 (KOBE-759, Gitea/Forgejo adapter, implements the same interface).

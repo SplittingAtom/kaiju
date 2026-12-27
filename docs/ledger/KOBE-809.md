@@ -1,6 +1,6 @@
 # KOBE-809: Durable rate limits longer than 60 s are cut short by the auth library's prune
 
-- **Status:** in review
+- **Status:** merged (PR #682)
 - **Branch / worktree:** `group-85-rate-limit-store` in `../Kobe-g85`
 - **Depends on:** none
 

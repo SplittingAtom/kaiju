@@ -1,6 +1,6 @@
 # KOBE-734: Migration runner commits each migration; non-transactional files (review STO-3)
 
-- **Status:** in review (group 51, branch `group-51-storage-db`)
+- **Status:** merged (PR #641); earlier: in review (group 51, branch `group-51-storage-db`)
 - **Branch / worktree:** `group-51-storage-db` in `../Kobe-g51`
 - **Depends on:** none (KOBE-735 builds on it)
 

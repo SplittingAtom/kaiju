@@ -1,6 +1,6 @@
 # KOBE-781: Skill scan and catalog state: mirror catalog on revoke/withdraw/suspend, retryable incomplete scans, scans out of the review-queue GET
 
-- **Status:** in review (group 79, branch `group-79-skills-scan-evals`)
+- **Status:** merged (PR #685); earlier: in review (group 79, branch `group-79-skills-scan-evals`)
 - **Branch / worktree:** `group-79-skills-scan-evals` in `../Kobe-g79`
 - **Depends on:** none
 

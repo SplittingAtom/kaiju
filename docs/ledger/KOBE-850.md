@@ -1,6 +1,6 @@
 # KOBE-850: AO-1: console homes show what needs attention
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #751); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-152-admin-overview-attention` in `../Kobe-g152`
 - **Depends on:** none. KOBE-851 (sessions) and KOBE-852 (health tiles) add sections beside it.
 

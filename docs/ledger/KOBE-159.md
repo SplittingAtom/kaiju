@@ -1,6 +1,6 @@
 # KOBE-159: 57a Projects contract: API, roles, share-to-project, instructions context
 
-- **Status:** in review
+- **Status:** merged (PR #140)
 - **Branch / worktree:** `kobe-159-projects-contract` in `../Kobe-wt159`
 - **Depends on:** KOBE-153 (memory), KOBE-147 (files), KOBE-141 (uploads). Blocks KOBE-160..164. Spec D23.
 

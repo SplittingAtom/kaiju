@@ -2,8 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** fixed locally (commits on `kobe-662-sm`; coordinator pushes, deploys and re-runs
-  the gate1 replay)
+- **Status:** merged (PR #593); earlier: fixed locally (commits on `kobe-662-sm`; coordinator pushes, deploys and re-runs the gate1 replay)
 - **Branch / worktree:** `kobe-662-sm` in `../Kobe-wt662`
 - **Evidence:** gate1 reports `cache-gate-b.json` / `cache-gate-b-rerun.json` (operator's tmp),
   gate1 `run_usage` and `thread_entries` for the five threads, docs/gates/gate-7a.md

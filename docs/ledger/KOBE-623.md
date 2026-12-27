@@ -1,6 +1,6 @@
 # KOBE-623: KA-6 web (approval card, switches, audit via agent, shared-thread redaction)
 
-- **Status:** committed on `kobe-623-admin-web` (from group branch `kobe-admin-mcp` at 7115a94a)
+- **Status:** merged (PR #527); earlier: committed on `kobe-623-admin-web` (from group branch `kobe-admin-mcp` at 7115a94a)
 - **Branch / worktree:** `kobe-623-admin-web` in `../Kobe-wt623`
 - **Depends on:** KOBE-619 (host, guard), KOBE-620 (docs tools), KOBE-621 (team tools); spec
   `docs/specs/kobe-admin-mcp.md` §6, §7, §8, §11 KA-6, decisions KA5, KA6, KA7

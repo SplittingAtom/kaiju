@@ -1,5 +1,14 @@
 # Kaiju — Connector (MCP) resources for agents (KOBE-1069)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented (two later follow-ups open).**
+>
+> - **Built by:** KOBE-1119..1124 (RS-1..RS-6; spec KOBE-1069, PR #1039); PRs #1065, #1066, #1074, #1103, #1106, #1107.
+> - **Diverged from this spec:** KOBE-1123: Pi keeps the start and the end of a long resource (10 KB each), not 'the first 20 KB' (§4.4); sizes are shown in tokens; KOBE-1120: mcp-proxy keeps its own copy of the CR-5 URI rules.
+> - **Decisions changed later:** Chris answered CR-1..CR-10 on 2026-12-24 (log on KOBE-1069); the status line below (draft) is out of date.
+> - **Open:** KOBE-1125 (attach a resource from the composer) and KOBE-1126 (subscriptions and change notices), both backlog.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **draft for Chris, 2026-12-24.** Research + spec only; decisions CR-1..CR-10 below are
 recommendations until Chris answers them (one at a time). Source: recommendation 4 of
 `docs/reviews/component-usage-2026-12.md` (KOBE-1048), sources [P2] (Pi 1.10 `docs/mcp.md`, "Use

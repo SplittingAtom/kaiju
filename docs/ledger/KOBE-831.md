@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #733); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-136-rename-18-values` in `../Kobe-g136`, stacked on
   `group-135-rename-17-users` (KOBE-830, PR #732) on #731 and #730
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answers A8 (rename stored values with a data

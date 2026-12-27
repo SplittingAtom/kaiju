@@ -1,6 +1,6 @@
 # KOBE-709: Server composition root; inline sweeps into the job registry; startServer() returns stop()
 
-- **Status:** in review (group 65, branch `group-65-orchestrator-composition`)
+- **Status:** merged (PR #665); earlier: in review (group 65, branch `group-65-orchestrator-composition`)
 - **Branch / worktree:** `group-65-orchestrator-composition` in `../Kobe-g65`
 - **Depends on:** KOBE-708 (same branch, both touch `index.ts` and `deps.ts`)
 

@@ -1,5 +1,14 @@
 # Kobe — Single sign-on with OIDC (Entra ID) and SCIM provisioning
 
+> **Build status (KOBE-1051 review, 2026-12-26): Partially implemented.**
+>
+> - **Built by:** KOBE-625..631, 633, 634 (SSO-1..SSO-7, SSO-9, SSO-10), PR #530; KOBE-774 (SSO-only sign-in), KOBE-775; PRs #672, #677.
+> - **Diverged from this spec:** KOBE-625: audit events are `identity.member.*` with `via: "idp"`, plus `identity.member.taken_over`; KOBE-628: `state` is sealed with a key derived from the auth secret, not the envelope; KOBE-629: the TOTP fallback option was not built; KOBE-631: a turned-off provider refuses SCIM; the Site console banner for a refused deactivation was not built.
+> - **Decisions changed later:** Chris 2026-11-12: SSO-8 (SCIM Groups) parked until an Entra P1 tenant exists; the real-tenant MFA check waits for one too; KOBE-774: password sign-in can be turned off when an identity provider is configured.
+> - **Open:** KOBE-632 (SSO-8 SCIM Groups), KOBE-635 (Entra tokens for the Catalyst connector), KOBE-644 (SSO-11 provider form fields), KOBE-1041 (real Okta check), all backlog.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions SSO1–SSO5 by Chris 2026-11-11 (§16); decisions SSO6–SSO10 (answers to Q1–Q5); SSO11 (2026-11-11, security review); ready for
 tickets** (SSO-1..SSO-10 in §17). Hadron spec `d930af9a`; tickets SSO-1 KOBE-625, SSO-2 KOBE-626, SSO-6 KOBE-627, SSO-3 KOBE-628, SSO-4 KOBE-629, SSO-5 KOBE-630, SSO-7 KOBE-631, SSO-8 KOBE-632 (roadmap: parked 2026-11-12, needs an Entra P1 tenant), SSO-9 KOBE-633, SSO-10 KOBE-634. Requested by Chris, 2026-11-11. Written against main `0694c325`.
 

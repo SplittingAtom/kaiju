@@ -1,6 +1,6 @@
 # KOBE-977: Model token prices (catalog price fields, models.dev suggestions, price history)
 
-- **Status:** in review
+- **Status:** merged (PR #946)
 - **Branch / worktree:** `kobe-977` in `../Kaiju-wt977`
 - **Depends on:** none (built on main; KOBE-997's Models page rework, PR #938, was still open, so
   the fields went into today's catalog editor; #938 moves them into its panel)

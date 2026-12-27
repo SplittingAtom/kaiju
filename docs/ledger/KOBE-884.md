@@ -1,6 +1,6 @@
 # KOBE-884: MCP Apps: raise the ui:// template limit from 512 KiB to 3 MiB
 
-- **Status:** in review (migration PR, then the stacked feature PR)
+- **Status:** merged (PRs #790, #792); earlier: in review (migration PR, then the stacked feature PR)
 - **Branch / worktree:** `kobe-884-app-template-3mib` (migration) and
   `kobe-884-app-template-3mib-feature` (feature, stacked) in `../Kaiju-wt884`
 - **Depends on:** none. Binding decision: Chris 2026-12-04, MA9 amended to 3 MiB.

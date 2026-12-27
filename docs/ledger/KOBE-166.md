@@ -1,6 +1,6 @@
 # KOBE-166: 74c T3: Paired uid pool and kobe-runas helper support
 
-- **Status:** in review
+- **Status:** merged (PR #142)
 - **Branch / worktree:** `kobe-166-paired-uid-pool` in `../Kobe-wt166`
 - **Depends on:** KOBE-71, KOBE-165. Design: `docs/design/paired-tool-uid.md` (option B). Next: KOBE-167
   (executor), KOBE-168 (rollout). Migrations: none.

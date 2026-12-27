@@ -1,6 +1,6 @@
 # KOBE-765: GIT-9: Convert to repo: repository creation, history carried as git commits, project marked as a Repo
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #694); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-104-git-9-convert-to-repo` in `../Kobe-g104`, stacked on PR #692 (phase 2)
 - **Depends on:** spec `docs/specs/workspace-git.md` G15-G17, GQ4, GQ12, GQ13, §9; KOBE-757..764
 

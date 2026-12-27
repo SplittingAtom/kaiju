@@ -1,6 +1,6 @@
 # KOBE-731: auth/session.ts requireSession: one path for the shared checks of delegated and cookie sessions
 
-- **Status:** in review (group 59)
+- **Status:** merged (PR #654); earlier: in review (group 59)
 - **Branch / worktree:** `group-59-server-helpers` in `../Kobe-g59`
 - **Depends on:** KOBE-703 (same branch)
 

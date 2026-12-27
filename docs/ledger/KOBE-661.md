@@ -1,6 +1,6 @@
 # KOBE-661: Learn pass completion does not reach the browser (spinner stays) on a 2-replica install
 
-- **Status:** in review (local commit, not pushed)
+- **Status:** merged (PRs #594, #595); earlier: in review (local commit, not pushed)
 - **Branch / worktree:** `kobe-661-sm` in `../Kobe-wt661`
 - **Depends on:** KOBE-395, KOBE-396, KOBE-398
 

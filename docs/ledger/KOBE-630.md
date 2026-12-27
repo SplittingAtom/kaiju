@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commits on `kobe-630-sso-linking`, not pushed; review fixes applied)
+- **Status:** merged (PR #530); earlier: in review (commits on `kobe-630-sso-linking`, not pushed; review fixes applied)
 - **Branch / worktree:** `kobe-630-sso-linking` in `../Kobe-wt630`, from group branch `kobe-sso`
   at `e551da08`
 - **Depends on:** KOBE-628 (sign-in), KOBE-629 (MFA), KOBE-631 (reset guard), KOBE-sso-review1.

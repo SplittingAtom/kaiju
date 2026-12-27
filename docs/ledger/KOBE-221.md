@@ -1,6 +1,6 @@
 # KOBE-221: C3: Share scope none/project/team: menu, banner, Shared with me, fork
 
-- **Status:** in review (group G3, branch `group-3-phase-c-org`, last ticket of the group)
+- **Status:** merged (PR #291); earlier: in review (group G3, branch `group-3-phase-c-org`, last ticket of the group)
 - **Branch / worktree:** `group-3-phase-c-org` in `../Kobe-g3`
 - **Depends on:** KOBE-163 (project share, fork route, `threads/share.ts`), KOBE-216 (fork provenance),
   KOBE-292 (row ⋯ menu), KOBE-219 (card route), KOBE-220 (move unshares a project share)

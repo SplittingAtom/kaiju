@@ -1,6 +1,6 @@
 # KOBE-228: executor off: Pi gets a private HOME and TMPDIR per thread (interim fix)
 
-- **Status:** in review
+- **Status:** merged (PR #192)
 - **Branch / worktree:** `kobe-228-shared-pi-home` in `../Kobe-wt228`
 - **Depends on:** KOBE-196 (PR #178). Real fix: the executor on everywhere (KOBE-168).
 

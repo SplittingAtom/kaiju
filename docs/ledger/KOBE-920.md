@@ -1,6 +1,6 @@
 # KOBE-920: Proposed file edits open on the Diffs tab
 
-- **Status:** in review (PR shared with KOBE-921)
+- **Status:** merged (PR #848); earlier: in review (PR shared with KOBE-921)
 - **Branch / worktree:** `kobe-920-921-diffs-tab-collapse-edges` in `../Kaiju-wt920`
 - **Depends on:** KOBE-874 (HI8)
 

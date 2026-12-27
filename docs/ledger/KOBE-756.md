@@ -1,6 +1,6 @@
 # KOBE-756: Composer: picking a file with @ becomes a file chip, not text
 
-- **Status:** in review (group 57)
+- **Status:** merged (PR #647); earlier: in review (group 57)
 - **Branch / worktree:** `group-57-signin-composer` in `../Kobe-g57`
 - **Depends on:** KOBE-223 (picker), KOBE-374 (chips), KOBE-415 (settle after send)
 

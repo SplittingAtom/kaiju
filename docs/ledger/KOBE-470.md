@@ -1,6 +1,6 @@
 # KOBE-470: Context viewer — the last model call's context from the sandbox (server + sandbox-agent + protocol)
 
-- **Status:** in review (not pushed; group branch `group-20-context-viewer`)
+- **Status:** merged (PRs #344, #346); earlier: in review (not pushed; group branch `group-20-context-viewer`)
 - **Branch / worktree:** `group-20-context-viewer` in `../Kobe-wt470`
 - **Depends on:** PR #341 (migration 0169 notebook kinds) — not merged when this was written; see
   Migration below. Web viewer: a follow-up ticket.

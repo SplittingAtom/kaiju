@@ -1,6 +1,6 @@
 # KOBE-108: API-key grants per user (61b)
 
-- **Status:** in review (migration PR #147, feature PR follows it)
+- **Status:** merged (PRs #147, #151); earlier: in review (migration PR #147, feature PR follows it)
 - **Branch / worktree:** `kobe-108-api-key-grants` in `../Kobe-wt108` (migration: `kobe-108-api-key-grants-migration`)
 - **Depends on:** KOBE-101 (pinning), KOBE-107 (envelope), KOBE-58 (proxy); KOBE-104 enables connectors per team
 

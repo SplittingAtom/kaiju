@@ -1,6 +1,6 @@
 # KOBE-859: OpenTelemetry JS SDK 2.x -> 3.x and exporter-trace-otlp-http 0.223 -> 0.301
 
-- **Status:** in review
+- **Status:** merged (PR #771)
 - **Branch / worktree:** `group-177-kobe-859-otel3` in `../Kobe-g177`
 - **Replaces:** Dependabot PRs #551 (`@opentelemetry/core` 2.12.0 -> 3.1.1) and #637
   (`@opentelemetry/exporter-trace-otlp-http` 0.223.0 -> 0.301.2); close both once this lands.

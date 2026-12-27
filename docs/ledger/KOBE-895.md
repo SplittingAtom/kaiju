@@ -1,6 +1,6 @@
 # KOBE-895: Smart Starters SS-C: chips on the new-conversation screen
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #825)
 - **Branch / worktree:** `kobe-895-smart-starters-chips` in `../Kaiju-wt895`, started on SS-B
   (`kobe-894-smart-starters-job`, PR #821), brought onto main once #821 merged.
 - **Depends on:** KOBE-893 (tables, settings), KOBE-894 (rows). SS-D (KOBE-896) does the admin and

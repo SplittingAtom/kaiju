@@ -1,6 +1,6 @@
 # KOBE-953: a paced 512 KiB proposal never gets its policy check (send queue ahead of the timeout)
 
-- **Status:** in review (PR #886)
+- **Status:** merged (PR #886)
 - **Branch / worktree:** `kobe-953-wire-control-priority` in `../Kaiju-wt953`
 - **Depends on:** KOBE-943 (#868), KOBE-946 (#881)
 

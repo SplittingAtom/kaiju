@@ -1,6 +1,6 @@
 # KOBE-823: Repo-wide guard tests inside @kobe/db can replay a cached pass when only files elsewhere change
 
-- **Status:** in review (committed on the branch, not pushed; the coordinator lands it)
+- **Status:** merged (PR #706); earlier: in review (committed on the branch, not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-118-guard-cache` in `../Kobe-g118`, from main `910d5b0b7`
 
 ## Finding: real locally, not (today) in CI

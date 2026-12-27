@@ -1,6 +1,6 @@
 # KOBE-88: 50b: Bake six gallery skills into the sandbox image
 
-- **Status:** in review
+- **Status:** merged (PR #86)
 - **Branch / worktree:** `kobe-88-gallery-skills-image` in `../Kobe-wt88`
 - **Depends on:** KOBE-82 (materialization, `--skill` registration, hello capabilities)
 - **Migrations:** none.

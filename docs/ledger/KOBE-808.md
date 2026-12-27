@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the PRs)
+- **Status:** merged (PR #690); earlier: in review (not pushed; the coordinator opens the PRs)
 - **Branch / worktree:** `group-93-centre-completion` in `../Kobe-g93`, stacked on
   `group-88-combined-80-79-84` (KOBE-803's wire).
 - **Migration:** none (an `op` on the existing `notebook.inspect` command kind, like

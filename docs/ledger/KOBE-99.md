@@ -1,6 +1,6 @@
 # KOBE-99: Omission notice for unapproved skills
 
-- **Status:** PR A in progress (protocol + web fallback); PR B (resolver) stacked on A
+- **Status:** merged (PRs #81, #83); earlier: PR A in progress (protocol + web fallback); PR B (resolver) stacked on A
 - **Branch / worktree:** `kobe-99-unapproved-skill-notice` in `../Kobe-wt99`
 - **Depends on:** KOBE-80 (merged)
 

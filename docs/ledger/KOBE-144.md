@@ -1,6 +1,6 @@
 # KOBE-144: 53d Message submit with files: sync to workspace and native images
 
-- **Status:** in review
+- **Status:** merged (PR #149)
 - **Branch / worktree:** `kobe-144-message-with-files` in `../Kobe-wt144`
 - **Depends on:** KOBE-141 (contract), KOBE-143 (upload API, `files` rows)
 

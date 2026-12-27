@@ -1,6 +1,6 @@
 # KOBE-155: 56c: Memory service, panel API, Undo and governance
 
-- **Status:** in review
+- **Status:** merged (PR #146)
 - **Branch / worktree:** `kobe-155-memory-service` in `../Kobe-wt155`
 - **Depends on:** [KOBE-153](KOBE-153.md) (contract), [KOBE-154](KOBE-154.md) (tables). No migration.
 

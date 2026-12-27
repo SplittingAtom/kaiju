@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch; no PR of its own)
+- **Status:** merged (PR #400); earlier: in review (group branch; no PR of its own)
 - **Branch / worktree:** `kobe-497-branding-schema` in `../Kobe-wt497`
 - **Depends on:** nothing (plan: `docs/specs/theming.md` §4.1, TH7, TH9, TH12 on `theming-plan`)
 

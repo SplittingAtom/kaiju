@@ -1,6 +1,6 @@
 # KOBE-650: SMA15 — Kobe admin MCP read-only memory item tools
 
-- **Status:** committed locally (not pushed; coordinator reviews and opens the PR)
+- **Status:** merged (PR #560); earlier: committed locally (not pushed; coordinator reviews and opens the PR)
 - **Branch / worktree:** `kobe-650-sm-admin-mcp` in `../Kobe-wt650`
 - **Depends on:** KOBE-378 (item store), KOBE-380 (stewards), KOBE-381 (switches) — all on main
 - **Migrations:** none

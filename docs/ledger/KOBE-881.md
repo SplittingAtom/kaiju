@@ -1,6 +1,6 @@
 # KOBE-881: MCP tool calls fail validation when the model sends an object parameter as a JSON string (Exa agent_run outputSchema)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #793)
 - **Branch / worktree:** `kobe-881-exa-output-schema` in `../Kaiju-wt881`
 - **Depends on:** none
 

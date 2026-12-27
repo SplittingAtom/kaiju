@@ -1,6 +1,6 @@
 # KOBE-121: Two-replica budget test
 
-- **Status:** in review
+- **Status:** merged (PR #217)
 - **Branch / worktree:** `kobe-121-two-replica-budget-test`, `../Kobe-wt121`
 - **Depends on:** KOBE-120 (shared reservations); no migration
 

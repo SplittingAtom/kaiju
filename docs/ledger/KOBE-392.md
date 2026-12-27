@@ -1,6 +1,6 @@
 # KOBE-392: SMB4 — learning pass input (leaf path, entry watermark, fork/copy lower bound, compaction fallback, related items)
 
-- **Status:** in review (commits on `kobe-392-sm`; coordinator opens the PR)
+- **Status:** merged (PR #580); earlier: in review (commits on `kobe-392-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-392-sm` in `../Kobe-wt392`
 - **Depends on:** KOBE-389 (tables), KOBE-390 (contract), KOBE-394 (prompt input), KOBE-399
 

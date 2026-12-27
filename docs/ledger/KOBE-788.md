@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #755); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-157-dw-1-state` in `../Kobe-g157`
 - **Depends on:** none (first ticket of the delete-workspace lane, spec `docs/specs/delete-workspace.md`)
 

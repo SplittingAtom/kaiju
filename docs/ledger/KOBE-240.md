@@ -1,6 +1,6 @@
 # KOBE-240: Memory search: avoid reading up to 200 docs inside one DB transaction
 
-- **Status:** in review (group G1, branch `group-1-fixes`)
+- **Status:** merged (PR #290); earlier: in review (group G1, branch `group-1-fixes`)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** [KOBE-156](KOBE-156.md). No migration.
 

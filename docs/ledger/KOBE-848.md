@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed on `group-150-agent-editor-run` (not pushed)
+- **Status:** merged (PR #747); earlier: committed on `group-150-agent-editor-run` (not pushed)
 - **Branch / worktree:** `group-150-agent-editor-run` in `../Kobe-g150`
 - **Depends on:** KOBE-464/465 (kernel, `run_python`), KOBE-803/804/805/816 (run log, run pane,
   variables snapshot), KOBE-473/493 (`runs.viewing`), KOBE-157 (untrusted fence).

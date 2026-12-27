@@ -1,6 +1,6 @@
 # KOBE-860: Dependency major bump: happy-dom 20 -> 21 (web test environment) (Dependabot #419)
 
-- **Status:** in review
+- **Status:** merged (PR #769)
 - **Branch / worktree:** `group-174-kobe-860-happydom21` in `../Kobe-g174`
 - **Depends on:** KOBE-822 (lane order); Dependabot PR #419 (20.14.5 -> 21.0.4)
 - **Migrations / endpoints:** none.

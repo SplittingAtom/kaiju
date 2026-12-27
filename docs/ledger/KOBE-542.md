@@ -1,6 +1,6 @@
 # KOBE-542: Tree: Protocol shapes (`packages/protocol`) (CT-1)
 
-- **Status:** in review (local commits; not pushed)
+- **Status:** merged (PR #448); earlier: in review (local commits; not pushed)
 - **Branch / worktree:** `kobe-542-tree-protocol` in `../Kobe-wt542`
 - **Depends on:** none (spec docs/specs/conversation-tree.md CT2, CT3, CT9, CT11-CT13, CT20)
 

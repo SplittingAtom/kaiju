@@ -1,6 +1,6 @@
 # KOBE-545: Tree projection, lane layout, badges and lane tokens (web, pure)
 
-- **Status:** in review, review fixes applied (not pushed; the coordinator opens the PR)
+- **Status:** merged (PRs #451, #452); earlier: in review, review fixes applied (not pushed; the coordinator opens the PR)
 - **Branch / worktree:** `kobe-545-tree-projection` in `../Kobe-wt545` (from `kobe-544-local-head`)
 - **Depends on:** KOBE-544 (local head), KOBE-542 (protocol `threadBranchesResponseSchema`)
 

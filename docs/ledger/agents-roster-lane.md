@@ -1,5 +1,7 @@
 # Agents roster lane (KOBE-565..573)
 
+- **Status:** done 2026-11-09: KOBE-565..573 merged (PRs #481, #482, #484, #485, #487, #489, #490, #493, #495, #497, #504, #518); spec marked shipped in `docs/specs/agents-roster.md`.
+
 Spec: `docs/specs/agents-roster.md` (Hadron spec `4a057ebf-622f-4e43-aa23-7ac7a9e25edb`); decisions by
 Chris 2026-11-08 (Q1, Q3, Q6 explicit, the rest the proposed answers). Companions: agent-creator.md,
 gallery-agents.md, docs/agent-versions.md.

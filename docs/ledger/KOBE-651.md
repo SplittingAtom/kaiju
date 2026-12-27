@@ -1,6 +1,6 @@
 # KOBE-651: SMB13: Phase B retention sweeps — candidates, passes, proposals, suggestions
 
-- **Status:** in review (local commits on `kobe-651-sm`; coordinator opens the PR)
+- **Status:** merged (PR #589); earlier: in review (local commits on `kobe-651-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-651-sm` in `../Kobe-wt651`, based on `kobe-397-sm`, with
   `origin/main` merged in (c9c838dd: KOBE-395, the 652 migration 0231/0232). Rebase onto main
   once 396/397 merge.

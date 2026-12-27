@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (migration PR #853, feature PR stacked on it)
+- **Status:** merged (PRs #853, #854); earlier: in review (migration PR #853, feature PR stacked on it)
 - **Branch / worktree:** `kobe-656-app-open-link` (feature), `kobe-656-link-origins-migration`
   (migration, lands first) in `../Kaiju-wt656`
 - **Depends on:** none

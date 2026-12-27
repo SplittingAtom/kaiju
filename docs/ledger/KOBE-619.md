@@ -1,6 +1,6 @@
 # KOBE-619: KA-2 Kobe MCP host, delegation and rules (server, mcp-proxy)
 
-- **Status:** committed on `kobe-618-619-admin-host` (after the KOBE-618 migration commit)
+- **Status:** merged (PR #527); earlier: committed on `kobe-618-619-admin-host` (after the KOBE-618 migration commit)
 - **Branch / worktree:** `kobe-618-619-admin-host` in `../Kobe-wt618`
 - **Depends on:** KOBE-618; spec `docs/specs/kobe-admin-mcp.md` §3, §5–§8, §11 KA-2
 

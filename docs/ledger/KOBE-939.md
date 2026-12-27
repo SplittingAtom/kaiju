@@ -1,6 +1,6 @@
 # KOBE-939: Flaky test: server.db.test.ts listen EADDRINUSE (freePort race)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #866)
 - **Branch / worktree:** `kobe-939-server-test-port-race` in `../Kaiju-wt939`
 - **Depends on:** none
 

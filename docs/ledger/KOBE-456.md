@@ -1,6 +1,6 @@
 # KOBE-456: A fresh sign-in lands in the Skill Registry team when it sorts first
 
-- **Status:** in review (group branch)
+- **Status:** merged (PRs #356, #359); earlier: in review (group branch)
 - **Branch / worktree:** `group-29-signin-team` in `../Kobe-wt456`
 
 ## Decisions

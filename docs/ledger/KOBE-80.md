@@ -1,6 +1,6 @@
 # KOBE-80: 49c: Skill review queue and team toggle for personal skills
 
-- **Status:** in review
+- **Status:** merged (PR #78)
 - **Branch / worktree:** `kobe-80-skill-review` in `../Kobe-wt80`
 - **Depends on:** KOBE-78 (bundles), KOBE-79 (scanner), KOBE-76 (resolver inputs), KOBE-83 (editor)
 

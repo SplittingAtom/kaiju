@@ -1,6 +1,6 @@
 # KOBE-177: 65b Migration: notifications, email outbox, skipped actions
 
-- **Status:** in review
+- **Status:** merged (PR #218)
 - **Branch / worktree:** `kobe-177-notifications-migration` in `../Kobe-wt177`
 - **Depends on:** KOBE-172, KOBE-176. Blocks 178-181.
 

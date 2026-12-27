@@ -1,5 +1,14 @@
 # Memory notes: where members see them (KOBE-922)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-1053..1059 (MN-B1..MN-B7; research KOBE-922, PR #1016); PRs #1038, #1042, #1044, #1046..#1049.
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Decisions changed later:** MN-1..MN-9 answered 2026-12-23 (recorded in `docs/ledger/KOBE-1053.md`); the status line below (draft) is out of date.
+> - **Open:** `@note` mentions in the composer were deferred (KOBE-1059).
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **draft for Chris** (research + design; no code). Decisions MN-1..MN-9 below are to be
 asked one at a time; answers get recorded here before build tickets are filed (ac-2, ac-3).
 

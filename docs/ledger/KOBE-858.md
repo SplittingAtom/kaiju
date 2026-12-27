@@ -1,6 +1,6 @@
 # KOBE-858: pyarrow 25.0.1 -> 26.0.1 in the sandbox image (Dependabot #547)
 
-- **Status:** in review
+- **Status:** merged (PR #774)
 - **Branch / worktree:** `group-176-kobe-858-pyarrow26` in `../Kobe-g176`
 - **Replaces:** Dependabot PR #547 (close it when this lands)
 - **Migrations / endpoints:** none.

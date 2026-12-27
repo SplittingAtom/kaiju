@@ -1,6 +1,6 @@
 # KOBE-657: Expanded MCP App in the artifact column: keep the frame within the column height
 
-- **Status:** in review (not pushed; coordinator opens the PR)
+- **Status:** merged (PR #568); earlier: in review (not pushed; coordinator opens the PR)
 - **Branch / worktree:** `kobe-657-app-tab-height` in `../Kobe-wt657`
 - **Depends on:** none
 

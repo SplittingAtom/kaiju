@@ -1,5 +1,14 @@
 # Kobe — MCP Apps Host (companion to Catalyst spec 0612ef17)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-432..441 (MA-1..MA-9, gate KOBE-441), follow-ups KOBE-445..447, 531, 642, 656, 657, 829, 884; PRs #319, #321, #431, #433, #568, #731, #790, #792, #853..#858.
+> - **Diverged from this spec:** KOBE-434/437: the app frame loads from a Kaiju frame route with a CSP header, not `srcdoc` (MA4, T3); KOBE-440: the opening tool runs on click, not at insertion; removing an inserted card (`context_edit`) is not built; a launch from a shared or Trash thread opens a new thread.
+> - **Decisions changed later:** Chris 2026-10-20 (KOBE-460): picker apps may render live in the rail; Chris 2026-10-31 (KOBE-531): a Site admin sets where each app opens; Chris 2026-12-04 (KOBE-884): `ui://` template limit 512 KiB → 3 MiB.
+> - **Open:** KOBE-838 (stop accepting the old `io.kobe/*` names once Catalyst has switched), backlog.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **approved 2026-10-19 by Chris** (Hadron project `kobe`, spec
 `7119888c-0058-419c-b6df-37ae09687433`, KOBE-432). Version 0.2, 2026-10-19: per Chris, the
 **conversation is where apps render**. The rail is a launcher that inserts an app card into the

@@ -1,5 +1,14 @@
 # Kobe — Agents: Personal, Team and Site rosters
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-565..573; PRs #481, #482, #484, #485, #487, #489, #490, #493, #495, #497, #504, #518.
+> - **Diverged from this spec:** `docs/ledger/KOBE-573.md` lists every divergence, among them: `schedules.paused_by` (KOBE-565); a Contributor may add a site-assigned agent by reference (KOBE-566); adopt is offered on any assigned entry and transfer has no web UI (KOBE-568); `/admin/team/inventory` does not redirect (KOBE-570).
+> - **Decisions changed later:** The Workspaces spec renamed the team Builder role to Contributor (2026-11-08).
+> - **Open:** email notices, search and sort, owner notifications were not built.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **shipped** (2026-11-09): KOBE-565 (DB, PR #481), KOBE-566 (roster server, PR #482), KOBE-567
 (resolution and schedules, PRs #484, #489), KOBE-568 (fork, transfer, adopt, PRs #485, #487), KOBE-569
 (Agents page, PR #490), KOBE-570 (admin fold-in, PR #493), KOBE-571 (fork dialog, lineage, picker,

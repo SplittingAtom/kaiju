@@ -1,6 +1,6 @@
 # KOBE-697: Team setters outside withTeam(): documented exceptions and a guard test
 
-- **Status:** in review (group 52)
+- **Status:** merged (PR #643); earlier: in review (group 52)
 - **Branch / worktree:** `group-52-audit-split-team-guard` in `../Kobe-g52`
 - **Depends on:** none (review SEC-8, STO-12)
 

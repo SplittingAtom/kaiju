@@ -1,6 +1,6 @@
 # KOBE-819: Bell notifications for Repo conversion finished or failed and for a Git connection's token nearing expiry
 
-- **Status:** in review (committed on the branch, not pushed; the coordinator lands it)
+- **Status:** merged (PR #704); earlier: in review (committed on the branch, not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-115-git-bell` in `../Kobe-g115`, stacked on `group-114-split-tests`
   (← `group-113-test-folders` ← `group-112-typed-lint`)
 - **Depends on:** KOBE-765 (conversion job), KOBE-760 (token-expiry job), KOBE-768 (Files panel notices)

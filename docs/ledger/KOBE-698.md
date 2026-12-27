@@ -1,6 +1,6 @@
 # KOBE-698: Chart: opt-in egress NetworkPolicy for the server and web pods (SEC-9)
 
-- **Status:** in review (group 50, branch `group-50-sec-platform`)
+- **Status:** merged (PR #628); earlier: in review (group 50, branch `group-50-sec-platform`)
 - **Branch / worktree:** `group-50-sec-platform` in `../Kobe-g50`
 - **Depends on:** KOBE-699 (same branch)
 

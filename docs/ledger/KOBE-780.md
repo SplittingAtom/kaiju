@@ -1,6 +1,6 @@
 # KOBE-780: Project path and tree rules (review pass 2: P2-8, 9, 41, 43, 45; then 42, 44)
 
-- **Status:** in review (commits on `group-78-project-path-rules`, not pushed)
+- **Status:** merged (PR #676); earlier: in review (commits on `group-78-project-path-rules`, not pushed)
 - **Branch / worktree:** `group-78-project-path-rules` in `../Kobe-g78`
 - **Depends on:** none
 

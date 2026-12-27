@@ -1,6 +1,6 @@
 # KOBE-503: Theming T7: chart-seeded branding defaults
 
-- **Status:** in review (group branch `group-theming-2`; not pushed)
+- **Status:** merged (PR #402); earlier: in review (group branch `group-theming-2`; not pushed)
 - **Branch / worktree:** `kobe-503-chart-branding-defaults` in `../Kobe-wt503`
 - **Depends on:** KOBE-499 (branding API, settings keys, cache)
 

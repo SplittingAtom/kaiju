@@ -1,6 +1,6 @@
 # KOBE-649: SMA11d: Semantic memories in the personal data export
 
-- **Status:** in review (committed locally on the branch; coordinator opens the PR)
+- **Status:** merged (PR #562); earlier: in review (committed locally on the branch; coordinator opens the PR)
 - **Branch / worktree:** `kobe-649-sm-export` in `../Kobe-wt649`
 - **Depends on:** KOBE-378 (item store), KOBE-376 (tables). No migration.
 

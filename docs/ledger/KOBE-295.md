@@ -1,6 +1,6 @@
 # KOBE-295: Consoles on Tailwind (2/3): Team console pages
 
-- **Status:** in progress (group 7, not pushed)
+- **Status:** merged (PR #306); earlier: in progress (group 7, not pushed)
 - **Branch / worktree:** `group-7-consoles` in `../Kobe-g7`, on top of KOBE-294
 - **Depends on:** KOBE-294 (primitives, guard), KOBE-222 (follow-ups), KOBE-301 (budget colours)
 - **Followed by:** KOBE-296 (Site console and My area; `admin.module.css`)

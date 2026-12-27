@@ -1,6 +1,6 @@
 # KOBE-695: HSTS and global security headers on server responses
 
-- **Status:** in review (group 49, branch `group-49-sec-app`)
+- **Status:** merged (PR #639); earlier: in review (group 49, branch `group-49-sec-app`)
 - **Branch / worktree:** `group-49-sec-app` in `../Kobe-g49`
 - **Depends on:** KOBE-690 (frame routes keep their own framing policy)
 

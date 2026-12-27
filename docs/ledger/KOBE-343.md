@@ -1,6 +1,6 @@
 # KOBE-343: D1: Optional one-way git mirror of the catalog
 
-- **Status:** in progress (group branch `group-40-skills-phase-d`, not pushed)
+- **Status:** merged (PR #371); earlier: in progress (group branch `group-40-skills-phase-d`, not pushed)
 - **Branch / worktree:** `group-40-skills-phase-d` in `../Kobe-wt343`
 - **Depends on:** KOBE-342
 

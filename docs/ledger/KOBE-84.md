@@ -1,6 +1,6 @@
 # KOBE-84: 48a: Agent builder: form, prompt editor, publish dialog, version history
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #70)
 - **Branch / worktree:** `kobe-84-agent-builder` in `../Kobe-wt84`
 - **Depends on:** KOBE-45/46 (agent and version APIs, merged), KOBE-20 (team console)
 

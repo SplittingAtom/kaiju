@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commit on `kobe-631-scim-users`, not pushed)
+- **Status:** merged (PR #530); earlier: in review (commit on `kobe-631-scim-users`, not pushed)
 - **Branch / worktree:** `kobe-631-scim-users` in `../Kobe-wt631` (from group branch `kobe-sso` at
   `e6f20a4c`: KOBE-625 tables, KOBE-626 providers, KOBE-627 mapping engine)
 - **Depends on:** KOBE-626. Unblocks SSO-8 (KOBE-632, Groups) and SSO-9's SCIM client.

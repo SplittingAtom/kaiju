@@ -1,6 +1,6 @@
 # KOBE-27: S3 ↔ /workspace sync
 
-- **Status:** in review
+- **Status:** merged (PR #50)
 - **Branch / worktree:** `kobe-27-workspace-sync` in `../Kobe-wt27`
 - **Depends on:** KOBE-23 (agent), KOBE-24 (wire), KOBE-22 (provider), KOBE-25 (hibernate/wake),
   KOBE-38 (egress) — all merged.

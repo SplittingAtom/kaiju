@@ -1,6 +1,6 @@
 # KOBE-429: A sandbox reconnect replay can exceed the wire frame rate limit
 
-- **Status:** in review (group branch)
+- **Status:** merged (PR #364); earlier: in review (group branch)
 - **Branch / worktree:** `group-35-reconnect-replay` in `../Kobe-wt429`
 
 ## Cause

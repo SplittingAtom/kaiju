@@ -1,6 +1,6 @@
 # KOBE-109: OAuth grants per MCP 2026-07-28 (61c)
 
-- **Status:** in review (migration PR #180, feature PR follows it)
+- **Status:** merged (PRs #180, #184); earlier: in review (migration PR #180, feature PR follows it)
 - **Branch / worktree:** `kobe-109-oauth-grants` in `../Kobe-wt109` (migration: `kobe-109-oauth-grants-migration`)
 - **Depends on:** KOBE-107 (envelope), KOBE-108 (`connector_grants`, internal grant endpoint, proxy delivery)
 

@@ -1,6 +1,6 @@
 # KOBE-490: Items an MCP app inserts into the composer show as typed chips
 
-- **Status:** committed on `kobe-490-app-item-chips` (not pushed; no PR)
+- **Status:** merged (PR #380); earlier: committed on `kobe-490-app-item-chips` (not pushed; no PR)
 - **Branch / worktree:** `kobe-490-app-item-chips` in `../Kobe-wt490`
 - **Depends on:** KOBE-439 (ui/message), KOBE-460 (rail picker). Catalyst side separate.
 

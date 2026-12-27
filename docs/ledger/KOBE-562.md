@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #479)
+- **Status:** merged (PRs #479, #480)
 - **Branch / worktree:** `kobe-562-themed-logo` in `../Kobe-wt562`
 - **Depends on:** none. **Supersedes KOBE-561** (no shipped monster artwork; Chris 2026-11-07):
   the uploaded logo takes the theme colour instead.

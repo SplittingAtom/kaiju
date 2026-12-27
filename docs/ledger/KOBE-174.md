@@ -1,6 +1,6 @@
 # KOBE-174: 64d Scheduler runner (leased exactly-once firing across replicas)
 
-- **Status:** in review
+- **Status:** merged (PR #224)
 - **Branch / worktree:** `kobe-174-scheduler-runner` in `../Kobe-wt174`
 - **Depends on:** KOBE-172 (table, fire index), 173 (API, recurrence engine). Hooks for 178/179. No migration.
 

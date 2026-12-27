@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #759); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-161-dw2-state-everywhere` in `../Kobe-g161`
 - **Depends on:** DW-1 (KOBE-788, `teams.state`), DW-5 (KOBE-792). Spec `docs/specs/delete-workspace.md` §5.4, §5.9, §5.14, §12.
 

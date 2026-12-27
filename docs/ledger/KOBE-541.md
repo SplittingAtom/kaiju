@@ -1,6 +1,6 @@
 # KOBE-541: Tree spike — can Pi summarise a branch for Kobe, and does restore keep inactive branches (CT-0)
 
-- **Status:** in review (spike, no product code)
+- **Status:** merged (PRs #446, #447); earlier: in review (spike, no product code)
 - **Branch / worktree:** `kobe-541-tree-spike` in `../Kobe-wt541`
 - **Depends on:** none. Decides CT-7 (KOBE-548).
 

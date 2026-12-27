@@ -1,6 +1,6 @@
 # KOBE-139: Dev hygiene: self-fixing verify, generated snapshots, agent prompt rules
 
-- **Status:** in review
+- **Status:** merged (PR #116)
 - **Branch / worktree:** `kobe-139-dev-hygiene` in `../Kobe-wt139`
 - **Depends on:** none. Companion CI tickets: KOBE-134 (Traefik DNS flake), KOBE-135 (egress 504
   flake), KOBE-138 (build images once).

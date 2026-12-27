@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (coordinator lands it)
+- **Status:** merged (PR #666); earlier: in review (coordinator lands it)
 - **Branch / worktree:** `group-67-route-subrouters` in `../Kobe-g67`
 - **Depends on:** KOBE-703 (shared route helpers, already on main)
 
