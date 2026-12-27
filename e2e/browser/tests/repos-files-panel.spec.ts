@@ -170,7 +170,8 @@ test("Repos in Files: git icon, host link, branch, ahead/behind, details, a refu
   await expect(repo).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
   await expect(repo).toHaveAttribute(
     "title",
-    "e2e-repo-768 · github.com · acme-e2e/kaiju-e2e-repo",
+    // The member's role ends the hover text (KOBE-914: the chips a narrow row hides).
+    "e2e-repo-768 · github.com · acme-e2e/kaiju-e2e-repo · owner",
   );
   await expect(repo.locator("svg.lucide-git-branch")).toHaveCount(1);
   await expect(repo).toContainText("fix");

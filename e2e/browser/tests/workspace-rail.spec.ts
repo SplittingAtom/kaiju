@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { expect, sectionHeader, test } from "./support/chat.js";
-import { railLayout } from "./support/gate5.js";
+import { pageApi, railLayout } from "./support/gate5.js";
 
 /**
  * KOBE-1129: the Workspace Rail's accordion. Projects, My Files and Memory (then one section per
@@ -33,6 +33,14 @@ test("sections open together, resize, and are kept per member (WR-1..WR-3, WR-7)
   context,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await chat.open();
+  // The layout is kept per member: start from the first visit's, whatever an earlier run left
+  // (another section open, a divider moved to its limit).
+  const reset = await pageApi(page, "PUT", "/v1/team/workspace-rail", {
+    open: ["projects", "my-files"],
+    sizes: {},
+  });
+  expect(reset.status).toBeLessThan(300);
   await chat.open();
   const projects = sectionHeader(page, "Projects");
   const myFiles = sectionHeader(page, "My Files");

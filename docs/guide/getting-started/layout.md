@@ -310,7 +310,8 @@ warning, error).
   it too.
 - At most three show at a time, stacked; point at the stack to spread it out. A newer notification
   of the same kind replaces the older one instead of piling up.
-- Screen readers announce each notification once, politely.
+- Screen readers announce each notification once, politely. They list them as the **Toasts**
+  region, apart from the **Notifications** panel the bell opens.
 
 Messages about the conversation itself (a failed run, tools left out, an approval) and a form's
 own errors and confirmations stay where they happen.

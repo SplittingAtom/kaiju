@@ -8,8 +8,9 @@ import { pageApi, toolTurn } from "./support/gate5.js";
  * memory notes.
  *
  * - The agent `remember`s a personal note: **Note saved** has **Open**, which opens the note's tab
- *   beside the chat; a `recall` of it lists the note with **Open** too; after **Undo** (the write
- *   created the note, so Undo deletes it) Open is disabled with the reason.
+ *   beside the chat; a `recall` of it lists the note with **Open** too. A run's notices show
+ *   until the next run starts, so Undo is checked on a second note's chip, in its own turn: after
+ *   **Undo** (the write created the note, so Undo deletes it) Open is disabled with the reason.
  * - In a throwaway project's conversation the agent `remember`s a project note: the approval card
  *   has **View note**, disabled for a new note ("A new note: nothing saved yet."); after Allow the
  *   card says **Saved note** and View note opens the saved version. Allow is the ordinary signed
@@ -36,15 +37,19 @@ test("Note saved and recall Open a note; Undo leaves Open disabled with the reas
   chat,
   page,
 }) => {
-  test.setTimeout(3 * RUN_TIMEOUT_MS);
+  test.setTimeout(4 * RUN_TIMEOUT_MS);
   const folder = `kobe-1054-${uniq()}`;
   const path = `${folder}/links.md`;
+  const undone = `${folder}/undone.md`;
+  /** The Note saved chip of the latest run for `name` (a run's notices last until the next). */
+  const chipOf = (name: string) =>
+    page.locator("p", { hasText: "Note saved:" }).filter({ hasText: name }).last();
   await chat.open();
   try {
     await chat.ask(
       toolTurn("remember", { scope: "user", path, content: "# Open links\n\nFrom the chat.\n" }),
     );
-    const chip = page.locator("p", { hasText: "Note saved:" }).filter({ hasText: path }).last();
+    const chip = chipOf(path);
     await expect(chip).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
     const open = chip.getByRole("button", { name: `Open note ${path}` });
     await expect(open).toBeEnabled();
@@ -63,13 +68,21 @@ test("Note saved and recall Open a note; Undo leaves Open disabled with the reas
       contentType: "image/png",
     });
 
-    await chip.getByRole("button", { name: /Undo memory update/ }).click();
-    await expect(chip.getByText("Undone.")).toBeVisible();
-    await expect(open).toBeDisabled();
-    await expect(chip.getByText("Not in your notes: deleted, or not saved yet.")).toBeVisible();
+    // Undo, on the chip of the run that saved the note.
+    await chat.ask(toolTurn("remember", { scope: "user", path: undone, content: "# Undo me\n" }));
+    const undoChip = chipOf(undone);
+    await expect(undoChip).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    const openUndone = undoChip.getByRole("button", { name: `Open note ${undone}` });
+    await expect(openUndone).toBeEnabled();
+    await undoChip.getByRole("button", { name: /Undo memory update/ }).click();
+    await expect(undoChip.getByText("Undone.")).toBeVisible();
+    await expect(openUndone).toBeDisabled();
+    await expect(undoChip.getByText("Not in your notes: deleted, or not saved yet.")).toBeVisible();
   } finally {
     for (const doc of await notes(page, "scope=user")) {
-      if (doc.path === path) await pageApi(page, "DELETE", `/v1/memory/${doc.id}`);
+      if (doc.path === path || doc.path === undone) {
+        await pageApi(page, "DELETE", `/v1/memory/${doc.id}`);
+      }
     }
   }
 });
@@ -106,7 +119,8 @@ test("a project remember approval has View note: nothing yet for a new note, the
     await expect(after).toBeEnabled({ timeout: SHELL_TIMEOUT_MS });
     await after.click();
     const column = page.getByRole("region", { name: "plan.md" });
-    await expect(column.getByRole("heading", { name: "Plan" })).toBeVisible();
+    // Exact: the column's title, plan.md, is a heading too.
+    await expect(column.getByRole("heading", { name: "Plan", exact: true })).toBeVisible();
     await expect(column.getByText(`· ${path} · version 1`)).toBeVisible();
     await test.info().attach("memory-notes-links-approval.png", {
       body: await page.screenshot({ animations: "disabled" }),

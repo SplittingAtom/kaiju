@@ -22,7 +22,12 @@ const THREAD_ITEMS = [
   "Share",
   // KOBE-322: start a skill from this conversation, or save a built one to the Workbench.
   "Make a skill from this",
+  // The agent builder (KOBE-1021): build an agent, or start one from this conversation.
+  "Build an agent",
+  "Make an agent from this conversation",
   "Save skill to Workbench",
+  // KOBE-916..919: open the thread beside the one on screen.
+  "Open in split",
   "Delete",
 ];
 // KOBE-374 added Mention in message; KOBE-304 Rename and Move to….
@@ -30,6 +35,8 @@ const FILE_ITEMS = [
   "Open",
   "Mention in message",
   "Download",
+  // KOBE-877: a text file's versions.
+  "History",
   "Rename",
   "Move to…",
   "Copy path",

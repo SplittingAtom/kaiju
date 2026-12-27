@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, sectionPanel, test } from "./support/chat.js";
+import { expect, sectionHeader, sectionPanel, test } from "./support/chat.js";
 import { RUN_TIMEOUT_MS } from "./support/constants.js";
 import { pageApi } from "./support/gate5.js";
 
@@ -8,9 +8,12 @@ import { pageApi } from "./support/gate5.js";
  * section (KOBE-1129: one section per app). The
  * iframe is display block (no baseline gap under it), and when the section changes height the
  * frame fills it again instead of keeping the height the app reported before (the picker is
- * `100vh` in its frame, so it would re-report the old height). At 1440x900, then 700, then 1100,
- * the rail's scrolling section `[data-kaiju-app-scroll]` has nothing to scroll. Skips without a
- * live picker (`KAIJU_APPS_PICKER`, default "Lakehouse Picker") for the member.
+ * `100vh` in its frame, so it would re-report the old height). With the app's section open alone
+ * at 1440x900, then 800, then 1100, the rail's scrolling section `[data-kaiju-app-scroll]` has
+ * nothing to scroll. Alone, because open sections share the rail's height (KOBE-1129): beside
+ * Projects and My Files, or under about 800 px, the section is shorter than the picker's own
+ * content (about 380 px), and then it rightly scrolls (KOBE-1151). Skips without a live picker
+ * (`KAIJU_APPS_PICKER`, default "Lakehouse Picker") for the member.
  */
 const TITLE = process.env["KAIJU_APPS_PICKER"] ?? "Lakehouse Picker";
 
@@ -38,7 +41,7 @@ test.afterEach(async ({ page }) => {
   }).catch(() => undefined);
 });
 
-test("the rail picker has no scrollbar at 900, 700 and 1100 px high (KOBE-575)", async ({
+test("the rail picker has no scrollbar at 900, 800 and 1100 px high (KOBE-575)", async ({
   chat,
   page,
   browserName,
@@ -52,6 +55,12 @@ test("the rail picker has no scrollbar at 900, 700 and 1100 px high (KOBE-575)",
   if (!app) return;
 
   await chat.openSection(app.title);
+  // The app's section alone: the others would share the height (KOBE-1129).
+  for (const name of ["Projects", "My Files"]) {
+    const header = sectionHeader(page, name);
+    if ((await header.getAttribute("aria-expanded")) === "true") await header.click();
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+  }
   const panel = appPanel(page, app);
   const iframe = panel.locator(`iframe[title^="${TITLE}"]`);
   await expect(panel.frameLocator(`iframe[title^="${TITLE}"]`).locator("body")).toBeVisible({
@@ -61,7 +70,7 @@ test("the rail picker has no scrollbar at 900, 700 and 1100 px high (KOBE-575)",
 
   await expectNoScroll(scroll, iframe);
   const tall = await scroll.evaluate((el) => el.clientHeight);
-  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.setViewportSize({ width: 1440, height: 800 });
   await expect.poll(() => scroll.evaluate((el) => el.clientHeight)).toBeLessThan(tall);
   await expectNoScroll(scroll, iframe);
   await page.setViewportSize({ width: 1440, height: 1100 });

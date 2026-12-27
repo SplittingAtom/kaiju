@@ -54,7 +54,8 @@ use remembered approvals, and the card says so. A team allow rule does (team adm
 
 The card reads "Approval needed to run _tool_" with a badge: **Reads data**, **Changes data** or
 **Can delete or overwrite**, and why it asks. Below that, a short list sums up the call's main
-arguments (long values are cut), and under it "Runs exactly as shown if you allow it:" shows the
+arguments (long values are cut; a line break in a value shows as a line break, up to three
+lines), and under it "Runs exactly as shown if you allow it:" shows the
 complete input in a small scrolling box. That box is always there and never folds away: it is
 exactly what runs. Press **Allow** or **Deny**; the card says when it expires. Only you, the
 conversation's owner, can decide; people you shared the thread with see "Waiting for the person

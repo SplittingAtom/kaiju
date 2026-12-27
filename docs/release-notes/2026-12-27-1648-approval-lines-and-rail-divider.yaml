@@ -1,0 +1,5 @@
+title: Approval cards keep line breaks; rail divider works with the mouse
+summary: A line break in an approval card's argument now shows as a line break, not as \u000a. The divider between open Workspace Rail sections can be dragged and double-clicked again, and screen readers name the toasts apart from Notifications.
+guide: internet-and-approvals/approvals.md#the-approval-card
+audience: member
+icon: wrench

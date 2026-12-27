@@ -9,9 +9,11 @@ import { panelOf } from "./support/panel.js";
  * reloads (the draft persisted), publishes it with the suggested version, and checks that the
  * active team's catalog now lists the new version as the newest (Default sync and Track installs
  * take it from there). A team-published skill is used (KAIJU_CATALOG_SKILL, else the first one the
- * catalog lists): a Kaiju skill would stay detached. Versions are immutable, so the restore at the
- * end withdraws the version the spec published (Site admins only; installs fall back to the one
- * before) and discards any draft left. Spends no model tokens. Run on gate1:
+ * catalog lists): a Kaiju skill would stay detached, and a connector's skill (KOBE-1018) takes its
+ * versions from the connector's review, under a catalog name with the connector's prefix.
+ * Versions are immutable, so the restore at the end withdraws the version the spec published
+ * (Site admins only; installs fall back to the one before) and discards any draft left. Spends no
+ * model tokens. Run on gate1:
  * `npx playwright test site-catalog-edit`.
  */
 const TAGS = "/admin/site/skill-tags";
@@ -32,7 +34,8 @@ async function pickSkill(page: Page): Promise<CatalogRow | null> {
     return ((await res.json()) as { skills: CatalogRow[] }).skills;
   }, API);
   return (
-    skills.find((s) => (wanted ? s.name === wanted : s.publisher !== "kaiju" && s.latest)) ?? null
+    skills.find((s) => (wanted ? s.name === wanted : s.publisher === "maintainer" && s.latest)) ??
+    null
   );
 }
 

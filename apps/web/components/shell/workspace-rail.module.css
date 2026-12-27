@@ -775,7 +775,11 @@ button.teamIcon {
   display: none;
 }
 
+/* It overlaps the next section by half its height; its own stacking keeps that section, later
+   in the page, from covering it for the mouse (KOBE-1151). */
 .accDivider {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
   height: 0.375rem;
   margin-bottom: -0.1875rem;

@@ -33,6 +33,16 @@ describe("vendored tool-ui ApprovalCard (KOBE-1116)", () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
+  it("shows a value's newline as a line break (Kaiju change, KOBE-1151)", () => {
+    render(
+      <ApprovalCard id="a" title="T" metadata={[{ key: "content", value: "# Shot\nbody" }]} />,
+    );
+    const value = screen.getByText("content").nextElementSibling as HTMLElement;
+    expect(value.textContent).toBe("# Shot\nbody");
+    expect(value.className).toMatch(/whitespace-pre-wrap/);
+    expect(value.className).not.toMatch(/\btruncate\b/);
+  });
+
   it("never denies on Escape (Kaiju change: a signed decision is never a stray key)", () => {
     const onCancel = vi.fn();
     render(<ApprovalCard id="a" title="T" onCancel={onCancel} />);

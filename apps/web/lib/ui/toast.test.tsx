@@ -168,6 +168,14 @@ describe("stacking and announcing (TS-4, ac-3)", () => {
     expect(regions[0]?.textContent).toContain("Copied.");
   });
 
+  it("names its region Toasts, apart from the Notifications panel (KOBE-1151)", async () => {
+    toast.success("Copied.");
+    await advance(50);
+    const region = must(document.querySelector("section[aria-label]"));
+    expect(region.getAttribute("aria-label")).toMatch(/^Toasts\b/);
+    expect(region.getAttribute("aria-label")).not.toMatch(/notifications/i);
+  });
+
   it("onClose runs when the toast is gone", async () => {
     const closed = vi.fn();
     toast.success("Bye", { onClose: closed });

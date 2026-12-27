@@ -12,7 +12,9 @@
  * - Kaiju slots: rich title and description, body `children`, replaceable `actions`, a `footer`,
  *   a ref and data attributes on the card; the receipt gains `expired`, a label, tags and Show
  *   details (`receiptDetails`);
- * - the shared ActionButtons are replaced by two Kaiju buttons (same order: cancel, confirm).
+ * - the shared ActionButtons are replaced by two Kaiju buttons (same order: cancel, confirm);
+ * - a metadata value keeps its line breaks, up to three lines, instead of one truncated line
+ *   (KOBE-1151).
  *
  * MIT License
  *
@@ -256,7 +258,10 @@ export function ApprovalCard({
                   {metadata.map((item, index) => (
                     <div key={index} className="flex min-w-0 justify-between gap-4">
                       <dt className="text-muted-foreground shrink-0">{item.key}</dt>
-                      <dd className="m-0 min-w-0 truncate font-mono" title={item.value}>
+                      <dd
+                        className="m-0 line-clamp-3 min-w-0 font-mono break-words whitespace-pre-wrap"
+                        title={item.value}
+                      >
                         {item.value}
                       </dd>
                     </div>
