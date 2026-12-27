@@ -7,10 +7,14 @@ import { withTeam } from "./with-team.js";
 
 /**
  * KOBE-252: the scheduler's owner sweep (services/server src/scheduler/owner-sweep.ts) runs every
- * tick on every replica and reads a team's in-flight scheduled runs through
- * runs_schedule_live_idx, as the app role under the team's RLS policy, instead of the team's runs.
+ * tick on every replica and reads a team's in-flight scheduled runs through a partial index of
+ * live runs, as the app role under the team's RLS policy, instead of the team's runs. Since
+ * KOBE-1089 that is runs_live_idx (team_id, all live runs, trigger filtered on those few rows):
+ * runs_schedule_live_idx held a subset of its rows, the planner already preferred it, and it was
+ * dropped (migration *_runs_live_idx.sql; EXPLAIN in docs/ledger/KOBE-1089.md).
  */
-const INDEX = "runs_schedule_live_idx";
+const INDEX = "runs_live_idx";
+const DROPPED = "runs_schedule_live_idx";
 const THREADS = 400;
 const RUNS_PER_THREAD = 25;
 
@@ -102,17 +106,21 @@ afterAll(async () => {
   await admin.end();
 });
 
-describe("runs_schedule_live_idx (KOBE-252)", () => {
-  it("is a partial index over (team_id, thread_id) for live scheduled runs", async () => {
-    const { rows } = await admin.query<{ indexdef: string }>(
-      `SELECT indexdef FROM pg_indexes WHERE tablename = 'runs' AND indexname = $1`,
-      [INDEX],
+describe("owner sweep index (KOBE-252, runs_live_idx since KOBE-1089)", () => {
+  it("is a partial index over team_id for live runs, and the scheduled-only one is gone", async () => {
+    const { rows } = await admin.query<{ indexname: string; indexdef: string }>(
+      `SELECT indexname, indexdef FROM pg_indexes
+        WHERE tablename = 'runs' AND indexname = ANY($1) ORDER BY indexname`,
+      [[INDEX, DROPPED]],
     );
-    expect(rows[0]?.indexdef).toBe(
-      `CREATE INDEX ${INDEX} ON public.runs USING btree (team_id, thread_id) ` +
-        `WHERE ((trigger = 'schedule'::run_trigger) AND (status = ANY ` +
-        `(ARRAY['queued'::run_status, 'running'::run_status, 'waiting_approval'::run_status])))`,
-    );
+    expect(rows).toEqual([
+      {
+        indexname: INDEX,
+        indexdef:
+          `CREATE INDEX ${INDEX} ON public.runs USING btree (team_id) WHERE (status = ANY ` +
+          `(ARRAY['queued'::run_status, 'running'::run_status, 'waiting_approval'::run_status]))`,
+      },
+    ]);
   });
 
   it("serves the owner sweep as the app role, with values and as a generic plan", async () => {
