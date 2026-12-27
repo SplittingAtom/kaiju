@@ -1,6 +1,6 @@
 # KOBE-170: G2a: e2e/gate2.sh — Phase 2 safety gate, five criteria end to end
 
-- **Status:** in progress
+- **Status:** merged (PR #131)
 - **Branch / worktree:** `kobe-170-gate2-script` in `../Kobe-wt170`
 - **Depends on:** none (KOBE-39/42/58/132 merged)
 

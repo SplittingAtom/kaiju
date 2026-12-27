@@ -1,6 +1,6 @@
 # KOBE-111: 62a: Per-session MCP config for Pi
 
-- **Status:** in progress
+- **Status:** merged (PR #197)
 - **Branch / worktree:** `kobe-111-pi-mcp-session-config` in `../Kobe-wt111`
 - **Depends on:** KOBE-106 (proxy enforces exposure), KOBE-108/109 (API-key and OAuth grants)
 

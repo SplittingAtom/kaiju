@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #732); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-135-rename-17-users` in `../Kobe-g135`, stacked on
   `group-134-rename-16-apps` (KOBE-829, PR #731) on KOBE-828 (#730) and KOBE-827 (#729)
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answer A7 (rename, same numeric ids, `/home/kobe`

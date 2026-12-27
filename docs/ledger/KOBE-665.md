@@ -1,6 +1,6 @@
 # KOBE-665: Site proposals: a legal hold stops a Workspace delete from removing them
 
-- **Status:** committed locally on `kobe-665-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #620); earlier: committed locally on `kobe-665-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-665-sm` in `../Kobe-wt665`
 - **Origin:** Gate C decision 1 (Chris, 2026-11-18); follow-up to KOBE-402 open question 1
 

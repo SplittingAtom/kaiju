@@ -1,5 +1,14 @@
 # Kobe — File Editor (KOBE-462 server and protocol, KOBE-463 web)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-462, 463, 467, 469, 473, 484, 485, 615, 943; PRs #337..#377, #525, #868.
+> - **Diverged from this spec:** KOBE-463: Commit all commits the open changes as accepted; an unsaved draft must be saved or dropped before review.
+> - **Decisions changed later:** Chris 2026-11-11 (KOBE-615): full-pane editor with a toolbar; Chris 2026-12-08 (KOBE-943): `propose_file_edit` content limit 128 KiB → 512 KiB; Extended by `html-iteration.md` (versions, Compare, edit lists).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-21** (FE1–FE3 binding; FE4–FE12 settled in KOBE-462 within
 them). Contract: `packages/protocol/src/file-editor.ts`. Ledger: `docs/ledger/KOBE-462.md`.
 

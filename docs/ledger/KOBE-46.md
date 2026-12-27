@@ -1,6 +1,6 @@
 # KOBE-46: Agent versioning, publish, pinning, rollback
 
-- **Status:** in review
+- **Status:** merged (PR #35)
 - **Branch / worktree:** `kobe-46-agent-versions` in `../Kobe-wt46`
 - **Depends on:** KOBE-45, KOBE-29, KOBE-34, KOBE-35, KOBE-15, KOBE-20 (all merged)
 

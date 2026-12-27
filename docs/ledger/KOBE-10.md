@@ -1,6 +1,6 @@
 # KOBE-10: OpenTelemetry tracing (metadata-only default)
 
-- **Status:** in review
+- **Status:** merged (PR #128)
 - **Branch / worktree:** `kobe-10-otel-tracing` in `../Kobe-wt10`
 - **Depends on:** KOBE-23, KOBE-30 (merged)
 

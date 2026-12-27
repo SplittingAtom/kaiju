@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #950)
 - **Branch / worktree:** `kobe-999` in `../Kaiju-wt999`
 - **Depends on:** KOBE-997's shared pieces (on main: `ListSection`, `ListEmpty`, `EntityPanel`,
   `IconButton`, `RowName`). KOBE-998 (Team console) ran in parallel; none of its files touched.

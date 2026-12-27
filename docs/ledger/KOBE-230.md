@@ -1,6 +1,6 @@
 # KOBE-230: Web: team admin toggle for web search (opt-in)
 
-- **Status:** in review
+- **Status:** merged (PR #193)
 - **Branch / worktree:** `kobe-230-web-search-toggle` in `../Kobe-wt230`
 - **Depends on:** KOBE-113
 

@@ -1,6 +1,6 @@
 # KOBE-530: Perf: the chat page (/) cold load and the root-layout bundle
 
-- **Status:** in review (group branch; not pushed)
+- **Status:** merged (PR #428); earlier: in review (group branch; not pushed)
 - **Branch / worktree:** `kobe-530-perf` in `../Kobe-wt530`
 - **Depends on:** KOBE-525 (baseline, Web Vitals reporter)
 

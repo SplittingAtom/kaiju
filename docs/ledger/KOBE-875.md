@@ -1,6 +1,6 @@
 # KOBE-875: HTML iteration P2: one document per page (HI1–HI3)
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #795)
 - **Branch / worktree:** `kobe-875-one-document` in `../Kaiju-wt875`
 - **Depends on:** KOBE-873/874 (P1, merged)
 

@@ -1,6 +1,6 @@
 # KOBE-672: extractor screen accepts entry ids behind the pass's own fence nonce
 
-- **Status:** in review (local commit on `kobe-672-sm` in `../Kobe-wt672`; coordinator reviews and opens the PR)
+- **Status:** merged (PR #612); earlier: in review (local commit on `kobe-672-sm` in `../Kobe-wt672`; coordinator reviews and opens the PR)
 - **Trigger:** Gate B decision 16 (Chris, 2026-11-19). In the live v1 run the model cited
   `dcf9a3d8cbd951edac2a8af4303460ec:e1` (nonce + `:` + id) in proj-personal-pref-in-project and
   the screen dropped a good candidate `evidence_not_found` (KOBE-660 ledger, "Not done").

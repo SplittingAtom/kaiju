@@ -1,6 +1,6 @@
 # KOBE-417: Idle sandboxes poll POST /v1/sandbox/session ~2/s (409) and each poll is a trace
 
-- **Status:** in review (group 36)
+- **Status:** merged (PR #365); earlier: in review (group 36)
 - **Branch / worktree:** `group-36-idle-session-polls` in `../Kobe-wt417`
 - **Depends on:** none
 

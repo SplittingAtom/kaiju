@@ -1,6 +1,6 @@
 # KOBE-712: sandbox-agent: one PendingRequests tracker for the eight tool brokers (review CODE-21)
 
-- **Status:** in review (group 53, local commits; coordinator pushes)
+- **Status:** merged (PR #640); earlier: in review (group 53, local commits; coordinator pushes)
 - **Branch / worktree:** `group-53-sandbox-agent` in `../Kobe-g53`
 - **Depends on:** none
 

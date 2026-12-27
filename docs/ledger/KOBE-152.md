@@ -1,6 +1,6 @@
 # KOBE-152: 54f Web download card, gallery prompts and share_file e2e
 
-- **Status:** in review
+- **Status:** merged (PR #183)
 - **Branch / worktree:** `kobe-152-share-file-card-e2e` in `../Kobe-wt152`
 - **Depends on:** KOBE-150 (server), KOBE-151 (file browser, merged as #154)
 

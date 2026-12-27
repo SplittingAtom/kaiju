@@ -1,6 +1,6 @@
 # KOBE-427: the thread read never reported the pinned agent's model (agent_model), so the chat offered Regenerate with on a pinned-model agent
 
-- **Status:** in progress (group G5, branch `group-5-gates`)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** found by KOBE-227's Gate 5 U22 browser check (gate5-b, CI run 39145480035)
 

@@ -1,6 +1,6 @@
 # KOBE-179: 65d Notifications: in-app list and optional email on success and failure
 
-- **Status:** in review (PR # in the PR description)
+- **Status:** merged (PR #236); earlier: in review (PR # in the PR description)
 - **Branch / worktree:** `kobe-179-notifications` in `../Kobe-wt179`
 - **Depends on:** KOBE-174, 176, 177, 178, 180 (merged). No migration (KOBE-177 tables).
 

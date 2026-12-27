@@ -1,6 +1,6 @@
 # KOBE-158: 56f: Web: memory panel, Undo chip and admin switches, e2e
 
-- **Status:** in review
+- **Status:** merged (PR #209)
 - **Branch / worktree:** `kobe-158-memory-panel-web` in `../Kobe-wt158`
 - **Depends on:** [KOBE-155](KOBE-155.md) (panel API), [KOBE-156](KOBE-156.md), [KOBE-157](KOBE-157.md). No migration.
 

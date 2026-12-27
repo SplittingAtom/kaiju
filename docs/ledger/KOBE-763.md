@@ -1,6 +1,6 @@
 # KOBE-763: GIT-7: Egress proxy: git smart-HTTP for connected organizations, per-repository credentials, read/write, limits
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #692); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-99-git-7-egress-git` in `../Kobe-g99`, stacked on PR #689 (phase 1)
 - **Depends on:** spec `docs/specs/workspace-git.md` G8, G11, G12, §9; KOBE-757/758/759
 

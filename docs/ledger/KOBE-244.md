@@ -1,6 +1,6 @@
 # KOBE-244: MCP connectors unusable by real Pi; real-Pi rotation e2e
 
-- **Status:** PR open
+- **Status:** merged (PR #213)
 - **Branch / worktree:** `kobe-244-mcp-real-pi-fix` in `../Kobe-wt244`
 - **Depends on:** KOBE-111, KOBE-241 (findings in `docs/ledger/KOBE-241.md`; #207 not required)
 

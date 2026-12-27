@@ -1,7 +1,6 @@
 # KOBE-226: Gate C: Organization and composer verification (v1.1 Phase C)
 
-- **Status:** committed on `group-4-composer` (group G4; no PR of its own). **The k3d run is
-  proven at G4's CI** (no k3d outside CI); the gate1 browser run follows the G4 deploy.
+- **Status:** merged (PR #305); earlier: committed on `group-4-composer` (group G4; no PR of its own). **The k3d run is proven at G4's CI** (no k3d outside CI); the gate1 browser run follows the G4 deploy.
 - **Branch / worktree:** `group-4-composer` in `../Kobe-g4`
 - **Depends on:** KOBE-219..225 (Phase C), KOBE-164 (projects e2e), KOBE-284 (fork e2e)
 

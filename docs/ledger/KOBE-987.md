@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #974)
 - **Branch / worktree:** `kobe-987-mcp-tasks` in `../Kobe-wt987`
 - **Depends on:** KOBE-990 (spike, D-6), KOBE-1011/1012 (modern-era client, stored protocol),
   KOBE-985 (progress ticket and run check; this branch was stacked on it). KOBE-986 (MCP-4,

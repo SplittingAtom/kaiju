@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #761); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-163-dw4-console-ui` in `../Kobe-g163`, stacked on
   `group-162-dw3-request-api` (DW-3, KOBE-790) on `group-161-dw2-state-everywhere` (DW-2)
 - **Depends on:** DW-3 (API), DW-2 (state gating). Spec `docs/specs/delete-workspace.md` §5.2-§5.5,

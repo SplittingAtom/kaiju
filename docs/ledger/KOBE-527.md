@@ -1,6 +1,6 @@
 # KOBE-527: Perf: app calls take ~1 s at p95
 
-- **Status:** in progress (spans in; numbers awaiting the next gate1 deploy)
+- **Status:** merged (PR #430); earlier: in progress (spans in; numbers awaiting the next gate1 deploy)
 - **Branch / worktree:** `kobe-527-perf` in `../Kobe-wt527` (shared with KOBE-528)
 - **Depends on:** KOBE-525 (baseline, `honoTracing` route spans)
 

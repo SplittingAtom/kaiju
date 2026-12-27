@@ -1,6 +1,6 @@
 # KOBE-617: Member and agent guide (docs/guide)
 
-- **Status:** ready for review (agent done; not pushed)
+- **Status:** merged (PR #526); earlier: ready for review (agent done; not pushed)
 - **Branch / worktree:** `kobe-617-docs-guide` in `../Kobe-wt617` (from main `a9a1060c`, KOBE-614 merged)
 - **Depends on:** KOBE-616 (viewer at `/docs`, `/llms.txt`, `/llms-full.txt`, `/docs/<slug>.md`),
   which builds from these files; KOBE-615 (PR #525, file editor toolbar) is described here already.

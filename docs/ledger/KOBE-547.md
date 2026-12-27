@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the group PR)
+- **Status:** merged (PR #454); earlier: in review (not pushed; the coordinator opens the group PR)
 - **Branch / worktree:** `kobe-547-compare` in `../Kobe-wt547`, from `kobe-546-tree-panel`
 - **Depends on:** KOBE-546 (tree panel, node menu hook, palette, labels), KOBE-544 (local head)
 

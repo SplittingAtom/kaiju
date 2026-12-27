@@ -1,6 +1,6 @@
 # KOBE-766: GIT-10 Repo mirror: refresh on push, open and timer; read-only state when the host repository goes away
 
-- **Status:** in review (committed on the branch, not pushed)
+- **Status:** merged (PR #696); earlier: in review (committed on the branch, not pushed)
 - **Branch / worktree:** `group-107-git-10-mirror` in `../Kobe-g107`
 - **Depends on:** KOBE-757 (tables), KOBE-758/759 (adapters), KOBE-762/763 (tools, transport), KOBE-765 (Convert to repo)
 

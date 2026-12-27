@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #890)
 - **Branch / worktree:** `kobe-667-site-memory-search` in `../Kaiju-wt667`
 - **Depends on:** KOBE-403 (Site proposal API), KOBE-404/405 (the two consoles)
 

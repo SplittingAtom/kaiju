@@ -1,5 +1,14 @@
 # Kobe — Agent creator and Dangerous mode (KOBE-476)
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-476 and KOBE-481, PR #368.
+> - **Diverged from this spec:** KOBE-476: the system prompt is on the Identity tab only.
+> - **Decisions changed later:** AC1 (Dangerous mode) approved by Chris 2026-10-22; it amends D29; Later reworked by the agents roster (`agents-roster.md`) and the agent builder (`agent-builder.md`).
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-10-22** (AC1 approved by Chris 2026-10-22; it amends D29 and
 ships only after his sign-off at the next gate review). Ledger: `docs/ledger/KOBE-476.md`.
 

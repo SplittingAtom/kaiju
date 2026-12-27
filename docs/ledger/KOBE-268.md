@@ -1,6 +1,6 @@
 # KOBE-268: Open workspace files in the artifact column
 
-- **Status:** in review (PR #265)
+- **Status:** merged (PR #265)
 - **Branch / worktree:** `kobe-268-file-viewer` in `../Kobe-wt268`
 - **Depends on:** KOBE-198 (rail Files), KOBE-200 (artifact tabs), KOBE-201 (sheets)
 

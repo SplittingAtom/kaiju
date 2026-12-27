@@ -1,6 +1,6 @@
 # KOBE-666: Site proposals: confirmer may not decide, one reminder, Site audit hides thread ids
 
-- **Status:** committed locally on `kobe-666-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #616); earlier: committed locally on `kobe-666-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-666-sm` in `../Kobe-wt666`, from `origin/main` (8b3a3055)
 - **Depends on:** KOBE-403, KOBE-406, KOBE-653 (all merged). **Migration:** none.
 

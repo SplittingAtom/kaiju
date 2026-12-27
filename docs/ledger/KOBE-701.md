@@ -1,6 +1,6 @@
 # KOBE-701: Split packages/db audit/events.ts into audit/events/<area>.ts
 
-- **Status:** in review (group 52)
+- **Status:** merged (PR #643); earlier: in review (group 52)
 - **Branch / worktree:** `group-52-audit-split-team-guard` in `../Kobe-g52`
 - **Depends on:** none
 

@@ -1,6 +1,6 @@
 # KOBE-620: KA-3 docs tools, `@kobe/guide` and the `kobe-guide` skill
 
-- **Status:** committed on `kobe-620-docs-tools` (on top of KOBE-618/619 and current main)
+- **Status:** merged (PR #527); earlier: committed on `kobe-620-docs-tools` (on top of KOBE-618/619 and current main)
 - **Branch / worktree:** `kobe-620-docs-tools` in `../Kobe-wt620`
 - **Depends on:** KOBE-619 (KA-2 host), KOBE-616 (the guide); spec `docs/specs/kobe-admin-mcp.md`
   §4, §11 KA-3, decisions KA4, KA7

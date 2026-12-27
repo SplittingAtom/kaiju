@@ -1,6 +1,6 @@
 # KOBE-653: SMC6: Phase C sweeps — Site proposal expiry and reminders
 
-- **Status:** committed locally on `kobe-653-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #603); earlier: committed locally on `kobe-653-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-653-sm` in `../Kobe-wt653`, on `kobe-403-sm` (KOBE-402 #597,
   KOBE-403 #599 in the merge queue)
 - **Depends on:** KOBE-403, KOBE-645, KOBE-647. **Migration:** none.

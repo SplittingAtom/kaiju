@@ -1,6 +1,6 @@
 # KOBE-277: Wake fails on a transient "persistentvolumeclaim not found"
 
-- **Status:** in review
+- **Status:** merged (PR #282)
 - **Branch / worktree:** `kobe-277-stall-pvc-race` in `../Kobe-wt277`
 - **Depends on:** none
 

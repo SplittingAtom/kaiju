@@ -1,6 +1,6 @@
 # KOBE-496: "File changed" badge with Reload when someone else changes an open file
 
-- **Status:** committed locally (not pushed; the coordinator opens the PR)
+- **Status:** merged (PR #391); earlier: committed locally (not pushed; the coordinator opens the PR)
 - **Branch / worktree:** `kobe-496-shared-file-badge` in `../Kobe-wt496` (on KOBE-491's branch, PR #383;
   `origin/main` merged in for `docs/file-editing.md`)
 - **Depends on:** KOBE-491 (outside-change tabs), KOBE-488 (live write signal)

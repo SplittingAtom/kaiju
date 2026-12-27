@@ -1,6 +1,6 @@
 # KOBE-946: Follow-ups from the KOBE-943 security review
 
-- **Status:** in review (PR #881)
+- **Status:** merged (PR #881)
 - **Branch / worktree:** `kobe-946-file-edit-followups` in `../Kaiju-wt946`
 - **Depends on:** KOBE-943 (#868, merged)
 

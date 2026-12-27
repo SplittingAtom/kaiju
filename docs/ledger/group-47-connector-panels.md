@@ -1,6 +1,6 @@
 # Group 47: connector panels (KOBE-639, KOBE-640, KOBE-641)
 
-- **Status:** in progress
+- **Status:** merged (PR #529)
 - **Branch / worktree:** `group-47-connector-panels` in `../Kobe-g47` (from origin/main d1595bbb)
 - **Depends on:** none (no migration)
 

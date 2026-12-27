@@ -1,6 +1,6 @@
 # KOBE-494: Site Console gallery agents: Edit in the agent creator; an edit detaches
 
-- **Status:** in review (committed on the branch, not pushed)
+- **Status:** merged (PRs #386, #389); earlier: in review (committed on the branch, not pushed)
 - **Branch / worktree:** `kobe-494-gallery-edit` in `../Kobe-wt494`
 - **Depends on:** KOBE-87 (gallery seed), KOBE-46 (versions), KOBE-476 (two-tab creator)
 

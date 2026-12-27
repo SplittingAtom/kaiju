@@ -1,6 +1,6 @@
 # KOBE-393: SMB5: learning pass execution, validation and candidates
 
-- **Status:** in review (commits on `kobe-393-sm`; coordinator opens the PR)
+- **Status:** merged (PR #581); earlier: in review (commits on `kobe-393-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-393-sm` in `../Kobe-wt393` (based on `kobe-392-sm`)
 - **Depends on:** KOBE-389 (tables), KOBE-390 (contract), KOBE-391 (gateway, PR #578), KOBE-392
   (pass input, PR #580), KOBE-394 (prompt, screen), KOBE-379 (quote normaliser)

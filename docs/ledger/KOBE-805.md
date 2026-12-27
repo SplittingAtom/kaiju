@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed on `group-92-centre-run-pane` (not pushed)
+- **Status:** merged (PR #687); earlier: committed on `group-92-centre-run-pane` (not pushed)
 - **Branch / worktree:** `group-92-centre-run-pane` in `../Kobe-g92`
 - **Depends on:** KOBE-804 (run pane), KOBE-803 (timing)
 

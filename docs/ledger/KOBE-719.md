@@ -1,6 +1,6 @@
 # KOBE-719: Web: stale TODOs and locally re-declared protocol shapes (review CODE-23)
 
-- **Status:** in review (group 54, local commits)
+- **Status:** merged (PR #645); earlier: in review (group 54, local commits)
 - **Branch / worktree:** `group-54-web-chat` in `../Kobe-g54`
 - **Depends on:** none
 

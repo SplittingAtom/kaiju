@@ -1,6 +1,6 @@
 # KOBE-411: SMD4: Quality flags and queue health
 
-- **Status:** committed locally on `kobe-411-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #604); earlier: committed locally on `kobe-411-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-411-sm` in `../Kobe-wt411` (on `kobe-403-sm`)
 - **Depends on:** KOBE-408, KOBE-275 (answer_feedback), KOBE-397/402/403 (queues), KOBE-389/396 (passes)
 

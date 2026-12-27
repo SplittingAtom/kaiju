@@ -1,6 +1,6 @@
 # KOBE-478: Skills Workbench Create File and New Folder in the Define tab
 
-- **Status:** in review (group branch `group-28-skill-create-file`, not pushed)
+- **Status:** merged (PR #354); earlier: in review (group branch `group-28-skill-create-file`, not pushed)
 - **Worktree:** `../Kobe-wt478`
 
 ## Design

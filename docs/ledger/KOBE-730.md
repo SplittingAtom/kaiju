@@ -1,6 +1,6 @@
 # KOBE-730: Extract and unit-test renderPage from event-stream/stream.ts step() and the nested part of retention exportZip
 
-- **Status:** in review (group 59)
+- **Status:** merged (PR #654); earlier: in review (group 59)
 - **Branch / worktree:** `group-59-server-helpers` in `../Kobe-g59`
 - **Depends on:** KOBE-731 (same branch)
 

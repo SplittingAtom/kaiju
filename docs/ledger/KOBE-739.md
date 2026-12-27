@@ -1,6 +1,6 @@
 # KOBE-739: Rebuild a workspace from the last sync when its volume is lost (review STO-8)
 
-- **Status:** in review (group 72, branch `group-72-volume-lost-provider-split`)
+- **Status:** merged (PR #675); earlier: in review (group 72, branch `group-72-volume-lost-provider-split`)
 - **Branch / worktree:** `group-72-volume-lost-provider-split` in `../Kobe-g72`
 - **Depends on:** KOBE-733 (group 63: wake-after-reclaim restore path, `workspace_quota_exhausted`)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (coordinator pushes and opens the PR)
+- **Status:** merged (PR #499); earlier: in review (coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-578-server-roles-mounts` in `../Kobe-wt578`
 - **Depends on:** KOBE-576 (protocol), KOBE-577 (database); no migration here
 

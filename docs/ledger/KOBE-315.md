@@ -25,7 +25,7 @@
 - **For 318:** named local skills still resolve to the newest approved version
   (`teamSkillStates`). Frozen versions go there.
 
-- **Status:** in review (group branch, Skills v1.2 Phase A)
+- **Status:** merged (PR #315); earlier: in review (group branch, Skills v1.2 Phase A)
 - **Branch / worktree:** `group-skills-a` in `../Kobe-skA`
 - **Depends on:** KOBE-311, KOBE-314 (same branch)
 

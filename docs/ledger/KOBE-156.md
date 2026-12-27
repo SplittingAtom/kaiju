@@ -1,6 +1,6 @@
 # KOBE-156: 56d Server remember/recall handler, project approval, switches
 
-- **Status:** in review
+- **Status:** merged (PR #189)
 - **Branch / worktree:** `kobe-156-remember-recall-handler` in `../Kobe-wt156`
 - **Depends on:** [KOBE-153](KOBE-153.md) (contract), [KOBE-155](KOBE-155.md) (service), KOBE-161 (membership, PR #176). No migration.
 

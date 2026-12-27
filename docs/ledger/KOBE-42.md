@@ -1,6 +1,6 @@
 # KOBE-42: Budgets, warnings, finish-current-step stop, rate limits
 
-- **Status:** in review
+- **Status:** merged (PR #61)
 - **Branch / worktree:** `kobe-42-budgets` in `../Kobe-wt42` (based on `kobe-43-run-usage`, PR #56)
 - **Depends on:** KOBE-40 (shim seams), KOBE-30 (`stopForBudget`), KOBE-37 (approval expiry),
   KOBE-43 (`run_usage`)

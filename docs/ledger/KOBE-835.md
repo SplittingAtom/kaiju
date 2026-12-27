@@ -1,6 +1,6 @@
 # KOBE-835: OAuth connectors cannot be connected from the web app
 
-- **Status:** in review (branch ready, not pushed)
+- **Status:** merged (PR #717); earlier: in review (branch ready, not pushed)
 - **Branch / worktree:** `group-121-oauth-connect` in `../Kobe-g121`
 - **Depends on:** KOBE-109 (server OAuth flow), KOBE-784 (admin OAuth probe credential)
 

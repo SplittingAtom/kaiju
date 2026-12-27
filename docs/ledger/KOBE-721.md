@@ -1,6 +1,6 @@
 # KOBE-721: CI: reuse Turbo build output across jobs, parallel static/unit checks, composite setup actions (review CODE-35-36)
 
-- **Status:** in review (group 62, branch `group-62-ci-build-images`)
+- **Status:** merged (PR #653); earlier: in review (group 62, branch `group-62-ci-build-images`)
 - **Depends on:** none (lands after KOBE-723 in the same group)
 
 ## Decisions

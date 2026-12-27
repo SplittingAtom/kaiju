@@ -1,6 +1,6 @@
 # KOBE-416: Migration 0056 skill-review backfill reads FORCE-RLS tables as the owner
 
-- **Status:** in review (committed locally, not pushed)
+- **Status:** merged (PR #367); earlier: in review (committed locally, not pushed)
 - **Branch / worktree:** `group-38-migration-0056-backfill` in `../Kobe-wt416`
 - **Depends on:** none
 

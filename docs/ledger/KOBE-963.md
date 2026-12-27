@@ -1,6 +1,6 @@
 # KOBE-963: SKB-3 Skill builder tab in the artifact column
 
-- **Status:** in review (migration PR #907, feature PR stacked on it)
+- **Status:** merged (PRs #907, #908); earlier: in review (migration PR #907, feature PR stacked on it)
 - **Branch / worktree:** `kobe-963-thread-told-migration` (migration), `kobe-963-skill-builder-panel`
   (feature) in `../Kaiju-wt963`
 - **Depends on:** KOBE-961 (revisions, Undo/restore, change stream, held edits), KOBE-962 (agent

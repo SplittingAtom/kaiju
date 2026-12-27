@@ -1,6 +1,6 @@
 # KOBE-458: A thread started by launching an app from the rail has no agent, so its runs get no connectors
 
-- **Status:** in review (group G11d, branch `group-11d-app-launch-agent`, not pushed)
+- **Status:** merged (PR #328); earlier: in review (group G11d, branch `group-11d-app-launch-agent`, not pushed)
 - **Branch / worktree:** `group-11d-app-launch-agent` in `../Kobe-wt458`, from main cc055170
 - **Depends on:** KOBE-440 (rail launch), KOBE-451 (run connector set, connectors off), KOBE-450
 

@@ -1,6 +1,6 @@
 # KOBE-842: Context panel: conversation stats and telemetry section
 
-- **Status:** in review (committed on the branch; coordinator pushes and opens the PR)
+- **Status:** merged (PR #743); earlier: in review (committed on the branch; coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-144-context-stats` in `../Kobe-g144`
 - **Depends on:** KOBE-841 (Context panel), KOBE-470/471 (context viewer)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed locally on `kobe-664-recall-hybrid` (coordinator reviews + PRs)
+- **Status:** merged (PR #613); earlier: committed locally on `kobe-664-recall-hybrid` (coordinator reviews + PRs)
 - **Branch / worktree:** `kobe-664-recall-hybrid` in `../Kobe-wt664`
 - **Depends on:** KOBE-409 (hybrid selector), KOBE-399 (recall over saved memories)
 

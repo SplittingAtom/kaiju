@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PRs #642, #707); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-117-rename-1-guard` in `../Kobe-g117` (stacked on `group-116-deps-wave`)
 - **Depends on:** spec `docs/specs/rename-kaiju.md`; RN1 (name clear to use) is Chris's check before RN-2 (ac-3)
 

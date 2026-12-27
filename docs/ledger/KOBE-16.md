@@ -1,6 +1,6 @@
 # KOBE-16: Break-glass (two-person, time-boxed, notified)
 
-- **Status:** in review
+- **Status:** merged (PR #34)
 - **Branch / worktree:** `kobe-16-break-glass` in `../Kobe-wt16`
 - **Depends on:** KOBE-15, KOBE-14, KOBE-13, KOBE-20, KOBE-34, KOBE-33, KOBE-8 (all merged)
 

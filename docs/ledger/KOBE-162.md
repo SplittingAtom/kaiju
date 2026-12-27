@@ -1,6 +1,6 @@
 # KOBE-162: 57d: Project files, read-only mounts and agent-proposed adds
 
-- **Status:** in review
+- **Status:** merged (PR #210)
 - **Branch / worktree:** `kobe-162-project-files-mounts` in `../Kobe-wt162`
 - **Depends on:** [KOBE-159](KOBE-159.md) (contract), [KOBE-160](KOBE-160.md) (tables), [KOBE-161](KOBE-161.md) (access),
   [KOBE-27](KOBE-27.md) (workspace sync), [KOBE-71](KOBE-71.md) (uids). No migration.

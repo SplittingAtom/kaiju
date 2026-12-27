@@ -1,6 +1,6 @@
 # KOBE-161: 57c: Projects API, authz and instructions applied to threads
 
-- **Status:** in review
+- **Status:** merged (PRs #176, #177)
 - **Branch / worktree:** `kobe-161-projects-api` in `../Kobe-wt161`
 - **Depends on:** [KOBE-159](KOBE-159.md) (contract), [KOBE-160](KOBE-160.md) (tables). No migration.
 

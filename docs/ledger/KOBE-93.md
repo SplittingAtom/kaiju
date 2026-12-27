@@ -1,6 +1,6 @@
 # KOBE-93: Pre-publish Orbit eval gate (52b)
 
-- **Status:** in review (PR in the final report)
+- **Status:** merged (PR #90); earlier: in review (PR in the final report)
 - **Branch / worktree:** `kobe-93-eval-gate` in `../Kobe-wt93`
 - **Depends on:** KOBE-90/91 (mapper, export, model resolution), KOBE-92 (eval image), KOBE-22/71
   (team namespaces, isolation, admission), KOBE-42/43 (budgets, `run_usage`), KOBE-84/97 (publish UI)

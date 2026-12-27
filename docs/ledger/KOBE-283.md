@@ -1,6 +1,6 @@
 # KOBE-283: Admin Connectors page: radios and checkboxes float centred above their labels
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** none (KOBE-282's theme tokens are unrelated to the cause)
 

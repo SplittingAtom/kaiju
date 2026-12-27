@@ -1,6 +1,6 @@
 # KOBE-45: Agent definitions: markdown schema, scopes, CRUD, import/export
 
-- **Status:** in review (PR #17)
+- **Status:** merged (PR #17)
 - **Branch / worktree:** `kobe-45-agent-definitions` in `../Kobe-wt45`
 - **Depends on:** KOBE-14 (merged)
 

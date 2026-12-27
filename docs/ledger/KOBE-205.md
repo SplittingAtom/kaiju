@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #257)
 - **Branch / worktree:** `kobe-205-scroll` in `../Kobe-wt205`
 - **Depends on:** KOBE-197 (shell grid), KOBE-203 (IconAction, command registry)
 

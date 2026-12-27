@@ -1,6 +1,6 @@
 # KOBE-702: Server shared helpers: pgCodeOf everywhere, one cursor codec, readCapped/SSE/actorOf, parseCanonicalInput
 
-- **Status:** in review (group 59)
+- **Status:** merged (PR #654); earlier: in review (group 59)
 - **Branch / worktree:** `group-59-server-helpers` in `../Kobe-g59` (on top of group 55)
 - **Depends on:** KOBE-704/736 (group 55, shared LISTEN client)
 

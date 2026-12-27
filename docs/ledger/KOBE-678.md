@@ -1,6 +1,6 @@
 # KOBE-678: v1.3 Semantic Memory release notes (Gate 7 answer 5, U51)
 
-- **Status:** committed locally on `kobe-678-release-notes` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #625); earlier: committed locally on `kobe-678-release-notes` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-678-release-notes` in `../Kobe-wt678`
 
 ## What changed

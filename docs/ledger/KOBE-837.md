@@ -1,6 +1,6 @@
 # KOBE-837: Docs page shows the running build next to the guide title
 
-- **Status:** in review (not pushed; the coordinator opens the PR)
+- **Status:** merged (PR #725); earlier: in review (not pushed; the coordinator opens the PR)
 - **Branch / worktree:** `group-128-build-info` in `../Kobe-g128`
 - **Depends on:** none
 

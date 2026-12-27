@@ -1,6 +1,6 @@
 # KOBE-377: SMA2: Contract — run.start.memory.semantic, item API, audit events, notification kinds
 
-- **Status:** in review (local commit; coordinator opens the PR)
+- **Status:** merged (PR #532); earlier: in review (local commit; coordinator opens the PR)
 - **Branch / worktree:** `kobe-377-sm-contract` in `../Kobe-wt377` (on `kobe-376-sm-schema`, PR #531)
 - **Depends on:** KOBE-376 (schema). v1.3 wave A2. No migration, no feature code.
 

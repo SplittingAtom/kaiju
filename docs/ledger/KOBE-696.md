@@ -1,6 +1,6 @@
 # KOBE-696: Delete a member's connector grants when they leave a team or are deactivated
 
-- **Status:** in review (group 52)
+- **Status:** merged (PR #643); earlier: in review (group 52)
 - **Branch / worktree:** `group-52-audit-split-team-guard` in `../Kobe-g52`
 - **Depends on:** KOBE-701 (the audit change lands in `audit/events/connector-grants.ts`)
 

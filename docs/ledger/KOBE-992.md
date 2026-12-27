@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #958)
 - **Branch / worktree:** `kobe-992` in `../Kobe-wt992`
 - **Depends on:** KOBE-996 (archive/rename), KOBE-997/999 (list-first rows)
 

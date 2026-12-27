@@ -1,6 +1,6 @@
 # KOBE-89: Five gallery agents with e2e sample tasks
 
-- **Status:** in review
+- **Status:** merged (PR #89)
 - **Branch / worktree:** `kobe-89-gallery-agents` in `../Kobe-wt89`
 - **Depends on:** KOBE-87 (gallery mechanism), KOBE-88 (built-in skills), KOBE-85 (system prompt reaches Pi)
 - **Migrations / endpoints:** none.

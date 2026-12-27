@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (spec written; not run: gate1 still runs a build without the roster UI)
+- **Status:** merged (PR #497); earlier: in review (spec written; not run: gate1 still runs a build without the roster UI)
 - **Branch / worktree:** `kobe-572-roster-gate1-specs` in `../Kobe-wt572`
 - **Depends on:** KOBE-566..571 (routes, Agents page, labels). Spec `docs/specs/agents-roster.md`
   §4-§6, AR-8.

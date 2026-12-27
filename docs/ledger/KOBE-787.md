@@ -1,6 +1,6 @@
 # KOBE-787: Memory and embeddings leftovers (P2-47, P2-48, per-user learn-pass lock)
 
-- **Status:** in review (group 74, branch `group-74-memory-write-paths`)
+- **Status:** merged (PR #670); earlier: in review (group 74, branch `group-74-memory-write-paths`)
 - **Branch / worktree:** `group-74-memory-write-paths` in `../Kobe-g74`
 - **Depends on:** KOBE-779 (same branch)
 

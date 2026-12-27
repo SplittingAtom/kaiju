@@ -1,6 +1,6 @@
 # KOBE-418: Chat layout: no bar row two; selectors in the composer; per-answer Show details; Compact now beside thumbs down; gauge under the composer
 
-- **Status:** committed on the group branch (not pushed)
+- **Status:** merged (PR #310); earlier: committed on the group branch (not pushed)
 - **Branch / worktree:** `group-9-layout` in `../Kobe-g9`
 - **Depends on:** KOBE-197 (bar, row two), KOBE-208 (Detail), KOBE-211 (gauge), KOBE-213
   (Compact now), KOBE-260 (thinking), KOBE-305 (rail resize, chat-column minimum). KOBE-419 builds

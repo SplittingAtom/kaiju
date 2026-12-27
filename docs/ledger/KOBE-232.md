@@ -1,6 +1,6 @@
 # KOBE-232: G4a: e2e/gate4.sh — user stories U1–U16 end to end on k3d and on the real cluster
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** KOBE-231 (Gate 3 harness, same branch)
 

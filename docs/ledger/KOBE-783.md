@@ -1,6 +1,6 @@
 # KOBE-783: Policy rule matching and truthfulness (review pass 2: P2-21, 22, 23, 24)
 
-- **Status:** in review (group 77)
+- **Status:** merged (PR #681); earlier: in review (group 77)
 - **Branch / worktree:** `group-77-policy-rules` in `../Kobe-g77` (on `group-73-policy-tools-allow`)
 - **Depends on:** KOBE-776/777 (same files)
 

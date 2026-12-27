@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #258; one PR, the coordinator chose no split)
+- **Status:** merged (PR #258); earlier: in review (PR #258; one PR, the coordinator chose no split)
 - **Branch / worktree:** `kobe-198-workspace-rail` in `../Kobe-wt198`
 - **Depends on:** KOBE-197 (shell), KOBE-203 (IconAction, registry), KOBE-205 (column scroll)
 

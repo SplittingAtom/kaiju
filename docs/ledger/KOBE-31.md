@@ -1,6 +1,6 @@
 # KOBE-31: Kobe Event Stream (SSE with seq resume)
 
-- **Status:** in review
+- **Status:** merged (PR #18)
 - **Branch / worktree:** `kobe-31-event-stream` in `../Kobe-wt31`
 - **Depends on:** KOBE-29 (schema), KOBE-14 (authz), contracts (`@kobe/protocol` events + SSE)
 

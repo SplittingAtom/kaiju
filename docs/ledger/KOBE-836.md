@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch only; no push or PR from the ticket agent)
+- **Status:** merged (PR #724); earlier: in review (branch only; no push or PR from the ticket agent)
 - **Branch / worktree:** `group-127-service-link-env` in `../Kobe-g127`, based on main `7469d137d`
 - **Related:** KOBE-748 (RN-4, the `@kaiju/protocol/legacy-env` helper), removed with the
   fallbacks in KOBE-754 (RN-10)

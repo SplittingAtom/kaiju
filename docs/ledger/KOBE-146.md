@@ -1,6 +1,6 @@
 # KOBE-146: 53f Optional ClamAV scan and upload e2e
 
-- **Status:** in review
+- **Status:** merged (PR #160)
 - **Branch / worktree:** `kobe-146-clamav-upload-e2e` in `../Kobe-wt146`
 - **Depends on:** KOBE-143 (upload API, scan seam), KOBE-144 (submit with files)
 

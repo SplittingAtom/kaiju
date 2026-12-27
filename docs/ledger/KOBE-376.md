@@ -1,6 +1,6 @@
 # KOBE-376: SMA1: Semantic memory schema — split tables (Workspace RLS, portable, Site) and run records
 
-- **Status:** in review (local commit; coordinator opens the PR)
+- **Status:** merged (PR #531); earlier: in review (local commit; coordinator opens the PR)
 - **Branch / worktree:** `kobe-376-sm-schema` in `../Kobe-wt376` (from origin/main 9cc3c25f)
 - **Depends on:** none. v1.3 wave A1, first of the serial migrations; lands alone.
 

@@ -1,6 +1,6 @@
 # KOBE-304: Files panel as a compact file tree with file-type icons, move and rename
 
-- **Status:** in review (group branch `group-2-quality`, no PR of its own; Opus security review next)
+- **Status:** merged (PRs #307, #309); earlier: in review (group branch `group-2-quality`, no PR of its own; Opus security review next)
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2`
 - **Depends on:** KOBE-148 (browser), KOBE-199 (rail drop), KOBE-223 (mention rules), KOBE-268
   (file tabs), KOBE-275 (silent hold pattern), KOBE-292 (row menu)

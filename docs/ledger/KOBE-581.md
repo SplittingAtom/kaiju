@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (coordinator pushes and opens the PR)
+- **Status:** merged (PR #501); earlier: in review (coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-581-workspaces-web` in `../Kobe-wt581`
 - **Depends on:** KOBE-576 (protocol), 577 (db), 578 (server roles), 579 (commit routes); all
   merged, branch merged with main `3f4c15a5`

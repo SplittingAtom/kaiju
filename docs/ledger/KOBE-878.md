@@ -1,6 +1,6 @@
 # KOBE-878: HTML iteration P4: Compare everywhere and chained proposals (HI9, HI10)
 
-- **Status:** in review
+- **Status:** merged (PR #800)
 - **Branch / worktree:** `kobe-878-compare-chained` in `../Kaiju-wt878`, from KOBE-877's branch
   (PR #799)
 - **Spec:** `docs/specs/html-iteration.md` HI9, HI10 (decisions in section 6 are final)

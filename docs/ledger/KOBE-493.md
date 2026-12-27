@@ -1,6 +1,6 @@
 # KOBE-493: The agent cannot write or edit the file the member is viewing directly
 
-- **Status:** in review (committed locally, not pushed)
+- **Status:** merged (PR #384); earlier: in review (committed locally, not pushed)
 - **Branch / worktree:** `kobe-493-viewed-file-guard` in `../Kobe-wt493`
 - **Depends on:** KOBE-462 (viewed file), KOBE-467 (regenerate `viewing_from_entry`)
 

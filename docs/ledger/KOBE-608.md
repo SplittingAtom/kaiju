@@ -1,6 +1,6 @@
 # KOBE-608: Answers with an MCP app card show only the app; the rest behind "Show response"
 
-- **Status:** implemented, unit-tested; the coordinator runs the browser spec on gate1.
+- **Status:** merged (PR #519); earlier: implemented, unit-tested; the coordinator runs the browser spec on gate1.
 - **Branch:** `kobe-608-app-only` (on `pipeline-b`).
 
 ## How "app answer" is decided

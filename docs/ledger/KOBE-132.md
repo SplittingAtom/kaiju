@@ -1,6 +1,6 @@
 # KOBE-132: Flaky e2e: MCP proxy calls denied with "No active run of this thread runs in this sandbox"
 
-- **Status:** in review
+- **Status:** merged (PR #110)
 - **Branch / worktree:** `kobe-132-e2e-mcp-no-active-run` in `../Kobe-wt132`
 - **Depends on:** none
 

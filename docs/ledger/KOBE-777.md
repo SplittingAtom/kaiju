@@ -1,6 +1,6 @@
 # KOBE-777: MCP decisions with two runs at once (sandbox allowed, proxy denied)
 
-- **Status:** in review (group 73)
+- **Status:** merged (PR #671); earlier: in review (group 73)
 - **Branch / worktree:** `group-73-policy-tools-allow` in `../Kobe-g73`
 - **Depends on:** KOBE-776 (same files)
 

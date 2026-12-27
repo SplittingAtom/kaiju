@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #765); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-167-dw9-settlement` in `../Kobe-g167`, stacked on
   `group-166-dw8-k8s-teardown` (DW-8 KOBE-795 merged with DW-7 KOBE-794, on DW-6 KOBE-793, DW-3,
   DW-2)

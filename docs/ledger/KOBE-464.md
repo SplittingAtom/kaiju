@@ -1,6 +1,6 @@
 # KOBE-464: Notebooks: live Python kernel in the sandbox, run route and run_cell tool
 
-- **Status:** in review (group branch `group-18-notebooks`, not pushed)
+- **Status:** merged (PRs #341, #343); earlier: in review (group branch `group-18-notebooks`, not pushed)
 - **Branch / worktree:** `group-18-notebooks` in `../Kobe-wt464`
 - **Depends on:** KOBE-462 (file editor save path, merged in #339). Web: KOBE-465.
 - **Spec:** [docs/specs/notebooks.md](../specs/notebooks.md) (NB1–NB16)

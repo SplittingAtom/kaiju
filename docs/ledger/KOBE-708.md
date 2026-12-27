@@ -1,6 +1,6 @@
 # KOBE-708: Split runs/orchestrator.ts and make its late-wired dependencies required
 
-- **Status:** in review (group 65, branch `group-65-orchestrator-composition`)
+- **Status:** merged (PR #665); earlier: in review (group 65, branch `group-65-orchestrator-composition`)
 - **Branch / worktree:** `group-65-orchestrator-composition` in `../Kobe-g65`
 - **Depends on:** none (KOBE-709 follows on the same branch)
 

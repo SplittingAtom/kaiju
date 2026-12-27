@@ -1,6 +1,6 @@
 # KOBE-462: File editor: save route, viewed-file context and propose_file_edit (server + protocol)
 
-- **Status:** in review (group branch, no PR yet)
+- **Status:** merged (PRs #337, #339); earlier: in review (group branch, no PR yet)
 - **Branch / worktree:** `group-15-file-editor` in `../Kobe-wt462`
 - **Depends on:** nothing; KOBE-463 (web editor) builds on it.
 - **Spec:** [docs/specs/file-editor.md](../specs/file-editor.md) (FE1–FE12).

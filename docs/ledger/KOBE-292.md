@@ -1,6 +1,6 @@
 # KOBE-292: Rail and file browser row menus; rename moves to the conversation header
 
-- **Status:** committed (plus review follow-ups) on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
+- **Status:** merged (PR #291); earlier: committed (plus review follow-ups) on `group-3-phase-c-org` (ticket group G3, Phase C; no PR of its own)
 - **Branch / worktree:** `group-3-phase-c-org` in `../Kobe-g3`
 - **Depends on:** KOBE-203 (command registry), KOBE-217 (Regenerate with), KOBE-281/282 (portals,
   theme tokens), KOBE-215 (`threads.title_locked`, migration 0095). KOBE-220 builds on the menu.

@@ -1,6 +1,6 @@
 # KOBE-786: Budgets chores: first team budget insert race, outbox claim filtered by team, daily email cap per person
 
-- **Status:** in review (group 80, branch `group-80-budgets-email-cap`)
+- **Status:** merged (PR #685); earlier: in review (group 80, branch `group-80-budgets-email-cap`)
 - **Branch / worktree:** `group-80-budgets-email-cap` in `../Kobe-g80`
 - **Depends on:** none
 

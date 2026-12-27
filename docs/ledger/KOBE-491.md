@@ -1,6 +1,6 @@
 # KOBE-491: An open file tab notices when the agent changes the file
 
-- **Status:** committed locally (not pushed; coordinator opens the PR)
+- **Status:** merged (PR #383); earlier: committed locally (not pushed; coordinator opens the PR)
 - **Branch / worktree:** `kobe-491-tab-notices-changes` in `../Kobe-wt491`
 - **Depends on:** KOBE-488 (live write signal, merged #379). KOBE-489 (#378) was still open at
   start, so no rebase; this branch does not touch `file-edit-card.tsx`.

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #861)
+- **Status:** merged (PR #861)
 - **Branch / worktree:** `kobe-916-split-pane-foundation` in `../Kaiju-wt916`
 - **Depends on:** KOBE-913 (collapsible columns), KOBE-933 (thread-not-found, `replace`)
 - **Spec:** `docs/specs/split-conversations.md` (PR #840), decisions SC-1..SC-9 (Chris)

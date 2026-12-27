@@ -1,6 +1,6 @@
 # KOBE-907: Flaky real-git "larger repository" test (curl 52 Empty reply)
 
-- **Status:** in review
+- **Status:** merged (PR #829)
 - **Branch / worktree:** `kobe-907-real-git-flake` in `../Kaiju-wt907`
 - **Migrations / endpoints:** none.
 

@@ -1,6 +1,6 @@
 # KOBE-160: 57b: Migration: projects, members, files; threads.project_id FK
 
-- **Status:** in review
+- **Status:** merged (PR #155)
 - **Branch / worktree:** `kobe-160-projects-migration` in `../Kobe-wt160`
 - **Depends on:** KOBE-154, [KOBE-159](KOBE-159.md) (contract)
 

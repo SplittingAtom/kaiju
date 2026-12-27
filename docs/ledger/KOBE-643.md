@@ -1,6 +1,6 @@
 # KOBE-643: Site console: configure tracing without Helm, with Test connection
 
-- **Status:** in review (PR #852)
+- **Status:** merged (PR #852)
 - **Branch / worktree:** `kobe-643-tracing-settings` in `../Kaiju-wt643`
 - **Depends on:** none (no migration: the setting is one `site_settings` row, key `tracing`)
 

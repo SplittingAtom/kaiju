@@ -28,7 +28,7 @@
   - `pnpm db:check` fails on any uncommitted drizzle change; use `drizzle-kit generate` and look
     for "No schema changes" before committing.
 
-- **Status:** in review (group branch, Skills v1.2 Phase A)
+- **Status:** merged (PR #315); earlier: in review (group branch, Skills v1.2 Phase A)
 - **Branch / worktree:** `group-skills-a` in `../Kobe-skA`
 - **Depends on:** KOBE-311, KOBE-312 (same branch)
 

@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #875)
 - **Branch / worktree:** `kobe-947-split-artifacts` in `../Kaiju-wt947`
 - **Depends on:** KOBE-916..919 (merged)
 

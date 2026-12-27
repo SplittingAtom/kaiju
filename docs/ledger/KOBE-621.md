@@ -1,6 +1,6 @@
 # KOBE-621: KA-4 Team console admin tools (server)
 
-- **Status:** committed on `kobe-621-team-tools` (KA-1/KA-2 + main underneath)
+- **Status:** merged (PR #527); earlier: committed on `kobe-621-team-tools` (KA-1/KA-2 + main underneath)
 - **Branch / worktree:** `kobe-621-team-tools` in `../Kobe-wt621`
 - **Depends on:** KOBE-619 (host, delegation, catalog, before-state convention); spec
   `docs/specs/kobe-admin-mcp.md` §5 Team list, §6, §8, KA8

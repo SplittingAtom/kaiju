@@ -1,6 +1,6 @@
 # KOBE-937: Flaky "a replacement that does not come up fails the command `sandbox_failed`"
 
-- **Status:** in review
+- **Status:** merged (PR #863)
 - **Branch / worktree:** `kobe-937-sandbox-lifecycle-flake` in `../Kaiju-wt937`
 
 ## Root cause (test timing, not a product ordering bug)

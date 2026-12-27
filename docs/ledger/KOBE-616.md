@@ -1,6 +1,6 @@
 # KOBE-616: Kobe guide viewer, Docs icon and llms.txt
 
-- **Status:** in review (branch, no PR yet)
+- **Status:** merged (PR #526); earlier: in review (branch, no PR yet)
 - **Branch / worktree:** `kobe-616-docs-viewer` in `../Kobe-wt616`
 - **Depends on:** KOBE-617 writes the content in `docs/guide/` (two seed pages here: `getting-started`, `glossary`)
 

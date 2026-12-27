@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #161)
 - **Branch / worktree:** `kobe-167-kobe-exec` in `../Kobe-wt167`
 - **Depends on:** KOBE-166 (merged, PR #142), KOBE-165/169. Rollout: KOBE-168. Migrations: none.
 - **Design:** `docs/design/paired-tool-uid.md` (option B), "Implementation notes" at its end.

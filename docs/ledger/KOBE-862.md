@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #777); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-179-kobe-862-cancel-notice` in `../Kobe-g179`
 - **Spec:** `docs/specs/delete-workspace.md` §5.4 (now names the cancel notice), §5.15.
 

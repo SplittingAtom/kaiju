@@ -1,6 +1,6 @@
 # KOBE-724: Tests: replace fixed sleeps with condition waits / fake timers in the flakiest files (review CODE-30)
 
-- **Status:** in review (group 58, branch `group-58-flaky-tests` in `../Kobe-g58`)
+- **Status:** merged (PRs #651, #661); earlier: in review (group 58, branch `group-58-flaky-tests` in `../Kobe-g58`)
 - **Depends on:** none
 
 Rule followed: for each flake, product race or test race decided from the code; no timeout raised,

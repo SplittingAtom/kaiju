@@ -1,6 +1,6 @@
 # KOBE-473: Viewed file: only the current run carries it
 
-- **Status:** in review (not pushed; group branch `group-23-viewing-latest`)
+- **Status:** merged (PR #348); earlier: in review (not pushed; group branch `group-23-viewing-latest`)
 - **Spec:** FE7 in `docs/specs/file-editor.md` now states the rule.
 
 ## Findings

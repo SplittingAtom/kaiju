@@ -1,6 +1,6 @@
 # KOBE-113: Web search provider setting (63a)
 
-- **Status:** in review (two PRs)
+- **Status:** merged (PRs #186, #188); earlier: in review (two PRs)
 - **Branch / worktree:** `kobe-113-web-search-setting` in `../Kobe-wt113`; migration PR from `kobe-113-web-search-setting-migration`
 - **Depends on:** KOBE-107 (envelope). Feeds KOBE-114 (`web_search` tool).
 

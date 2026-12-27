@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #722); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-125-rename-7-k8s` in `../Kobe-g125`, stacked on `group-124-rename-6-chart` (KOBE-750, PR #721)
 - **Spec:** `docs/specs/rename-kaiju.md` §3 change 7, §4 step 6, §5; tooling `scripts/rename/README.md`
 

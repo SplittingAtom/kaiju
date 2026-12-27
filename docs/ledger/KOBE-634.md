@@ -2,8 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (commits on `kobe-634-sso-docs`, not pushed); ac-1 and ac-3 are the
-  coordinator's (gate1 run, real tenant)
+- **Status:** merged (PR #530); earlier: in review (commits on `kobe-634-sso-docs`, not pushed); ac-1 and ac-3 are the coordinator's (gate1 run, real tenant)
 - **Branch / worktree:** `kobe-634-sso-docs` in `../Kobe-wt634`, from group branch `kobe-sso`
   (KOBE-625..631, 633, 638)
 - **Spec:** `docs/specs/sso-oidc-scim.md` §14, §14a, §17 SSO-10, §18

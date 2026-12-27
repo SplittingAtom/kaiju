@@ -1,6 +1,6 @@
 # KOBE-952: Flaky test: model-gateway budget timing tests fail under load in pnpm verify
 
-- **Status:** in review (PR #892)
+- **Status:** merged (PR #892)
 - **Branch / worktree:** `kobe-952-gateway-budget-flake` in `../Kaiju-wt952`
 - **Depends on:** none
 

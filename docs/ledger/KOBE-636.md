@@ -1,6 +1,6 @@
 # KOBE-636: Evicted sandbox (home over 1 GiB) is never replaced; every wake fails until a manual hibernate
 
-- **Status:** in review (local commit, no PR yet)
+- **Status:** merged (PRs #619, #863); earlier: in review (local commit, no PR yet)
 - **Branch / worktree:** `kobe-636-sandbox-evicted` in `../Kobe-wt636`
 - **Depends on:** none (KOBE-607 runs in parallel; see "Shared code" below)
 

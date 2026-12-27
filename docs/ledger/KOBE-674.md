@@ -1,6 +1,6 @@
 # KOBE-674: Flaky server db tests (memory-selection 429, retention lock "busy")
 
-- **Status:** in review (committed locally on `kobe-674-flakes`; coordinator opens the PR)
+- **Status:** merged (PR #622); earlier: in review (committed locally on `kobe-674-flakes`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-674-flakes` in `../Kobe-wt674`
 - **Depends on:** none. Test-only change; no product behaviour change.
 

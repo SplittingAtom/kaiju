@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (coordinator pushes and opens the PR)
+- **Status:** merged (PR #498); earlier: in review (coordinator pushes and opens the PR)
 - **Branch / worktree:** `kobe-580-sandbox-checkouts` in `../Kobe-wt580`
 - **Depends on:** KOBE-576 (protocol, merged). Server side of the frames: KOBE-579.
 

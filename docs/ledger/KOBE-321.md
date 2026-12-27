@@ -19,7 +19,7 @@
   (coordinator, review round 1). Existing skills get their edit path (Fork) in 322; the group
   deploys after 322.
 
-- **Status:** in review (group branch `group-skills-b`, one PR for Phase B)
+- **Status:** merged (PR #316); earlier: in review (group branch `group-skills-b`, one PR for Phase B)
 - **Branch / worktree:** `group-skills-b` in `../Kobe-skB`
 - **Depends on:** KOBE-320
 

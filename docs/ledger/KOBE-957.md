@@ -1,6 +1,6 @@
 # KOBE-957: MWB-2 Memory Workbench API and admin MCP preview tools
 
-- **Status:** in review
+- **Status:** merged (PR #899)
 - **Branch / worktree:** `kobe-957-memory-workbench-api` in `../Kaiju-wt957`
 - **Depends on:** KOBE-956 (engine `previewRunMemory`, PR #898)
 

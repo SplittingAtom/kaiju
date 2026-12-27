@@ -1,6 +1,6 @@
 # KOBE-469: File editor unstyled on gate1: CodeMirror style tags blocked by the nonce CSP
 
-- **Status:** in review (group branch `group-19-editor-csp`, no PR yet)
+- **Status:** merged (PR #342); earlier: in review (group branch `group-19-editor-csp`, no PR yet)
 - **Worktree:** `../Kobe-wt469`
 
 ## Cause and fix

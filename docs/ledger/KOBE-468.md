@@ -1,6 +1,6 @@
 # KOBE-468: Chat: close button on egress and run notices
 
-- **Status:** in review (branch `group-17-close-notices`, not pushed)
+- **Status:** merged (PR #338); earlier: in review (branch `group-17-close-notices`, not pushed)
 - **Branch / worktree:** `group-17-close-notices` in `../Kobe-wt468`
 
 ## Decisions

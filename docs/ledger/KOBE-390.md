@@ -1,6 +1,6 @@
 # KOBE-390: SMB2 contract — memory_learn purpose, limits, extractor schema, pass events
 
-- **Status:** in review (commit on `kobe-390-sm`; coordinator opens the PR)
+- **Status:** merged (PR #572); earlier: in review (commit on `kobe-390-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-390-sm` in `../Kobe-wt390`
 - **Depends on:** KOBE-388 (Gate A, approved)
 

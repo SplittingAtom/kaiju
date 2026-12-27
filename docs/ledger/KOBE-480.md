@@ -1,6 +1,6 @@
 # KOBE-480: CI flakes (EPIPE, default-sync races, Bifrost restart, organize marker, run hangs)
 
-- **Status:** committed on `kobe-480-ci-flakes`, not pushed
+- **Status:** merged (PRs #369, #388); earlier: committed on `kobe-480-ci-flakes`, not pushed
 - **Follow-up to:** KOBE-415 (PR #358)
 
 ## Fixed

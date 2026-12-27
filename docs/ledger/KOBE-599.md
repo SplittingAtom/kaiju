@@ -1,6 +1,6 @@
 # KOBE-599: Files panel: Refresh syncs the sandbox first, and the panel refreshes itself
 
-- **Status:** in review (branch commits; coordinator pushes/PRs, runs the gate1 spec)
+- **Status:** merged (PR #518); earlier: in review (branch commits; coordinator pushes/PRs, runs the gate1 spec)
 - **Branch / worktree:** `kobe-599-files-refresh` in `../Kobe-wt599` (on `pipeline-b`)
 - **Depends on:** KOBE-496 (workspace hint + change stream), KOBE-304 (`mv` bus hint pattern)
 

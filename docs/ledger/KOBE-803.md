@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (not pushed; the coordinator opens the PRs)
+- **Status:** merged (PR #685); earlier: in review (not pushed; the coordinator opens the PRs)
 - **Branch / worktree:** `group-84-python-run-wire` in `../Kobe-g84`
 - **Depends on:** nothing. **Feeds:** KOBE-804 (Log/Variables tabs), KOBE-808 (completion).
 - **Migration:** yes, `0247_notebook_inspect_command.sql` (adds `notebook.inspect` to the

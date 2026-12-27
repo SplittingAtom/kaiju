@@ -1,6 +1,6 @@
 # KOBE-767: GIT-11: Committing to a Repo from Kobe's commit flow (branch and pull request, conflicts); Repo mounts as a git working copy
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #697); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-108-git-11-commit-flow` in `../Kobe-g108` (from main `c02febd54`)
 - **Depends on:** spec `docs/specs/workspace-git.md` G12, G13, G18, G19, GQ10, GQ11; KOBE-757..765.
   Runs beside KOBE-766 (mirror) and KOBE-768 (Files panel / Convert dialog).

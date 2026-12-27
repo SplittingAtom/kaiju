@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (committed on the branch; the coordinator pushes and opens the PR)
+- **Status:** merged (PR #753); earlier: in review (committed on the branch; the coordinator pushes and opens the PR)
 - **Branch / worktree:** `group-154-admin-overview-health` in `../Kobe-g154`, stacked on
   `group-152-admin-overview-attention` (KOBE-850, which holds KOBE-851)
 - **Depends on:** KOBE-850 (attention area, cache, reconcile record), KOBE-851 (metrics reader)

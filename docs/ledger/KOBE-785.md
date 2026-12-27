@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group 75, branch `group-75-identity-scim-overage`)
+- **Status:** merged (PR #677); earlier: in review (group 75, branch `group-75-identity-scim-overage`)
 - **Branch / worktree:** `group-75-identity-scim-overage` in `../Kobe-g75`
 - **Depends on:** KOBE-775 (same branch), KOBE-774 (PR #672)
 

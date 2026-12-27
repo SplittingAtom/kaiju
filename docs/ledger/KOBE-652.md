@@ -1,6 +1,6 @@
 # KOBE-652: SMB14: Readers' 'Suggest to editors' for project notes
 
-- **Status:** in review (feature commit on `kobe-652-feature`; coordinator opens the PR)
+- **Status:** merged (PRs #584, #590); earlier: in review (feature commit on `kobe-652-feature`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-652-feature` in `../Kobe-wt652`, on `kobe-398-sm` (398 not merged;
   396 is PR #585) with origin/main merged in for the migration (PR #584, 0231/0232)
 - **Depends on:** KOBE-398 (signed Notes approval), KOBE-645 (notification kinds, reminders),

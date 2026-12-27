@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-c`, one PR for Phase C)
+- **Status:** merged (PR #320); earlier: in review (group branch `group-skills-c`, one PR for Phase C)
 - **Branch / worktree:** `group-skills-c` in `../Kobe-skC`
 - **Depends on:** KOBE-322 (Save to Workbench), KOBE-317 (Kobe package set), KOBE-150 (share_file)
 - **Migrations:** 0158 `skill_drafts.synced_rev` (generated), 0159 backfill (custom, NO FORCE/FORCE),

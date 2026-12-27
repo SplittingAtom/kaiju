@@ -1,6 +1,6 @@
 # KOBE-345: D3: Export: portable skill zip and catalog package
 
-- **Status:** in progress (group branch `group-40-skills-phase-d`, not pushed)
+- **Status:** merged (PR #371); earlier: in progress (group branch `group-40-skills-phase-d`, not pushed)
 - **Branch / worktree:** `group-40-skills-phase-d` in `../Kobe-wt343`
 - **Depends on:** KOBE-342; reuses KOBE-343's package layout and KOBE-344's import
 

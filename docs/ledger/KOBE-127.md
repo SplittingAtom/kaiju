@@ -1,6 +1,6 @@
 # KOBE-127: 55a Contract: artifacts (tool inputs, wire frames, kobe-tools channel, API types)
 
-- **Status:** in review
+- **Status:** merged (PR #102)
 - **Branch / worktree:** `kobe-127-artifacts-contract` in `../Kobe-wt127`
 - **Depends on:** none. Blocks KOBE-128..130. Design: [KOBE-55](KOBE-55.md) D-1, D-2, D-4, D-6 types.
 

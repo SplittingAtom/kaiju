@@ -53,7 +53,7 @@ src/openapi/document.test.ts`, then prettier on `openapi.json`.
   review: N5 (Hidden toggle answers 409, not 404), N6 (no archived filter on personal skills),
   N7 (the toggle list shows the install's state, not a member add's).
 
-- **Status:** in review (group branch, Skills v1.2 Phase A)
+- **Status:** merged (PR #315); earlier: in review (group branch, Skills v1.2 Phase A)
 - **Branch / worktree:** `group-skills-a` in `../Kobe-skA`
 - **Depends on:** KOBE-315 (same branch)
 

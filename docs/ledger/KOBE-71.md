@@ -1,6 +1,6 @@
 # KOBE-71: Sandbox privilege separation (Pi and tool code under their own uids)
 
-- **Status:** in review (PR #62; CI green: ci incl. the real-helper suite, sandbox-image, e2e)
+- **Status:** merged (PR #62); earlier: in review (PR #62; CI green: ci incl. the real-helper suite, sandbox-image, e2e)
 - **Branch / worktree:** `kobe-71-privilege-separation` in `../Kobe-wt71`
 - **Depends on:** KOBE-21/22/23/25/27/36/41 (merged)
 

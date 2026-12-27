@@ -1,6 +1,6 @@
 # KOBE-477: Notebook Start button (wake the sandbox, start the kernel)
 
-- **Status:** in review (group branch `group-27-notebook-start`, not pushed)
+- **Status:** merged (PR #355); earlier: in review (group branch `group-27-notebook-start`, not pushed)
 - **Spec:** docs/specs/notebooks.md NB19
 
 ## Design

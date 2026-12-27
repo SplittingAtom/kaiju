@@ -1,6 +1,6 @@
 # KOBE-589: PC-2 Conversation title "<Project> / <conversation name>" with a project menu
 
-- **Status:** in review (commits on branch, not pushed)
+- **Status:** merged (PR #510); earlier: in review (commits on branch, not pushed)
 - **Branch / worktree:** `kobe-589-project-title` in `../Kobe-wt589`
 - **Depends on:** KOBE-588 (PR #509, not merged): builds on its draft header and hooks
 

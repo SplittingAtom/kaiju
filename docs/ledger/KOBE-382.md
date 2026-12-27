@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** review fixes in (second local commit, not pushed); review in `review-382.md` (untracked)
+- **Status:** merged (PR #564); earlier: review fixes in (second local commit, not pushed); review in `review-382.md` (untracked)
 - **Branch / worktree:** `kobe-382-sm-selection` in `../Kobe-wt382`, on `kobe-646-sm-agent-memory`
   (PR #542)
 - **Depends on:** KOBE-377 (contract), KOBE-378 (store/tables), KOBE-381 (switches, Site

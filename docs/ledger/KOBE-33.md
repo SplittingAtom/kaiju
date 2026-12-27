@@ -1,6 +1,6 @@
 # KOBE-33: Thread search
 
-- **Status:** in review (PR #15)
+- **Status:** merged (PR #15)
 - **Branch / worktree:** `kobe-33-thread-search` in `../Kobe-wt33`
 - **Depends on:** KOBE-29 (merged). Wired into KOBE-34's `GET /v1/threads?q=` (decision 14). Consumers: KOBE-14
   (active team, `requireTeam`), KOBE-57 (projects), KOBE-18 (retention).

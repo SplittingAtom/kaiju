@@ -1,6 +1,6 @@
 # KOBE-203: A7: IconAction, tooltip convention, command registry, dot badges, lint rule
 
-- **Status:** in review (PR #256)
+- **Status:** merged (PR #256)
 - **Branch / worktree:** `kobe-203-icon-action` in `../Kobe-wt203`
 - **Depends on:** KOBE-197 (merged, PR #254)
 

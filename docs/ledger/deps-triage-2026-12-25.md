@@ -1,6 +1,6 @@
 # Dependabot triage 2026-12-25 (PRs #1081-#1095)
 
-- **Status:** in review (combined PR, see its description)
+- **Status:** merged (PR #1099)
 - **Branch / worktree:** `deps-triage-2026-12-25` in `../Kobe-wtdeps2`
   release-note: none (dependency bumps only; no member-visible change, docs/guide untouched)
 

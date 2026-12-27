@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (three PRs, see below)
+- **Status:** merged (PRs #937, #938, #939); earlier: in review (three PRs, see below)
 - **Branch / worktree:** `kobe-997` in `../Kaiju-wt997` (shared pieces + people/teams/safety
   screens); `kobe-997-connectors-models` (absorbs KOBE-973, KOBE-974) and `kobe-997-sso-holds`
   (SSO, holds, break-glass, memory curator), both branched from `kobe-997`

@@ -1,6 +1,6 @@
 # KOBE-812: Per-account sign-in limit, and fail-safe reporting when the client IP is unknown
 
-- **Status:** in review (group 90)
+- **Status:** merged (PR #688); earlier: in review (group 90)
 - **Branch / worktree:** `group-90-rl-account-delay` in `../Kobe-g90` (on `group-85-rate-limit-store`, PR #682)
 - **Depends on:** KOBE-809 (`kobe_rate_limits`, `hitRateLimit`)
 

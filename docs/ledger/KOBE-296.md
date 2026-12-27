@@ -1,6 +1,6 @@
 # KOBE-296: Consoles on Tailwind (3/3): Site console and My area; admin CSS modules removed
 
-- **Status:** in progress (group 7, not pushed)
+- **Status:** merged (PR #306); earlier: in progress (group 7, not pushed)
 - **Branch / worktree:** `group-7-consoles` in `../Kobe-g7`, on top of KOBE-294 and KOBE-295
 - **Depends on:** KOBE-294 (primitives, guard), KOBE-295 (Team console, shared parts)
 - **Followed by:** KOBE-291 (Site Audit log, Site Backup, Team Inventory: not built here; their

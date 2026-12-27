@@ -1,6 +1,6 @@
 # KOBE-288: Chat state glitches found by the Playwright suite
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-285 (the suite that found them, `docs/ledger/KOBE-285.md`), KOBE-205 (scroll)
 

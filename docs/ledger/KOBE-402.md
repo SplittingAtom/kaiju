@@ -1,6 +1,6 @@
 # KOBE-402: SMC1: Site memory proposals schema
 
-- **Status:** committed locally on `kobe-402-sm` (no push/PR; coordinator reviews)
+- **Status:** merged (PR #597); earlier: committed locally on `kobe-402-sm` (no push/PR; coordinator reviews)
 - **Branch / worktree:** `kobe-402-sm` in `../Kobe-wt402`
 - **Depends on:** KOBE-401
 

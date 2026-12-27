@@ -1,6 +1,6 @@
 # KOBE-378: SMA3: Item store — versions, Undo, archive, supersede, pins, limits, Policy byte cap
 
-- **Status:** in review (local commits; coordinator opens the PR)
+- **Status:** merged (PRs #538, #540); earlier: in review (local commits; coordinator opens the PR)
 - **Branch / worktree:** `kobe-378-sm-item-store` in `../Kobe-wt378` (on KOBE-381 + a local merge
   of KOBE-645; only the KOBE-378 commits are kept on rebase)
 - **Depends on:** KOBE-376 (tables), KOBE-377 (contract), KOBE-380 (permissions), KOBE-381

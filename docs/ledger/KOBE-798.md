@@ -2,8 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed); the spec still has to run on the test
-  install (coordinator)
+- **Status:** merged (PR #767); earlier: in review (branch committed, not pushed); the spec still has to run on the test install (coordinator)
 - **Branch / worktree:** `group-169-dw11-browser-spec` in `../Kobe-g169`, on main (DW-1..DW-10
   merged)
 - **Spec:** `docs/specs/delete-workspace.md` §5.3-§5.5, §5.11, §5.14, §5.15, §8 items 1, 2, 10

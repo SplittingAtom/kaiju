@@ -1,5 +1,13 @@
 # Kobe — Conversation tree
 
+> **Build status (KOBE-1051 review, 2026-12-26): Implemented.**
+>
+> - **Built by:** KOBE-541..549; PRs #446..#455, #459 (lane: `docs/ledger/conversation-tree-lane.md`).
+> - **Diverged from this spec:** none recorded in the ledgers.
+> - **Open:** none.
+>
+> This block is the review record; the text below is the spec as agreed and is not rewritten.
+
 Status: **decisions by Chris, 2026-11-05** (Q1–Q31 in §8; CT1–CT20 below reflect them). Hadron
 spec `e8b1281a-db5c-41c0-9e9f-a0417409fcff`; tickets filed 2026-11-06: CT-0 KOBE-541, CT-1
 KOBE-542, CT-2 KOBE-543, CT-3 KOBE-544, CT-4 KOBE-545, CT-5 KOBE-546, CT-6 KOBE-547, CT-7

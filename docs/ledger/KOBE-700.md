@@ -1,6 +1,6 @@
 # KOBE-700: Security chores: scanner fixture password, shell-safe e2e shard input, approval-key comment (SEC-11, SEC-12, SEC-14)
 
-- **Status:** in review (group 50, branch `group-50-sec-platform`)
+- **Status:** merged (PR #628); earlier: in review (group 50, branch `group-50-sec-platform`)
 - **Branch / worktree:** `group-50-sec-platform` in `../Kobe-g50`
 - **Depends on:** none
 

@@ -1,6 +1,6 @@
 # KOBE-839: CI e2e: chart installs time out while the embeddings init container downloads the model
 
-- **Status:** in review
+- **Status:** merged (PR #738)
 - **Branch / worktree:** `group-141-ci-embeddings-cache` in `../Kobe-g141`
 - **Depends on:** none
 

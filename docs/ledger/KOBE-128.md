@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress (PR pending)
+- **Status:** merged (PR #104)
 - **Branch / worktree:** `kobe-128-sandbox-kobe-tools` in `../Kobe-wt128`
 - **Depends on:** KOBE-127 (PR #102, contract; this branch is stacked on it, merge `origin/main` once it lands)
 - **Binding design:** [KOBE-55.md](KOBE-55.md) D-1, D-2, D-4

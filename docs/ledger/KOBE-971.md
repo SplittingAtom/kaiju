@@ -1,6 +1,6 @@
 # KOBE-971: Conversation panel: thinner focused-pane ring and 1px running composer border
 
-- **Status:** in review
+- **Status:** merged (PR #932)
 - **Branch / worktree:** `kobe-971` in `../Kaiju-wt971`
 
 ## Plan

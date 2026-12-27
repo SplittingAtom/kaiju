@@ -19,7 +19,7 @@
 - **Every start goes through `createDraft`** (`skills/drafts/service.ts`): author cap, 5 MiB, 200
   files, path rules, `skill.draft.created`.
 
-- **Status:** in review (group branch `group-skills-b`, one PR for Phase B)
+- **Status:** merged (PR #316); earlier: in review (group branch `group-skills-b`, one PR for Phase B)
 - **Depends on:** KOBE-320, KOBE-321
 
 ## What shipped

@@ -1,6 +1,6 @@
 # KOBE-774: Site setting "Require single sign-on" (SSO-only) with an owner break-glass path
 
-- **Status:** in review (group 70)
+- **Status:** merged (PR #672); earlier: in review (group 70)
 - **Branch / worktree:** `group-70-hold-skills-sso-only` in `../Kobe-g70`
 - **Depends on:** KOBE-626..634 (SSO), KOBE-755 (sign-in panel)
 

@@ -1,6 +1,6 @@
 # KOBE-116: e2e: chart upgrade mid-test reaches newly allowed service
 
-- **Status:** in review
+- **Status:** merged (PR #113)
 - **Branch / worktree:** `kobe-116-upgrade-reaches-new-service` in `../Kobe-wt116`
 - **Depends on:** KOBE-115 (reconcile loop), KOBE-126 (reconcile summary asserted in e2e). Part of KOBE-72.
 

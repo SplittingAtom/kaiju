@@ -1,6 +1,6 @@
 # KOBE-286: reservation reads spend itself (no stale-cache admits, no settled-hold double count)
 
-- **Status:** committed on `group-1-fixes` (ticket group G1; no PR of its own)
+- **Status:** merged (PR #290); earlier: committed on `group-1-fixes` (ticket group G1; no PR of its own)
 - **Branch / worktree:** `group-1-fixes` in `../Kobe-g1`
 - **Depends on:** KOBE-120 (reservation functions), KOBE-278 (two-replica site test, review M2)
 

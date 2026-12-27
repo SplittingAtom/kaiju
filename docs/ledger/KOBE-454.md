@@ -1,6 +1,6 @@
 # KOBE-454: Removing a connector keeps its sealed site key and members' grants
 
-- **Status:** in review (not pushed; coordinator opens the PR)
+- **Status:** merged (PRs #361, #363); earlier: in review (not pushed; coordinator opens the PR)
 - **Branch / worktree:** `group-33-connector-removal` in `../Kobe-wt454`
 - **Depends on:** KOBE-303/431 (site key), KOBE-108/109 (grants)
 

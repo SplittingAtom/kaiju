@@ -1,6 +1,6 @@
 # KOBE-133: Flaky test: identities.real.test.ts times out at 5 s (owner-only dir reclaim)
 
-- **Status:** in review
+- **Status:** merged (PR #108)
 - **Branch / worktree:** `kobe-133-identities-test-timeout` in `../Kobe-wt133`
 
 ## Decisions

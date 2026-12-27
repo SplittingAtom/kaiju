@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (no PR yet; branch only)
+- **Status:** merged (PR #727); earlier: in review (no PR yet; branch only)
 - **Branch / worktree:** `group-130-rename-12-manifest` in `../Kobe-g130`, stacked on
   `group-129-rename-11-spec` (KOBE-824, PR #726)
 - **Spec:** `docs/specs/rename-kaiju.md` §11 answer A2 (accept both names); tooling

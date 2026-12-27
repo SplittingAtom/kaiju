@@ -1,6 +1,6 @@
 # KOBE-13: Invites, SMTP, password reset, deactivation
 
-- **Status:** in review
+- **Status:** merged (PRs #19, #25)
 - **Branch / worktree:** `kobe-13-invites-lifecycle` in `../Kobe-wt13`
 - **Depends on:** KOBE-12 (merged), KOBE-14 (merged)
 

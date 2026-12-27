@@ -1,6 +1,6 @@
 # KOBE-755: Restyle the sign-in page: themed, centred panel, email and password first, provider buttons below
 
-- **Status:** in review (group 57)
+- **Status:** merged (PR #647); earlier: in review (group 57)
 - **Branch / worktree:** `group-57-signin-composer` in `../Kobe-g57`
 - **Depends on:** KOBE-628 (provider buttons), KOBE-630 (SSO link confirm), KOBE-500/562 (branding)
 

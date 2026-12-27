@@ -1,6 +1,6 @@
 # KOBE-426: a restored site's sandboxes rows keep `running`, so the first turn's cold start shows no waking
 
-- **Status:** in progress (group G5, branch `group-5-gates`)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** found by KOBE-233's restore shard (CI run 39145480035)
 

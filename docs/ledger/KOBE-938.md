@@ -1,6 +1,6 @@
 # KOBE-938: Workspace switch reads the thread lists' wire casing
 
-- **Status:** in review
+- **Status:** merged (PR #865)
 - **Found by:** `e2e/browser/tests/workspace-switch.spec.ts` on gate1 (`local-452a3e73de5d`, the W3
   deploy): switching back to a Workspace with a conversation opened a new one (`/`, no `?thread=`).
 

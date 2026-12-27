@@ -1,6 +1,6 @@
 # KOBE-165: T1 real-Pi test: can a tool redirect the Kobe provider via Pi's agent/ dir
 
-- **Status:** in review
+- **Status:** merged (PR #126)
 - **Branch / worktree:** `kobe-165-provider-redirect-test` in `../Kobe-wt165`
 - **Depends on:** KOBE-118. Related: KOBE-119 (design, PR #120), KOBE-167 (the fix).
 

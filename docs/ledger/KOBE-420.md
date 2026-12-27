@@ -1,6 +1,6 @@
 # KOBE-420: Chat: "v<N> available" with a one-click switch on threads pinned to an older agent version (U8)
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** KOBE-46 (pinning and the switch API, merged); found by KOBE-231
 

@@ -1,6 +1,6 @@
 # KOBE-776: An agent's tools.allow list is not enforced on each tool call
 
-- **Status:** in review (group 73)
+- **Status:** merged (PR #671); earlier: in review (group 73)
 - **Branch / worktree:** `group-73-policy-tools-allow` in `../Kobe-g73`
 - **Depends on:** none (KOBE-777 builds on it)
 

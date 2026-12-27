@@ -1,6 +1,6 @@
 # KOBE-145: 53e Web: composer drag-and-drop attachments
 
-- **Status:** in review
+- **Status:** merged (PR #158)
 - **Branch / worktree:** `kobe-145-composer-attachments` in `../Kobe-wt145`
 - **Depends on:** KOBE-141 (contract), KOBE-143 (upload API), KOBE-144 (submit with `file_ids`)
 

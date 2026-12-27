@@ -1,6 +1,6 @@
 # KOBE-83: 49f: Skill editor in the browser
 
-- **Status:** in review
+- **Status:** merged (PR #74)
 - **Branch / worktree:** `kobe-83-skill-editor` in `../Kobe-wt83`
 - **Depends on:** KOBE-78 (upload API), KOBE-84 (console style)
 

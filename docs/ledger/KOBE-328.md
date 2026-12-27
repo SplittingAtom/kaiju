@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-skills-b`, one PR for Phase B)
+- **Status:** merged (PR #316); earlier: in review (group branch `group-skills-b`, one PR for Phase B)
 - **Branch / worktree:** `group-skills-b` in `../Kobe-skB`
 - **Depends on:** KOBE-325 (runner, history API), KOBE-321 (Workbench editor), KOBE-327 (estimate,
   cap)

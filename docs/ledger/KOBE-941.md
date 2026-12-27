@@ -1,6 +1,6 @@
 # KOBE-941 / KOBE-942: composer and answer polish (Chris 2026-12-08)
 
-- **Status:** in review (one PR for both)
+- **Status:** merged (PR #869); earlier: in review (one PR for both)
 
 ## KOBE-941
 

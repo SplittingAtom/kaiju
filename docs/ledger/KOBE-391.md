@@ -1,6 +1,6 @@
 # KOBE-391: SMB3 — model gateway enforces the memory_learn purpose
 
-- **Status:** in review (commit on `kobe-391-sm`; coordinator opens the PR)
+- **Status:** merged (PR #578); earlier: in review (commit on `kobe-391-sm`; coordinator opens the PR)
 - **Branch / worktree:** `kobe-391-sm` in `../Kobe-wt391`, rebased on main 339a52a7 (after KOBE-389,
   399, 659, 394)
 - **Depends on:** KOBE-390 (merged #572), KOBE-389 (merged #574: usage kind, pass table).

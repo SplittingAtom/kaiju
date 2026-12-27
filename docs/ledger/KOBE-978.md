@@ -1,6 +1,6 @@
 # KOBE-978: Sparklines in the console metric tiles
 
-- **Status:** in review
+- **Status:** merged (PR #954)
 - **Branch / worktree:** `kobe-978` in `../Kobe-wt978`
 - **Depends on:** KOBE-977 (branched from `kobe-977`, PR #946, still in the merge queue when this
   branch was cut); KOBE-852 (the tiles)

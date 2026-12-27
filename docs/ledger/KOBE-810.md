@@ -1,6 +1,6 @@
 # KOBE-810: Rate limits held in memory are per replica: make the ones that matter count once across replicas
 
-- **Status:** in review
+- **Status:** merged (PR #688)
 - **Branch / worktree:** `group-94-rl-per-replica` in `../Kobe-g94`
 - **Depends on:** KOBE-809 (merged: `kobe_rate_limits`)
 

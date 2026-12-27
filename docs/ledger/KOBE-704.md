@@ -1,6 +1,6 @@
 # KOBE-704: One Postgres LISTEN client with reconnect/backoff/half-open handling
 
-- **Status:** in review (group 55)
+- **Status:** merged (PR #646); earlier: in review (group 55)
 - **Branch / worktree:** `group-55-listen-connections` in `../Kobe-g55`
 - **Depends on:** KOBE-732 (session hook, group 51)
 

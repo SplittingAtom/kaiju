@@ -1,6 +1,6 @@
 # KOBE-866: Composer of a thread opened by URL acts on the new-conversation draft until the thread opens
 
-- **Status:** in review
+- **Status:** merged (PR #778)
 - **Branch / worktree:** `group-180-kobe-866-url-draft` in `../Kobe-g180`
 - **Found in:** KOBE-822 review M2 (`docs/ledger/KOBE-822.md`, "Follow-up")
 - **Migrations / endpoints:** none.

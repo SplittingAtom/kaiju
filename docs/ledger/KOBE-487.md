@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (committed on the branch, not pushed)
+- **Status:** merged (PR #385); earlier: in review (committed on the branch, not pushed)
 - **Branch / worktree:** `kobe-487-new-build-reload` in `../Kobe-wt487`
 - **Depends on:** none
 

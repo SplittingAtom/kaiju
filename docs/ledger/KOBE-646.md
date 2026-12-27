@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (two local commits, not pushed)
+- **Status:** merged (PRs #539, #542); earlier: in review (two local commits, not pushed)
 - **Branch / worktree:** `kobe-646-sm-agent-memory` in `../Kobe-wt646`, on `kobe-378-sm-migration`
   (main + 0222, PR #538)
 - **Depends on:** KOBE-377 (contract `agentMemorySettingSchema`), KOBE-645, KOBE-378 (0222)

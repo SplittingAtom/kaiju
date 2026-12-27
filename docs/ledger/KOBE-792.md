@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #756); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-158-dw-5-plan` in `../Kobe-g158`, stacked on DW-1
   (`group-157-dw-1-state`, KOBE-788)
 - **Depends on:** DW-1 (`teams.state`, guard 0266). Spec `docs/specs/delete-workspace.md` §5.7, D8, D9.

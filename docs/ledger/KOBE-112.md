@@ -1,6 +1,6 @@
 # KOBE-112: 62b: Connector changes apply on next run; Orbit export lists MCP tools
 
-- **Status:** in review
+- **Status:** merged (PR #202)
 - **Branch / worktree:** `kobe-112-connector-changes-next-run` in `../Kobe-wt112`
 - **Depends on:** KOBE-111 (per-run `run.start.mcp`), KOBE-106 (proxy enforcement)
 

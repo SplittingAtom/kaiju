@@ -1,6 +1,6 @@
 # KOBE-618: KA-1 built-in connector support (db, migration alone)
 
-- **Status:** committed on `kobe-618-619-admin-host` (own commit, migration only)
+- **Status:** merged (PR #527); earlier: committed on `kobe-618-619-admin-host` (own commit, migration only)
 - **Branch / worktree:** `kobe-618-619-admin-host` in `../Kobe-wt618` (from group branch `kobe-admin-mcp`)
 - **Depends on:** spec `docs/specs/kobe-admin-mcp.md` §11 KA-1 (decisions KA1–KA8 final)
 

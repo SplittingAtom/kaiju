@@ -1,6 +1,6 @@
 # KOBE-153: 56a Memory contract: remember/recall, memory API, wire frames
 
-- **Status:** in review
+- **Status:** merged (PR #124)
 - **Branch / worktree:** `kobe-153-memory-contract` in `../Kobe-wt153`
 - **Depends on:** none. Blocks KOBE-154..158. Spec D24; modelled on [KOBE-127](KOBE-127.md).
 

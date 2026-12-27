@@ -1,6 +1,6 @@
 # KOBE-602: EA-1: Egress requests off the ceiling, decisions from the card, internal flag
 
-- **Status:** in review (committed on the branch; coordinator opens the PR)
+- **Status:** merged (PR #517); earlier: in review (committed on the branch; coordinator opens the PR)
 - **Branch / worktree:** `kobe-602-egress` in `../Kobe-wt602`
 - **Spec:** `docs/specs/egress-access.md` §3 and the data part of §4 (EA1-EA4)
 

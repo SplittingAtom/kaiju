@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR with KOBE-574, branch `kobe-574-575-composer-polish`)
+- **Status:** merged (PR #483); earlier: in review (PR with KOBE-574, branch `kobe-574-575-composer-polish`)
 - **Branch / worktree:** `kobe-574-575-composer-polish` in `../Kobe-wt574`
 - **Depends on:** KOBE-460 (rail picker), KOBE-559 (only the chosen picker)
 

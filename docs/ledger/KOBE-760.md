@@ -1,6 +1,6 @@
 # KOBE-760: GIT-4: Connection routes: create with test, update, replace credential, remove; health and token-expiry notices
 
-- **Status:** in review (not pushed; the coordinator lands it)
+- **Status:** merged (PR #692); earlier: in review (not pushed; the coordinator lands it)
 - **Branch / worktree:** `group-98-git-4-connection-routes` in `../Kobe-g98`, stacked on PR #689
   (phase 1: KOBE-757/758/759)
 - **Depends on:** spec `docs/specs/workspace-git.md` (§3, §4 G6, G8, §7, §8)

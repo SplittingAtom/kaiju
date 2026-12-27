@@ -1,6 +1,6 @@
 # KOBE-28: Offboarding: sandbox destroy and 30-day volume retention
 
-- **Status:** in review
+- **Status:** merged (PR #123)
 - **Branch / worktree:** `kobe-28-offboarding` in `../Kobe-wt28`
 - **Depends on:** KOBE-22 (provider), KOBE-13 (membership, `deps.lifecycle`), KOBE-17 (legal hold),
   KOBE-27 (workspace S3 copy), KOBE-18 (`purgeDepartedMember` is a separate step, see below)

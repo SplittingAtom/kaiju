@@ -2,7 +2,7 @@
 
 <!-- Keep under ~100 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** committed locally on `kobe-669-sm` (no push/PR, coordinator reviews)
+- **Status:** merged (PR #618); earlier: committed locally on `kobe-669-sm` (no push/PR, coordinator reviews)
 - **Branch / worktree:** `kobe-669-sm` in `../Kobe-wt669`
 - **Depends on:** KOBE-409 (Build vectors), Gate B decision 20
 

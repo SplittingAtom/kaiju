@@ -1,6 +1,6 @@
 # KOBE-157: 56e Sandbox remember/recall tools and memory context injection
 
-- **Status:** in review
+- **Status:** merged (PR #205)
 - **Branch / worktree:** `kobe-157-sandbox-memory-tools` in `../Kobe-wt157`
 - **Depends on:** [KOBE-153](KOBE-153.md) (contract), [KOBE-155](KOBE-155.md), [KOBE-156](KOBE-156.md) (server handler)
 

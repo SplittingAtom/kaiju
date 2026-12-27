@@ -1,6 +1,6 @@
 # KOBE-929: System health SH-2: compute and storage checks
 
-- **Status:** in review (PR #872)
+- **Status:** merged (PR #872)
 - **Branch / worktree:** `kobe-929-system-health` in `../Kaiju-wt929`
 - **Depends on:** KOBE-928 (engine, tables, RBAC); spec `docs/specs/system-health.md` (D1–D8)
 

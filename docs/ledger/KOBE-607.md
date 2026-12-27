@@ -1,6 +1,6 @@
 # KOBE-607: the first tool run after a wake never ends (run stays active, blocks hibernation)
 
-- **Status:** committed on `kobe-607-tool-run-hang`, not pushed
+- **Status:** merged (PR #614); earlier: committed on `kobe-607-tool-run-hang`, not pushed
 - **Branch / worktree:** `kobe-607-tool-run-hang` in `../Kobe-wt607`
 - **Also closes:** the open KOBE-415/KOBE-480 hang ("a tool ran, then the run never ended": memory
   remember, KOBE-39 blocked-egress run). Same signature.

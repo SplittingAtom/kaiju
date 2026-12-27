@@ -1,6 +1,6 @@
 # KOBE-806: Code editor: find and replace, go to line, line-wrap toggle, copy path
 
-- **Status:** committed on `group-82-editor-raw-find` (not pushed)
+- **Status:** merged (PR #679); earlier: committed on `group-82-editor-raw-find` (not pushed)
 - **Branch / worktree:** `group-82-editor-raw-find` in `../Kobe-g82`
 
 ## Decisions

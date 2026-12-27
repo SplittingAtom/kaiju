@@ -1,6 +1,6 @@
 # KOBE-905: Runnable agents list shows the agent name (and other fields) from the unpublished draft
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #827)
 - **Branch / worktree:** `kobe-905-runnable-published` in `../Kaiju-wt905`
 - **Depends on:** KOBE-901 (merged, #820)
 

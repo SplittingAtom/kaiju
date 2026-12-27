@@ -1,6 +1,6 @@
 # KOBE-879: HTML iteration P5a: propose_file_edit accepts an edit list (HI11)
 
-- **Status:** in review
+- **Status:** merged (PR #814)
 - **Branch / worktree:** `kobe-879-edit-list-proposals` in `../Kaiju-wt879`
 - **Depends on:** KOBE-878 (chained proposals), merged
 

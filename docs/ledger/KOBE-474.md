@@ -1,6 +1,6 @@
 # KOBE-474: Sandbox image: Pillow 12.3.0 → 13.0.0 (CRITICAL CVE-2026-112403)
 
-- **Status:** in review (group branch `group-24-pillow-cve`)
+- **Status:** merged (PR #350); earlier: in review (group branch `group-24-pillow-cve`)
 - **Branch / worktree:** `group-24-pillow-cve` in `../Kobe-wt474`
 
 ## Decisions

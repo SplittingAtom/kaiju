@@ -1,6 +1,6 @@
 # KOBE-386: SMA11: semantic memory retention sweeps, offboarding and SSO/SCIM deactivation
 
-- **Status:** in review (local commit; coordinator opens the PR)
+- **Status:** merged (PR #567); earlier: in review (local commit; coordinator opens the PR)
 - **Branch / worktree:** `kobe-386-sm-sweeps` in `../Kobe-wt386`, based on `kobe-647-sm-site-hold`
 - **Depends on:** KOBE-378, KOBE-647 (`withSiteMemoryPurge`), KOBE-648
 - **Migration:** none. The 0217/0222 retention scrub and delete guards were enough.

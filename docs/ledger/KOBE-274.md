@@ -1,6 +1,6 @@
 # KOBE-274: Sandbox agent tracing: run spans relayed through the server
 
-- **Status:** implemented on `group-2-quality` (not pushed); k3d e2e and gate1 Langfuse check pending
+- **Status:** merged (PR #307); earlier: implemented on `group-2-quality` (not pushed); k3d e2e and gate1 Langfuse check pending
 - **Branch / worktree:** `group-2-quality` in `../Kobe-g2` (group branch, no own PR)
 - **Depends on:** KOBE-10 (tracing), KOBE-273 (gate1 Langfuse), KOBE-118 (run tokens), KOBE-234 (server calls)
 

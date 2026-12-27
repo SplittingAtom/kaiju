@@ -1,6 +1,6 @@
 # KOBE-147: 54a Files contract: browser API, share_file tool and wire frames
 
-- **Status:** in review
+- **Status:** merged (PR #125)
 - **Branch / worktree:** `kobe-147-files-contract` in `../Kobe-wt147`
 - **Depends on:** KOBE-141 (PR #122, uploads contract; reused, see below). Blocks KOBE-54 b-e (browser API, agent `share_file`, server share, web).
 

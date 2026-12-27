@@ -1,6 +1,6 @@
 # KOBE-471: Context viewer panel (web)
 
-- **Status:** in review (not pushed; group branch `group-20-context-viewer`, after KOBE-470)
+- **Status:** merged (PR #346); earlier: in review (not pushed; group branch `group-20-context-viewer`, after KOBE-470)
 - **Spec:** `docs/specs/context-viewer.md`; route contract `packages/protocol/src/context-viewer.ts`
 
 ## What

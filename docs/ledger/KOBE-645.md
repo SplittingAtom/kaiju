@@ -1,6 +1,6 @@
 # KOBE-645: SMA13 Memory notification kinds (migration) and digest/reminder machinery
 
-- **Status:** in review (two local commits; not pushed)
+- **Status:** merged (PRs #535, #537); earlier: in review (two local commits; not pushed)
 - **Branch / worktree:** `kobe-645-sm-notifications` in `../Kobe-wt645`, on `kobe-380-sm-stewards-migration` (PR #533)
 - **Depends on:** KOBE-377 (kind names), KOBE-380 (migrations up to 0219)
 

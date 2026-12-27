@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (built on wave 1, PR #510)
+- **Status:** merged (PR #510); earlier: in review (built on wave 1, PR #510)
 - **Branch / worktree:** `kobe-591-project-proposals` in `../Kobe-wt591`
 - **Depends on:** KOBE-587 (every member reads every project; explicit rows owner|editor)
 

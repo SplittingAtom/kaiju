@@ -1,6 +1,6 @@
 # KOBE-425: the restore docs omit the model keys and session keys Secrets; a restored site can't open its provider keys
 
-- **Status:** in progress (group G5, branch `group-5-gates`)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** found by KOBE-233's restore shard (CI run 39145480035)
 

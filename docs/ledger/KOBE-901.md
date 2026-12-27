@@ -1,6 +1,6 @@
 # KOBE-901: Show the agent icon instead of its name in the composer agent chip and the Steering panel
 
-- **Status:** in review (PR pending)
+- **Status:** merged (PR #820)
 - **Branch / worktree:** `kobe-901-agent-icon` in `../Kaiju-wt901`
 - **Depends on:** none
 

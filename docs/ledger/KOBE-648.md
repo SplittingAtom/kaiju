@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** phase 1 (migration alone) and phase 2 (feature) committed locally; not pushed
+- **Status:** merged (PRs #569, #570); earlier: phase 1 (migration alone) and phase 2 (feature) committed locally; not pushed
 - **Branch / worktree:** `kobe-648-sm-break-glass` in `../Kobe-wt648`
 - **Depends on:** KOBE-378, KOBE-647 (migrations 0224-0225)
 

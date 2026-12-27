@@ -1,6 +1,6 @@
 # KOBE-424: U18 (CE4): My memory and the profile menu pages open beside the thread, not as full pages
 
-- **Status:** in progress (group G5, branch `group-5-gates`; not pushed)
+- **Status:** merged (PR #314); earlier: in progress (group G5, branch `group-5-gates`; not pushed)
 - **Branch / worktree:** `group-5-gates` in `../Kobe-g5`
 - **Depends on:** KOBE-305/418 (the artifact column); found by KOBE-227 (failure 1)
 

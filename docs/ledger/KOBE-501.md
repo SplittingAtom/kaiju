@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (group branch `group-theming-2`; not pushed)
+- **Status:** merged (PR #402); earlier: in review (group branch `group-theming-2`; not pushed)
 - **Branch / worktree:** `kobe-501-appearance-page` in `../Kobe-wt501`
 - **Depends on:** KOBE-497..500 (schema, tokens, branding API, themed first paint)
 

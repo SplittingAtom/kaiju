@@ -1,6 +1,6 @@
 # KOBE-528: Perf: MCP connector calls and the internal probe reach 0.8 s at p95
 
-- **Status:** in progress (span in; numbers awaiting the next gate1 deploy)
+- **Status:** merged (PR #428); earlier: in progress (span in; numbers awaiting the next gate1 deploy)
 - **Branch / worktree:** `kobe-527-perf` in `../Kobe-wt527` (shared with KOBE-527)
 - **Depends on:** KOBE-525
 

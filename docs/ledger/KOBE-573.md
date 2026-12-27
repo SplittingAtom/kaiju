@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review
+- **Status:** merged (PR #518)
 - **Branch / worktree:** `kobe-573-roster-docs` in `../Kobe-wt573` (group branch `pipeline-b`)
 - **Depends on:** KOBE-565..572 (all merged). Spec `docs/specs/agents-roster.md` §10 AR-9.
 

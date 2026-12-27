@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (branch committed, not pushed)
+- **Status:** merged (PR #762); earlier: in review (branch committed, not pushed)
 - **Branch / worktree:** `group-164-dw6-deletion-job` in `../Kobe-g164`, stacked on
   `group-162-dw3-request-api` (DW-3, KOBE-790) and DW-2 (KOBE-789)
 - **Depends on:** DW-1 (KOBE-788), DW-5 (KOBE-792: plan registry, 0267), DW-3. Spec
