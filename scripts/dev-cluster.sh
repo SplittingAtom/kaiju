@@ -143,6 +143,9 @@ if [[ "${NO_GVISOR:-0}" != "1" ]]; then
   $KUBECTL apply -f charts/kaiju/runtimeclass-gvisor.yaml >/dev/null
 
   echo "==> smoke-testing gVisor"
+  # A fresh cluster creates the default service account a few seconds after the API answers;
+  # a pod created before that is refused (serviceaccount "default" not found).
+  for _ in $(seq 60); do $KUBECTL get serviceaccount default >/dev/null 2>&1 && break; sleep 1; done
   smoke="gvisor-smoke-$RANDOM"
   $KUBECTL run "$smoke" --image=busybox:1.37 --restart=Never \
     --overrides='{"spec":{"runtimeClassName":"gvisor"}}' -- dmesg >/dev/null
