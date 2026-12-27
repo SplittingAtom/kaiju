@@ -148,7 +148,7 @@ async function serve(identity) {
     type: "hello",
     sandbox_id: identity.sandboxId,
     agent_version: "gate1-scripted",
-    pi_version: "1.10.0",
+    pi_version: "1.11.0",
     runs: [],
   });
 }

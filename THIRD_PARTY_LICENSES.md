@@ -1007,38 +1007,38 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | --- | --- | --- | --- | --- | --- |
 | @anthropic-ai/sdk | 0.129.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@anthropic-ai/sdk/v/0.129.0) |
 | @aws-sdk/client-bedrock-runtime | 3.1127.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/client-bedrock-runtime/v/3.1127.0) |
-| @aws-sdk/core | 3.982.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/core/v/3.982.0) |
-| @aws-sdk/credential-provider-env | 3.972.89 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-env/v/3.972.89) |
-| @aws-sdk/credential-provider-http | 3.973.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-http/v/3.973.0) |
-| @aws-sdk/credential-provider-ini | 3.974.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-ini/v/3.974.0) |
-| @aws-sdk/credential-provider-login | 3.973.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-login/v/3.973.0) |
+| @aws-sdk/core | 3.982.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/core/v/3.982.2) |
+| @aws-sdk/credential-provider-env | 3.972.91 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-env/v/3.972.91) |
+| @aws-sdk/credential-provider-http | 3.973.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-http/v/3.973.2) |
+| @aws-sdk/credential-provider-ini | 3.974.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-ini/v/3.974.2) |
+| @aws-sdk/credential-provider-login | 3.973.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-login/v/3.973.2) |
 | @aws-sdk/credential-provider-node | 3.972.82 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-node/v/3.972.82) |
-| @aws-sdk/credential-provider-process | 3.972.89 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-process/v/3.972.89) |
-| @aws-sdk/credential-provider-sso | 3.974.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-sso/v/3.974.0) |
-| @aws-sdk/credential-provider-web-identity | 3.973.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-web-identity/v/3.973.0) |
-| @aws-sdk/eventstream-handler-node | 3.972.44 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/eventstream-handler-node/v/3.972.44) |
-| @aws-sdk/middleware-eventstream | 3.972.40 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/middleware-eventstream/v/3.972.40) |
-| @aws-sdk/middleware-websocket | 3.972.71 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/middleware-websocket/v/3.972.71) |
-| @aws-sdk/nested-clients | 3.998.8 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/nested-clients/v/3.998.8) |
+| @aws-sdk/credential-provider-process | 3.972.91 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-process/v/3.972.91) |
+| @aws-sdk/credential-provider-sso | 3.974.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-sso/v/3.974.2) |
+| @aws-sdk/credential-provider-web-identity | 3.973.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/credential-provider-web-identity/v/3.973.2) |
+| @aws-sdk/eventstream-handler-node | 3.972.46 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/eventstream-handler-node/v/3.972.46) |
+| @aws-sdk/middleware-eventstream | 3.972.42 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/middleware-eventstream/v/3.972.42) |
+| @aws-sdk/middleware-websocket | 3.972.73 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/middleware-websocket/v/3.972.73) |
+| @aws-sdk/nested-clients | 3.998.10 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/nested-clients/v/3.998.10) |
 | @aws-sdk/signature-v4-multi-region | 3.996.53 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/signature-v4-multi-region/v/3.996.53) |
 | @aws-sdk/token-providers | 3.1127.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/token-providers/v/3.1127.0) |
-| @aws-sdk/token-providers | 3.1190.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/token-providers/v/3.1190.0) |
+| @aws-sdk/token-providers | 3.1197.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/token-providers/v/3.1197.0) |
 | @aws-sdk/types | 3.975.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/types/v/3.975.2) |
 | @aws-sdk/xml-builder | 3.972.45 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws-sdk/xml-builder/v/3.972.45) |
 | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@aws/lambda-invoke-store/v/0.3.0) |
 | @babel/runtime | 7.29.20 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@babel/runtime/v/7.29.20) |
-| @earendil-works/pi-agent-core | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-agent-core/v/1.10.0) |
-| @earendil-works/pi-ai | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-ai/v/1.10.0) |
-| @earendil-works/pi-codemode | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-codemode/v/1.10.0) |
-| @earendil-works/pi-coding-agent | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.10.0) |
-| @earendil-works/pi-mcp | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-mcp/v/1.10.0) |
-| @earendil-works/pi-schema | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-schema/v/1.10.0) |
-| @earendil-works/pi-telemetry | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-telemetry/v/1.10.0) |
-| @earendil-works/pi-tui | 1.10.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-tui/v/1.10.0) |
+| @earendil-works/pi-agent-core | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-agent-core/v/1.11.0) |
+| @earendil-works/pi-ai | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-ai/v/1.11.0) |
+| @earendil-works/pi-codemode | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-codemode/v/1.11.0) |
+| @earendil-works/pi-coding-agent | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.11.0) |
+| @earendil-works/pi-mcp | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-mcp/v/1.11.0) |
+| @earendil-works/pi-schema | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-schema/v/1.11.0) |
+| @earendil-works/pi-telemetry | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-telemetry/v/1.11.0) |
+| @earendil-works/pi-tui | 1.11.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@earendil-works/pi-tui/v/1.11.0) |
 | @gar/promise-retry | 1.0.3 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@gar/promise-retry/v/1.0.3) |
 | @google/genai | 3.6.1 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@google/genai/v/3.6.1) |
 | @isaacs/fs-minipass | 4.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@isaacs/fs-minipass/v/4.0.1) |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match/v/1.1.0) |
+| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match/v/1.1.13) |
 | @isaacs/string-locale-compare | 1.1.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@isaacs/string-locale-compare/v/1.1.0) |
 | @npmcli/agent | 5.0.2 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/agent/v/5.0.2) |
 | @npmcli/arborist | 10.0.4 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/arborist/v/10.0.4) |
@@ -1071,7 +1071,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | @sigstore/tuf | 5.0.0 | Apache-2.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@sigstore/tuf/v/5.0.0) |
 | @sigstore/verify | 4.1.0 | Apache-2.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@sigstore/verify/v/4.1.0) |
 | @silvia-odwyer/photon-node | 0.3.4 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@silvia-odwyer/photon-node/v/0.3.4) |
-| @smithy/core | 3.43.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@smithy/core/v/3.43.0) |
+| @smithy/core | 3.43.3 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@smithy/core/v/3.43.3) |
 | @smithy/credential-provider-imds | 4.6.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@smithy/credential-provider-imds/v/4.6.0) |
 | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@smithy/fetch-http-handler/v/5.8.1) |
 | @smithy/node-http-handler | 4.12.1 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@smithy/node-http-handler/v/4.12.1) |
@@ -1096,7 +1096,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | binary-extensions | 3.1.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/binary-extensions/v/3.1.0) |
 | bowser | 2.15.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/bowser/v/2.15.1) |
 | brace-expansion | 5.0.12 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/brace-expansion/v/5.0.12) |
-| brace-expansion | 5.1.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/brace-expansion/v/5.1.2) |
+| brace-expansion | 5.1.6 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/brace-expansion/v/5.1.6) |
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/buffer-equal-constant-time/v/1.0.1) |
 | cacache | 21.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/cacache/v/21.0.1) |
 | cffi | 2.1.1 | MIT-0 | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/cffi/2.1.1/) |
@@ -1174,7 +1174,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | jupyter_core | 5.9.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/jupyter_core/5.9.1/) |
 | just-diff-apply | 5.5.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/just-diff-apply/v/5.5.0) |
 | just-diff | 6.0.2 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/just-diff/v/6.0.2) |
-| jwa | 2.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/jwa/v/2.0.1) |
+| jwa | 2.0.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/jwa/v/2.0.2) |
 | jws | 4.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/jws/v/4.0.1) |
 | kiwisolver | 1.5.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/kiwisolver/1.5.1/) |
 | libnpmaccess | 11.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmaccess/v/11.0.0) |
@@ -1198,7 +1198,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | matplotlib-inline | 0.2.2 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/matplotlib-inline/0.2.2/) |
 | matplotlib | 3.11.2 | Python-2.0 (exception) | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/matplotlib/3.11.2/) |
 | minimatch | 10.2.5 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/minimatch/v/10.2.5) |
-| minimatch | 11.0.10 | BlueOak-1.0.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/minimatch/v/11.0.10) |
+| minimatch | 11.0.13 | BlueOak-1.0.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/minimatch/v/11.0.13) |
 | minipass-collect | 2.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/minipass-collect/v/2.0.1) |
 | minipass-fetch | 6.0.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/minipass-fetch/v/6.0.0) |
 | minipass-flush | 1.0.6 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/minipass-flush/v/1.0.6) |
@@ -1332,7 +1332,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | wrapt | 2.5.2 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/wrapt/2.5.2/) |
 | write-file-atomic | 8.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/write-file-atomic/v/8.0.0) |
 | ws | 8.23.1 | MIT | bundled (npm package) | sandbox: kaiju-sandbox-agent | [license](https://www.npmjs.com/package/ws/v/8.23.1) |
-| ws | 8.23.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ws/v/8.23.2) |
+| ws | 8.23.4 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ws/v/8.23.4) |
 | xlsxwriter | 3.3.7 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/xlsxwriter/3.3.7/) |
 | yallist | 4.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/4.0.0) |
 | yallist | 5.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/5.0.0) |
@@ -1603,7 +1603,7 @@ What the Helm chart deploys or needs on the cluster, and the services it talks t
 
 | Component | Version | License (SPDX) | How used | Where | License text | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Pi coding agent (`@earendil-works/pi-coding-agent`) | 1.10.0 (pinned in images/sandbox/pi/package-lock.json) | MIT | bundled (separate process, RPC mode under kaiju-sandbox-agent) | sandbox image (/opt/pi); dependencies in the sandbox table | [license](https://github.com/earendil-works/pi/blob/v1.10.0/LICENSE) | Checked at v1.0.0, v1.4.0 and v1.6.x: the repository has one LICENSE (MIT) at its root; every `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046); the MIT license of the MCP TypeScript SDK is in packages/mcp/LICENSES (to 1.4.0) or packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on). |
+| Pi coding agent (`@earendil-works/pi-coding-agent`) | 1.11.0 (pinned in images/sandbox/pi/package-lock.json) | MIT | bundled (separate process, RPC mode under kaiju-sandbox-agent) | sandbox image (/opt/pi); dependencies in the sandbox table | [license](https://github.com/earendil-works/pi/blob/v1.11.0/LICENSE) | Checked at v1.0.0, v1.4.0 and v1.6.x: the repository has one LICENSE (MIT) at its root; every `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046, and the 1.11.0 packages, KOBE-1142); the MIT license of the MCP TypeScript SDK is in packages/mcp/LICENSES (to 1.4.0) or packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on). |
 | agent-sandbox controller (kubernetes-sigs/agent-sandbox) | v1.0.15 (scripts/install-agent-sandbox.sh) | Apache-2.0 | separate process (cluster prerequisite, installed by the site) | cluster (agent-sandbox-system); CRDs Sandbox, SandboxTemplate/Claim/WarmPool | [license](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.15/LICENSE) | Checked at v1.0.4 and v1.0.15 (KOBE-1073, same LICENSE blob): a single LICENSE (Apache-2.0) at the repository root, no NOTICE. |
 | gVisor (runsc) | 20261123.2 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh) | Apache-2.0 | separate process (container runtime, cluster prerequisite) | every node; RuntimeClass handler runsc | [license](https://github.com/google/gvisor/blob/master/LICENSE) |  |
 | Kata Containers | chosen by the site (alternative to gVisor) | Apache-2.0 | separate process (container runtime, optional) | nodes; RuntimeClass handler kata* | [license](https://github.com/kata-containers/kata-containers/blob/main/LICENSE) |  |

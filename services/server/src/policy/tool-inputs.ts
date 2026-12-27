@@ -94,7 +94,9 @@ const PATH_TOOLS: Readonly<Record<string, { readonly defaultsToCwd: boolean }>> 
   editor_read: { defaultsToCwd: false },
 };
 
-// Characters Pi rewrites in paths (utils/paths.js UNICODE_SPACES).
+// Characters Pi rewrites in paths (utils/paths.js UNICODE_SPACES). Pi 1.11 takes `@` and these
+// spaces as written but may still try the plain-space spelling; 1.10 sandboxes (PI_PREVIOUS_MINORS)
+// strip `@` and replace them. Both stay refused, so a rule never sees another path than either opens.
 const PI_REWRITTEN_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/u;
 
 /** The canonical absolute path Pi would open, or undefined if Pi would rewrite it opaquely. */

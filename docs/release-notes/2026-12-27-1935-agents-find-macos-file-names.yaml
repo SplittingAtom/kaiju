@@ -1,0 +1,5 @@
+title: Agents find files with macOS-style names
+summary: When an agent types a file name plainly, editing, listing and searching now also find the file if its name has a curly apostrophe, accents or the narrow space macOS puts in screenshot names.
+guide: for-agents/working-in-a-sandbox.md
+audience: member
+icon: folder
