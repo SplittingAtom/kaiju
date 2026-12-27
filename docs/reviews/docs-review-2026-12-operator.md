@@ -107,12 +107,12 @@ documentation, and `values.yaml` comments document each key.
   names only two files. This is harmless.
 - `release-notes/README.md`: fixed. `release-note: none` must be in the ticket ledger that the
   branch changes, and only the marker is checked, not the reason.
-- `docs/gates/**`: fixed in 11 gate docs. Runnable commands used pre-rename `KOBE_*` env names, and
+- `docs/gates/**`: fixed in 11 gate docs. Runnable commands used pre-rename env names, and
   each `KAIJU_*` replacement was checked to exist in code. Also fixed a broken probe link in
   gate-7c and two moved test paths in gate-7a and gate-7d. Release names, namespaces and version
   numbers of their date are history and were left.
 - `docs/design`, `docs/perf`, `docs/releases`, `RUN-LEDGER.md`: links and commands resolve, so no
-  change. The Pi 1.0.x-era statements and dated `KOBE_*` names in ledger history were left as
+  change. The Pi 1.0.x-era statements and dated pre-rename names in ledger history were left as
   history.
 - Open: `agent-prompt.md` says ticket implementation runs on Sonnet, while
   `development-process.md` says Opus since 2026-10-11. **Question for Chris:** which is current?
