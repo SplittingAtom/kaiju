@@ -187,7 +187,11 @@ describe.skipIf(!BIN || !PREVIOUS)("Bifrost upgrade on a kept store", () => {
       const backPort = 20000 + Math.floor(Math.random() * 1000);
       const backBase = `http://127.0.0.1:${backPort}`;
       bifrost = await startBifrost(PREVIOUS ?? "", dir, backPort);
-      const back = createHttpBifrostAdmin({ baseUrl: backBase, username: "kaiju", password: PASSWORD });
+      const back = createHttpBifrostAdmin({
+        baseUrl: backBase,
+        username: "kaiju",
+        password: PASSWORD,
+      });
       expect(sortById(await back.listVirtualKeys())).toEqual(keysNow);
       const again = await reconcile(desired(100), back, logger);
       expect(again.errors).toEqual([]);
