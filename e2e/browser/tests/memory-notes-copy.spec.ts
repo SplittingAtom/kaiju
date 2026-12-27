@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, filesSection, test } from "./support/chat.js";
+import { expect, filesSection, sectionHeader, test } from "./support/chat.js";
 
 /**
  * KOBE-1056 (spec docs/specs/memory-notes-view.md MN-6 B): Copy to My files on a memory note.
@@ -38,6 +38,13 @@ async function call(
   );
 }
 
+/** Closes the Workspace Rail's Memory section if it is open. */
+async function closeMemory(page: Page): Promise<void> {
+  const header = sectionHeader(page, "Memory").first();
+  if ((await header.getAttribute("aria-expanded").catch(() => null)) === "true")
+    await header.click();
+}
+
 test("Memory notes: Copy to My files from the tab and the Memory section, asking before replacing", async ({
   chat,
   page,
@@ -61,6 +68,8 @@ test("Memory notes: Copy to My files from the tab and the Memory section, asking
   try {
     const files = filesSection(page);
     await files.getByRole("button", { name: "Refresh files" }).click();
+    // My notes is in the Memory section of the Workspace Rail (KOBE-1129).
+    await chat.openSection("Memory");
     const mine = files.getByRole("group", { name: "My notes" });
     await mine.getByRole("button", { name: stem, exact: true }).click();
     await mine.getByRole("button", { name: `Open note ${name}` }).click();
@@ -99,6 +108,8 @@ test("Memory notes: Copy to My files from the tab and the Memory section, asking
     await files.getByRole("button", { name: "Keep it" }).click();
     expect(await noteVersion()).toBe(1);
   } finally {
+    // The open sections are kept for the member: leave Memory closed for other specs.
+    await closeMemory(page);
     expect((await call(page, "DELETE", `/v1/memory/${id}`)).status).toBe(204);
     await call(page, "DELETE", `/v1/workspace/files?path=${encodeURIComponent(name)}`);
   }

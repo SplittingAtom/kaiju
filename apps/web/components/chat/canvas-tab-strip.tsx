@@ -337,6 +337,9 @@ function MoreTabs({
           align="end"
           sideOffset={4}
           className={`${MENU} max-h-80 overflow-y-auto`}
+          // Radix labels the menu by its trigger ("… N more tabs"), which wins over aria-label:
+          // the menu gets its own name instead (KOBE-1151).
+          aria-labelledby={undefined}
           aria-label="All open tabs"
         >
           <DropdownMenu.RadioGroup value={active} onValueChange={onSelect}>

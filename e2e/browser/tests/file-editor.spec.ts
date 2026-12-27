@@ -113,7 +113,7 @@ test("file editor: raw edit and save, conflict notice, viewing chip, proposal co
     await editor.click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("edited in raw\n");
-    await expect(tab.getByText("Unsaved changes.")).toBeVisible();
+    await expect(tab.getByText("Unsaved changes.", { exact: true })).toBeVisible();
     // KOBE-1132 (CT-4): the file's tab says "unsaved" until it is saved.
     await expect(page.getByRole("tab", { name: "notes.md, unsaved" })).toBeVisible();
     await tab.getByRole("button", { name: "Save", exact: true }).click();
@@ -132,7 +132,8 @@ test("file editor: raw edit and save, conflict notice, viewing chip, proposal co
     expect((await workspace(page, "read", path)).text).toBe(BASE);
     page.once("dialog", (dialog) => void dialog.accept());
     await conflict.getByRole("button", { name: "Take theirs" }).click();
-    await expect(tab.getByText("Unsaved changes.")).toHaveCount(0);
+    // Exact: the disabled Save's reason reads "Nothing to save: no unsaved changes." (KOBE-1151).
+    await expect(tab.getByText("Unsaved changes.", { exact: true })).toHaveCount(0);
     await expect(editor).not.toContainText("never saved");
 
     // The composer says which file goes with the message; the agent proposes an edit to it.

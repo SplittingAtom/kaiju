@@ -76,16 +76,17 @@ test("Files tree: open, keys, icons, light and dark, rename, drag to move, Move 
     await expect(row("script.py")).toBeFocused();
     await expect(row("sales.csv")).toHaveAttribute("aria-level", "2");
 
-    // Refresh files sits in the Workspace row at the panel's top (KOBE-461; moved there by the
-    // Workspaces panel, KOBE-581), the one in the section.
-    const workspaceRow = files
-      .getByRole("heading", { level: 4, name: /^Workspace/u })
-      .locator("..");
-    await expect(workspaceRow.getByRole("button", { name: "Refresh files" })).toBeVisible();
-    // Upload sits in My files' top row (the root drop target) and names the focused row's folder
-    // (script.py's, the test folder), not always the root.
-    const top = files.locator('[data-kaiju-drop-folder=""]');
-    await expect(top.getByLabel(`Upload a file to ${dir}`, { exact: true })).toBeAttached();
+    // Refresh files sits in the My Files section's header (KOBE-1129, WR-9; it shows on hover and
+    // focus), the only one in the rail.
+    const myFilesActions = page.locator(
+      '[data-kaiju-section="my-files"] [data-kaiju-section-actions]',
+    );
+    await expect(myFilesActions.getByRole("button", { name: "Refresh files" })).toBeAttached();
+    // Upload sits beside it in the header and names the focused row's folder (script.py's, the
+    // test folder), not always the root.
+    await expect(
+      myFilesActions.getByLabel(`Upload a file to ${dir}`, { exact: true }),
+    ).toBeAttached();
     await expect(files.getByRole("button", { name: "Refresh files" })).toHaveCount(1);
 
     // Compact rows with type icons; colour never carries the kind (it is in the description).

@@ -52,15 +52,16 @@ function clip(text: string): string {
 
 /**
  * The key-value summary of the main arguments (AC-2), built from the very input the card shows in
- * full below it: every key and value through `visible()` (newlines too, so a row stays one line),
- * long values cut. A summary only: the exact input is what runs, and it is always shown.
+ * full below it: every key and value through `visible()` (a key's newline too, so it stays one
+ * line; a value's newline shows as a line break, KOBE-1151), long values cut. A summary only: the exact input is what runs, and it is always shown.
  */
 export function summaryRows(input: unknown): { key: string; value: string }[] {
   if (input === null || typeof input !== "object" || Array.isArray(input)) return [];
   const all = Object.entries(input as Record<string, unknown>);
   const rows = all.slice(0, SUMMARY_MAX_ROWS).map(([key, value]) => ({
     key: visible(key, /(?!)/),
-    value: clip(visible(oneLine(value), /(?!)/)),
+    // A newline stays a line break (KOBE-1151); every other hidden character is escaped.
+    value: clip(visible(oneLine(value))),
   }));
   const more = all.length - rows.length;
   return more > 0 ? [...rows, { key: "More", value: `${more} more in the input below` }] : rows;

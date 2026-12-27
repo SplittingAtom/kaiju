@@ -59,9 +59,11 @@ test("the + menu: its items, a broken connector, a toggle across two runs (ac-1.
   await chat.open();
   await expect(page.getByRole("button", { name: "Attach files", exact: true })).toHaveCount(0);
   const menu = await openPlus(page);
-  for (const item of ["Attach files", "Connectors", "Memory", "Skills", "Apps"]) {
+  for (const item of ["Attach files", "Connectors", "Memory", "Skills"]) {
     await expect(menu.getByRole("menuitem", { name: new RegExp(`^${item}`) })).toBeVisible();
   }
+  // No Apps (KOBE-975): the pickers are in the Workspace Rail.
+  await expect(menu.getByRole("menuitem", { name: /^(Browse )?[Aa]pps/ })).toHaveCount(0);
   await shoot(page, "composer-plus-menu", menu);
   // Memory is a submenu (KOBE-395); before the first message its Learn items are disabled with
   // the reason beside them.

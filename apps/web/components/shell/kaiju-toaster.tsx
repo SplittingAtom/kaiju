@@ -32,8 +32,9 @@ function measure(phone: boolean): ToastPlacement {
  * The app's one toaster (KOBE-1115): sonner, unstyled, showing what `lib/ui/toast.ts` sends.
  * TS-2: bottom centre of the conversation column just above the composer, top centre on a phone;
  * TS-4: three visible, a collapsed stack that expands on hover or keyboard focus, older ones
- * queued. Sonner's one polite region announces each toast once; Alt+T moves the focus to the
- * toasts (sonner's hotkey), focus in a toast holds it and Escape closes it (`bindToastKeyboard`).
+ * queued. Sonner's one polite region (named Toasts) announces each toast once; Alt+T moves the
+ * focus to the toasts (sonner's hotkey), focus in a toast holds it and Escape closes it
+ * (`bindToastKeyboard`).
  * It places itself again whenever a toast is shown and when the column or the composer resize.
  */
 export function KaijuToaster() {
@@ -75,7 +76,9 @@ export function KaijuToaster() {
       mobileOffset={{ top: TOAST_GAP_PX, left: TOAST_GAP_PX, right: TOAST_GAP_PX }}
       visibleToasts={3}
       gap={TOAST_GAP_PX}
-      containerAriaLabel="Notifications"
+      // Not "Notifications": that is the bell's panel; two regions of one name confuse a screen
+      // reader's landmark list (KOBE-1151). Sonner adds its hotkey ("Toasts alt+T").
+      containerAriaLabel="Toasts"
       className="kaiju-toaster"
       style={style}
       toastOptions={{ unstyled: true }}

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -116,6 +117,28 @@ describe("RailAccordion", () => {
     const rows = screen.getByText("project rows", { selector: "p" });
     expect(rows.closest("[role='region']")?.hasAttribute("hidden")).toBe(true);
     expect(screen.queryByRole("separator")).toBeNull();
+  });
+
+  it("double-clicking the divider gives both sections their default share back (WR-2)", () => {
+    const onResize = vi.fn();
+    render(
+      <Harness
+        onResize={onResize}
+        initial={{ ...FIRST_VISIT, sizes: { projects: 2, "my-files": 0.5, memory: 3 } }}
+      />,
+    );
+    fireEvent.doubleClick(screen.getByRole("separator", { name: "Resize Projects and My Files" }));
+    expect(onResize).toHaveBeenLastCalledWith(expect.objectContaining({ sizes: { memory: 3 } }));
+  });
+
+  it("draws the divider over the next section, so the mouse reaches all of it (KOBE-1151)", () => {
+    // The divider overlaps the section below by half its height (negative margin); without its
+    // own stacking that section, later in the page, covered it and took the pointer.
+    const css = readFileSync("components/shell/workspace-rail.module.css", "utf8");
+    const at = css.indexOf(".accDivider {");
+    const rule = css.slice(at, css.indexOf("}", at));
+    expect(rule).toMatch(/position:\s*relative;/);
+    expect(rule).toMatch(/z-index:\s*[1-9]/);
   });
 
   it("loads an app only while its section is open (WR-4)", async () => {
