@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { siteAgents } from "./agents.js";
 import { users } from "./auth.js";
 import { gitConnections } from "./git.js";
 import { connectorTasks } from "./connector-tasks.js";
@@ -121,6 +122,21 @@ export const NOTIFICATION_KINDS = [
    */
   "mcp.task.failed",
   "mcp.task.expired",
+  /**
+   * Agents rosters (KOBE-1146, KOBE-1148; spec agents-roster §6.4, §7.9): a proposal waiting for
+   * the roster's admins, its decision told to the proposer, and what the roster's admins did to
+   * the owner's agent (assigned it, pinned it behind the latest version, suspended or removed it).
+   * Each names the agent (`agent_id`), the roster (`agent_roster`), who acted (`actor_user_id`)
+   * and, when pinned behind, the version (`agent_version`). Same names and order as in
+   * @kaiju/protocol (a server test compares the lists).
+   */
+  "agent.roster.proposal_received",
+  "agent.roster.proposal_approved",
+  "agent.roster.proposal_declined",
+  "agent.roster.assigned",
+  "agent.roster.pinned_behind",
+  "agent.roster.suspended",
+  "agent.roster.removed",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -143,6 +159,8 @@ export const MEMORY_PENDING_KINDS = [
 export const MEMORY_OBJECT_KINDS = NOTIFICATION_KINDS.filter((k) =>
   /^memory\.(proposal|suggestion|site_proposal)\./.test(k),
 );
+/** The roster an `agent.roster.*` notice is about (KOBE-1146). */
+export const NOTIFICATION_AGENT_ROSTERS = ["team", "site"] as const;
 /** Scopes a `memory.scope.near_full` names: the shared ones with an item cap and curators. */
 export const MEMORY_NEAR_FULL_SCOPES = ["team", "site"] as const;
 
@@ -224,6 +242,14 @@ export const notifications = pgTable(
      * notification itself holds no text.
      */
     connectorTaskId: uuid(),
+    /**
+     * `agent.roster.*` (KOBE-1146, KOBE-1148): the agent (a site row; its notices go with it when
+     * it is deleted), the roster (`team`: this Workspace's; `site`: the Site's) and, on
+     * `pinned_behind`, the version the entry is pinned to. Ids only; names are read when listed.
+     */
+    agentId: uuid().references(() => siteAgents.id, { onDelete: "cascade" }),
+    agentRoster: text().$type<(typeof NOTIFICATION_AGENT_ROSTERS)[number]>(),
+    agentVersion: integer(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp({ withTimezone: true }),
   },
@@ -282,7 +308,8 @@ export const notifications = pgTable(
         OR (${t.kind} LIKE 'memory.%' AND ${t.scheduleId} IS NULL AND (${t.threadId} IS NULL OR ${t.kind} = 'memory.review.candidates_ready') AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
         OR (${t.kind} LIKE 'git.%' AND ${t.scheduleId} IS NULL AND ${t.threadId} IS NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
         OR (${t.kind} LIKE 'mcp.%' AND ${t.scheduleId} IS NULL AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
-        OR (${t.kind} <> 'schedule.paused' AND ${t.kind} NOT LIKE 'skill.%' AND ${t.kind} NOT LIKE 'team.%' AND ${t.kind} NOT LIKE 'memory.%' AND ${t.kind} NOT LIKE 'git.%' AND ${t.kind} NOT LIKE 'mcp.%' AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NOT NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)`,
+        OR (${t.kind} LIKE 'agent.%' AND ${t.scheduleId} IS NULL AND ${t.threadId} IS NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
+        OR (${t.kind} <> 'schedule.paused' AND ${t.kind} NOT LIKE 'skill.%' AND ${t.kind} NOT LIKE 'team.%' AND ${t.kind} NOT LIKE 'memory.%' AND ${t.kind} NOT LIKE 'git.%' AND ${t.kind} NOT LIKE 'mcp.%' AND ${t.kind} NOT LIKE 'agent.%' AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NOT NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)`,
     ),
     check(
       "notifications_skill_semver",
@@ -292,7 +319,8 @@ export const notifications = pgTable(
     check(
       "notifications_actor",
       sql`(${t.kind} = 'skill.version.site_published' OR ${t.kind} LIKE 'team.%') = (${t.actorUserId} IS NOT NULL)
-        OR (${t.kind} IN (${list(MEMORY_OBJECT_KINDS)}))`,
+        OR (${t.kind} IN (${list(MEMORY_OBJECT_KINDS)}))
+        OR (${t.kind} LIKE 'agent.%' AND ${t.actorUserId} IS NOT NULL)`,
     ),
     // Memory kinds (KOBE-645): what each names. A proposal, suggestion or Site proposal names its
     // object (a suggestion its project too) and may name who acted (`actor_user_id`); a reminder
@@ -329,6 +357,14 @@ export const notifications = pgTable(
       "notifications_connector_task",
       sql`(${t.kind} LIKE 'mcp.task.%') = (${t.connectorTaskId} IS NOT NULL)`,
     ),
+    // `agent.roster.*` (KOBE-1146) name their agent and roster, and only `pinned_behind` a
+    // version; nothing else carries these columns. COALESCE: a null in the IN list would pass.
+    check(
+      "notifications_agent",
+      sql`COALESCE((${t.kind} NOT LIKE 'agent.%' AND ${t.agentId} IS NULL AND ${t.agentRoster} IS NULL AND ${t.agentVersion} IS NULL)
+        OR (${t.kind} LIKE 'agent.roster.%' AND ${t.agentId} IS NOT NULL AND ${t.agentRoster} IN (${list(NOTIFICATION_AGENT_ROSTERS)})
+          AND (${t.agentVersion} IS NOT NULL) = (${t.kind} = 'agent.roster.pinned_behind') AND (${t.agentVersion} IS NULL OR ${t.agentVersion} >= 1)), false)`,
+    ),
     check("notifications_skipped_count", sql`${t.skippedCount} >= 0`),
     // The notifier is at-least-once: one notification per run and kind.
     uniqueIndex("notifications_run_kind_uniq")
@@ -342,6 +378,10 @@ export const notifications = pgTable(
     uniqueIndex("notifications_connector_task_uniq")
       .on(t.teamId, t.connectorTaskId, t.kind)
       .where(sql`${t.connectorTaskId} IS NOT NULL`),
+    // Cascade checks from an agent delete (KOBE-1146).
+    index("notifications_agent_idx")
+      .on(t.agentId)
+      .where(sql`${t.agentId} IS NOT NULL`),
     // A user's list, newest first, and the unread count behind the badge.
     index("notifications_user_idx").on(t.teamId, t.userId, t.createdAt.desc()),
     // The retention sweep's (KOBE-741) `notifications_read_idx` on (team_id, read_at) WHERE read_at IS
