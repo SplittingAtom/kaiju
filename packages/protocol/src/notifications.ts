@@ -283,6 +283,14 @@ export const notificationSchema = z
     task_message: z.string().min(1).max(CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX).optional(),
     /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted (its `delete_after`). */
     delete_after: timestampSchema.optional(),
+    /**
+     * `agent.roster.*` (KOBE-1146, KOBE-1148): the agent, its name, the roster (`team`: this
+     * Workspace's; `site`: the Site's) and, on `pinned_behind`, the version the entry is pinned to.
+     */
+    agent_id: uuidSchema.optional(),
+    agent_name: z.string().min(1).max(200).optional(),
+    agent_roster: z.enum(["team", "site"]).optional(),
+    agent_version: z.number().int().positive().optional(),
     read_at: timestampSchema.nullable(),
     created_at: timestampSchema,
   })
@@ -294,6 +302,24 @@ export const notificationSchema = z
       ) {
         return false;
       }
+      const agent = (AGENT_ROSTER_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);
+      if (agent !== (n.agent_id !== undefined && n.agent_roster !== undefined)) return false;
+      if ((n.agent_version !== undefined) !== (n.kind === "agent.roster.pinned_behind")) {
+        return false;
+      }
+      if (agent) {
+        return (
+          n.schedule_id === null &&
+          n.thread_id === null &&
+          n.run_id === null &&
+          n.skill_id === undefined &&
+          n.connector_name === undefined &&
+          n.connector_task_id === undefined &&
+          n.memory_object_id === undefined &&
+          !hasGitFields(n)
+        );
+      }
+      if (n.agent_name !== undefined) return false;
       const input = n.kind === "connector.input.answered";
       if (input !== (n.connector_name !== undefined && n.input_action !== undefined)) return false;
       if (input) {

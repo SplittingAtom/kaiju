@@ -153,6 +153,31 @@ describe("notification", () => {
     expect(ok({ ...failed, task_message: "x".repeat(121) })).toBe(false);
     expect(ok({ ...notification, connector_name: "Jira" })).toBe(false);
   });
+  it("an agents roster notice names its agent and roster; only pinned_behind a version (KOBE-1146)", () => {
+    const ok = (n: Record<string, unknown>) => notificationSchema.safeParse(n).success;
+    const removed = {
+      ...notification,
+      kind: "agent.roster.removed",
+      schedule_id: null,
+      thread_id: null,
+      run_id: null,
+      skipped_count: undefined,
+      agent_id: EXAMPLE_IDS.agent,
+      agent_name: "Ledger",
+      agent_roster: "team",
+      actor_name: "Ada",
+    };
+    expect(ok(removed)).toBe(true);
+    expect(ok({ ...removed, agent_roster: "site" })).toBe(true);
+    expect(ok({ ...removed, kind: "agent.roster.pinned_behind", agent_version: 2 })).toBe(true);
+    expect(ok({ ...removed, kind: "agent.roster.pinned_behind" })).toBe(false);
+    expect(ok({ ...removed, agent_version: 2 })).toBe(false);
+    expect(ok({ ...removed, agent_id: undefined })).toBe(false);
+    expect(ok({ ...removed, agent_roster: "everywhere" })).toBe(false);
+    expect(ok({ ...removed, thread_id: EXAMPLE_IDS.thread })).toBe(false);
+    expect(ok({ ...notification, agent_id: EXAMPLE_IDS.agent, agent_roster: "team" })).toBe(false);
+    expect(ok({ ...notification, agent_name: "Ledger" })).toBe(false);
+  });
   it("a deletion notice names the day, and only a deletion notice does (KOBE-790)", () => {
     const team = {
       ...notification,

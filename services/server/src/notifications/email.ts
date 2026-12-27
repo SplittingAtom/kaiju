@@ -19,6 +19,8 @@ import type { ServerDeps } from "../deps.js";
 import { logger } from "../logger.js";
 import { readAppName } from "../branding/settings.js";
 import { scheduledRunMessage, type ScheduledRunOutcome } from "../mail/messages.js";
+import { rosterProposalMessage, type RosterEmailKind } from "../mail/agent-roster-messages.js";
+import type { MailMessage } from "../mail/mailer.js";
 
 /**
  * Scheduled-run notification emails (spec D32, KOBE-179). Rows are queued by `record.ts` in the
@@ -29,7 +31,8 @@ import { scheduledRunMessage, type ScheduledRunOutcome } from "../mail/messages.
  * is renewed before each send and every settle names it, so a replica whose lease ran out can
  * neither send again nor overwrite the row (KOBE-179 review). A recipient who is deactivated or no longer a member of
  * the team is skipped. Delivery runs right after a scheduled run ends (startup/process-jobs.ts) and from every
- * server replica's sweep. The message carries metadata only (see `scheduledRunMessage`).
+ * server replica's sweep. The message carries metadata only (see `scheduledRunMessage`). Agents
+ * roster proposals and their decisions (KOBE-1146) use the same outbox (`rosterProposalMessage`).
  */
 export const NOTIFICATION_EMAIL_MAX_ATTEMPTS = 8;
 export const NOTIFICATION_EMAIL_SWEEP_MS = 60_000;
@@ -49,7 +52,17 @@ type Claimed = {
   tz: string | null;
   /** False once the owner turned email off for the schedule (null: schedule deleted). */
   notify_email: boolean | null;
+  /** `agent.roster.*` (KOBE-1146): the roster, the agent's name and who acted. */
+  agent_roster: "team" | "site" | null;
+  agent_name: string | null;
+  actor_name: string | null;
 };
+
+const ROSTER_EMAIL_KINDS: readonly string[] = [
+  "agent.roster.proposal_received",
+  "agent.roster.proposal_approved",
+  "agent.roster.proposal_declined",
+] satisfies readonly RosterEmailKind[];
 
 const OUTCOME: Partial<Record<NotificationKind, ScheduledRunOutcome>> = {
   "schedule.run.succeeded": "succeeded",
@@ -98,7 +111,10 @@ async function claim(db: KaijuDb, teamId: string): Promise<Claimed[]> {
                 FOR UPDATE SKIP LOCKED)
         RETURNING id, attempts, notification_id)
       SELECT c.id, c.attempts, n.user_id, n.kind, n.thread_id, n.skipped_count,
-             s.recurrence, s.tz, s.notify_email
+             s.recurrence, s.tz, s.notify_email, n.agent_roster,
+             (SELECT COALESCE(a.frontmatter->>'name', a.slug) FROM site_agents a
+               WHERE a.id = n.agent_id) AS agent_name,
+             (SELECT u.name FROM users u WHERE u.id = n.actor_user_id) AS actor_name
         FROM claimed c
         JOIN notifications n ON n.team_id = ${teamId} AND n.id = c.notification_id
         LEFT JOIN schedules s ON s.team_id = ${teamId} AND s.id = n.schedule_id`);
@@ -180,6 +196,42 @@ async function recipient(db: KaijuDb, teamId: string, userId: string): Promise<s
 
 export type DeliverDeps = Pick<ServerDeps, "database" | "mailer" | "publicUrl">;
 
+interface Context {
+  readonly appName: string;
+  readonly teamName: string;
+  readonly publicUrl: string;
+}
+
+/** The row's message, or why it is not sent (a settled `skipped` code). */
+function messageOf(row: Claimed, to: string, ctx: Context): MailMessage | string {
+  if (ROSTER_EMAIL_KINDS.includes(row.kind)) {
+    if (row.agent_roster === null || row.agent_name === null) return "agent_gone";
+    return rosterProposalMessage({
+      appName: ctx.appName,
+      to,
+      kind: row.kind as RosterEmailKind,
+      roster: row.agent_roster,
+      agentName: row.agent_name,
+      actorName: row.actor_name ?? "Someone",
+      teamName: ctx.teamName,
+      publicUrl: ctx.publicUrl,
+    });
+  }
+  const outcome = OUTCOME[row.kind];
+  if (!outcome || row.thread_id === null) return "no_run";
+  if (row.notify_email === false) return "notify_off";
+  return scheduledRunMessage({
+    appName: ctx.appName,
+    to,
+    outcome,
+    teamName: ctx.teamName,
+    when: whenOf(row),
+    skippedCount: row.skipped_count,
+    threadLink: `${ctx.publicUrl}/?thread=${row.thread_id}`,
+    schedulesLink: `${ctx.publicUrl}/me/schedules`,
+  });
+}
+
 /** Sends the team's due notification emails. Never throws; returns how many were sent. */
 export async function deliverNotificationEmails(
   deps: DeliverDeps,
@@ -197,29 +249,22 @@ export async function deliverNotificationEmails(
     const appName = await readAppName(db);
     for (const row of rows) {
       const to = await recipient(db, teamId, row.user_id);
-      const outcome = OUTCOME[row.kind];
-      if (to === null || !team || !outcome || row.thread_id === null) {
+      if (to === null || !team) {
         await settle(db, teamId, row, "skipped", to === null ? "recipient_inactive" : "no_run");
         continue;
       }
-      if (row.notify_email === false) {
-        await settle(db, teamId, row, "skipped", "notify_off");
+      const message = messageOf(row, to, {
+        appName,
+        teamName: team.name,
+        publicUrl: deps.publicUrl,
+      });
+      if (typeof message === "string") {
+        await settle(db, teamId, row, "skipped", message);
         continue;
       }
       if (!(await renew(db, teamId, row))) continue;
       try {
-        await deps.mailer.send(
-          scheduledRunMessage({
-            appName,
-            to,
-            outcome,
-            teamName: team.name,
-            when: whenOf(row),
-            skippedCount: row.skipped_count,
-            threadLink: `${deps.publicUrl}/?thread=${row.thread_id}`,
-            schedulesLink: `${deps.publicUrl}/me/schedules`,
-          }),
-        );
+        await deps.mailer.send(message);
         await settle(db, teamId, row, "sent");
         sent++;
       } catch (err) {
