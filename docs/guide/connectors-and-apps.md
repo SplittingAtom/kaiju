@@ -371,7 +371,8 @@ way it calls a read-only tool.
   the agent, which sees the change only when it reads the resource again.
 
 In the conversation, each read or listing is a tool card that says what the agent did: **Read**
-_name_ from _connector_, or **Listed resources** of _connector_; see
+_name_ from _connector_, **Listed resources** of _connector_ or **Listed resource templates** of
+_connector_; see
 [Writing messages](chat/composer.md#working-with-an-answer).
 
 ## Connector prompts

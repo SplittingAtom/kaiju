@@ -110,8 +110,8 @@ Workbench in the console shows it (see
   conversation's workspace, or with `site_layers_only` what every workspace gets from the Site
   (Policy and Site memories).
 
-The answer lists the picked memories in delivery order with their size against the budget, and
-up to 50 memories left out, each with its reason (no word or meaning matched, did not fit the
+The answer lists up to 50 picked memories in delivery order with their size against the budget
+(`more_picked` counts the rest), and up to 50 memories left out (`more_not_picked`), each with its reason (no word or meaning matched, did not fit the
 budget, switched off, kept out by the agent's Memory setting, archived or superseded). Personal
 and portable memories and personal notes are never shown, only counted ("3 personal memories
 hidden"). Each preview counts against the person's limit of 20 previews a minute, shared with the

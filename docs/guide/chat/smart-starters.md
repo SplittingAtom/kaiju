@@ -84,8 +84,10 @@ Suggestions are worked out again **every night** for each workspace with Smart S
 **Refresh now** on the Smart Starters page does it at once; at most one refresh runs every 5
 minutes. While it works the button reads **Refreshing…**. Under **Refresh** the page shows when the
 last refresh finished and how many suggestions and popular resources it wrote, or, when it wrote
-nothing, why: Smart Starters were off, the budget was at 80 %, there is no default model, server
-model calls are not set up on this site, or the model call failed. A failed refresh keeps the
+nothing, why: Smart Starters were off, another refresh was running, no active workspace admin
+could carry the model call, the workspace has no default model, the workspace or site budget was
+at 80 % or more, server model calls are not configured on this site, the model call failed, or
+the model's reply could not be read. A failed refresh keeps the
 previous suggestions. Opt-outs and threads moved to Trash drop out at the next refresh.
 
 ### Preview, hide and pin
@@ -94,7 +96,7 @@ The Smart Starters page lists everything members can be shown:
 
 - **Your pinned starters**: starters in your own words, shown first in everyone's chips. The **+**
   beside the heading (**Pin a starter**) opens a panel: type the **Chip text** (up to 80
-  characters) and, if the message box should get something longer, the **Message box text** (up
+  characters) and, if the message box should get something longer, the **Message box text (optional)** (up
   to 500), then **Pin starter**. A workspace keeps up to 4 (at 4 the **+** is unavailable); the
   red **Delete** _starter_ icon removes one after you confirm. They are never counted or reworded.
 - **Suggestions**: the generated suggestions with how many members asked, each **Shown** or

@@ -151,7 +151,7 @@ part under its own label.
 The memories picked for each message change on most messages. In the system prompt that change
 stops the model provider from reusing (caching) everything after it, the whole conversation
 included, so each message costs more and answers start later. A site admin chooses where they go
-(**Settings › Memory › Where memories for each message go**):
+(in the Site console's **Settings**, **Where memories for each message go**):
 
 - **With each message, kept in the conversation** (the default): the picks go just before your
   newest message; earlier messages keep the picks they were sent with, unchanged, so the system
@@ -590,7 +590,7 @@ numbers out when you open the tab; nothing is archived, changed or deleted becau
   received. Two flags mark memories worth a look: **Check this** when more than 30% of at least 10
   runs that received it got a thumbs down, and **Not used lately** when no run received it for 90
   days (a memory never received counts from when it was saved; Site admins set the days under
-  Settings › Memory, **Not used after**). **Show** filters the list to one flag. Not used lately is
+  **Settings**, **Not used after**). **Show** filters the list to one flag. Not used lately is
   not the same as stale, which means not changed. The Site's list counts runs in every workspace
   (numbers only).
 - **Learn from this chat**: learning passes that finished in the last 30 days and what happened to
@@ -795,7 +795,7 @@ an admin picks another.
 
 ### Site memory settings
 
-Site admins also set, under **Settings › Memory**: where the memories for each message go
+Site admins also set, in the memory settings of the Site console's **Settings**: where the memories for each message go
 ([memory placement](#memory-placement), with each message by default, and how often the held set is
 re-picked, every 20 messages), the context budget (how much room memories may
 take at the start of a run, 4 to 16 KiB, 8 by default), the most memories each place may hold (by
@@ -950,7 +950,7 @@ archived for you. What goes, and when:
 - **Archived and replaced memories, and earlier versions.** In a workspace they are deleted once
   they are older than the workspace's retention period (none while the workspace keeps
   conversations forever). Memories that follow you across workspaces and Site memories use the
-  site's retention window for archived memories (**Settings › Memory**, 365 days by default). The
+  site's retention window for archived memories (the Site console's **Settings**, 365 days by default). The
   current version of a memory is never deleted, nor a version a run used (the run's record keeps
   it).
 - **Evidence.** When the conversation a memory was learned from is deleted for good, the quote and

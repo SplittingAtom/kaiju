@@ -141,6 +141,10 @@ Questions about Kaiju itself: read the Kaiju guide with the kaiju connector's do
 internet access; see [The kaiju connector](#the-kaiju-connector) below and
 [How AI agents should read these docs](reading-the-docs.md).
 
+**How long a run may take.** `run_python` and `editor_run` take an optional `timeout_s`: the run
+stops after that many seconds, 600 by default and at most 3600. Pass a longer one for work you
+expect to take more than ten minutes.
+
 **The open script (`editor_run`, `editor_read`).** They work only on the `.py` file the user had
 open in the editor when they sent the message: the path under "The file the user is looking at" in your system prompt
 (for example `/workspace/analysis.py`). Any other path is denied with `editor_file`; use
@@ -191,7 +195,8 @@ You have no built-in web search or URL-reading tool. To fetch from the web, use 
 
 Some connectors publish resources: documents, schemas, table descriptions, datasets and files, each
 at a URI. Where a site admin turned resources on for a connector and the Workspace did not turn
-them off, you have Pi's resource tools for it. They are read-only and need no internet access.
+them off, you have Pi's resource tools for it, unless the agent's **Allowed tools** leave them
+out. They are read-only and need no internet access.
 
 - **`list_mcp_resources`** with `server` (the connector's name, as in `mcp__<server>__<tool>`)
   lists one page of its resources as JSON (`uri`, `name`, and `title`, `description`, `mimeType`
@@ -270,8 +275,8 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   the before-state in the input exactly as you read it (for example `from_role`, `change.from`):
   it is part of what the user approves.
 - **Errors.** `policy.denied:` with `kaiju_admin_not_allowed` (the user may not use that tool now),
-  `kaiju_admin_write` in an unattended run, or `kaiju_admin_rate_limited` (60 reads a minute, 30
-  writes an hour per person): do not retry; tell the user. `changed_since_approval`: the setting
+  `kaiju_admin_write` in an unattended run, or `kaiju_admin_rate_limited` (by default 60 reads a minute and 30
+  writes an hour per person; a site admin can change both): do not retry; tell the user. `changed_since_approval`: the setting
   changed after the user approved, nothing was changed; read it again and, if the user still wants
   it, call again for a new approval. `not_a_member`: the person you named is not in this team.
   `Kaiju refused: …`: the console's own refusal (for example the last team admin cannot be
@@ -362,7 +367,7 @@ there at once as a diff they can undo.
   files, or the `paths` you name), the `rev`, the member's edits waiting for your turn to end
   (`held_edits`), what they changed since you last read (`member_changes`) and the newest eval
   (`latest_eval`). `edit_skill_draft` takes the `rev` you read and `create`, `replace`, `patch`
-  (exact `old_text` found once) or `delete` changes, plus a one-line `summary`. If the member
+  (an `edits` list of `{old_text, new_text}`, each `old_text` found exactly once) or `delete` changes, plus a one-line `summary`. If the member
   changed the draft meanwhile, nothing is applied and the answer (`stale_revision`) gives the
   current text of the files: apply your change again to them, with the new `rev`.
 - **One revision per turn.** All your changes in one turn become one revision the member can
@@ -454,7 +459,7 @@ prompt?, expected?}` (an empty `expected` clears it) or `{op: "delete", scenario
 
 ## Memory
 
-- `remember {scope, path, content, mode}` writes a Markdown file in `user` memory (saved at once;
+- `remember {scope, path, content, mode}` (`mode` is `replace` or `append`) writes a Markdown file in `user` memory (saved at once;
   the user can undo) or `project` memory (held until a project member approves). Paths are one to
   four segments, such as `MEMORY.md` or `topics/clients.md`. Keep `MEMORY.md` a short index.
 - `recall` lists files, reads one, or searches notes by text. `recall {query}` without `scope`

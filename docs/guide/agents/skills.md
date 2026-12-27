@@ -341,7 +341,10 @@ Nothing happens until you **Save**. A change you stage shows as a tile marked **
   says it can't be placed: the scanner still gates everything, and Save only acts as the Workspace
   admin and as the Site Registry approval for you.
 - A Catalog skill that is **Deprecated** is marked as such; installing one in a Workspace asks
-  **Install a deprecated skill?** first, and **Cancel** stages nothing.
+  **Install a deprecated skill?** first: **Install anyway** stages the install, **Cancel** stages
+  nothing.
+- A skill still waiting for review shows **Waiting for review**, and a tile you
+  staged for removal shows **Pending removal** with **Undo removal of** _skill_.
 - Anything the server would refuse (for example the skill is already there) is shown on the tile.
 
 **Save** opens a summary of every copy, move and remove with its scan result; **Apply changes**
