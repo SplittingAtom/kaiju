@@ -57,6 +57,9 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   large temporary files when done. `.venv`, `node_modules` and `__pycache__` are not backed up, and
   may be missing after a long sleep or after the member rebuilt a lost workspace from its last
   sync (empty folders and recent unsynced changes are missing then too): recreate them if needed.
+- A folder the user created with **New folder** in the Workspace Rail holds an empty `.keep` file
+  (folders are synced through their files). It is an ordinary file: leave it, or delete it once the
+  folder has other files.
 - A run that records nothing new for an hour (no text, no tool call, no tool result) is ended by
   Kaiju as stalled ("The run stopped making progress"); output a command prints while it runs does
   not count. Start a job that may take that long in the background (`nohup … > /workspace/job.log

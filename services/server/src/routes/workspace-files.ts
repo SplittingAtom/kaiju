@@ -40,6 +40,7 @@ import { registerNotebookOutputFrame } from "./notebook-output-frame.js";
 import { registerWorkspaceChanges } from "./workspace-changes.js";
 import { registerWorkspaceEvents } from "./workspace-events.js";
 import { registerWorkspaceFrame } from "./workspace-frame.js";
+import { registerWorkspaceFolder } from "./workspace-folder.js";
 import { registerWorkspaceMove } from "./workspace-move.js";
 import { registerWorkspaceSave } from "./workspace-save.js";
 import { registerWorkspaceFileVersions } from "./workspace-file-versions.js";
@@ -310,6 +311,7 @@ export function workspaceFileRoutes(
   registerWorkspaceFrame(app, deps, sync);
   registerNotebookOutputFrame(app, deps);
   registerWorkspaceMove(app, deps, sync, options.moveLockTimeoutMs);
+  registerWorkspaceFolder(app, deps, sync);
   registerWorkspaceSave(app, deps, sync);
   registerWorkspaceFileVersions(app, deps, sync);
   registerWorkspaceChanges(app, deps);

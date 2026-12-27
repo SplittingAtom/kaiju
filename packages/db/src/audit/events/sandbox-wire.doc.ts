@@ -101,6 +101,10 @@ export const SANDBOX_WIRE_EVENT_DOCS = {
     fields: "`userId`, `bytes`, optional `area` (`drop`, `artifact`), `artifactId`, `version`",
     when: "The user uploaded a file into their own workspace in the file browser (KOBE-148), dropped one on the rail (`area: drop`, KOBE-199) or copied an artifact version with Edit as file (`area: artifact` with its ids, KOBE-485); never the file name or content",
   },
+  "workspace.folder_created": {
+    fields: "`userId`",
+    when: "The user created an empty folder in their own workspace with New folder in the Workspace Rail (the folder is kept by an empty `.keep` file; KOBE-1133; never the folder name)",
+  },
   "workspace.integrity_failed": {
     fields: "`sandboxId`, `userId`, `failures`",
     when: "A sandbox uploaded bytes that did not hash to their name; nothing stored (KOBE-27; system; one row per minute per sandbox, `failures` counts every mismatch since the last row)",
