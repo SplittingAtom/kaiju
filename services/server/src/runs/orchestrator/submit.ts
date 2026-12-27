@@ -25,6 +25,7 @@ import { isInternalPath } from "../../workspace-files/paths.js";
 import { lockOwnedThread, ownedRun } from "../access.js";
 import { effectiveSkillNames } from "../effective-skills.js";
 import { NO_SEND_STEPS, type SendSteps } from "../../metrics/send-steps.js";
+import { prefetchSiteFacts } from "../site-facts.js";
 import { RunError } from "../errors.js";
 import { failedEvent } from "../lifecycle.js";
 import { checkMentionPaths, rewriteMentions } from "../mentions.js";
@@ -249,6 +250,10 @@ async function submitInTx(
   steps: SendSteps = NO_SEND_STEPS,
 ): Promise<SubmitMessageResult> {
   const teamId = actor.team_id;
+  // KOBE-1152: the sender's Site credential facts are read on their own pool while the
+  // transaction opens and the message is checked; the run start below uses them for the sender's
+  // own thread (only an owner sends) instead of reading them under the thread lock.
+  const siteFacts = prefetchSiteFacts(core.agents.siteCredentialFacts, actor.user_id);
   const out = await core.threadTx(actor, async (tx, viewer) => {
     await scheduled?.before(tx);
     const thread = await lockOwnedThread(tx, viewer, command.thread_id, "thread_not_found");
@@ -355,7 +360,13 @@ async function submitInTx(
     // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it.
     if (command.trigger === "user") await setQueuePaused(tx, teamId, thread.id, false);
     steps.mark("insert");
-    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id);
+    const { promotion, queued } = await core.promoteOrQueue(
+      tx,
+      teamId,
+      thread.id,
+      id,
+      siteFacts,
+    );
     await scheduled?.after(tx, { runId: id, budgetBlocked });
     steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };

@@ -1551,7 +1551,8 @@ and rollouts fill them.
 | **total**     | connections = replicas x (pools + listener + run hints), summed over components                                                                  |              | **93**        |
 
 The Site facts pool (KOBE-934; fixed at 4, counted since KOBE-966) reads members' Site credential
-facts from inside a team transaction without waiting on the query pool. The run hints connection
+facts from inside a team transaction without waiting on the query pool; it keeps one connection
+open while idle (KOBE-1152), so a message's run start does not open a new session first. The run hints connection
 (KOBE-979, one per server and scheduler pod) sends the event stream's NOTIFY hints after each
 commit, so a busy query pool never holds them up. The MCP proxy, the web and Bifrost hold no
 Postgres connection.
