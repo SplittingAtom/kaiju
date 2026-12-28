@@ -78,9 +78,19 @@ describe("a send's run start (KOBE-1152)", () => {
     const runInsert = (s: Sent) => /^INSERT INTO runs\b/.test(s.text);
     expect(count(sent, factsRead)).toBe(1);
     expect(sent.find(factsRead)?.app).toBe("kaiju-server-site-facts");
-    // Read before the run row exists: the read overlaps the send's checks, not the run start.
+    // Started at the lock, it overlaps the send's transaction: on its own pool it is sent while
+    // that transaction still runs (before its COMMIT), not after it. Where among the
+    // transaction's statements it lands depends on the other pool's checkout (it was once just
+    // after the run insert), so the commit is the deterministic bound.
+    const inserted = index(sent, runInsert);
+    const sendApp = sent[inserted]?.app;
+    const commit = sent.findIndex(
+      (s, i) => i > inserted && s.app === sendApp && /^COMMIT\b/i.test(s.text),
+    );
+    expect(inserted).toBeGreaterThanOrEqual(0);
+    expect(commit).toBeGreaterThan(inserted);
     expect(index(sent, factsRead)).toBeGreaterThanOrEqual(0);
-    expect(index(sent, factsRead)).toBeLessThan(index(sent, runInsert));
+    expect(index(sent, factsRead)).toBeLessThan(commit);
     // The kept connection: no new session (its SET statements) on the Site facts pool.
     expect(count(sent, (s) => s.app === "kaiju-server-site-facts" && /^SET /i.test(s.text))).toBe(
       0,

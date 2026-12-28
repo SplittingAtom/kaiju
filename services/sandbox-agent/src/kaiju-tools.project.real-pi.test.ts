@@ -74,6 +74,12 @@ async function promptOf(t: Harness, runId: string, extra: Record<string, unknown
   );
   expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
   await until(() => systemTexts(t).length > before, 30_000);
+  // The answer ends before the run does: the next run.start on this thread waits for the run
+  // to settle, or Pi refuses it ("thread has an active run").
+  await t.server.waitFor(
+    (f) => f.type === "pi.event" && f.run_id === runId && f.event.type === "agent_settled",
+    30_000,
+  );
   return systemTexts(t)[before] as string;
 }
 
