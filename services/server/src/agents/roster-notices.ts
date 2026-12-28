@@ -1,8 +1,10 @@
 import {
-  listTeamChoices,
-  readLastTeam,
+  inArray,
+  scanTeams,
   sql,
+  userLastTeams,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -29,6 +31,12 @@ import type { RosterTarget } from "./access.js";
  *
  * Best effort: a notice that cannot be written is logged and never fails the roster write (team:
  * a savepoint; site: after the commit).
+ *
+ * Against floods (KOBE-1146 review): an admin gets no second `proposal_received` for the same
+ * agent and roster while an earlier one is unread or less than an hour old, and a proposal that is
+ * withdrawn or decided drops the admins' unsent proposal emails (`proposal_closed`). A member's
+ * "Email me about agent roster proposals and decisions" (`roster_emails` in their preferences) is
+ * checked when the email is sent; the in-app notice always stays.
  */
 
 export type RosterNoticeKind = Extract<NotificationKind, `agent.roster.${string}`>;
@@ -51,10 +59,26 @@ export interface RosterNotice {
   readonly version?: number | undefined;
 }
 
-/** Notices a roster write collects, written once it succeeded (`writeTeamNotices` / `sendSiteNotices`). */
-export type RosterNotices = RosterNotice[];
+/**
+ * A proposal was withdrawn or decided: its admins' unsent proposal emails are dropped. `to`: the
+ * admins whose home Workspaces hold them (site roster); a team roster's are all in its Workspace.
+ */
+export interface ProposalClosed {
+  readonly kind: "proposal_closed";
+  readonly to: readonly string[];
+  readonly agentId: string;
+  readonly roster: RosterTarget;
+  readonly actorUserId: string;
+}
 
-const recipientsOf = (n: RosterNotice) => [...new Set(n.to)].filter((u) => u !== n.actorUserId);
+export type RosterEvent = RosterNotice | ProposalClosed;
+
+/** Notices a roster write collects, written once it succeeded (`writeTeamNotices` / `sendSiteNotices`). */
+export type RosterNotices = RosterEvent[];
+
+// A closing drops the actor's own queued email too; a notice never tells the actor.
+const recipientsOf = (n: RosterEvent) =>
+  [...new Set(n.to)].filter((u) => n.kind === "proposal_closed" || u !== n.actorUserId);
 
 const uuids = (ids: readonly string[]) =>
   sql.join(
@@ -79,6 +103,16 @@ async function writeIn(
       FROM team_members m
       JOIN users u ON u.id = m.user_id AND u.deactivated_at IS NULL
      WHERE m.team_id = ${teamId} AND m.user_id IN (${uuids(to)})
+       ${
+         notice.kind === "agent.roster.proposal_received"
+           ? sql`AND NOT EXISTS (
+         SELECT 1 FROM notifications p
+          WHERE p.team_id = ${teamId} AND p.user_id = m.user_id
+            AND p.kind = 'agent.roster.proposal_received'
+            AND p.agent_id = ${notice.agentId} AND p.agent_roster = ${notice.roster}
+            AND (p.read_at IS NULL OR p.created_at > now() - interval '1 hour'))`
+           : sql``
+       }
     RETURNING id`);
   if (res.rows.length > 0 && EMAILED_ROSTER_KINDS.includes(notice.kind)) {
     await tx.execute(sql`
@@ -90,7 +124,23 @@ async function writeIn(
   return res.rows.length;
 }
 
-function logFailure(err: unknown, notice: RosterNotice, teamId: string | null) {
+/** Drops the unsent proposal emails of `agentId` on `roster` in `teamId` (RLS). */
+async function closeIn(tx: KaijuTx, teamId: string, closed: ProposalClosed): Promise<number> {
+  const res = await tx.execute(sql`
+    UPDATE notification_emails SET status = 'skipped', last_error = 'proposal_closed',
+           lease_until = NULL
+     WHERE team_id = ${teamId} AND status = 'pending'
+       AND notification_id IN (
+         SELECT id FROM notifications
+          WHERE team_id = ${teamId} AND kind = 'agent.roster.proposal_received'
+            AND agent_id = ${closed.agentId} AND agent_roster = ${closed.roster})`);
+  return res.rowCount ?? 0;
+}
+
+const apply = (tx: KaijuTx, teamId: string, event: RosterEvent, to: readonly string[]) =>
+  event.kind === "proposal_closed" ? closeIn(tx, teamId, event) : writeIn(tx, teamId, event, to);
+
+function logFailure(err: unknown, notice: RosterEvent, teamId: string | null) {
   const code = (err as { code?: unknown; cause?: { code?: unknown } }).code;
   const cause = (err as { cause?: { code?: unknown } }).cause?.code;
   logger.error(
@@ -103,11 +153,11 @@ function logFailure(err: unknown, notice: RosterNotice, teamId: string | null) {
 export async function writeTeamNotices(
   tx: KaijuTx,
   teamId: string,
-  notices: readonly RosterNotice[],
+  notices: readonly RosterEvent[],
 ): Promise<void> {
   for (const notice of notices) {
     try {
-      await tx.transaction((sp) => writeIn(sp, teamId, notice, recipientsOf(notice)));
+      await tx.transaction((sp) => apply(sp, teamId, notice, recipientsOf(notice)));
     } catch (err) {
       logFailure(err, notice, teamId);
     }
@@ -128,35 +178,60 @@ export async function siteAdminsOf(db: KaijuDb | KaijuTx): Promise<string[]> {
 }
 
 /**
- * The Workspace whose bell a site-level notice goes to: the one the user last made active while
- * they still belong to it, else their first active Workspace by id; null when they have none.
+ * The Workspace whose bell a site-level notice goes to, per user: the one they last made active
+ * while they still belong to it and it is active (not the Registry team), else their first such
+ * Workspace by id; users in none are left out. One scan of the Workspaces for all of them.
  */
-export async function homeWorkspaceOf(db: KaijuDb, userId: string): Promise<string | null> {
-  const [last, choices] = await Promise.all([
-    readLastTeam(db, userId),
-    listTeamChoices(db, userId),
-  ]);
-  // Working Workspaces only: not one pending deletion (read-only), not the Registry team.
-  const ids = choices
-    .filter((c) => c.state === "active" && !c.registry)
-    .map((c) => c.teamId)
-    .sort();
-  return last !== null && ids.includes(last) ? last : (ids[0] ?? null);
+export async function homeWorkspacesOf(
+  db: KaijuDb,
+  userIds: readonly string[],
+): Promise<Map<string, string>> {
+  const users = [...new Set(userIds)];
+  if (users.length === 0) return new Map();
+  const visits = await scanTeams(db, "homeWorkspacesOf", WORKING_TEAM_STATES, async (tx, team) => {
+    if (team.registry) return undefined;
+    const { rows } = await tx.execute<{ user_id: string }>(sql`
+      SELECT user_id FROM team_members
+       WHERE team_id = ${team.id} AND user_id IN (${uuids(users)})`);
+    return rows.length === 0 ? undefined : { teamId: team.id, members: rows.map((r) => r.user_id) };
+  });
+  const last = new Map(
+    (
+      await db
+        .select({ userId: userLastTeams.userId, teamId: userLastTeams.teamId })
+        .from(userLastTeams)
+        .where(inArray(userLastTeams.userId, users))
+    ).map((r) => [r.userId, r.teamId]),
+  );
+  const homes = new Map<string, string>();
+  for (const user of users) {
+    const mine = visits
+      .filter((v) => v.members.includes(user))
+      .map((v) => v.teamId)
+      .sort();
+    const lastTeam = last.get(user);
+    const home = lastTeam !== undefined && mine.includes(lastTeam) ? lastTeam : mine[0];
+    if (home !== undefined) homes.set(user, home);
+  }
+  return homes;
 }
 
 /** A site roster's notices, after its write committed: each recipient in their home Workspace. */
-export async function sendSiteNotices(
-  db: KaijuDb,
-  notices: readonly RosterNotice[],
-): Promise<void> {
+export async function sendSiteNotices(db: KaijuDb, notices: readonly RosterEvent[]): Promise<void> {
+  if (notices.length === 0) return;
+  let homes: Map<string, string>;
+  try {
+    homes = await homeWorkspacesOf(db, notices.flatMap(recipientsOf));
+  } catch (err) {
+    for (const notice of notices) logFailure(err, notice, null);
+    return;
+  }
   for (const notice of notices) {
     for (const userId of recipientsOf(notice)) {
-      let home: string | null = null;
+      const home = homes.get(userId);
+      if (home === undefined) continue;
       try {
-        home = await homeWorkspaceOf(db, userId);
-        if (home === null) continue;
-        const team = home;
-        await withTeam(db, team, (tx) => writeIn(tx, team, notice, [userId]));
+        await withTeam(db, home, (tx) => apply(tx, home, notice, [userId]));
       } catch (err) {
         logFailure(err, notice, home);
       }

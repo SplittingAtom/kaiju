@@ -159,6 +159,12 @@ const APP_ID_PATTERN = /^[0-9a-f]{64}$/;
  */
 export const UI_PREFERENCES_MAX_BODY = 4096;
 
+/*
+ * `roster_emails` (KOBE-1146, Chris 2026-12-27): the member's "Email me about agent roster
+ * proposals and decisions" in My settings; absent is on. Off stops those emails only: the bell
+ * notices stay. Site-wide, like the rest of the document (the notices may sit in any Workspace).
+ */
+
 /** A share in [0, 1], clamped to {@link THREADS_SHARE_BOUNDS}. */
 export const threadsShareSchema = z
   .number()
@@ -211,6 +217,7 @@ export const uiPreferencesSchema = z.strictObject({
   last_seen_release_member: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
   last_seen_release_admin: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
   console_trend_days: z.union(CONSOLE_TREND_DAYS.map((d) => z.literal(d))).optional(),
+  roster_emails: z.boolean().optional(),
   seen_release_notes: z
     .array(z.string().regex(RELEASE_NOTE_ID_PATTERN))
     .max(SEEN_RELEASE_NOTES_MAX)

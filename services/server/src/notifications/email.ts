@@ -56,6 +56,8 @@ type Claimed = {
   agent_roster: "team" | "site" | null;
   agent_name: string | null;
   actor_name: string | null;
+  /** The recipient's `roster_emails` preference as text ("false": turned off; null: default on). */
+  roster_emails: string | null;
 };
 
 const ROSTER_EMAIL_KINDS: readonly string[] = [
@@ -114,7 +116,9 @@ async function claim(db: KaijuDb, teamId: string): Promise<Claimed[]> {
              s.recurrence, s.tz, s.notify_email, n.agent_roster,
              (SELECT COALESCE(a.frontmatter->>'name', a.slug) FROM site_agents a
                WHERE a.id = n.agent_id) AS agent_name,
-             (SELECT u.name FROM users u WHERE u.id = n.actor_user_id) AS actor_name
+             (SELECT u.name FROM users u WHERE u.id = n.actor_user_id) AS actor_name,
+             (SELECT u.ui_preferences->>'roster_emails' FROM users u WHERE u.id = n.user_id)
+               AS roster_emails
         FROM claimed c
         JOIN notifications n ON n.team_id = ${teamId} AND n.id = c.notification_id
         LEFT JOIN schedules s ON s.team_id = ${teamId} AND s.id = n.schedule_id`);
@@ -205,6 +209,8 @@ interface Context {
 /** The row's message, or why it is not sent (a settled `skipped` code). */
 function messageOf(row: Claimed, to: string, ctx: Context): MailMessage | string {
   if (ROSTER_EMAIL_KINDS.includes(row.kind)) {
+    // The member turned roster emails off (KOBE-1146, Chris 2026-12-27): the notice stays.
+    if (row.roster_emails === "false") return "notify_off";
     if (row.agent_roster === null || row.agent_name === null) return "agent_gone";
     return rosterProposalMessage({
       appName: ctx.appName,

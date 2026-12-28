@@ -150,6 +150,8 @@ const teamPut = (who: Person, id: string, body: object) =>
   as[who].put(`/v1/team/agent-roster/${id}`, body);
 const sitePut = (who: Person, id: string, body: object) =>
   as[who].put(`/v1/site/agent-roster/${id}`, body);
+const withdraw = (who: Person, id: string, target: "team" | "site") =>
+  as[who].request("DELETE", `/v1/agents/${id}/assignments/${target}`);
 
 type Notice = {
   user: Person;
@@ -217,23 +219,80 @@ describe("team roster proposals (KOBE-1146, §6.4)", () => {
   it("a decline tells the proposer, and the email carries no note", async () => {
     const agent = await personal("carol", "Carol Decline");
     expect((await assign("carol", agent, "team")).status).toBe(202);
-    const declined = await teamPut("alice", agent, { state: "removed", note: "secret reason" });
-    expect(declined.status, JSON.stringify(declined.json)).toBe(200);
-    expect((await notices(agent)).map((n) => n.kind)).toEqual([
-      "agent.roster.proposal_received",
-      "agent.roster.proposal_declined",
-    ]);
-    expect(await deliverNotificationEmails(deps, finance)).toBe(2);
-    const toCarol = mailer.sent.find((m) => m.to === "carol@notices.test");
-    expect(toCarol?.subject).toBe("Declined: Carol Decline for the Finance Workspace's roster");
-    expect(toCarol?.text).not.toContain("secret reason");
-    expect(toCarol?.text).toContain(`${PUBLIC_URL}/agents?tab=personal`);
+    expect(await deliverNotificationEmails(deps, finance)).toBe(1);
     const toAlice = mailer.sent.find((m) => m.to === "alice@notices.test");
     expect(toAlice?.subject).toBe(
       "Agent proposal: Carol Decline for the Finance Workspace's roster",
     );
     expect(toAlice?.text).toContain("carol proposed the agent Carol Decline");
     expect(toAlice?.text).toContain(`${PUBLIC_URL}/agents?tab=team`);
+    const declined = await teamPut("alice", agent, { state: "removed", note: "secret reason" });
+    expect(declined.status, JSON.stringify(declined.json)).toBe(200);
+    expect((await notices(agent)).map((n) => n.kind)).toEqual([
+      "agent.roster.proposal_received",
+      "agent.roster.proposal_declined",
+    ]);
+    expect(await deliverNotificationEmails(deps, finance)).toBe(1);
+    const toCarol = mailer.sent.find((m) => m.to === "carol@notices.test");
+    expect(toCarol?.subject).toBe("Declined: Carol Decline for the Finance Workspace's roster");
+    expect(toCarol?.text).not.toContain("secret reason");
+    expect(toCarol?.text).toContain(`${PUBLIC_URL}/agents?tab=personal`);
+  });
+
+  it("a decision drops the admins' unsent proposal emails", async () => {
+    const agent = await personal("carol", "Carol Quick");
+    expect((await assign("carol", agent, "team")).status).toBe(202);
+    expect((await teamPut("alice", agent, { state: "active" })).status).toBe(200);
+    expect(await deliverNotificationEmails(deps, finance)).toBe(1);
+    expect(mailer.sent.map((m) => m.to)).toEqual(["carol@notices.test"]);
+  });
+
+  it("propose, withdraw, propose again: one notice per admin, and no email for it", async () => {
+    const agent = await personal("carol", "Carol Loop");
+    for (let i = 0; i < 3; i++) {
+      expect((await assign("carol", agent, "team")).status).toBe(202);
+      expect((await withdraw("carol", agent, "team")).status).toBe(200);
+    }
+    expect((await assign("carol", agent, "team")).status).toBe(202);
+    expect(await notices(agent)).toEqual([notice("alice", "proposal_received", { email: true })]);
+    // The one queued email went with the first withdraw; the later proposals queued none.
+    expect(await deliverNotificationEmails(deps, finance)).toBe(0);
+  });
+
+  it("a member who turned roster emails off still gets the notice, not the email", async () => {
+    const off = await as.carol.put("/v1/me/preferences", { roster_emails: false });
+    expect(off.status, JSON.stringify(off.json)).toBe(200);
+    try {
+      const agent = await personal("carol", "Carol Quiet");
+      expect((await assign("carol", agent, "team")).status).toBe(202);
+      expect(await deliverNotificationEmails(deps, finance)).toBe(1); // alice's
+      expect((await teamPut("alice", agent, { state: "removed" })).status).toBe(200);
+      expect((await notices(agent)).at(-1)).toEqual(
+        notice("carol", "proposal_declined", { email: true }),
+      );
+      expect(await deliverNotificationEmails(deps, finance)).toBe(0);
+      const [row] = await sql<{ status: string; last_error: string | null }>(
+        `SELECT e.status, e.last_error FROM notification_emails e
+           JOIN notifications n ON n.team_id = e.team_id AND n.id = e.notification_id
+          WHERE n.agent_id = $1 AND n.kind = 'agent.roster.proposal_declined'`,
+        [agent],
+      );
+      expect(row).toEqual({ status: "skipped", last_error: "notify_off" });
+    } finally {
+      await as.carol.put("/v1/me/preferences", { roster_emails: true });
+    }
+  });
+
+  it("an approval pinned to an older version tells the owner it is pinned behind", async () => {
+    const agent = await personal("carol", "Carol Old");
+    await republish("carol", agent, "Carol Old Two");
+    expect((await assign("carol", agent, "team")).status).toBe(202);
+    expect((await teamPut("alice", agent, { state: "active", versionRule: 1 })).status).toBe(200);
+    expect((await notices(agent)).slice(1)).toEqual([
+      // Same transaction, same time: ordered by kind.
+      notice("carol", "pinned_behind", { version: 1 }),
+      notice("carol", "proposal_approved", { email: true }),
+    ]);
   });
 });
 

@@ -464,6 +464,13 @@ emails name the agent, who acted and the roster and link to the Agents page; the
 agent's definition or a decline note (read the note in the Reach column). Each notice's
 **Open Agents** opens the roster's tab for a proposal and your Personal tab otherwise.
 
+To stop the emails, open **My settings** from the profile menu and turn off **Email me about agent
+roster proposals and decisions** under **Roster emails**, then **Save roster emails**. It applies
+in every Workspace; the notices in the bell stay. A proposal that is withdrawn or decided before its
+email went out is not emailed, and an admin gets one notice for an agent proposed again while the
+first is unread (or less than an hour old). An admin who approves a proposal pinned to an older
+version tells you it is pinned behind, too.
+
 ### Adopt an agent into a roster
 
 A roster's admins can make a lent agent their own. On an assigned entry's row menu, **Adopt into

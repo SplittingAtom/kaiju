@@ -1,5 +1,5 @@
 title: Notices and emails for agent roster proposals and changes
-summary: Roster admins are told, in the bell and by email, when someone proposes an agent, and proposers hear the decision. Owners see in the bell when an admin adds, pins behind, suspends or removes their agent.
+summary: Admins hear of agent proposals and proposers of decisions, in the bell and by email (turn the emails off in My settings). Owners see in the bell when an admin adds, pins behind, suspends or removes their agent.
 guide: agents/agents.md#roster-notifications
 audience: member
 icon: bell

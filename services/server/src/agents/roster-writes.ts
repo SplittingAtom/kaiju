@@ -37,6 +37,7 @@ import {
   siteAdminsOf,
   teamAdminsOf,
   writeTeamNotices,
+  type ProposalClosed,
   type RosterNotice,
   type RosterNotices,
 } from "./roster-notices.js";
@@ -178,6 +179,21 @@ const noticeOf = (
   actorUserId: string,
   version?: number,
 ): RosterNotice => ({ kind, to, agentId: agent.id, roster: target, actorUserId, version });
+
+/** A proposal ended (withdrawn or decided): the admins' unsent proposal emails are dropped. */
+const closedOf = async (
+  tx: KaijuTx,
+  agent: { id: string },
+  target: RosterTarget,
+  actorUserId: string,
+): Promise<ProposalClosed> => ({
+  kind: "proposal_closed",
+  // A team roster's are all in its Workspace; a site roster's in each Site admin's home one.
+  to: target === "site" ? await siteAdminsOf(tx) : [],
+  agentId: agent.id,
+  roster: target,
+  actorUserId,
+});
 
 /** A pin below the agent's latest published version: the owner hears (§7.9 "pinned behind"). */
 const pinsBehind = (rule: Rule | null, agent: PersonalAgent): rule is Rule =>
@@ -419,6 +435,18 @@ export async function assignAgent(
           )
         : noticeOf("agent.roster.assigned", [agent.ownerUserId], agent, target, actor.userId),
     );
+    if (!proposal && pinsBehind(rule, agent)) {
+      notices.push(
+        noticeOf(
+          "agent.roster.pinned_behind",
+          [agent.ownerUserId],
+          agent,
+          target,
+          actor.userId,
+          rule.pinnedVersion ?? undefined,
+        ),
+      );
+    }
     return { ok: true, value: { entry, mode: decision.mode } };
   });
 }
@@ -435,7 +463,7 @@ export async function withdrawAgent(
   target: RosterTarget,
   teamId: string = actor.teamId,
 ): Promise<RosterResult<RosterEntryRecord>> {
-  return inRosterSynced(db, target, teamId, agentId, async (tx) => {
+  return inRosterSynced(db, target, teamId, agentId, async (tx, notices) => {
     await lockRoster(tx, target, teamId);
     const agent = await lockPersonalAgent(tx, agentId);
     if (!agent || agent.ownerUserId !== actor.userId) return fail("agent_not_found");
@@ -450,6 +478,7 @@ export async function withdrawAgent(
       false,
     );
     await audit(tx, "withdrawn", target, teamId, agent);
+    if (entry.state === "proposed") notices.push(await closedOf(tx, agent, target, actor.userId));
     return { ok: true, value: updated };
   });
 }
@@ -561,6 +590,14 @@ export async function updateEntry(
         tell("agent.roster.proposal_approved", entry.assignedBy);
         if (agent.ownerUserId !== entry.assignedBy)
           tell("agent.roster.assigned", agent.ownerUserId);
+        if (pinsBehind(approved, agent)) {
+          tell(
+            "agent.roster.pinned_behind",
+            agent.ownerUserId,
+            approved.pinnedVersion ?? undefined,
+          );
+        }
+        notices.push(await closedOf(tx, agent, target, actor.userId));
         return { ok: true, value: updated };
       }
       case "declined": {
@@ -570,6 +607,7 @@ export async function updateEntry(
         const updated = await write({ state: "removed", removedAt: null, ...decided, ...note });
         await audit(tx, step, target, teamId, agent);
         tell("agent.roster.proposal_declined", entry.assignedBy);
+        notices.push(await closedOf(tx, agent, target, actor.userId));
         return { ok: true, value: updated };
       }
       case "removed": {

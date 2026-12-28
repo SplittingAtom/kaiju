@@ -13,6 +13,7 @@ import {
   putContextStartersHide,
   type ContextStartersHide,
 } from "../../lib/admin/api/team/context-starters";
+import { getRosterEmails, putRosterEmails } from "../../lib/me/roster-emails";
 import { useTeamAccess } from "../admin/console-context";
 import { CONTEXT_STARTERS_GUIDE } from "../admin/site/context-starters-site-form";
 import { MutationStatus } from "../admin/error-notice";
@@ -26,7 +27,8 @@ import { Button, Checkbox, ChoiceGroup, PageHeader, Section } from "../ui/consol
  * smart-starters SS2, SSD6), like Allow memory a switch, on unless they turn it off; the change
  * counts from the next refresh. And whether they see suggestions for their attachments
  * (KOBE-1002, spec smart-starters §7.4: the switch that shows them again after "Hide
- * suggestions").
+ * suggestions"). And, for the member everywhere (not per workspace), whether they get emails about
+ * agent roster proposals and decisions (KOBE-1146); the bell notices stay either way.
  */
 export function MySettingsPage() {
   const team = useTeamAccess().team;
@@ -57,6 +59,7 @@ export function MySettingsPage() {
         )}
       </ResourceView>
       <ContextStartersHideSection teamId={team.id} />
+      <RosterEmailsSection />
     </>
   );
 }
@@ -67,6 +70,59 @@ function ContextStartersHideSection({ teamId }: { readonly teamId: string }) {
     <ResourceView state={state} label="your suggestions setting">
       {(data) => <ContextStartersHideForm teamId={teamId} hide={data} onSaved={reload} />}
     </ResourceView>
+  );
+}
+
+function RosterEmailsSection() {
+  const { state, reload } = useResource(() => getRosterEmails());
+  return (
+    <ResourceView state={state} label="your email setting">
+      {(data) => <RosterEmailsForm on={data.on} onSaved={reload} />}
+    </ResourceView>
+  );
+}
+
+function RosterEmailsForm({ on, onSaved }: { readonly on: boolean; readonly onSaved: () => void }) {
+  const mutation = useMutation();
+  const [wanted, setWanted] = useState(on);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const done = await mutation.run(
+      () => putRosterEmails(wanted),
+      (saved) =>
+        saved.on
+          ? "You get roster emails again."
+          : "You no longer get roster emails; the notices in the bell stay.",
+    );
+    if (done) onSaved();
+  }
+
+  return (
+    <Section
+      title="Roster emails"
+      description={
+        <>
+          For you in every workspace.{" "}
+          <Link href="/docs/agents/agents#roster-notifications">How roster notifications work</Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} aria-label="Roster emails">
+        <ChoiceGroup legend="Roster emails" stacked className="my-4">
+          <Checkbox
+            label="Email me about agent roster proposals and decisions"
+            hint="When someone proposes an agent for a roster you manage, or an admin approves or declines your proposal, you also get an email. Turn it off to stop these emails; the notices in the bell stay."
+            checked={wanted}
+            onChange={(e) => setWanted(e.target.checked)}
+          />
+        </ChoiceGroup>
+        <Button type="submit" variant="primary" disabled={mutation.pending || wanted === on}>
+          Save roster emails
+        </Button>
+        <MutationStatus error={mutation.error} notice={mutation.notice} />
+      </form>
+    </Section>
   );
 }
 

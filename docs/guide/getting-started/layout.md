@@ -32,7 +32,8 @@ From left to right:
   **Notes** and **Workbench** tabs), **My schedules**, **My connectors**, **My approvals**, **My
   shared cases**, **Sign-in methods** (your organization's sign-ins linked to your account, with
   **Unlink**; without single sign-on the page says it is not set up on this site), **My settings**
-  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md)),
+  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md), and
+  whether you get [roster emails](../agents/agents.md#roster-notifications)),
   **What's new** (the release notes, see [What's new](../whats-new.md)) and **Sign out**, each with
   its icon. `/memory` and
   `/schedules` in the message box, and the command palette, open My memory and My schedules too.
