@@ -94,3 +94,44 @@ describe("My settings › Suggestions for attachments (KOBE-1002 ac-6)", () => {
     expect(screen.getByText(/Suggestions for attachments are off in this workspace/)).toBeTruthy();
   });
 });
+
+describe("My settings › Roster emails (KOBE-1146)", () => {
+  const SMART = {
+    [`GET ${BASE}`]: [200, { enabled: true, site_allowed: true, active: true }],
+    [`GET ${BASE}/opt-out`]: [200, { opted_out: false }],
+  } as const;
+
+  it("is on by default; turning it off stores roster_emails false", async () => {
+    const calls = stubApi({
+      ...SMART,
+      "GET /v1/me/preferences": [
+        [200, { preferences: {} }],
+        [200, { preferences: { roster_emails: false } }],
+      ],
+      "PUT /v1/me/preferences": [200, { preferences: { roster_emails: false } }],
+    });
+    renderTeam(<MySettingsPage />, { role: "member", permissions: [] });
+    const box = (await screen.findByRole("checkbox", {
+      name: /Email me about agent roster proposals and decisions/,
+    })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByText(/notices in the bell stay/)).toBeTruthy();
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: "Save roster emails" }));
+    await screen.findByText(/no longer get roster emails/);
+    const put = must(calls.find((c) => c.method === "PUT" && c.url === "/v1/me/preferences"));
+    expect(JSON.parse(String(put.body))).toEqual({ roster_emails: false });
+  });
+
+  it("shows it off when the member turned it off", async () => {
+    stubApi({
+      ...SMART,
+      "GET /v1/me/preferences": [200, { preferences: { roster_emails: false } }],
+    });
+    renderTeam(<MySettingsPage />, { role: "member", permissions: [] });
+    const box = (await screen.findByRole("checkbox", {
+      name: /Email me about agent roster proposals and decisions/,
+    })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+  });
+});

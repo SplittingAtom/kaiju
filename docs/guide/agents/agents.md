@@ -457,6 +457,34 @@ Anyone who may read an agent's definition can **Fork to Personal…**: a copy yo
 fork's row on the Personal tab says "Forked from _agent_ v_n_" (a link when you may open the
 source), and **Compare with source** shows how your copy differs from that version.
 
+### Roster notifications
+
+Kaiju tells you in the bell (and by email where noted) when a roster changes something about an
+agent you own or proposed. Nobody is told about their own action.
+
+| What happened                                                | Who is told                                     | Email |
+| ------------------------------------------------------------ | ----------------------------------------------- | ----- |
+| Someone proposes an agent for a roster                       | That roster's admins (team admins, site admins) | Yes   |
+| An admin approves or declines your proposal                  | You, the proposer                               | Yes   |
+| A contributor adds your site agent to their team's roster    | You, the owner                                  | No    |
+| An admin pins your agent to a version older than your latest | You, the owner                                  | No    |
+| An admin suspends your agent (here or site-wide)             | You, the owner                                  | No    |
+| An admin removes your agent from a roster, or adopts it      | You, the owner                                  | No    |
+
+A team roster's notices appear in that Workspace's bell and only to its members: if you are not a
+member of the Workspace whose admin acted, you are not told (its Reach column still shows the
+change). A site roster's notices appear in your home Workspace (the one you last switched to). The
+emails name the agent, who acted and the roster and link to the Agents page; they never include an
+agent's definition or a decline note (read the note in the Reach column). Each notice's
+**Open Agents** opens the roster's tab for a proposal and your Personal tab otherwise.
+
+To stop the emails, open **My settings** from the profile menu and turn off **Email me about agent
+roster proposals and decisions** under **Roster emails**, then **Save roster emails**. It applies
+in every Workspace; the notices in the bell stay. A proposal that is withdrawn or decided before its
+email went out is not emailed, and an admin gets one notice for an agent proposed again while the
+first is unread (or less than an hour old). An admin who approves a proposal pinned to an older
+version tells you it is pinned behind, too.
+
 ### Adopt an agent into a roster
 
 A roster's admins can make a lent agent their own. On an assigned entry's row menu, **Adopt into

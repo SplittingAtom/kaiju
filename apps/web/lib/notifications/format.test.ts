@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { KaijuNotification } from "./api";
-import { notificationDetail, notificationLabel, notificationTitle, scheduleLabel } from "./format";
+import {
+  agentNotificationLink,
+  notificationDetail,
+  notificationLabel,
+  notificationTitle,
+  scheduleLabel,
+} from "./format";
 
 const base: KaijuNotification = {
   notificationId: "n",
@@ -254,5 +260,61 @@ describe("connector task notices (KOBE-1024)", () => {
     const expired = { ...task, kind: "mcp.task.expired", taskFailure: "expired" } as const;
     expect(notificationTitle(expired)).toBe("Jira task expired");
     expect(notificationLabel(expired, null)).toBe("Connector Jira");
+  });
+});
+
+describe("agents roster notices (KOBE-1146, KOBE-1148)", () => {
+  const roster: KaijuNotification = {
+    ...base,
+    kind: "agent.roster.removed",
+    scheduleId: null,
+    threadId: null,
+    runId: null,
+    agentId: "a1",
+    agentName: "Ledger",
+    agentRoster: "team",
+    actorName: "Ada",
+  };
+
+  it.each([
+    ["agent.roster.proposal_received", {}, "Ada proposed Ledger for this Workspace's roster"],
+    [
+      "agent.roster.proposal_approved",
+      { agentRoster: "site" },
+      "Ada approved your proposal: Ledger is on the Site roster",
+    ],
+    [
+      "agent.roster.proposal_declined",
+      {},
+      "Ada declined your proposal of Ledger for this Workspace's roster",
+    ],
+    ["agent.roster.assigned", {}, "Ada added your agent Ledger to this Workspace's roster"],
+    [
+      "agent.roster.pinned_behind",
+      { agentVersion: 2 },
+      "Ada pinned your agent Ledger to v2 on this Workspace's roster; your newer versions don't run there",
+    ],
+    [
+      "agent.roster.suspended",
+      { agentRoster: "site" },
+      "Ada suspended your agent Ledger on the Site roster",
+    ],
+    ["agent.roster.removed", {}, "Ada removed your agent Ledger from this Workspace's roster"],
+  ] as const)("%s %o → %s", (kind, extra, words) => {
+    expect(notificationTitle({ ...roster, kind, ...extra })).toBe(words);
+  });
+
+  it("names the agent in the label and links to the Agents page", () => {
+    expect(notificationLabel(roster, null)).toBe("Agent Ledger");
+    expect(agentNotificationLink(roster)).toEqual({
+      href: "/agents?tab=personal",
+      label: "Open Agents",
+    });
+    const proposal = { ...roster, kind: "agent.roster.proposal_received" } as const;
+    expect(agentNotificationLink(proposal)?.href).toBe("/agents?tab=team");
+    expect(agentNotificationLink({ ...proposal, agentRoster: "site" })?.href).toBe(
+      "/agents?tab=site",
+    );
+    expect(agentNotificationLink(base)).toBeNull();
   });
 });

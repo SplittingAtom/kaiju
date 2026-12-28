@@ -32,6 +32,15 @@ import { siteEntry, teamEntry, type RosterEntryRecord } from "./roster.js";
 import { versionChecksIn } from "./orbit-gate/checks.js";
 import { sharingRefusal, type OrbitGate, type SharingRefusal } from "./orbit-gate/sharing.js";
 import { syncAgentSchedules, syncAgentSchedulesEverywhere } from "./roster-schedules.js";
+import {
+  sendSiteNotices,
+  siteAdminsOf,
+  teamAdminsOf,
+  writeTeamNotices,
+  type ProposalClosed,
+  type RosterNotice,
+  type RosterNotices,
+} from "./roster-notices.js";
 
 /**
  * Roster writes (KOBE-566, spec agents-roster AR5-AR7, §6.4, §6.5): assign or propose, withdraw,
@@ -132,19 +141,23 @@ function inRoster<T>(
 /**
  * {@link inRoster} for a write that may change whether `agentId` runs (AR11): a team roster's
  * schedules of it are paused or resumed in the same transaction; after a site roster write every
- * team's are, once it committed (a failure is left to the next scheduler tick).
+ * team's are, once it committed (a failure is left to the next scheduler tick). The notices `fn`
+ * collects (KOBE-1146, KOBE-1148) are written the same way: a team roster's in its transaction,
+ * a site roster's once it committed (`roster-notices.ts`).
  */
 async function inRosterSynced<T extends { ok: boolean } | null>(
   db: KaijuDb,
   target: RosterTarget,
   teamId: string | null,
   agentId: string,
-  fn: (tx: KaijuTx) => Promise<T>,
+  fn: (tx: KaijuTx, notices: RosterNotices) => Promise<T>,
 ): Promise<T> {
+  const notices: RosterNotices = [];
   const result = await inRoster(db, target, teamId, async (tx) => {
-    const r = await fn(tx);
+    const r = await fn(tx, notices);
     if (target === "team" && r?.ok) {
       await syncAgentSchedules(tx, teamOf(teamId), { agentIds: [agentId] });
+      await writeTeamNotices(tx, teamOf(teamId), notices);
     }
     return r;
   });
@@ -152,9 +165,43 @@ async function inRosterSynced<T extends { ok: boolean } | null>(
     await syncAgentSchedulesEverywhere(db, agentId).catch((err: unknown) => {
       logger.error({ err, agent_id: agentId }, "schedules not synced after a site roster write");
     });
+    await sendSiteNotices(db, notices);
   }
   return result;
 }
+
+/** A notice about `agent` on `target`'s roster by `actorUserId` (`roster-notices.ts`). */
+const noticeOf = (
+  kind: RosterNotice["kind"],
+  to: readonly string[],
+  agent: { id: string },
+  target: RosterTarget,
+  actorUserId: string,
+  version?: number,
+): RosterNotice => ({ kind, to, agentId: agent.id, roster: target, actorUserId, version });
+
+/** A proposal ended (withdrawn or decided): the admins' unsent proposal emails are dropped. */
+const closedOf = async (
+  tx: KaijuTx,
+  agent: { id: string },
+  target: RosterTarget,
+  actorUserId: string,
+): Promise<ProposalClosed> => ({
+  kind: "proposal_closed",
+  // A team roster's are all in its Workspace; a site roster's in each Site admin's home one.
+  to: target === "site" ? await siteAdminsOf(tx) : [],
+  agentId: agent.id,
+  roster: target,
+  actorUserId,
+});
+
+/** A pin below the agent's latest published version: the owner hears (§7.9 "pinned behind"). */
+const pinsBehind = (rule: Rule | null, agent: PersonalAgent): rule is Rule =>
+  rule !== null &&
+  rule.versionRule === "pinned" &&
+  rule.pinnedVersion !== null &&
+  agent.currentVersion !== null &&
+  rule.pinnedVersion < agent.currentVersion;
 
 /** The team of a team-roster write; a site-only actor never reaches a team branch. */
 function teamOf(teamId: string | null): string {
@@ -309,7 +356,7 @@ export async function assignAgent(
   input: AssignInput,
 ): Promise<RosterResult<{ entry: RosterEntryRecord; mode: "direct" | "propose" }>> {
   const { target, agentId } = input;
-  return inRosterSynced(db, target, actor.teamId, agentId, async (tx) => {
+  return inRosterSynced(db, target, actor.teamId, agentId, async (tx, notices) => {
     await lockRoster(tx, target, actor.teamId);
     const agent = await lockPersonalAgent(tx, agentId);
     if (!agent) return fail("agent_not_found");
@@ -375,6 +422,31 @@ export async function assignAgent(
       agent,
       proposal ? undefined : rule,
     );
+    // A proposal tells the roster's admins (§6.4); a direct assign of someone else's agent (a
+    // builder adding a site agent by reference) tells its owner (§7.9).
+    notices.push(
+      proposal
+        ? noticeOf(
+            "agent.roster.proposal_received",
+            target === "team" ? await teamAdminsOf(tx, actor.teamId) : await siteAdminsOf(tx),
+            agent,
+            target,
+            actor.userId,
+          )
+        : noticeOf("agent.roster.assigned", [agent.ownerUserId], agent, target, actor.userId),
+    );
+    if (!proposal && pinsBehind(rule, agent)) {
+      notices.push(
+        noticeOf(
+          "agent.roster.pinned_behind",
+          [agent.ownerUserId],
+          agent,
+          target,
+          actor.userId,
+          rule.pinnedVersion ?? undefined,
+        ),
+      );
+    }
     return { ok: true, value: { entry, mode: decision.mode } };
   });
 }
@@ -391,7 +463,7 @@ export async function withdrawAgent(
   target: RosterTarget,
   teamId: string = actor.teamId,
 ): Promise<RosterResult<RosterEntryRecord>> {
-  return inRosterSynced(db, target, teamId, agentId, async (tx) => {
+  return inRosterSynced(db, target, teamId, agentId, async (tx, notices) => {
     await lockRoster(tx, target, teamId);
     const agent = await lockPersonalAgent(tx, agentId);
     if (!agent || agent.ownerUserId !== actor.userId) return fail("agent_not_found");
@@ -406,6 +478,7 @@ export async function withdrawAgent(
       false,
     );
     await audit(tx, "withdrawn", target, teamId, agent);
+    if (entry.state === "proposed") notices.push(await closedOf(tx, agent, target, actor.userId));
     return { ok: true, value: updated };
   });
 }
@@ -480,7 +553,7 @@ export async function updateEntry(
   const admin =
     target === "team" ? "teamId" in actor && rosterAdmin(actor, "team") : actor.siteAdmin;
   if (!admin) return fail("forbidden");
-  return inRosterSynced(db, target, teamId, agentId, async (tx) => {
+  return inRosterSynced(db, target, teamId, agentId, async (tx, notices) => {
     await lockRoster(tx, target, teamId);
     const agent = await lockPersonalAgent(tx, agentId);
     const entry = agent ? await entryOf(tx, target, teamId, agentId) : null;
@@ -497,6 +570,8 @@ export async function updateEntry(
     const decided = { decidedBy: actor.userId, decidedAt: now };
     const note = input.note === undefined ? {} : { note: input.note === "" ? null : input.note };
     const write = (change: EntryChange) => writeEntry(tx, target, teamId, agentId, change, false);
+    const tell = (kind: RosterNotice["kind"], to: string, version?: number) =>
+      notices.push(noticeOf(kind, [to], agent, target, actor.userId, version));
     switch (step) {
       case "approved": {
         if (agent.archivedAt !== null) return fail("agent_archived");
@@ -512,6 +587,17 @@ export async function updateEntry(
         if (unchecked) return unchecked;
         const updated = await write({ state: "active", ...approved, ...decided, ...note });
         await audit(tx, "approved", target, teamId, agent, approved);
+        tell("agent.roster.proposal_approved", entry.assignedBy);
+        if (agent.ownerUserId !== entry.assignedBy)
+          tell("agent.roster.assigned", agent.ownerUserId);
+        if (pinsBehind(approved, agent)) {
+          tell(
+            "agent.roster.pinned_behind",
+            agent.ownerUserId,
+            approved.pinnedVersion ?? undefined,
+          );
+        }
+        notices.push(await closedOf(tx, agent, target, actor.userId));
         return { ok: true, value: updated };
       }
       case "declined": {
@@ -520,23 +606,30 @@ export async function updateEntry(
         // and adopts always write `removedAt`.
         const updated = await write({ state: "removed", removedAt: null, ...decided, ...note });
         await audit(tx, step, target, teamId, agent);
+        tell("agent.roster.proposal_declined", entry.assignedBy);
+        notices.push(await closedOf(tx, agent, target, actor.userId));
         return { ok: true, value: updated };
       }
       case "removed": {
         const updated = await write({ state: "removed", removedAt: now, ...decided, ...note });
         await audit(tx, step, target, teamId, agent);
+        tell("agent.roster.removed", agent.ownerUserId);
         return { ok: true, value: updated };
       }
       case "suspended": {
         // Site roster only: a team's suspension returned null above.
         const updated = await write({ state: "suspended", ...decided, ...note });
         await audit(tx, "suspended", target, teamId, agent);
+        tell("agent.roster.suspended", agent.ownerUserId);
         return { ok: true, value: updated };
       }
       case "resumed": {
         const updated = await write({ state: "active", ...(rule ?? {}), ...decided, ...note });
         await audit(tx, "resumed", target, teamId, agent);
         if (rule) await auditRule(tx, entry, rule, target, teamId, agent);
+        if (rule && !sameRule(entry, rule) && pinsBehind(rule, agent)) {
+          tell("agent.roster.pinned_behind", agent.ownerUserId, rule.pinnedVersion ?? undefined);
+        }
         return { ok: true, value: updated };
       }
       case "rule": {
@@ -550,6 +643,9 @@ export async function updateEntry(
         if (unchecked) return unchecked;
         const updated = await write({ ...rule, ...decided, ...note });
         await auditRule(tx, entry, rule, target, teamId, agent);
+        if (pinsBehind(rule, agent)) {
+          tell("agent.roster.pinned_behind", agent.ownerUserId, rule.pinnedVersion ?? undefined);
+        }
         return { ok: true, value: updated };
       }
       case "unchanged":
@@ -593,7 +689,12 @@ export async function setTeamSuspension(
 > {
   return withTeam(db, actor.teamId, async (tx) => {
     const [agent] = await tx
-      .select({ id: siteAgents.id, slug: siteAgents.slug, scope: siteAgents.scope })
+      .select({
+        id: siteAgents.id,
+        slug: siteAgents.slug,
+        scope: siteAgents.scope,
+        ownerUserId: siteAgents.ownerUserId,
+      })
       .from(siteAgents)
       .where(eq(siteAgents.id, agentId))
       .for("share");
@@ -615,6 +716,12 @@ export async function setTeamSuspension(
     }
     await audit(tx, suspended ? "suspended" : "resumed", "team", actor.teamId, { ...agent, scope });
     await syncAgentSchedules(tx, actor.teamId, { agentIds: [agentId] });
+    // A personal agent's owner hears of a suspension here (§7.9); a gallery agent has none.
+    if (suspended && changed && agent.scope === "personal" && agent.ownerUserId !== null) {
+      await writeTeamNotices(tx, actor.teamId, [
+        noticeOf("agent.roster.suspended", [agent.ownerUserId], agent, "team", actor.userId),
+      ]);
+    }
     return { ok: true, value: { agentId, suspendedHere: suspended } };
   });
 }

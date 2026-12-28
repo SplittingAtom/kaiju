@@ -1,5 +1,5 @@
 /**
- * The caller's notifications: scheduled runs, skill, team, memory and git notices (`/v1/notifications`, KOBE-179; contract KOBE-176).
+ * The caller's notifications: scheduled runs, skill, team, memory, git and agents roster notices (`/v1/notifications`, KOBE-179; contract KOBE-176).
  * Responses arrive camelized; request bodies use the route's snake_case. Every call sends
  * `X-Kaiju-Team`: notifications belong to the active team.
  */
@@ -62,6 +62,14 @@ export interface KaijuNotification {
   readonly taskMessage?: string | undefined;
   /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted. */
   readonly deleteAfter?: string | undefined;
+  /**
+   * `agent.roster.*` (KOBE-1146, KOBE-1148): the agent, its name, the roster (`team`: this
+   * Workspace's) and, on `pinned_behind`, the version it is pinned to.
+   */
+  readonly agentId?: string | undefined;
+  readonly agentName?: string | undefined;
+  readonly agentRoster?: "team" | "site" | undefined;
+  readonly agentVersion?: number | undefined;
   readonly readAt: string | null;
   readonly createdAt: string;
 }

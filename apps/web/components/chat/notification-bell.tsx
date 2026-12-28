@@ -7,6 +7,7 @@ import {
   type NotificationsApi,
 } from "../../lib/notifications/api";
 import {
+  agentNotificationLink,
   gitNotificationLink,
   notificationDetail,
   notificationLabel,
@@ -99,7 +100,8 @@ function NotificationItem({
   readonly onMarkRead: () => void;
 }) {
   const skillHref = n.skillId ? catalogHref(n.skillId) : null;
-  const memoryLink = memoryNotificationLink(n, viewer) ?? gitNotificationLink(n);
+  const memoryLink =
+    memoryNotificationLink(n, viewer) ?? gitNotificationLink(n) ?? agentNotificationLink(n);
   const title = notificationTitle(n);
   const detail = notificationDetail(n);
   const unread = n.readAt === null;
