@@ -318,9 +318,8 @@ export const notifications = pgTable(
     check("notifications_paused_by", sql`${t.pausedBy} IN (${list(SCHEDULE_PAUSED_BY)})`),
     check(
       "notifications_actor",
-      sql`(${t.kind} = 'skill.version.site_published' OR ${t.kind} LIKE 'team.%') = (${t.actorUserId} IS NOT NULL)
-        OR (${t.kind} IN (${list(MEMORY_OBJECT_KINDS)}))
-        OR (${t.kind} LIKE 'agent.%' AND ${t.actorUserId} IS NOT NULL)`,
+      sql`(${t.kind} = 'skill.version.site_published' OR ${t.kind} LIKE 'team.%' OR ${t.kind} LIKE 'agent.%') = (${t.actorUserId} IS NOT NULL)
+        OR (${t.kind} IN (${list(MEMORY_OBJECT_KINDS)}))`,
     ),
     // Memory kinds (KOBE-645): what each names. A proposal, suggestion or Site proposal names its
     // object (a suggestion its project too) and may name who acted (`actor_user_id`); a reminder

@@ -1,5 +1,5 @@
 {
-  "id": "84c80706-4b7c-4084-a0c9-4ccd9e6c35ca",
+  "id": "d615a336-54d2-4070-a8b2-d2abfa0617d5",
   "prevId": "957ea021-02ec-4d22-af54-a7e5daefe9d5",
   "version": "7",
   "dialect": "postgresql",
@@ -16429,7 +16429,7 @@
         },
         "notifications_actor": {
           "name": "notifications_actor",
-          "value": "(\"notifications\".\"kind\" = 'skill.version.site_published' OR \"notifications\".\"kind\" LIKE 'team.%') = (\"notifications\".\"actor_user_id\" IS NOT NULL)\n        OR (\"notifications\".\"kind\" IN ('memory.proposal.received', 'memory.proposal.accepted', 'memory.proposal.dismissed', 'memory.proposal.changes_requested', 'memory.proposal.expired', 'memory.suggestion.received', 'memory.suggestion.accepted', 'memory.suggestion.dismissed', 'memory.suggestion.expired', 'memory.suggestion.stale', 'memory.site_proposal.received', 'memory.site_proposal.confirmed', 'memory.site_proposal.changes_requested', 'memory.site_proposal.accepted', 'memory.site_proposal.dismissed', 'memory.site_proposal.expired'))\n        OR (\"notifications\".\"kind\" LIKE 'agent.%' AND \"notifications\".\"actor_user_id\" IS NOT NULL)"
+          "value": "(\"notifications\".\"kind\" = 'skill.version.site_published' OR \"notifications\".\"kind\" LIKE 'team.%' OR \"notifications\".\"kind\" LIKE 'agent.%') = (\"notifications\".\"actor_user_id\" IS NOT NULL)\n        OR (\"notifications\".\"kind\" IN ('memory.proposal.received', 'memory.proposal.accepted', 'memory.proposal.dismissed', 'memory.proposal.changes_requested', 'memory.proposal.expired', 'memory.suggestion.received', 'memory.suggestion.accepted', 'memory.suggestion.dismissed', 'memory.suggestion.expired', 'memory.suggestion.stale', 'memory.site_proposal.received', 'memory.site_proposal.confirmed', 'memory.site_proposal.changes_requested', 'memory.site_proposal.accepted', 'memory.site_proposal.dismissed', 'memory.site_proposal.expired'))"
         },
         "notifications_memory": {
           "name": "notifications_memory",
