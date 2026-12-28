@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModelFileState } from "./protocol.js";
+import type { ModelFileModel, ModelFileState } from "./protocol.js";
 import {
   branchModel,
   registerKaijuModels,
@@ -89,5 +89,44 @@ describe("kaiju-models input hook (KOBE-279)", () => {
     await fire([modelChange(RUN_MODEL.id), user]);
     await fire([]);
     expect(selected).toEqual([]);
+  });
+});
+
+describe("kaiju-models input hook: image input (KOBE-1144)", () => {
+  it("re-registers and re-selects the same model when only its image input changed", async () => {
+    let current: ModelFileState = state;
+    const registered: unknown[] = [];
+    const selected: { input?: readonly string[] }[] = [];
+    type Handler = (e: unknown, ctx: InputContextLike) => Promise<void>;
+    const handlers = new Map<string, Handler>();
+    const api = {
+      registerProvider: (p: unknown) => void registered.push(p),
+      on: (event: string, h: Handler) => void handlers.set(event, h),
+      setModel: async (m: { input?: readonly string[] }) => {
+        selected.push(m);
+        return true;
+      },
+    } as unknown as ExtensionApiLike;
+    await registerKaijuModels(api, {
+      env: { KAIJU_MODEL_FILE: "/x/model.json" },
+      readState: async () => current,
+      pi: {
+        createProvider: (o) => o as never,
+        createAssistantMessageEventStream: () => ({}) as never,
+      },
+      apis: {} as never,
+      warn: () => undefined,
+    });
+    const fire = () =>
+      handlers.get("input")?.({}, { model: RUN_MODEL, sessionManager: { getBranch: () => [] } });
+    await fire();
+    expect(selected).toEqual([]);
+    current = {
+      ...state,
+      model: { ...(state.model as ModelFileModel), accepts_images: false },
+    };
+    await fire();
+    expect(registered).toHaveLength(2);
+    expect(selected.map((m) => m.input)).toEqual([["text"]]);
   });
 });

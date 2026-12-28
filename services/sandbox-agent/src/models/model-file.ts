@@ -36,10 +36,11 @@ export function modelFileState(content: ModelFileContent): ModelFileState {
 }
 
 function modelFileModel(model: RunModel): ModelFileModel {
-  const { gatewayModel, api, limits } = model;
+  const { gatewayModel, api, limits, acceptsImages } = model;
   return {
     gateway_model: gatewayModel,
     api,
+    ...(acceptsImages === undefined ? {} : { accepts_images: acceptsImages }),
     ...(limits === undefined
       ? {}
       : { max_output_tokens: limits.maxOutputTokens, context_window: limits.contextWindow }),
@@ -54,7 +55,8 @@ function sameContent(a: ModelFileContent, b: ModelFileContent): boolean {
     a.model?.gatewayModel === b.model?.gatewayModel &&
     a.model?.api === b.model?.api &&
     a.model?.limits?.maxOutputTokens === b.model?.limits?.maxOutputTokens &&
-    a.model?.limits?.contextWindow === b.model?.limits?.contextWindow
+    a.model?.limits?.contextWindow === b.model?.limits?.contextWindow &&
+    a.model?.acceptsImages === b.model?.acceptsImages
   );
 }
 

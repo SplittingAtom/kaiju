@@ -25,7 +25,14 @@ import {
   type FixtureResources,
   type FixtureTool,
 } from "./testing/fixture-mcp-server.js";
-import { PI_AVAILABLE, PI_BIN, REAL_POLICY_EXTENSION } from "./testing/real-pi.js";
+import {
+  EXECUTOR_BUILT,
+  EXECUTOR_ENTRY,
+  PI_AVAILABLE,
+  PI_BIN,
+  REAL_EXEC_EXTENSION,
+  REAL_POLICY_EXTENSION,
+} from "./testing/real-pi.js";
 
 /**
  * KOBE-1121 (RS-3) against the REAL pinned Pi with the real kaiju-models, kaiju-policy and the real
@@ -123,8 +130,8 @@ function fixedTokens(token: string): ModelTokenSource {
   return { current: async () => token, onChange: () => () => undefined };
 }
 
-async function start() {
-  mcpServer = await startFixtureMcpServer(TOOLS, RESOURCES);
+async function start(options: { exec?: boolean; resources?: FixtureResources } = {}) {
+  mcpServer = await startFixtureMcpServer(TOOLS, options.resources ?? RESOURCES);
   gateway = await startLocalGateway({
     enabledModels: [MODEL.gateway_model],
     isRunLeased: () => true,
@@ -138,6 +145,14 @@ async function start() {
       tokens: fixedTokens(gateway.mintToken()),
     },
     mcp: { proxyUrl: mcpServer.url, tokens: fixedTokens(MCP_TOKEN) },
+    ...(options.exec === true
+      ? {
+          exec: {
+            extension: REAL_EXEC_EXTENSION,
+            wiring: { executorEntry: EXECUTOR_ENTRY, nodeBin: process.execPath },
+          },
+        }
+      : {}),
   });
   return { h, gateway, mcpServer };
 }
@@ -201,9 +216,11 @@ async function run(
   message: string,
   mcp: RunMcpContext,
   hiddenTools?: string[],
+  acceptsImages?: boolean,
 ) {
   const config = {
     model: MODEL,
+    ...(acceptsImages === undefined ? {} : { model_accepts_images: acceptsImages }),
     ...(hiddenTools === undefined ? {} : { hidden_tools: hiddenTools }),
   };
   const result = await harness.server.command(
@@ -375,3 +392,59 @@ describe.skipIf(!PI_AVAILABLE)("connector resources in real Pi (KOBE-1121)", () 
     );
   }, 180_000);
 });
+
+describe.skipIf(!PI_AVAILABLE || !EXECUTOR_BUILT)(
+  "connector resources with kaiju-exec in real Pi (KOBE-1144, KOBE-1145)",
+  () => {
+    it("saves a resource image for a text-only model; the model gets the path", async () => {
+      const { h, gateway } = await start({ exec: true });
+      answerChecks(h);
+      const steps = [{ name: "read_mcp_resource", args: { server: "docs", uri: IMAGE_URI } }];
+      await run(h, RUN, THREAD, `steps: ${JSON.stringify(steps)}`, mcpOf(), undefined, false);
+      const [image] = endsOf(h, RUN);
+      expect(image?.result?.content?.some((c) => c.type === "image")).toBe(false);
+      const text = textOf(image);
+      expect(text).toMatch(
+        new RegExp(
+          `^\\[Binary resource ${IMAGE_URI} \\(image/png, \\d+B\\) saved to \\S+\\.png\\]$`,
+        ),
+      );
+      const saved = /saved to (\S+)\]/.exec(text)?.[1] as string;
+      expect(Buffer.compare(await readFile(saved), Buffer.from(PNG, "base64"))).toBe(0);
+      // The model got the pointer, not the image.
+      const body = (chatCalls(gateway.seen).at(-1) as SeenRequest).body ?? "";
+      expect(body).toContain(`saved to ${saved}`);
+      expect(body).not.toContain(PNG);
+    }, 180_000);
+
+    it("still shows the image to a model that accepts images", async () => {
+      const { h } = await start({ exec: true });
+      answerChecks(h);
+      const steps = [{ name: "read_mcp_resource", args: { server: "docs", uri: IMAGE_URI } }];
+      await run(h, RUN, THREAD, `steps: ${JSON.stringify(steps)}`, mcpOf(), undefined, true);
+      const [image] = endsOf(h, RUN);
+      expect(image?.result?.content).toContainEqual(
+        expect.objectContaining({ type: "image", mimeType: "image/png", data: PNG }),
+      );
+    }, 180_000);
+
+    it("caps a listing across all connectors at 1000 entries per connector", async () => {
+      const many = Array.from({ length: 1005 }, (_, i) => ({
+        uri: `docs://many/${i}`,
+        name: `Doc ${i}`,
+      }));
+      const { h } = await start({ exec: true, resources: { ...RESOURCES, resources: many } });
+      answerChecks(h);
+      const steps = [{ name: "list_mcp_resources", args: {} }];
+      await run(h, RUN, THREAD, `steps: ${JSON.stringify(steps)}`, mcpOf());
+      const [list] = endsOf(h, RUN);
+      const text = textOf(list);
+      expect(text).toContain('{"truncated":[{"server":"docs","listed":1000,"omitted":5}]');
+      const full = /\[Full output: (\S+) \(read it with offset\/limit\)\]/.exec(text)?.[1];
+      const payload = JSON.parse(await readFile(full as string, "utf8")) as {
+        resources: unknown[];
+      };
+      expect(payload.resources).toHaveLength(1000);
+    }, 180_000);
+  },
+);

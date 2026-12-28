@@ -307,7 +307,7 @@ function ImagesField({ choice }: { readonly choice: ImageChoice }) {
     <Checkbox
       className="mb-3"
       label="Accepts images (vision)."
-      hint="Image attachments are shown to the model only when this is on."
+      hint="Image attachments and images the agent reads are shown to the model only when this is on."
       checked={choice.checked}
       onChange={(e) => choice.set(e.target.checked)}
     />
