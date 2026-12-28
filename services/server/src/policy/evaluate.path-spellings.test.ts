@@ -6,8 +6,9 @@ import { run } from "./evaluate.test-helpers.js";
 /**
  * KOBE-1142 (Chris 2026-12-27): Pi 1.11's file tools open another spelling of a path when the
  * written one names nothing (curly apostrophe, NFD accents, a narrow no-break space before AM/PM).
- * Path rules therefore match every spelling: a rule naming either spelling matches a call using
- * either, for deny, ask and allow rules and agent tool lists alike.
+ * Deny and ask rules therefore match every spelling, as typed and folded; allow rules widen to
+ * other spellings only for the tools that open them (read, edit, ls, grep, find), never for
+ * write or Kaiju's own tools, which open a path exactly as typed.
  */
 const CURLY = "/workspace/Capture d\u2019\u00e9cran.png";
 const PLAIN = "Capture d'\u00e9cran.png";
@@ -82,13 +83,71 @@ describe("path rules match every spelling Pi 1.11 opens", () => {
     expect(decision.reasons[0]?.code).toBe("agent_tool_deny");
   });
 
-  it("an allow rule naming one spelling allows the other", () => {
-    const allow = rule("user", "allow", "edit", { arg_pattern: { "/path": CURLY } });
+  it("an allow rule widens to other spellings only for tools that open them (read)", () => {
+    const allow = rule("user", "allow", "read", { arg_pattern: { "/path": CURLY } });
     const decide = (path: string, rules = [allow]) =>
-      run({ tool: edit, input: editInput(path), rules, options: { mode: "ask-all" } });
+      run({ tool: builtin("read"), input: { path }, rules, options: { mode: "ask-all" } });
     const exact = decide("Capture d\u2019\u00e9cran.png");
     expect(decide("Capture d\u2019\u00e9cran.png", []).effect).not.toBe(exact.effect);
     expect(decide(PLAIN)).toEqual(exact);
+    expect(decide(NFD)).toEqual(exact);
+  });
+
+  it("an allow rule for write or a Kaiju tool never widens to another file", () => {
+    for (const [name, inputOf] of [
+      ["write", (path: string) => ({ path, content: "x" })],
+      ["open_file", (path: string) => ({ path })],
+    ] as const) {
+      const tool = builtin(name);
+      const allowOf = (glob: string) =>
+        rule("user", "allow", name, { arg_pattern: { "/path": glob } });
+      const decide = (path: string, glob: string) =>
+        run({ tool, input: inputOf(path), rules: [allowOf(glob)], options: { mode: "ask-all" } });
+      const none = run({ tool, input: inputOf("out/it\u2019s.md"), options: { mode: "ask-all" } });
+      // The exact spelling is allowed...
+      expect(decide("out/it's.md", "/workspace/out/it's.md").effect, name).not.toBe(none.effect);
+      // ...another spelling, another file for write and Kaiju's tools, is not.
+      expect(decide("out/it\u2019s.md", "/workspace/out/it's.md").effect, name).toBe(none.effect);
+      expect(decide("Cafe\u0301/a.md", "/workspace/Caf\u00e9/a.md").effect, name).toBe(
+        run({ tool, input: inputOf("Cafe\u0301/a.md"), options: { mode: "ask-all" } }).effect,
+      );
+    }
+  });
+
+  it("deny rules cover read, ls, grep and find too", () => {
+    for (const [name, input] of [
+      ["read", { path: PLAIN }],
+      ["ls", { path: PLAIN }],
+      ["grep", { pattern: "x", path: PLAIN }],
+      ["find", { pattern: "*", path: PLAIN }],
+    ] as const) {
+      const decision = run({
+        tool: builtin(name),
+        input,
+        rules: [rule("team", "deny", name, { arg_pattern: { "/path": CURLY } })],
+      });
+      expect(decision.effect, name).toBe("deny");
+    }
+  });
+
+  it("matches the combined NFD and straight-apostrophe spelling against a curly rule", () => {
+    const decision = run({ tool: edit, input: editInput(NFD), rules: [deny(CURLY)] });
+    expect(decision.effect).toBe("deny");
+  });
+
+  it("a deny rule matches the call as typed too, so ? still spans an NFD accent", () => {
+    const decision = run({
+      tool: edit,
+      input: editInput("cafe\u0301.md"),
+      rules: [deny("/workspace/caf??.md")],
+    });
+    expect(decision.effect).toBe("deny");
+    const single = run({
+      tool: edit,
+      input: editInput("cafe\u0301"),
+      rules: [deny("/workspace/cafe?")],
+    });
+    expect(single.effect).toBe("deny");
   });
 
   it("still refuses @, ~ and special-space call paths before any rule", () => {

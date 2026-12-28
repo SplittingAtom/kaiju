@@ -27,8 +27,9 @@ import {
  *    rewrite in ways a glob can't see (`~`, `@` prefix, `file://`, Unicode spaces) are denied.
  *    Rules match the canonical path; the call itself runs with the original input (the signed
  *    one). Omitted optional paths (ls, grep, find) match as the cwd. Rule and path are compared
- *    in folded spelling (`foldPathSpelling`, KOBE-1142): the other spellings Pi 1.11 opens
- *    (curly apostrophe, NFD, U+202F before AM/PM) match a rule naming either one.
+ *    as typed and in folded spelling (`foldPathSpelling`, KOBE-1142): the other spellings Pi
+ *    1.11 opens (curly apostrophe, NFD, U+202F before AM/PM) match a deny or ask rule naming
+ *    either one; allow rules fold only for read, edit, ls, grep and find.
  *
  * kaiju-tools: `create_artifact` / `update_artifact` use the published strict schemas
  * (`artifactToolInputSchema`, KOBE-127: kinds, title and 512 KiB content caps, `language` only for
@@ -114,8 +115,10 @@ export function canonicalPath(path: string): string | undefined {
  * KOBE-1142 (Chris 2026-12-27): the spelling a path rule and a call path are compared in. Pi 1.11's
  * file tools open another spelling when the written one names nothing (core/tools/path-utils.js
  * `variants`): a curly apostrophe for a straight one, NFD accents, a narrow no-break space before
- * AM/PM. Folding both sides the same way (NFC, U+2019 → `'`, U+202F before AM/PM → space) makes a
- * rule naming either spelling match a call using either. A leading `@` before an absolute path
+ * AM/PM. Folding both sides the same way (NFC, U+2019 → `'`, U+202F before AM/PM → space) lets a
+ * deny or ask rule naming either spelling match a call using either; allow rules fold only for
+ * the tools that open other spellings (`opensOtherSpellings`), so an allow never widens to a
+ * different file that `write` or a Kaiju tool would open exactly as typed. A leading `@` before an absolute path
  * (what Pi 1.10 strips) is dropped too; call paths never keep one (canonicalPath refuses them).
  */
 export function foldPathSpelling(path: string): string {
@@ -126,7 +129,15 @@ export function foldPathSpelling(path: string): string {
   return folded.startsWith("@/") ? folded.slice(1) : folded;
 }
 
-/** Whether `pointer` of `tool`'s input is a filesystem path (matched in folded spelling). */
+/** Pi 1.11's tools that try other spellings when the path typed names nothing (path-utils.js). */
+const VARIANT_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "ls", "grep", "find"]);
+
+/** Whether `tool` may open another spelling of the path typed (built-in Pi tools only). */
+export function opensOtherSpellings(tool: ToolDescriptor): boolean {
+  return tool.source !== "mcp" && VARIANT_TOOLS.has(tool.name);
+}
+
+/** Whether `pointer` of `tool`'s input is a filesystem path (also matched in folded spelling). */
 export function isPathArgument(tool: ToolDescriptor, pointer: string): boolean {
   return pointer === "/path" && tool.source !== "mcp" && Object.hasOwn(PATH_TOOLS, tool.name);
 }

@@ -8,7 +8,7 @@ import {
   type JsonObject,
   type ToolDescriptor,
 } from "@kaiju/protocol";
-import { foldPathSpelling, isPathArgument } from "./tool-inputs.js";
+import { foldPathSpelling, isPathArgument, opensOtherSpellings } from "./tool-inputs.js";
 
 /**
  * Pattern matching for policy rules, built on the protocol's glob grammar (`*`, `?`, `\` escape;
@@ -80,12 +80,16 @@ export function matchArgPattern(
     if (value === undefined) return unmatchable(bias);
     const subject = subjectOf(value);
     if (subject === undefined) return unmatchable(bias);
-    // A file tool's path: rule and call compared in the spelling Pi 1.11 folds (KOBE-1142).
-    if (tool !== undefined && isPathArgument(tool, pointer) && typeof value === "string") {
-      if (!isValidGlob(glob)) return unmatchable(bias);
-      return matchSubject(foldPathSpelling(glob), foldPathSpelling(subject), bias);
+    if (matchSubject(glob, subject, bias)) return true;
+    // A file tool's path (KOBE-1142): Pi 1.11 may open another spelling of it. A restricting rule
+    // also matches in folded spelling (raw first, so `?` still spans an NFD accent as typed); an
+    // allow rule only for the tools that open other spellings themselves, never for write or
+    // Kaiju's own tools, which open exactly the path typed.
+    if (tool === undefined || typeof value !== "string" || !isPathArgument(tool, pointer)) {
+      return false;
     }
-    return matchSubject(glob, subject, bias);
+    if (bias === "loosen" && !opensOtherSpellings(tool)) return false;
+    return matchSubject(foldPathSpelling(glob), foldPathSpelling(subject), bias);
   });
 }
 
