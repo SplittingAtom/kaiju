@@ -94,7 +94,11 @@ describe("roster search and sort (KOBE-1147)", () => {
     expect(order()).toEqual(["Triage"]);
     await userEvent.click(screen.getByRole("checkbox", { name: "Update available only" }));
     expect(await screen.findByText("No agent matches.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    await userEvent.click(
+      within(screen.getByRole("search", { name: "Search and sort agents" })).getByRole("button", {
+        name: "Clear search and filters",
+      }),
+    );
     expect(order()).toEqual(["Analyst", "Triage", "Writer"]);
     expect(count()).toBe("3 agents");
   });
@@ -137,5 +141,29 @@ describe("roster search and sort (KOBE-1147)", () => {
     expect(
       screen.getByText("Searches the agents loaded so far; Load more to include the rest."),
     ).toBeTruthy();
+  });
+
+  it("counts what the table shows with Proposed on, against the proposals", async () => {
+    await teamTab();
+    await userEvent.click(screen.getByRole("button", { name: /^Proposed/ }));
+    expect(order()).toEqual(["Writer"]);
+    expect(count()).toBe("1 agents");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "zzz");
+    expect(await screen.findByText("No agent matches.")).toBeTruthy();
+    expect(screen.queryByText("No proposals are waiting.")).toBeNull();
+    expect(count()).toBe("0 of 1 agents");
+  });
+
+  it("offers Clear in the toolbar whenever a search or filter hides agents", async () => {
+    await teamTab();
+    const region = screen.getByRole("search", { name: "Search and sort agents" });
+    expect(within(region).queryByRole("button", { name: "Clear search and filters" })).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Dangerous only" }));
+    expect(order()).toEqual(["Triage"]);
+    await userEvent.click(
+      within(region).getByRole("button", { name: "Clear search and filters" }),
+    );
+    expect(order()).toEqual(["Analyst", "Triage", "Writer"]);
+    expect(within(region).queryByRole("button", { name: "Clear search and filters" })).toBeNull();
   });
 });

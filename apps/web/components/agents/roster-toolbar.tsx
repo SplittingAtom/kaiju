@@ -32,6 +32,7 @@ export function useRosterView(tab: AgentRosterTab) {
 export function RosterToolbar({
   tab,
   rows,
+  total,
   shown,
   view,
   onChange,
@@ -40,7 +41,9 @@ export function RosterToolbar({
   readonly tab: AgentRosterTab;
   /** The tab's loaded rows, before the view. */
   readonly rows: readonly AgentRosterRow[];
-  /** How many rows the view shows. */
+  /** How many rows the list holds before the search and filters (Proposed on: the proposals). */
+  readonly total: number;
+  /** How many rows the table shows. */
   readonly shown: number;
   readonly view: RosterView;
   readonly onChange: (view: RosterView) => void;
@@ -107,8 +110,9 @@ export function RosterToolbar({
       </FormRow>
       <p className="mt-2 mb-0 flex flex-wrap items-center gap-2 text-sm text-console-muted">
         <span role="status">
-          {shown === rows.length ? `${rows.length} agents` : `${shown} of ${rows.length} agents`}
+          {shown === total ? `${total} agents` : `${shown} of ${total} agents`}
         </span>
+        <ClearRosterView view={view} onChange={onChange} />
         {morePages && (
           <span>Searches the agents loaded so far; Load more to include the rest.</span>
         )}
@@ -117,8 +121,11 @@ export function RosterToolbar({
   );
 }
 
-/** Clears the search and the filters, keeping the sort. */
-export function ClearRosterView({
+/**
+ * Clears the search and the filters, keeping the sort; shown whenever they hide agents (remembered
+ * filters may, on a later visit).
+ */
+function ClearRosterView({
   view,
   onChange,
 }: {
@@ -128,6 +135,7 @@ export function ClearRosterView({
   if (!narrowed(view)) return null;
   return (
     <Button
+      size="sm"
       variant="secondary"
       onClick={() =>
         onChange({ ...view, query: "", status: "all", dangerous: false, updateAvailable: false })

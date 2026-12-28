@@ -46,8 +46,9 @@ Above each tab's list, **Search** narrows it as you type: it matches an agent's 
 description and owner. **Status** shows only agents in one status, **Dangerous only** only agents
 in Dangerous mode, and **Update available only** only pinned agents behind their latest version.
 **Sort by** orders the list by **Name** (the default), **Recently updated**, **Owner** (Team and
-Site tabs) or **Status**. A line under the controls says how many agents are shown, and **Clear
-search and filters** brings the whole list back when nothing matches.
+Site tabs) or **Status**. A line under the controls says how many agents are shown, and whenever
+a search or filter hides agents, **Clear search and filters** next to it brings the whole list
+back (the sort stays). With **Proposed** on, the count and the search cover the proposals.
 
 Each tab remembers its sort and filters in this browser; the search box starts empty on your next
 visit. The search covers the agents the tab has loaded: when **Load more** is offered, load the
