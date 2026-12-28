@@ -2,6 +2,7 @@ import {
   imitatesAppContext,
   imitatesConnectorTaskResult,
   imitatesSkillRequest,
+  queueMayAdvance,
   withItemReferences,
   withSkillRequest,
   type ActorContext,
@@ -25,6 +26,7 @@ import { isInternalPath } from "../../workspace-files/paths.js";
 import { lockOwnedThread, ownedRun } from "../access.js";
 import { effectiveSkillNames } from "../effective-skills.js";
 import { NO_SEND_STEPS, type SendSteps } from "../../metrics/send-steps.js";
+import { prefetchSiteFacts } from "../site-facts.js";
 import { RunError } from "../errors.js";
 import { failedEvent } from "../lifecycle.js";
 import { checkMentionPaths, rewriteMentions } from "../mentions.js";
@@ -253,6 +255,14 @@ async function submitInTx(
     await scheduled?.before(tx);
     const thread = await lockOwnedThread(tx, viewer, command.thread_id, "thread_not_found");
     steps.mark("lock");
+    // KOBE-1152: the sender's Site credential facts are read on their own pool while the message
+    // is checked and inserted; the run start below uses them instead of reading them itself.
+    // Only when this send starts a run (an idle thread's queue advances): a send that queues
+    // behind an active run, or a skill eval's thread, reads nothing extra.
+    const siteFacts =
+      queueMayAdvance(thread.status) && thread.skillEval !== true
+        ? prefetchSiteFacts(core.agents.siteCredentialFacts, actor.user_id)
+        : undefined;
     if (clientKey !== null) {
       // A repeated submission (same key, same thread) answers with the run it created.
       const seen = await runByClientKey(tx, teamId, thread.id, clientKey);
@@ -355,7 +365,7 @@ async function submitInTx(
     // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it.
     if (command.trigger === "user") await setQueuePaused(tx, teamId, thread.id, false);
     steps.mark("insert");
-    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id);
+    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id, siteFacts);
     await scheduled?.after(tx, { runId: id, budgetBlocked });
     steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };
