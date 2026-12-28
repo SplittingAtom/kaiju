@@ -8,43 +8,57 @@ import { parseToolsSnapshot, type PinnedTool } from "@kaiju/db";
  * Content addressed: an entry is keyed by the connector and the SHA-256 of its stored snapshot,
  * which the caller reads in the same statement as everything else about the connector. A changed
  * snapshot (pin, drift, re-approval) has another hash, so a parse is only ever served for the
- * exact content it was made from; nothing here can be stale. One entry per connector: a new hash
- * replaces the old one.
+ * exact content it was made from. One entry per connector, least recently used dropped first.
+ *
+ * A caller that tells Postgres "I hold these" takes `pinned()` first and uses only that view for
+ * the rows Postgres then leaves out: an eviction or a newer hash stored by a concurrent read
+ * meanwhile cannot leave it without the parse it said it had (PR #1128 review).
  */
+export interface SnapshotEntry {
+  readonly sha256: string;
+  readonly tools: readonly PinnedTool[];
+}
+
 export interface ParsedSnapshots {
-  /** The parsed tools of `connectorId`'s snapshot with this hash; `raw` is read only on a miss. */
-  get(connectorId: string, sha256: string, raw: () => unknown): readonly PinnedTool[];
+  /** The parse of `connectorId`'s snapshot with this hash; `raw` is that snapshot's content. */
+  parse(connectorId: string, sha256: string, raw: unknown): readonly PinnedTool[];
+  /** A copy of what is held now, unaffected by later changes to the cache. */
+  pinned(): ReadonlyMap<string, SnapshotEntry>;
+  /** Holds `entry` again (most recently used), unless a different hash is held for the connector. */
+  keep(connectorId: string, entry: SnapshotEntry): void;
   has(connectorId: string, sha256: string): boolean;
-  /** Each cached connector with the hash of the snapshot it holds the parse of. */
-  known(): [string, string][];
 }
 
 export function createParsedSnapshots(max: number): ParsedSnapshots {
-  // A Map iterates in insertion order: re-inserting on a hit keeps the oldest first.
-  const entries = new Map<
-    string,
-    { readonly sha256: string; readonly tools: readonly PinnedTool[] }
-  >();
+  // A Map iterates in insertion order: re-inserting on use keeps the least recently used first.
+  const entries = new Map<string, SnapshotEntry>();
+  const put = (connectorId: string, entry: SnapshotEntry) => {
+    entries.delete(connectorId);
+    entries.set(connectorId, entry);
+    while (entries.size > max) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
+  };
   return {
-    get(connectorId, sha256, raw) {
+    parse(connectorId, sha256, raw) {
       const hit = entries.get(connectorId);
       if (hit !== undefined && hit.sha256 === sha256) {
-        entries.delete(connectorId);
-        entries.set(connectorId, hit);
+        put(connectorId, hit);
         return hit.tools;
       }
-      const tools = deepFreeze(parseToolsSnapshot(raw()));
-      entries.delete(connectorId);
-      entries.set(connectorId, { sha256, tools });
-      while (entries.size > max) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
-      return tools;
+      const entry = { sha256, tools: deepFreeze(parseToolsSnapshot(raw)) };
+      put(connectorId, entry);
+      return entry.tools;
     },
-    known() {
-      return [...entries].map(([id, e]) => [id, e.sha256]);
+    pinned() {
+      return new Map(entries);
+    },
+    keep(connectorId, entry) {
+      const held = entries.get(connectorId);
+      if (held !== undefined && held.sha256 !== entry.sha256) return;
+      put(connectorId, entry);
     },
     has(connectorId, sha256) {
       return entries.get(connectorId)?.sha256 === sha256;

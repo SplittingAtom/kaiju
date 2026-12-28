@@ -9,6 +9,7 @@ import {
   type ConnectorCredentialSource,
   type ConnectorGrantKind,
   type KaijuTx,
+  type PinnedTool,
 } from "@kaiju/db";
 import {
   matchGlob,
@@ -18,7 +19,7 @@ import {
 } from "@kaiju/protocol";
 import { type RunMcpContext } from "@kaiju/protocol/sandbox-wire";
 import { factMatches, type SiteCredentialFact } from "../connectors/site-credential-store.js";
-import { parsedSnapshots } from "../connectors/parsed-snapshots.js";
+import { parsedSnapshots, type ParsedSnapshots } from "../connectors/parsed-snapshots.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
 import { allowListOffers, hiddenBuiltins } from "../policy/agent-allow.js";
@@ -63,31 +64,50 @@ export interface RunConnectorRow extends TeamConnector {
 export async function loadTeamConnectorRows(
   tx: KaijuTx,
   teamId: string,
+  cache: ParsedSnapshots = parsedSnapshots,
 ): Promise<RunConnectorRow[]> {
-  const known = JSON.stringify(Object.fromEntries(parsedSnapshots.known()));
-  const res = await tx.execute<{
-    id: string;
-    name: string;
-    url: string;
-    auth_kind: RunConnectorRow["authKind"];
-    credential_source: ConnectorCredentialSource;
-    tool_exposure: string;
-    exposure: RunConnectorRow["exposure"];
-    enabled_tools: string[];
-    snapshot_sha256: string;
-    tools_snapshot: unknown;
-  }>(sql`
+  // What Postgres is told we hold, and the only view used for the rows it then leaves out: an
+  // eviction or a concurrent newer hash during the query cannot take a parse away from us.
+  const pinned = cache.pinned();
+  const known = JSON.stringify(
+    Object.fromEntries([...pinned.entries()].map(([id, e]) => [id, e.sha256])),
+  );
+  const res = await tx.execute<ConnectorRowRaw>(sql`
     SELECT x.id, x.name, x.url, x.auth_kind, x.credential_source, x.tool_exposure, x.exposure,
-           x.enabled_tools, x.snapshot_sha256,
-           CASE WHEN x.snapshot_sha256 = (${known}::jsonb ->> x.id::text) THEN NULL
-                ELSE x.tools_snapshot END AS tools_snapshot
+           x.enabled_tools, x.snapshot_sha256, x.held AS snapshot_held,
+           CASE WHEN x.held THEN NULL ELSE x.tools_snapshot END AS tools_snapshot
       FROM (SELECT c.id, c.name, c.url, c.auth_kind, c.credential_source, c.tool_exposure,
-                   tc.exposure, tc.enabled_tools, c.tools_snapshot,
-                   encode(sha256(convert_to(coalesce(c.tools_snapshot::text, ''), 'UTF8')), 'hex')
-                     AS snapshot_sha256
+                   tc.exposure, tc.enabled_tools, c.tools_snapshot, h.sha AS snapshot_sha256,
+                   coalesce(h.sha = (${known}::jsonb ->> c.id::text), false) AS held
               FROM team_connectors tc
               JOIN connectors c ON c.id = tc.connector_id
+              CROSS JOIN LATERAL (SELECT ${SNAPSHOT_SHA256} AS sha) h
              WHERE tc.team_id = ${teamId} AND c.status = 'active') x`);
+  const toolsOf = new Map<string, readonly PinnedTool[]>();
+  const missing: string[] = [];
+  for (const r of res.rows) {
+    if (!r.snapshot_held) {
+      toolsOf.set(r.id, cache.parse(r.id, r.snapshot_sha256, r.tools_snapshot));
+      continue;
+    }
+    const held = pinned.get(r.id);
+    if (held !== undefined && held.sha256 === r.snapshot_sha256) {
+      cache.keep(r.id, held);
+      toolsOf.set(r.id, held.tools);
+    } else {
+      missing.push(r.id);
+    }
+  }
+  // Defensive: a row left out with no parse in hand is read again, never taken as no tools.
+  if (missing.length > 0) {
+    const again = await tx.execute<{ id: string; sha: string; tools_snapshot: unknown }>(sql`
+      SELECT c.id, ${SNAPSHOT_SHA256} AS sha, c.tools_snapshot FROM connectors c
+       WHERE c.id IN (${sql.join(
+         missing.map((id) => sql`${id}`),
+         sql`, `,
+       )})`);
+    for (const r of again.rows) toolsOf.set(r.id, cache.parse(r.id, r.sha, r.tools_snapshot));
+  }
   return res.rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -97,8 +117,27 @@ export async function loadTeamConnectorRows(
     toolExposure: parseConnectorToolExposure(r.tool_exposure),
     exposure: r.exposure,
     enabledTools: r.enabled_tools,
-    tools: parsedSnapshots.get(r.id, r.snapshot_sha256, () => r.tools_snapshot),
+    tools: toolsOf.get(r.id) ?? [],
   }));
+}
+
+/** SHA-256 (hex) of `c.tools_snapshot` as stored, the key of `parsedSnapshots`. */
+const SNAPSHOT_SHA256 = sql.raw(
+  `encode(sha256(convert_to(coalesce(c.tools_snapshot::text, ''), 'UTF8')), 'hex')`,
+);
+
+interface ConnectorRowRaw extends Record<string, unknown> {
+  id: string;
+  name: string;
+  url: string;
+  auth_kind: RunConnectorRow["authKind"];
+  credential_source: ConnectorCredentialSource;
+  tool_exposure: string;
+  exposure: RunConnectorRow["exposure"];
+  enabled_tools: string[];
+  snapshot_sha256: string;
+  snapshot_held: boolean;
+  tools_snapshot: unknown;
 }
 
 /** The user's credentials in this team, and the connectors waiting for a team grant (KOBE-934). */

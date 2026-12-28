@@ -1,8 +1,9 @@
 import pg from "pg";
-import { withTeam } from "@kaiju/db";
+import { withTeam, type KaijuTx } from "@kaiju/db";
 import { describe, expect, it } from "vitest";
 import { fx, useMcpWorld, world } from "../mcp/mcp.test-helpers.js";
 import { enableConnector } from "../testing/mcp-fixtures.js";
+import { createParsedSnapshots, type ParsedSnapshots } from "../connectors/parsed-snapshots.js";
 import { loadTeamConnectorRows } from "./run-mcp.js";
 
 /**
@@ -76,5 +77,74 @@ describe("team connector rows (KOBE-1153)", () => {
     expect(tb?.tools).toBe(ta?.tools);
     expect(ta?.exposure).toBe("all");
     expect(tb?.exposure).toBe("read_only");
+  });
+
+  /** Runs the read with `cache`, calling `during` once its first statement has answered. */
+  const readWith = (team: string, cache: ParsedSnapshots, during: () => Promise<void>) =>
+    withTeam(fx.db, team, (tx) => {
+      let fired = false;
+      const racing = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop !== "execute") return Reflect.get(target, prop, receiver) as unknown;
+          return async (...args: Parameters<KaijuTx["execute"]>) => {
+            const out = await target.execute(...args);
+            if (!fired) {
+              fired = true;
+              await during();
+            }
+            return out;
+          };
+        },
+      });
+      return loadTeamConnectorRows(racing, team, cache);
+    });
+
+  it("keeps the tools when the cache entry is evicted while the query runs", async () => {
+    const w = await world();
+    const cache = createParsedSnapshots(1);
+    const names = w.connector.tools.map((t) => t.name);
+    await withTeam(fx.db, w.team, (tx) => loadTeamConnectorRows(tx, w.team, cache));
+    const got = await readWith(w.team, cache, async () => {
+      cache.parse("someone-else", "h", []); // evicts this connector's entry (bound 1)
+    });
+    expect(got.find((r) => r.id === w.connector.id)?.tools.map((t) => t.name)).toEqual(names);
+    const after = await withTeam(fx.db, w.team, (tx) => loadTeamConnectorRows(tx, w.team, cache));
+    expect(after.find((r) => r.id === w.connector.id)?.tools.map((t) => t.name)).toEqual(names);
+  });
+
+  it("keeps the tools when another read stores a newer hash meanwhile", async () => {
+    const w = await world();
+    const cache = createParsedSnapshots(8);
+    const names = w.connector.tools.map((t) => t.name);
+    await withTeam(fx.db, w.team, (tx) => loadTeamConnectorRows(tx, w.team, cache));
+    const got = await readWith(w.team, cache, async () => {
+      cache.parse(w.connector.id, "f".repeat(64), [w.connector.tools[0]]);
+    });
+    expect(got.find((r) => r.id === w.connector.id)?.tools.map((t) => t.name)).toEqual(names);
+    // The newer entry another read stored is left alone.
+    expect(cache.has(w.connector.id, "f".repeat(64))).toBe(true);
+  });
+
+  it("reads the snapshot again when a row comes back without one it holds no parse for", async () => {
+    const w = await world();
+    const names = w.connector.tools.map((t) => t.name);
+    const real = createParsedSnapshots(8);
+    await withTeam(fx.db, w.team, (tx) => loadTeamConnectorRows(tx, w.team, real));
+    // A cache that names the hash but has lost the parse by the time the rows are read.
+    const forgetful: ParsedSnapshots = {
+      ...real,
+      pinned: () => {
+        const view = real.pinned();
+        let asked = 0;
+        return {
+          entries: () => view.entries(),
+          get: (id: string) => (asked++ === 0 ? undefined : view.get(id)),
+        } as unknown as ReturnType<ParsedSnapshots["pinned"]>;
+      },
+    };
+    const got = await withTeam(fx.db, w.team, (tx) =>
+      loadTeamConnectorRows(tx, w.team, forgetful),
+    );
+    expect(got.find((r) => r.id === w.connector.id)?.tools.map((t) => t.name)).toEqual(names);
   });
 });

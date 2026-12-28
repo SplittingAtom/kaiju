@@ -19,34 +19,53 @@ const tool = (name: string) => ({
 describe("parsed tools snapshots (KOBE-1153)", () => {
   it("parses a snapshot once per content hash", () => {
     const cache = createParsedSnapshots(8);
-    let parses = 0;
-    const raw = () => {
-      parses += 1;
-      return [tool("a"), { name: "bad" }];
-    };
-    const first = cache.get("c1", "h1", raw);
+    const first = cache.parse("c1", "h1", [tool("a"), { name: "bad" }]);
     expect(first.map((t) => t.name)).toEqual(["a"]);
-    expect(cache.get("c1", "h1", raw)).toBe(first);
-    expect(parses).toBe(1);
+    // Same hash, same content by definition: the held parse is returned, nothing is parsed.
+    expect(cache.parse("c1", "h1", [tool("a"), { name: "bad" }])).toBe(first);
     expect(Object.isFrozen(first)).toBe(true);
     expect(Object.isFrozen(first[0])).toBe(true);
   });
 
   it("parses again when the content hash changes", () => {
     const cache = createParsedSnapshots(8);
-    expect(cache.get("c1", "h1", () => [tool("a")]).map((t) => t.name)).toEqual(["a"]);
-    expect(cache.get("c1", "h2", () => [tool("b")]).map((t) => t.name)).toEqual(["b"]);
+    expect(cache.parse("c1", "h1", [tool("a")]).map((t) => t.name)).toEqual(["a"]);
+    expect(cache.parse("c1", "h2", [tool("b")]).map((t) => t.name)).toEqual(["b"]);
     expect(cache.has("c1", "h1")).toBe(false);
   });
 
   it("keeps at most its bound, dropping the least recently used", () => {
     const cache = createParsedSnapshots(2);
-    cache.get("c1", "h", () => [tool("a")]);
-    cache.get("c2", "h", () => [tool("b")]);
-    cache.get("c1", "h", () => []);
-    cache.get("c3", "h", () => [tool("c")]);
+    cache.parse("c1", "h", [tool("a")]);
+    cache.parse("c2", "h", [tool("b")]);
+    cache.parse("c1", "h", []);
+    cache.parse("c3", "h", [tool("c")]);
     expect(cache.has("c1", "h")).toBe(true);
     expect(cache.has("c2", "h")).toBe(false);
     expect(cache.has("c3", "h")).toBe(true);
+  });
+
+  it("pins what it held: a later eviction or hash change does not touch a taken view", () => {
+    const cache = createParsedSnapshots(1);
+    const tools = cache.parse("c1", "h1", [tool("a")]);
+    const pinned = cache.pinned();
+    cache.parse("c2", "h", [tool("b")]); // evicts c1
+    cache.parse("c1", "h2", [tool("z")]);
+    expect(cache.has("c1", "h1")).toBe(false);
+    expect(pinned.get("c1")).toEqual({ sha256: "h1", tools });
+  });
+
+  it("keeps a pinned parse again only while nothing newer is held for the connector", () => {
+    const cache = createParsedSnapshots(4);
+    const old = cache.parse("c1", "h1", [tool("a")]);
+    const pinned = cache.pinned().get("c1");
+    if (pinned === undefined) throw new Error("not pinned");
+    cache.parse("c1", "h2", [tool("b")]);
+    cache.keep("c1", pinned);
+    expect(cache.has("c1", "h2")).toBe(true);
+    const other = createParsedSnapshots(4);
+    other.keep("c1", pinned);
+    expect(other.has("c1", "h1")).toBe(true);
+    expect(other.parse("c1", "h1", [tool("x")])).toBe(old);
   });
 });
