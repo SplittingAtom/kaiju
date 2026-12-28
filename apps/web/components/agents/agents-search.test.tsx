@@ -160,9 +160,7 @@ describe("roster search and sort (KOBE-1147)", () => {
     expect(within(region).queryByRole("button", { name: "Clear search and filters" })).toBeNull();
     await userEvent.click(screen.getByRole("checkbox", { name: "Dangerous only" }));
     expect(order()).toEqual(["Triage"]);
-    await userEvent.click(
-      within(region).getByRole("button", { name: "Clear search and filters" }),
-    );
+    await userEvent.click(within(region).getByRole("button", { name: "Clear search and filters" }));
     expect(order()).toEqual(["Analyst", "Triage", "Writer"]);
     expect(within(region).queryByRole("button", { name: "Clear search and filters" })).toBeNull();
   });

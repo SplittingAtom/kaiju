@@ -52,11 +52,7 @@ const EMPTY: Readonly<Record<AgentRosterTab, string>> = {
  * An empty list's title: nothing matching the search or filters (when the list before them had
  * rows), no proposals waiting, or an empty roster.
  */
-function emptyTitle(
-  tab: AgentRosterTab,
-  onlyProposals: boolean,
-  hidden: boolean,
-): string {
+function emptyTitle(tab: AgentRosterTab, onlyProposals: boolean, hidden: boolean): string {
   if (hidden) return "No agent matches.";
   return onlyProposals ? "No proposals are waiting." : EMPTY[tab];
 }
