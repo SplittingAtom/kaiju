@@ -40,6 +40,19 @@ have. **View** opens a read-only copy of the version a roster runs. Statuses inc
 **Proposed**, **Draft**, **Suspended here** (the team suspended it) and **Suspended site-wide**.
 An agent marked **Dangerous** runs its allowed tools without asking (see below).
 
+### Search and sort the tabs
+
+Above each tab's list, **Search** narrows it as you type: it matches an agent's name, short name,
+description and owner. **Status** shows only agents in one status, **Dangerous only** only agents
+in Dangerous mode, and **Update available only** only pinned agents behind their latest version.
+**Sort by** orders the list by **Name** (the default), **Recently updated**, **Owner** (Team and
+Site tabs) or **Status**. A line under the controls says how many agents are shown, and **Clear
+search and filters** brings the whole list back when nothing matches.
+
+Each tab remembers its sort and filters in this browser; the search box starts empty on your next
+visit. The search covers the agents the tab has loaded: when **Load more** is offered, load the
+rest to include them.
+
 ### The Site tab
 
 The **Site** tab shows each agent as a tile instead of a row: its icon, name, short description,
