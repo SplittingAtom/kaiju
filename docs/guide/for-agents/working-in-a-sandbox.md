@@ -77,6 +77,15 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   fewer results) instead of retrying. If the note also names an incomplete copy that could not be
   removed, that file holds only part of the output: do not use it as the full result.
 
+- **File paths.** Give `read`, `write`, `edit`, `ls`, `grep` and `find` a plain path, absolute or
+  relative to `/workspace`: the server refuses a path that starts with `~`, `@` or `file:` or holds
+  special spaces (non-breaking, narrow or ideographic), because it cannot check where it leads; use
+  `bash` for such a file. When a plain path names nothing, `read`, `edit`, `ls`, `grep` and `find`
+  also try the spellings macOS gives names (a curly apostrophe, decomposed accents, a narrow space
+  before AM/PM), so a screenshot's or download's name typed plainly still finds it; `write` creates
+  the path exactly as written. Rules on a path match both spellings, so another spelling of a
+  refused file is refused too. A `read` of an image names the file in its result.
+
 - A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
   sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,
   a run, an admin tool) is refused with `409 workspace_pending_deletion` and the message "This

@@ -478,4 +478,90 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
       }
     });
   });
+
+  // Pi 1.11 takes paths as written: no leading `@` stripped, no Unicode space made plain; the tools
+  // that need an existing entry then try the spellings a model gets wrong (a plain space for
+  // U+202F before AM/PM, U+3000 typed as a plain space, NFD, a curly apostrophe), the written one first.
+  describe("paths as written (Pi 1.11)", { timeout: PARITY_TIMEOUT_MS }, () => {
+    const names = {
+      at: "@types",
+      ideographic: "\u4f1a\u8b70\u3000\u30e1\u30e2",
+      screenshot: "Shot 1.02\u202fPM.dir",
+      curly: "Capture d\u2019\u00e9cran".normalize("NFD"),
+    };
+    const typed = {
+      at: "@types",
+      ideographic: "\u4f1a\u8b70\u3000\u30e1\u30e2",
+      screenshot: "Shot 1.02 PM.dir",
+      curly: "Capture d'\u00e9cran",
+    };
+    beforeAll(async () => {
+      if (!PI_AVAILABLE) return;
+      for (const name of Object.values(names)) {
+        await mkdir(path.join(work, "asw", name), { recursive: true });
+        await writeFile(path.join(work, "asw", name, "f.txt"), "needle here\n");
+      }
+      // Both spellings exist: the written one wins.
+      await mkdir(path.join(work, "asw", "types"), { recursive: true });
+      await writeFile(path.join(work, "asw", "types", "f.txt"), "other needle\n");
+    });
+
+    it("read, edit and ls find the same entry as Pi's own", async () => {
+      for (const name of Object.values(typed)) {
+        await same("read", { path: `asw/${name}/f.txt` });
+        await same("ls", { path: `asw/${name}` });
+      }
+      // Pi's own message names its lookup (lstat locally, access through operations).
+      const missing = (await run(routed, "read", { path: "asw/Shot 1.02 PM.dir/none.txt" })) as {
+        error?: string;
+      };
+      expect(missing.error).toMatch(/^ENOENT: no such file or directory, access '.*none\.txt'$/);
+      for (const [key, name] of Object.entries(typed)) {
+        const file = path.join(work, "asw", names[key as keyof typeof names], "f.txt");
+        const params = { path: `asw/${name}/f.txt`, edits: [{ oldText: "here", newText: "HERE" }] };
+        const expected = await run(local, "edit", params);
+        await writeFile(file, "needle here\n");
+        expect(await run(routed, "edit", params), name).toEqual(expected);
+        expect(await readFile(file, "utf8")).toBe("needle HERE\n");
+        await writeFile(file, "needle here\n");
+      }
+    });
+
+    it("grep and find search the same place as Pi's own", async () => {
+      const listed = path.join(root, "fd-asw.txt");
+      await writeFile(
+        listed,
+        Object.values(names)
+          .map((name) => `${path.join(work, "asw", name)}/f.txt`)
+          .join("\n") + "\n",
+      );
+      process.env.FAKE_FD_OUTPUT = listed;
+      try {
+        await writeFile(log, "");
+        const cases: [string, Params][] = [];
+        for (const name of Object.values(typed)) {
+          cases.push(["grep", { pattern: "needle", path: `asw/${name}` }]);
+          cases.push(["find", { pattern: "*.txt", path: `asw/${name}` }]);
+        }
+        cases.push(["grep", { pattern: "needle", path: "asw/@nowhere" }]);
+        cases.push(["find", { pattern: "*.txt", path: "asw/@nowhere" }]);
+        for (const [tool, params] of cases) {
+          const before = (await invocations()).length;
+          const expected = await run(local, tool, params);
+          const localCalls = (await invocations(before)).length;
+          const actual = await run(routed, tool, params);
+          const all = await invocations(before);
+          expect(actual, JSON.stringify(params)).toEqual(expected);
+          expect(all.slice(localCalls), JSON.stringify(params)).toEqual(all.slice(0, localCalls));
+        }
+        // Not only equal to Pi's: `@types` is the folder named so, not `types`.
+        const grep = (await run(routed, "grep", { pattern: "needle", path: "asw/@types" })) as {
+          content: { text: string }[];
+        };
+        expect(grep.content[0]?.text).toBe("f.txt:1: needle here");
+      } finally {
+        delete process.env.FAKE_FD_OUTPUT;
+      }
+    });
+  });
 });

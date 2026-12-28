@@ -26,7 +26,10 @@ import {
  *    sandbox cwd (`/workspace`): relative → absolute, `//`, `.`, `..` collapsed. Inputs Pi would
  *    rewrite in ways a glob can't see (`~`, `@` prefix, `file://`, Unicode spaces) are denied.
  *    Rules match the canonical path; the call itself runs with the original input (the signed
- *    one). Omitted optional paths (ls, grep, find) match as the cwd.
+ *    one). Omitted optional paths (ls, grep, find) match as the cwd. Rule and path are compared
+ *    as typed and in folded spelling (`foldPathSpelling`, KOBE-1142): the other spellings Pi
+ *    1.11 opens (curly apostrophe, NFD, U+202F before AM/PM) match a deny or ask rule naming
+ *    either one; allow rules fold only for read, edit, ls, grep and find.
  *
  * kaiju-tools: `create_artifact` / `update_artifact` use the published strict schemas
  * (`artifactToolInputSchema`, KOBE-127: kinds, title and 512 KiB content caps, `language` only for
@@ -94,7 +97,9 @@ const PATH_TOOLS: Readonly<Record<string, { readonly defaultsToCwd: boolean }>> 
   editor_read: { defaultsToCwd: false },
 };
 
-// Characters Pi rewrites in paths (utils/paths.js UNICODE_SPACES).
+// Characters Pi rewrites in paths (utils/paths.js UNICODE_SPACES). Pi 1.11 takes `@` and these
+// spaces as written but may still try the plain-space spelling; 1.10 sandboxes (PI_PREVIOUS_MINORS)
+// strip `@` and replace them. Both stay refused, so a rule never sees another path than either opens.
 const PI_REWRITTEN_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/u;
 
 /** The canonical absolute path Pi would open, or undefined if Pi would rewrite it opaquely. */
@@ -104,6 +109,37 @@ export function canonicalPath(path: string): string | undefined {
   }
   if (PI_REWRITTEN_SPACES.test(path)) return undefined;
   return posix.resolve(SANDBOX_CWD, path);
+}
+
+/**
+ * KOBE-1142 (Chris 2026-12-27): the spelling a path rule and a call path are compared in. Pi 1.11's
+ * file tools open another spelling when the written one names nothing (core/tools/path-utils.js
+ * `variants`): a curly apostrophe for a straight one, NFD accents, a narrow no-break space before
+ * AM/PM. Folding both sides the same way (NFC, U+2019 → `'`, U+202F before AM/PM → space) lets a
+ * deny or ask rule naming either spelling match a call using either; allow rules fold only for
+ * the tools that open other spellings (`opensOtherSpellings`), so an allow never widens to a
+ * different file that `write` or a Kaiju tool would open exactly as typed. A leading `@` before an absolute path
+ * (what Pi 1.10 strips) is dropped too; call paths never keep one (canonicalPath refuses them).
+ */
+export function foldPathSpelling(path: string): string {
+  const folded = path
+    .normalize("NFC")
+    .replace(/\u2019/g, "'")
+    .replace(/\u202F(AM|PM)\./gi, " $1.");
+  return folded.startsWith("@/") ? folded.slice(1) : folded;
+}
+
+/** Pi 1.11's tools that try other spellings when the path typed names nothing (path-utils.js). */
+const VARIANT_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "ls", "grep", "find"]);
+
+/** Whether `tool` may open another spelling of the path typed (built-in Pi tools only). */
+export function opensOtherSpellings(tool: ToolDescriptor): boolean {
+  return tool.source !== "mcp" && VARIANT_TOOLS.has(tool.name);
+}
+
+/** Whether `pointer` of `tool`'s input is a filesystem path (also matched in folded spelling). */
+export function isPathArgument(tool: ToolDescriptor, pointer: string): boolean {
+  return pointer === "/path" && tool.source !== "mcp" && Object.hasOwn(PATH_TOOLS, tool.name);
 }
 
 export type PreparedInput =
