@@ -17,6 +17,13 @@ const UNAVAILABLE_REASONS: Readonly<Record<AgentRosterUnavailableReason, string>
   owner_deactivated: "its owner was deactivated",
 };
 
+/** Who owns the row, as the Team and Site tabs show it (and the Owner sort reads it). */
+export function ownerLabel(row: AgentRosterRow): string {
+  if (row.kind === "gallery") return "Kaiju gallery";
+  if (row.kind === "team_owned") return row.ownerName ? `${row.ownerName} (team)` : "The team";
+  return row.ownerName ?? "—";
+}
+
 /** The row's status for its tab (AR1); a draft reads "Draft" on Personal. */
 export function rosterStatusLabel(row: AgentRosterRow, tab: AgentRosterTab): string {
   switch (row.status) {

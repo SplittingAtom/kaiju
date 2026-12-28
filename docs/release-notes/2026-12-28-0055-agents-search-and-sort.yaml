@@ -1,0 +1,5 @@
+title: Search and sort on the Agents page
+summary: The Personal, Team and Site tabs of Agents now have a search box, filters for status, Dangerous and Update available, and a sort by name, recently updated, owner or status. Each tab remembers its sort and filters in this browser.
+guide: agents/agents.md#search-and-sort-the-tabs
+audience: member
+icon: bot
