@@ -4,7 +4,7 @@ import {
   connectors,
   eq,
   inArray,
-  parseToolsSnapshot,
+  sql,
   teamConnectors,
   type ConnectorCredentialSource,
   type ConnectorGrantKind,
@@ -18,6 +18,7 @@ import {
 } from "@kaiju/protocol";
 import { type RunMcpContext } from "@kaiju/protocol/sandbox-wire";
 import { factMatches, type SiteCredentialFact } from "../connectors/site-credential-store.js";
+import { parsedSnapshots } from "../connectors/parsed-snapshots.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
 import { allowListOffers, hiddenBuiltins } from "../policy/agent-allow.js";
@@ -53,36 +54,50 @@ export interface RunConnectorRow extends TeamConnector {
   readonly toolExposure: ConnectorToolExposure;
 }
 
-/** Active connectors the team enabled, in the shape the MCP proxy core uses. */
+/**
+ * Active connectors the team enabled, in the shape the MCP proxy core uses. KOBE-1153: each
+ * snapshot's SHA-256 is computed in the same statement, and the snapshot itself is sent only when
+ * this server has not parsed that exact content (`parsedSnapshots`): a run start no longer moves
+ * and parses every tool of every connector on each send.
+ */
 export async function loadTeamConnectorRows(
   tx: KaijuTx,
   teamId: string,
 ): Promise<RunConnectorRow[]> {
-  const rows = await tx
-    .select({
-      id: connectors.id,
-      name: connectors.name,
-      url: connectors.url,
-      authKind: connectors.authKind,
-      credentialSource: connectors.credentialSource,
-      toolExposure: connectors.toolExposure,
-      snapshot: connectors.toolsSnapshot,
-      exposure: teamConnectors.exposure,
-      enabledTools: teamConnectors.enabledTools,
-    })
-    .from(teamConnectors)
-    .innerJoin(connectors, eq(connectors.id, teamConnectors.connectorId))
-    .where(and(eq(teamConnectors.teamId, teamId), eq(connectors.status, "active")));
-  return rows.map((r) => ({
+  const known = JSON.stringify(Object.fromEntries(parsedSnapshots.known()));
+  const res = await tx.execute<{
+    id: string;
+    name: string;
+    url: string;
+    auth_kind: RunConnectorRow["authKind"];
+    credential_source: ConnectorCredentialSource;
+    tool_exposure: string;
+    exposure: RunConnectorRow["exposure"];
+    enabled_tools: string[];
+    snapshot_sha256: string;
+    tools_snapshot: unknown;
+  }>(sql`
+    SELECT x.id, x.name, x.url, x.auth_kind, x.credential_source, x.tool_exposure, x.exposure,
+           x.enabled_tools, x.snapshot_sha256,
+           CASE WHEN x.snapshot_sha256 = (${known}::jsonb ->> x.id::text) THEN NULL
+                ELSE x.tools_snapshot END AS tools_snapshot
+      FROM (SELECT c.id, c.name, c.url, c.auth_kind, c.credential_source, c.tool_exposure,
+                   tc.exposure, tc.enabled_tools, c.tools_snapshot,
+                   encode(sha256(convert_to(coalesce(c.tools_snapshot::text, ''), 'UTF8')), 'hex')
+                     AS snapshot_sha256
+              FROM team_connectors tc
+              JOIN connectors c ON c.id = tc.connector_id
+             WHERE tc.team_id = ${teamId} AND c.status = 'active') x`);
+  return res.rows.map((r) => ({
     id: r.id,
     name: r.name,
     url: r.url,
-    authKind: r.authKind,
-    credentialSource: r.credentialSource,
-    toolExposure: parseConnectorToolExposure(r.toolExposure),
+    authKind: r.auth_kind,
+    credentialSource: r.credential_source,
+    toolExposure: parseConnectorToolExposure(r.tool_exposure),
     exposure: r.exposure,
-    enabledTools: r.enabledTools,
-    tools: parseToolsSnapshot(r.snapshot),
+    enabledTools: r.enabled_tools,
+    tools: parsedSnapshots.get(r.id, r.snapshot_sha256, () => r.tools_snapshot),
   }));
 }
 
