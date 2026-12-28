@@ -21,7 +21,10 @@ export interface ParsedSnapshots {
 
 export function createParsedSnapshots(max: number): ParsedSnapshots {
   // A Map iterates in insertion order: re-inserting on a hit keeps the oldest first.
-  const entries = new Map<string, { readonly sha256: string; readonly tools: readonly PinnedTool[] }>();
+  const entries = new Map<
+    string,
+    { readonly sha256: string; readonly tools: readonly PinnedTool[] }
+  >();
   return {
     get(connectorId, sha256, raw) {
       const hit = entries.get(connectorId);
