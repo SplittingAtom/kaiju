@@ -298,10 +298,10 @@ function Suggestions({
                 </TableRowHeader>
                 <TableCell>{s.memberCount ?? "—"}</TableCell>
                 <TableCell>
+                  {/* A generated suggestion is shown or hidden, never Pinned: only the admin's
+                      own starters are (KOBE-1149). */}
                   {s.hidden ? (
                     <Badge tone="neutral">Hidden</Badge>
-                  ) : s.pinned ? (
-                    <Badge tone="accent">Pinned</Badge>
                   ) : (
                     <Badge tone="done">Shown</Badge>
                   )}

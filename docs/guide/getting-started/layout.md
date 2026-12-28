@@ -21,8 +21,9 @@ From left to right:
 - **Site console**, shown only to site admins. See [Site admin overview](../admin/site-admin.md).
 - **Notifications**: scheduled runs, catalog skill and team changes, memory reviews that need
   you (see [Memory](../memory.md#memory-in-your-notifications)), Repo conversions you started (see
-  [Workspaces and projects](../files/workspaces-and-projects.md#notices)) and, for Workspace admins,
-  git tokens about to expire. Each opens where you act.
+  [Workspaces and projects](../files/workspaces-and-projects.md#notices)), roster changes to your
+  agents and proposals (see [Agents](../agents/agents.md#roster-notifications)) and, for Workspace
+  admins, git tokens about to expire. Each opens where you act.
 - **Docs**: opens this guide in a panel over your conversation, the way the consoles open. Pick a
   page from its contents; **Close** or Escape takes you back to the conversation as you left it.
   Each page has its own address (`/docs/<page>`), so you can share a link to it.
@@ -31,7 +32,8 @@ From left to right:
   **Notes** and **Workbench** tabs), **My schedules**, **My connectors**, **My approvals**, **My
   shared cases**, **Sign-in methods** (your organization's sign-ins linked to your account, with
   **Unlink**; without single sign-on the page says it is not set up on this site), **My settings**
-  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md)),
+  (your own settings in this Workspace, such as [Smart Starters](../chat/smart-starters.md), and
+  whether you get [roster emails](../agents/agents.md#roster-notifications)),
   **What's new** (the release notes, see [What's new](../whats-new.md)) and **Sign out**, each with
   its icon. `/memory` and
   `/schedules` in the message box, and the command palette, open My memory and My schedules too.
@@ -310,7 +312,8 @@ warning, error).
   it too.
 - At most three show at a time, stacked; point at the stack to spread it out. A newer notification
   of the same kind replaces the older one instead of piling up.
-- Screen readers announce each notification once, politely.
+- Screen readers announce each notification once, politely. They list them as the **Toasts**
+  region, apart from the **Notifications** panel the bell opens.
 
 Messages about the conversation itself (a failed run, tools left out, an approval) and a form's
 own errors and confirmations stay where they happen.

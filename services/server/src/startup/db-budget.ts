@@ -15,6 +15,14 @@
 export const SITE_FACTS_POOL_MAX = 4;
 
 /**
+ * Connections the Site facts pool keeps open while idle (KOBE-1152). Every member's send reads the
+ * facts at its run start; with pg-pool's default (none kept, idle ones closed after 10 s) a quiet
+ * install opened a new Postgres session for nearly every send. Within {@link SITE_FACTS_POOL_MAX},
+ * so the budget above is unchanged.
+ */
+export const SITE_FACTS_POOL_MIN = 1;
+
+/**
  * The run hint connection (KOBE-979) of every server and scheduler process: post-commit event
  * stream hints go out on a connection of their own, so a busy query pool never holds them up. The
  * chart counts the scheduler's (`$hints` in `charts/kaiju/templates/_helpers.tpl`).

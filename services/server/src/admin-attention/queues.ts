@@ -32,8 +32,6 @@ export const SITE_ATTENTION_KINDS = [
   "portable_break_glass_requests",
   "legal_hold_requests",
   "agent_roster_proposals",
-  // KOBE-788..799 (Workspace deletion requests) adds "workspace_deletion_requests" here, with
-  // its count in site.ts's SITE_QUEUES, once the requests exist.
   "connector_templates_drifted",
   // KOBE-1018 (Skills over MCP): connector skills waiting for a Site admin's review.
   "connector_skills_review",

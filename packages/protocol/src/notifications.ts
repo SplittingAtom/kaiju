@@ -130,6 +130,21 @@ export const NOTIFICATION_KINDS = [
    */
   "mcp.task.failed",
   "mcp.task.expired",
+  /**
+   * Agents rosters (KOBE-1146, KOBE-1148; spec agents-roster §6.4, §7.9). `proposal_received`:
+   * told to the roster's admins (the proposer excluded); `proposal_approved` / `_declined`: told
+   * to the proposer when an admin decided. The rest are told to the agent's owner when a roster
+   * admin assigned their agent, pinned it behind its latest version, suspended or removed it.
+   * Never told to whoever acted. Each names the agent (`agent_id`, `agent_name`), the roster
+   * (`agent_roster`) and who acted (`actor_name`); `pinned_behind` also the version.
+   */
+  "agent.roster.proposal_received",
+  "agent.roster.proposal_approved",
+  "agent.roster.proposal_declined",
+  "agent.roster.assigned",
+  "agent.roster.pinned_behind",
+  "agent.roster.suspended",
+  "agent.roster.removed",
 ] as const;
 /** The git kinds (KOBE-819): see {@link gitNotificationFields} for what each names. */
 export const GIT_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("git."));
@@ -142,6 +157,10 @@ export const SKILL_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.start
 /** Skill kinds about one version: they also name it (`skill_semver`). */
 export const SKILL_VERSION_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
   k.startsWith("skill.version."),
+);
+/** The agents roster kinds (KOBE-1146, KOBE-1148): they name an agent and its roster. */
+export const AGENT_ROSTER_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
+  k.startsWith("agent.roster."),
 );
 /** Kinds about the team itself (KOBE-638): no schedule, thread, run or skill. */
 export const TEAM_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("team."));
@@ -264,6 +283,14 @@ export const notificationSchema = z
     task_message: z.string().min(1).max(CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX).optional(),
     /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted (its `delete_after`). */
     delete_after: timestampSchema.optional(),
+    /**
+     * `agent.roster.*` (KOBE-1146, KOBE-1148): the agent, its name, the roster (`team`: this
+     * Workspace's; `site`: the Site's) and, on `pinned_behind`, the version the entry is pinned to.
+     */
+    agent_id: uuidSchema.optional(),
+    agent_name: z.string().min(1).max(200).optional(),
+    agent_roster: z.enum(["team", "site"]).optional(),
+    agent_version: z.number().int().positive().optional(),
     read_at: timestampSchema.nullable(),
     created_at: timestampSchema,
   })
@@ -275,6 +302,24 @@ export const notificationSchema = z
       ) {
         return false;
       }
+      const agent = (AGENT_ROSTER_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);
+      if (agent !== (n.agent_id !== undefined && n.agent_roster !== undefined)) return false;
+      if ((n.agent_version !== undefined) !== (n.kind === "agent.roster.pinned_behind")) {
+        return false;
+      }
+      if (agent) {
+        return (
+          n.schedule_id === null &&
+          n.thread_id === null &&
+          n.run_id === null &&
+          n.skill_id === undefined &&
+          n.connector_name === undefined &&
+          n.connector_task_id === undefined &&
+          n.memory_object_id === undefined &&
+          !hasGitFields(n)
+        );
+      }
+      if (n.agent_name !== undefined) return false;
       const input = n.kind === "connector.input.answered";
       if (input !== (n.connector_name !== undefined && n.input_action !== undefined)) return false;
       if (input) {

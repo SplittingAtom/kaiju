@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { builtin, mcpTool, SAMPLE_INPUTS } from "../testing/policy-fixtures.js";
-import { BUILTIN_INPUT_SCHEMAS, canonicalPath, prepareInput } from "./tool-inputs.js";
+import {
+  BUILTIN_INPUT_SCHEMAS,
+  canonicalPath,
+  foldPathSpelling,
+  isPathArgument,
+  prepareInput,
+} from "./tool-inputs.js";
 
 describe("canonicalPath (as Pi resolves paths against /workspace)", () => {
   it.each([
@@ -92,5 +98,27 @@ describe("prepareInput", () => {
   it("leaves MCP inputs to the MCP proxy's pinned schema", () => {
     const tool = mcpTool("mcp__fs__read", "read");
     expect(prepareInput(tool, { path: "~/x" })).toEqual({ ok: true, view: { path: "~/x" } });
+  });
+});
+
+describe("foldPathSpelling (KOBE-1142)", () => {
+  it("folds the spellings Pi 1.11 opens into one", () => {
+    expect(foldPathSpelling("/w/d\u2019e\u0301cran")).toBe("/w/d'\u00e9cran");
+    expect(foldPathSpelling("/w/Shot 1\u202fPM.png")).toBe("/w/Shot 1 PM.png");
+    expect(foldPathSpelling("/w/Shot 1\u202fam.png")).toBe("/w/Shot 1 am.png");
+    expect(foldPathSpelling("@/w/x")).toBe("/w/x");
+  });
+
+  it("leaves other characters and a bare @ alone", () => {
+    expect(foldPathSpelling("/w/a\u202fb")).toBe("/w/a\u202fb");
+    expect(foldPathSpelling("/w/\u2018x")).toBe("/w/\u2018x");
+    expect(foldPathSpelling("@*")).toBe("@*");
+    expect(foldPathSpelling("/w/@x")).toBe("/w/@x");
+  });
+
+  it("names only built-in file tools' path as a path argument", () => {
+    expect(isPathArgument(builtin("edit"), "/path")).toBe(true);
+    expect(isPathArgument(builtin("bash"), "/command")).toBe(false);
+    expect(isPathArgument(builtin("edit"), "/edits/0/oldText")).toBe(false);
   });
 });

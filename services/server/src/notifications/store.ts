@@ -84,6 +84,11 @@ type Row = {
   task_failure: Notification["task_failure"] | null;
   task_message: string | null;
   delete_after: Date | string | null;
+  /** `agent.roster.*` (KOBE-1146, KOBE-1148): the agent, its name, the roster and the version. */
+  agent_id: string | null;
+  agent_name: string | null;
+  agent_roster: "team" | "site" | null;
+  agent_version: number | null;
   /** `connector.input.answered` (KOBE-986): from the request Kaiju answered. */
   input_connector: string | null;
   input_tool: string | null;
@@ -126,6 +131,7 @@ function toNotification(row: Row): Notification {
     ...inputFields(row),
     ...taskFields(row),
     ...(row.delete_after !== null ? { delete_after: iso(row.delete_after) } : {}),
+    ...agentFields(row),
     read_at: row.read_at === null ? null : iso(row.read_at),
     created_at: iso(row.created_at),
   };
@@ -213,6 +219,20 @@ function taskFields(row: Row): Partial<Notification> {
   };
 }
 
+/** What an agents roster notice names (KOBE-1146, KOBE-1148): never the agent's definition. */
+function agentFields(row: Row): Partial<Notification> {
+  if (row.agent_id === null || row.agent_roster === null) return {};
+  const name = (row.agent_name ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  return {
+    agent_id: row.agent_id,
+    agent_roster: row.agent_roster,
+    ...(name !== "" ? { agent_name: name } : {}),
+    ...(row.agent_version !== null && row.kind === "agent.roster.pinned_behind"
+      ? { agent_version: row.agent_version }
+      : {}),
+  };
+}
+
 const failureOf = (code: string): GitConversionFailure =>
   (GIT_CONVERSION_FAILURES as readonly string[]).includes(code)
     ? (code as GitConversionFailure)
@@ -232,7 +252,7 @@ const mine = (v: Viewer) =>
     AND (schedule_id IS NOT NULL
       OR kind IN ('skill.member_add.blocked', 'skill.version.site_published')
       OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%' OR kind LIKE 'mcp.task.%'
-      OR kind = 'connector.input.answered')
+      OR kind = 'connector.input.answered' OR kind LIKE 'agent.roster.%')
     AND (kind NOT LIKE 'team.deletion.%' OR ${deleteAfter} IS NOT NULL)`;
 
 async function unreadCount(tx: KaijuTx, v: Viewer): Promise<number> {
@@ -288,6 +308,9 @@ export async function listNotifications(
              (SELECT e.reason FROM mcp_elicitations e
                WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
                AS input_reason,
+             agent_id, agent_roster, agent_version,
+             (SELECT COALESCE(a.frontmatter->>'name', a.slug) FROM site_agents a
+               WHERE a.id = notifications.agent_id) AS agent_name,
              connector_task_id,
              (SELECT c.name FROM connector_tasks ct JOIN connectors c ON c.id = ct.connector_id
                WHERE ct.team_id = notifications.team_id AND ct.id = notifications.connector_task_id)

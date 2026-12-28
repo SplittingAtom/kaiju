@@ -335,7 +335,7 @@ sections:
         where: sandbox image
         link: https://github.com/scipy/scipy/blob/main/LICENSES_bundled.txt
         images: []
-        pending: gate review
+        approval: { by: Chris, on: 2026-12-27, ref: KOBE-1079 }
         reason: >-
           KOBE-1071 analysis bundle. scipy bundles its own OpenBLAS build (libscipy_openblas,
           BSD-3-Clause) with libgfortran and libquadmath, and scikit-learn bundles libgomp (OpenMP):
@@ -349,7 +349,7 @@ sections:
         where: sandbox image
         link: https://github.com/pypdfium2-team/pypdfium2/tree/main/BUILD_LICENSES
         images: []
-        pending: gate review
+        approval: { by: Chris, on: 2026-12-27, ref: KOBE-1079 }
         reason: >-
           KOBE-1071 (pdfplumber). PDFium (BSD-3-Clause) statically built with FreeType (FTL),
           ICU (Unicode-3.0), libjpeg-turbo (IJG, BSD-3-Clause, Zlib), libpng, libtiff, lcms2 (MIT),
@@ -378,27 +378,28 @@ sections:
     rows:
       - id: pi
         component: Pi coding agent (`@earendil-works/pi-coding-agent`)
-        version: 1.10.0 (pinned in images/sandbox/pi/package-lock.json)
+        version: 1.11.0 (pinned in images/sandbox/pi/package-lock.json)
         license: MIT
         use: bundled (separate process, RPC mode under kaiju-sandbox-agent)
         where: sandbox image (/opt/pi); dependencies in the sandbox table
-        link: https://github.com/earendil-works/pi/blob/v1.10.0/LICENSE
+        link: https://github.com/earendil-works/pi/blob/v1.11.0/LICENSE
         images: []
         reason: >-
           Checked at v1.0.0, v1.4.0 and v1.6.x: the repository has one LICENSE (MIT) at its root; every
-          `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046);
+          `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046, and the 1.11.0 packages, KOBE-1142);
           the MIT license of the MCP TypeScript SDK is in packages/mcp/LICENSES (to 1.4.0) or
           packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on).
       - id: agent-sandbox
         component: agent-sandbox controller (kubernetes-sigs/agent-sandbox)
-        version: v1.0.4 (scripts/install-agent-sandbox.sh)
+        version: v1.0.15 (scripts/install-agent-sandbox.sh)
         license: Apache-2.0
         use: separate process (cluster prerequisite, installed by the site)
         where: cluster (agent-sandbox-system); CRDs Sandbox, SandboxTemplate/Claim/WarmPool
-        link: https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.4/LICENSE
+        link: https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.15/LICENSE
         images: []
         reason: >-
-          Checked at v1.0.4: a single LICENSE (Apache-2.0) at the repository root, no NOTICE.
+          Checked at v1.0.4 and v1.0.15 (KOBE-1073, same LICENSE blob): a single LICENSE (Apache-2.0)
+          at the repository root, no NOTICE.
       - id: gvisor
         component: gVisor (runsc)
         version: 20261123.2 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)
@@ -484,14 +485,14 @@ sections:
           would have to ship it.
       - id: bifrost
         component: Bifrost model gateway (`maximhq/bifrost`)
-        version: v2.9.1, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`)
+        version: v2.9.2, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`)
         license: Apache-2.0
         use: separate process (pulled unmodified by the chart)
         where: cluster (Kaiju's namespace)
-        link: https://github.com/maximhq/bifrost/blob/transports/v2.9.1/LICENSE
+        link: https://github.com/maximhq/bifrost/blob/transports/v2.9.2/LICENSE
         images: [maximhq/bifrost]
         reason: >-
-          Checked at transports/v2.9.1: a single LICENSE (Apache-2.0); Kaiju uses none of the
+          Checked at transports/v2.9.2: a single LICENSE (Apache-2.0); Kaiju uses none of the
           enterprise features (docs/licensing.md). Re-check on every bump.
       - id: llama-cpp
         component: llama.cpp server (`ghcr.io/ggml-org/llama.cpp`, `server-*` image)

@@ -185,14 +185,48 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" ]]; then
   $KUBECTL -n "$SANDBOX_NS" wait --for=condition=Ready sandbox/e2e --timeout=240s >/dev/null 2>&1 || true
   sandbox_logs() { $KUBECTL -n "$SANDBOX_NS" logs e2e 2>&1; }
   # `pi --version` boots Pi (seconds under gVisor): wait for its line, not a fixed delay.
-  out=$(wait_for 90 '^1\.10\.' sandbox_logs)
+  out=$(wait_for 90 '^1\.11\.' sandbox_logs)
   contains "agent-sandbox Sandbox becomes Ready" '^True$' \
     "$($KUBECTL -n "$SANDBOX_NS" get sandbox e2e -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
   # gVisor's /proc/version names it (release-20261123.2: "Linux version 4.19.0-gvisor"); dmesg is
   # refused to a non-root process since runsc enforces seccomp by default (KOBE-1074).
   contains "sandbox boots under gVisor" 'gvisor' "$out"
   contains "sandbox runs as uid 1000" '^1000$' "$out"
-  contains "sandbox has Pi 1.10.x" '^1\.10\.' "$out"
+  contains "sandbox has Pi 1.11.x" '^1\.11\.' "$out"
+
+  # KOBE-1073: a kept workspace volume. The server sets whenDeleted Retain on the Sandbox before
+  # it is deleted (offboarding); agent-sandbox v1.0.15 then drops its owner reference itself and
+  # never re-adopts it, so the volume outlives the Sandbox.
+  $KUBECTL apply -f - >/dev/null <<EOF
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata: { name: e2e-vol, namespace: $SANDBOX_NS }
+spec:
+  podTemplate:
+    spec:
+      runtimeClassName: gvisor
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: sandbox
+          image: $KAIJU_SANDBOX_IMAGE
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "600"]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+  volumeClaimTemplates:
+    - metadata: { name: workspace }
+      spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: 16Mi } } }
+EOF
+  pvc_owner() { $KUBECTL -n "$SANDBOX_NS" get pvc workspace-e2e-vol -o jsonpath='owner={.metadata.ownerReferences[0].kind}' 2>&1; }
+  contains "agent-sandbox creates the workspace PVC, owned by the Sandbox" '^owner=Sandbox$' \
+    "$(wait_for 60 '^owner=Sandbox$' pvc_owner)"
+  $KUBECTL -n "$SANDBOX_NS" patch sandbox e2e-vol --type merge -p \
+    '{"spec":{"persistentVolumeClaimRetentionPolicy":{"whenDeleted":"Retain"}}}' >/dev/null
+  contains "whenDeleted Retain releases the PVC from its Sandbox" '^owner=$' \
+    "$(wait_for 60 '^owner=$' pvc_owner)"
+  $KUBECTL -n "$SANDBOX_NS" delete sandbox e2e-vol --wait --timeout=120s >/dev/null 2>&1 || true
+  sleep 5 # the garbage collector would have removed a still-owned PVC by now
+  contains "the PVC outlives its Sandbox" '^owner=$' "$(pvc_owner)"
+  $KUBECTL -n "$SANDBOX_NS" delete pvc workspace-e2e-vol --wait=false >/dev/null 2>&1 || true
 elif [[ "${CI:-}" == "true" ]]; then
   fail "KAIJU_SANDBOX_IMAGE is not set (required in CI)"
 else

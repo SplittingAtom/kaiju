@@ -137,6 +137,26 @@ describe("native media (KOBE-191)", () => {
   });
 });
 
+describe("the run model's image input (KOBE-1144)", () => {
+  const configOf = async (modalities: string[]) => {
+    const w = await f.world();
+    await defaultModel(w.team, w.owner.id, modalities);
+    const ws = await f.connect(w);
+    const threadId = await f.thread(w.owner);
+    const res = await f.send(w.owner, threadId, "hi", 0);
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    return (await ws.started(res.json.run_id as string)).config;
+  };
+
+  it("tells the sandbox the catalog's answer: images for a vision model", async () => {
+    expect((await configOf(["text", "image"]))?.model_accepts_images).toBe(true);
+  });
+
+  it("and text only for a model the catalog lists as text-only", async () => {
+    expect((await configOf(["text"]))?.model_accepts_images).toBe(false);
+  });
+});
+
 describe("message with file_ids", () => {
   it("counts an attached upload once toward the team quota (KOBE-190)", async () => {
     const w = await f.world();

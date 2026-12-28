@@ -4,18 +4,18 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 
 ## Prerequisites
 
-| Requirement                  | Notes                                                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3)             |
-| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                                    |
-| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                                       |
-| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                         |
-| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                        |
-| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                             |
-| Pinned by the chart          | Bifrost `v2.9.1` (by digest, `bifrost.image`); Pi `1.10.0` in the sandbox image; agent-sandbox `v1.0.4` (CRDs served as `v1beta1`). Nothing to install for the first two |
-| CloudNativePG operator       | Only with `postgres.mode=cnpg`: any release serving `postgresql.cnpg.io/v1` (the chart does not pin one; 1.26 or later for the Barman Cloud plugin); install it first    |
-| Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                 |
-| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                          |
+| Requirement                  | Notes                                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| k3s ≥ 1.30, Helm 3.x or 4.x  | Traefik ingress and cert-manager are used when present; the optional [ingress rate limit](#rate-limit-at-the-ingress-optional) needs k3s ≥ 1.32 (Traefik v3)                                                        |
+| An isolation runtime         | gVisor (RuntimeClass handler `runsc`) or Kata (`kata*`) — see [Isolation](#isolation)                                                                                                                               |
+| agent-sandbox controller     | `scripts/install-agent-sandbox.sh`                                                                                                                                                                                  |
+| Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                                                                    |
+| S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                                                                   |
+| Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                                                                        |
+| Pinned by the chart          | Bifrost `v2.9.2` (by digest, `bifrost.image`); Pi `1.11.0` in the sandbox image; agent-sandbox `v1.0.4` (CRDs served as `v1beta1`). Nothing to install for the first two                                            |
+| CloudNativePG operator       | Only with `postgres.mode=cnpg`: minimum 1.31.0, the version the test install runs; older operators are untested (the chart does not enforce a version; 1.26 or later for the Barman Cloud plugin); install it first |
+| Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                                                            |
+| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                                                                     |
 
 **Helm 3 or 4.** The chart renders the same on both (CI lints, renders and tests it with Helm 3.22 and
 4.3; KOBE-1066). The values and every command in this guide are unchanged, including
@@ -1551,7 +1551,8 @@ and rollouts fill them.
 | **total**     | connections = replicas x (pools + listener + run hints), summed over components                                                                  |              | **93**        |
 
 The Site facts pool (KOBE-934; fixed at 4, counted since KOBE-966) reads members' Site credential
-facts from inside a team transaction without waiting on the query pool. The run hints connection
+facts from inside a team transaction without waiting on the query pool; it keeps one connection
+open while idle (KOBE-1152), so a message's run start does not open a new session first. The run hints connection
 (KOBE-979, one per server and scheduler pod) sends the event stream's NOTIFY hints after each
 commit, so a busy query pool never holds them up. The MCP proxy, the web and Bifrost hold no
 Postgres connection.
@@ -1754,7 +1755,7 @@ as a failed start.
 ### Bundled Postgres (CloudNativePG)
 
 With bundled Postgres instead, install the [CloudNativePG operator](https://cloudnative-pg.io)
-first and set `postgres.mode=cnpg`; the chart creates the Cluster, the `kobe_owner` database owner
+first (minimum version 1.31.0, the one the test install runs; older operators are untested) and set `postgres.mode=cnpg`; the chart creates the Cluster, the `kobe_owner` database owner
 and a separate `kobe_app` login role. The chart generates and keeps the `kobe_app` password; with
 GitOps tools that render offline (Argo CD, `helm template`), pre-create a `kubernetes.io/basic-auth`
 Secret (`username: kobe_app`) and set `postgres.cnpg.existingAppSecret`, or every render would
@@ -2389,9 +2390,32 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Bifrost v2.9.2 (KOBE-1143, pending gate approval KOBE-1079).** The chart's Bifrost moves
+  from v2.9.1 to v2.9.2 (pinned by digest; the image's busybox security fixes). On its first start
+  it adds six nullable columns to its store on the Bifrost PVC (`config.db`); nothing is rewritten,
+  and v2.9.1 still starts on the migrated store, so a rollback is the previous image. Back up the
+  PVC first all the same. No chart setting changes. Per Bifrost's release notes, Pi's trailing
+  effort-only system message now reaches Claude models natively and is dropped for other models
+  instead of failing the request.
+- **agent-sandbox v1.0.15 (KOBE-1073).** `scripts/install-agent-sandbox.sh` now installs
+  controller v1.0.15 (from v1.0.4). The release manifest changes only the controller image and
+  the CRD schemas (all still served as `v1beta1`, new fields optional); RBAC and the
+  controller's flags are unchanged. Kaiju's sandboxes have no Service (`service: false`), so
+  v1.0.14's change to Service selectors (by sandbox UID) does not apply to them; pods gain an
+  `agents.x-k8s.io/sandbox-uid` label. When a member leaves and their workspace volume is kept,
+  the server now also sets the Sandbox's `persistentVolumeClaimRetentionPolicy` to `Retain`, so
+  the controller cannot take the volume back before the Sandbox is deleted (older controllers
+  ignore the field). To upgrade: back up the four CRDs (`kubectl get crd
+sandboxes.agents.x-k8s.io sandboxclaims.extensions.agents.x-k8s.io
+sandboxtemplates.extensions.agents.x-k8s.io sandboxwarmpools.extensions.agents.x-k8s.io -o
+yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemplates,sandboxwarmpools
+-A -o yaml`), then run the script; never run two controller versions at once. Rollback: run
+  the v1.0.4 script (the new optional fields are dropped from the schema; Kaiju sets none but
+  the retention policy, which v1.0.4 ignores).
+
 - **Supported sandbox images (KOBE-1112).** A server supports only sandbox images whose Pi has
   the server's pinned minor or one of the previous minors it still accepts (`PI_PREVIOUS_MINORS`
-  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.10 and 1.6). A sandbox on any
+  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.11, 1.10 and 1.6). A sandbox on any
   other image is refused at its hello (close `unsupported_version`) and moved to the current
   image on its next wake (see "When a running sandbox's Pi is no longer accepted" above). The
   server keeps no compatibility code for older images: this release removed the retired web

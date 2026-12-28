@@ -919,6 +919,9 @@ export type CommandId = (typeof LIST)[number]["id"];
 /** A command of this registry: its id is known to the type system. */
 export type RegisteredCommand = Command & { readonly id: CommandId };
 
+/** The command palette's own name: its search box's placeholder and the `?` sheet's row (KOBE-1149). */
+export const PALETTE_NAME = "Search actions, threads, files and notes";
+
 export const COMMANDS: readonly RegisteredCommand[] = LIST;
 
 const BY_ID: ReadonlyMap<string, RegisteredCommand> = new Map(LIST.map((c) => [c.id, c]));

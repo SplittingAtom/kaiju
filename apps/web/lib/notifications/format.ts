@@ -97,6 +97,53 @@ export function gitNotificationLink(
     : null;
 }
 
+/** The agents roster a notice is about, in words (KOBE-1146, KOBE-1148). */
+function rosterWords(n: KaijuNotification): string {
+  return n.agentRoster === "site" ? "the Site roster" : "this Workspace's roster";
+}
+
+/** An agents roster notice's headline (KOBE-1146, KOBE-1148); null for every other kind. */
+function agentRosterTitle(n: KaijuNotification): string | null {
+  const who = n.actorName ?? "An admin";
+  const agent = n.agentName ?? "an agent";
+  const roster = rosterWords(n);
+  switch (n.kind) {
+    case "agent.roster.proposal_received":
+      return `${n.actorName ?? "A member"} proposed ${agent} for ${roster}`;
+    case "agent.roster.proposal_approved":
+      return `${who} approved your proposal: ${agent} is on ${roster}`;
+    case "agent.roster.proposal_declined":
+      return `${who} declined your proposal of ${agent} for ${roster}`;
+    case "agent.roster.assigned":
+      return `${n.actorName ?? "A member"} added your agent ${agent} to ${roster}`;
+    case "agent.roster.pinned_behind":
+      return `${who} pinned your agent ${agent} to v${n.agentVersion ?? "?"} on ${roster}; your newer versions don't run there`;
+    case "agent.roster.suspended":
+      return `${who} suspended your agent ${agent} on ${roster}`;
+    case "agent.roster.removed":
+      return `${who} removed your agent ${agent} from ${roster}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Where an agents roster notice sends its reader: a proposal to the roster's tab of the Agents
+ * page (where admins decide it), everything else to the Personal tab (the agent's Reach).
+ */
+export function agentNotificationLink(
+  n: KaijuNotification,
+): { readonly href: string; readonly label: string } | null {
+  if (!n.kind.startsWith("agent.roster.")) return null;
+  const tab =
+    n.kind === "agent.roster.proposal_received"
+      ? n.agentRoster === "site"
+        ? "site"
+        : "team"
+      : "personal";
+  return { href: `/agents?tab=${tab}`, label: "Open Agents" };
+}
+
 /**
  * A line under the headline, when the notice has one: why a conversion failed, in the same
  * member-safe words the Convert to repo dialog shows (KOBE-819).
@@ -140,6 +187,8 @@ export function notificationTitle(n: KaijuNotification): string {
   if (git !== null) return git;
   const task = taskTitle(n);
   if (task !== null) return task;
+  const agent = agentRosterTitle(n);
+  if (agent !== null) return agent;
   switch (n.kind) {
     case "schedule.run.succeeded":
       return "Scheduled run finished";
@@ -201,6 +250,7 @@ export function notificationLabel(
   if (n.kind.startsWith("team.")) return "Team membership";
   if (n.kind.startsWith("memory.")) return memoryNotificationLabel(n);
   if (n.kind.startsWith("mcp.task.")) return `Connector ${n.connectorName ?? ""}`.trim();
+  if (n.kind.startsWith("agent.roster.")) return `Agent ${n.agentName ?? ""}`.trim();
   if (n.kind.startsWith("git.conversion.")) return `Repo ${n.gitRepository ?? ""}`.trim();
   if (n.kind === "connector.input.answered") {
     return `Connector ${n.connectorName ?? ""}`.trim();

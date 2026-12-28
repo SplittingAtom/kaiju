@@ -92,3 +92,30 @@ export function useElapsed(since: string | undefined): number | undefined {
   const start = Date.parse(since);
   return Number.isNaN(start) ? undefined : now - start;
 }
+
+/**
+ * A budget stop while the thread waits on an interrupted run (KOBE-1149, Chris at the final gate):
+ * D30 ends the queued runs budget-stopped, so Continue would start nothing. While `key` holds
+ * (the panel is interrupted; it changes when the queue or the last run's ending changes) the
+ * member's budget is read again; the exhausted status comes back for the panel's budget notice,
+ * else null. Failed and stopped runs are not budget stops and keep the panel as it was.
+ */
+export function useBudgetStopped(
+  read: (() => Promise<ApiResult<BudgetStatus>>) | undefined,
+  key: string | undefined,
+): BudgetStatus | null {
+  const [status, setStatus] = useState<{ key: string; value: BudgetStatus | null } | null>(null);
+  useEffect(() => {
+    if (!read || key === undefined) return;
+    let current = true;
+    void read().then((res) => {
+      if (!current) return;
+      setStatus({ key, value: res.ok && res.data.state === "exhausted" ? res.data : null });
+    });
+    return () => {
+      current = false;
+    };
+  }, [read, key]);
+  // Between reads the last answer stands, so Continue does not flash back while one is under way.
+  return key === undefined ? null : (status?.value ?? null);
+}

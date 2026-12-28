@@ -55,6 +55,14 @@ export const piThreadConfigSchema = z.object({
     .optional(),
   /** The model's output limit and context window (KOBE-259); absent from older servers. */
   model_limits: modelLimitsSchema.optional(),
+  /**
+   * Whether the run's model accepts images (KOBE-1144): the catalog's "Accepts images (vision)."
+   * (`input_modalities`, KOBE-191). The sandbox declares the model to Pi with or without image
+   * input, so a text-only model gets no images and an image read from a connector resource is
+   * saved in the sandbox instead. Absent from older servers: the model is then taken to accept
+   * images, as before.
+   */
+  model_accepts_images: z.boolean().optional(),
   thinking_level: z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
   agent: z
     .strictObject({ agent_id: uuidSchema, version: z.number().int().positive() })

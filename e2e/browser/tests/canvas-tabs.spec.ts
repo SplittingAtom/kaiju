@@ -135,6 +135,14 @@ test("canvas tabs: cards, close, unsaved dot, tab menu, overflow and screenshots
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // A new chat has no thread, so its tabs last for the page only (CE6 keeps them per thread):
+    // reopen one after the reload.
+    const darkTree = filesSection(page).getByRole("tree", { name: "My files" });
+    const fileRow = darkTree.locator(`[role="treeitem"][data-path="${dir}/alpha.md"]`);
+    const dirRow = darkTree.getByRole("treeitem", { name: dir, exact: true });
+    await expect(dirRow).toBeVisible();
+    if ((await dirRow.getAttribute("aria-expanded")) !== "true") await dirRow.click();
+    await fileRow.click();
     await expect(tabs.first()).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("canvas-tabs-dark.png") });
     await page.setViewportSize({ width: 390, height: 844 });

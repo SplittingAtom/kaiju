@@ -181,7 +181,7 @@ export function ruleMatches(
   if (!matchSubject(rule.tool_glob, tool.name, bias)) return false;
   if (rule.exact_keys === true && !exactKeysMatch(rule.arg_pattern, input)) return false;
   if (!exactInputMatch(rule, input)) return false;
-  return rule.arg_pattern === undefined || matchArgPattern(rule.arg_pattern, input, bias);
+  return rule.arg_pattern === undefined || matchArgPattern(rule.arg_pattern, input, bias, tool);
 }
 
 /** Matching rules of one effect, by id, so the same rules and call report the same `rule_id`. */

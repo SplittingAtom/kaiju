@@ -39,7 +39,7 @@ const EXPIRED_TEXT: Record<Exclude<Resolved["cause"], "user">, string> = {
 export function resolvedText(resolved: Resolved): string {
   if (resolved.decision === "allowed") {
     return resolved.remembered
-      ? "Approved and remembered. You can revoke it in My area, Approvals."
+      ? "Approved and remembered. You can revoke it in My approvals."
       : "Approved.";
   }
   if (resolved.decision === "denied") return "Denied. The tool did not run.";
@@ -111,7 +111,7 @@ function ReceiptDetails({
         </div>
       ) : (
         <p className={styles.hint}>
-          The input isn&apos;t kept in this view. Your approvals are listed in My area, Approvals.
+          The input isn&apos;t kept in this view. Your approvals are listed in My approvals.
         </p>
       )}
     </>

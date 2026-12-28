@@ -140,6 +140,11 @@ export interface CreateDbOptions extends AppSessionOptions {
   /** Pool size (default {@link DEFAULT_POOL_MAX}). */
   readonly max?: number;
   /**
+   * Connections kept open while idle (default 0: pg-pool closes each idle one after 10 s). Not
+   * opened ahead: the pool keeps them once a query has opened them (KOBE-1152).
+   */
+  readonly min?: number;
+  /**
    * `application_name` of the pool's sessions (KOBE-736), so `pg_stat_activity` attributes each
    * connection to its service (e.g. `kaiju-server`, `kaiju-gateway`).
    */
@@ -325,6 +330,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   const pool = new pg.Pool({
     connectionString,
     max: options.max ?? DEFAULT_POOL_MAX,
+    ...(options.min === undefined ? {} : { min: options.min }),
     ...(options.applicationName ? { application_name: options.applicationName } : {}),
     connectionTimeoutMillis: options.acquireTimeoutMs ?? 10_000,
     // Awaited by the pool before it hands the connection out (a failure fails the acquire).

@@ -89,6 +89,32 @@ describe("ModelFile (agent side)", () => {
     });
   });
 
+  it("writes whether the model accepts images and rewrites when only that changes (KOBE-1144)", async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "kaiju-model-file-"));
+    const model = { gatewayModel: "ollama/glm-5.3", api: "openai-completions" } as const;
+    const file = new ModelFile(path.join(dir, "model.json"), {
+      gatewayUrl: "http://gw",
+      model: { ...model, acceptsImages: false },
+      token: "t".repeat(40),
+      runId: null,
+    });
+    await file.create();
+    expect(parseModelFile(await readFile(file.path, "utf8")).model).toEqual({
+      gateway_model: "ollama/glm-5.3",
+      api: "openai-completions",
+      accepts_images: false,
+    });
+    await file.update({ model: { ...model, acceptsImages: true } });
+    expect(parseModelFile(await readFile(file.path, "utf8")).model).toMatchObject({
+      accepts_images: true,
+    });
+    await file.update({ model });
+    expect(parseModelFile(await readFile(file.path, "utf8")).model).toEqual({
+      gateway_model: "ollama/glm-5.3",
+      api: "openai-completions",
+    });
+  });
+
   it("never follows a symlink at the file path, leaves no temp file, and verifies its own writes", async () => {
     dir = await mkdtemp(path.join(tmpdir(), "kaiju-model-file-"));
     const victim = path.join(dir, "victim");

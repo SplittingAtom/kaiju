@@ -246,6 +246,23 @@ describe("only this exact action", () => {
     expect(pattern).toEqual({ "/path": "/workspace/report.md" });
   });
 
+  it("Only this path stays one file for write; for read it covers the spellings Pi opens (KOBE-1142)", () => {
+    const write = builtin("write");
+    const read = builtin("read");
+    const w = exactArgPattern(write, { path: "out/it's.md", content: "x" });
+    expect(w).toEqual({ "/path": "/workspace/out/it's.md" });
+    if (w === undefined) throw new Error("no pattern");
+    expect(matchArgPattern(w, { path: "/workspace/out/it\u2019s.md" }, "loosen", write)).toBe(
+      false,
+    );
+    expect(matchArgPattern(w, { path: "/workspace/out/it's.md" }, "loosen", write)).toBe(true);
+    const r = exactArgPattern(read, { path: "Caf\u00e9/it\u2019s.md" });
+    if (r === undefined) throw new Error("no pattern");
+    expect(matchArgPattern(r, { path: "/workspace/Cafe\u0301/it's.md" }, "loosen", read)).toBe(
+      true,
+    );
+  });
+
   it("pins every top-level argument of an MCP tool", () => {
     const pattern = exactArgPattern(jira, { summary: "Fix *", project: "KAIJU", labels: ["a"] });
     expect(pattern).toEqual({

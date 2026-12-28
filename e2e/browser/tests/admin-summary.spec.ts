@@ -76,7 +76,9 @@ test("a conversation fills the Health and usage tiles on the Workspace and Site 
     "Workspace namespaces",
     "Model providers",
   ]) {
-    const line = health.getByRole("listitem").filter({ hasText: `${check}:` });
+    // The check's own title, anchored: "Images on nodes:" (KOBE-929) also holds "nodes:".
+    const title = page.locator("span", { hasText: new RegExp(`^${check}:`) });
+    const line = health.getByRole("listitem").filter({ has: title });
     await expect(line).toHaveCount(1);
     await expect(line.locator("span span").first()).toHaveText(STATUS);
   }

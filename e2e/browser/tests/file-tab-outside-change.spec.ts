@@ -73,7 +73,7 @@ test("file tab: picks up the agent's write when clean, shows the banner and Comp
     await editor.click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("my draft line\n");
-    await expect(tab.getByText("Unsaved changes.")).toBeVisible();
+    await expect(tab.getByText("Unsaved changes.", { exact: true })).toBeVisible();
     if (await notViewing.isVisible()) await notViewing.click();
     await chat.waitForIdle();
     await chat.send(toolTurn("write", { path: `/workspace/${path}`, content: SECOND }));
@@ -91,7 +91,8 @@ test("file tab: picks up the agent's write when clean, shows the banner and Comp
 
     page.once("dialog", (dialog) => void dialog.accept());
     await banner.getByRole("button", { name: "Take theirs", exact: true }).click();
-    await expect(tab.getByText("Unsaved changes.")).toHaveCount(0);
+    // Exact: the disabled Save's reason reads "Nothing to save: no unsaved changes." (KOBE-1151).
+    await expect(tab.getByText("Unsaved changes.", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Edit notes.md")).toContainText("ALPHA");
 
     // Keep mine: the banner goes, the draft stays; Save is refused with the same choices, and

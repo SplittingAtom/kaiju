@@ -39,12 +39,23 @@ import { ForkedFrom } from "./lineage";
 import { OrbitScore, UsageCells } from "./usage-cells";
 import { useGalleryExtras } from "./use-gallery-extras";
 import { useRosterRows } from "./use-roster-rows";
+import { RosterToolbar, useRosterView } from "./roster-toolbar";
+import { applyRosterView, narrowed } from "../../lib/agents/roster-view";
 
 const EMPTY: Readonly<Record<AgentRosterTab, string>> = {
   personal: "You have no personal agents yet.",
   team: "Nothing is on this team's roster yet.",
   site: "Nothing is on the site roster yet.",
 };
+
+/**
+ * An empty list's title: nothing matching the search or filters (when the list before them had
+ * rows), no proposals waiting, or an empty roster.
+ */
+function emptyTitle(tab: AgentRosterTab, onlyProposals: boolean, hidden: boolean): string {
+  if (hidden) return "No agent matches.";
+  return onlyProposals ? "No proposals are waiting." : EMPTY[tab];
+}
 
 function caption(tab: AgentRosterTab, teamName: string): string {
   if (tab === "team") return `Agents of ${teamName}`;
@@ -84,7 +95,11 @@ export function RosterTab({ tab }: { readonly tab: AgentRosterTab }) {
     gallery: extras.gallery,
   });
   const queue = decidesProposals(tab, access);
-  const rows = shownRows(roster.rows, queue && onlyProposals);
+  const { view, change: changeView } = useRosterView(tab);
+  // The rows before the search and filters (all, or only the proposals), then the view's.
+  const base = shownRows(roster.rows, queue && onlyProposals);
+  const rows = applyRosterView(base, view);
+  const searchable = roster.state.status === "ready" && roster.rows.length > 0;
   return (
     <>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
@@ -100,6 +115,17 @@ export function RosterTab({ tab }: { readonly tab: AgentRosterTab }) {
           </Button>
         </p>
       )}
+      {searchable && (
+        <RosterToolbar
+          tab={tab}
+          rows={roster.rows}
+          total={base.length}
+          shown={rows.length}
+          view={view}
+          onChange={changeView}
+          morePages={roster.nextCursor !== null}
+        />
+      )}
       <GalleryNotices
         gallery={roster.state.status === "ready" ? extras.gallery : null}
         rows={rows}
@@ -111,7 +137,9 @@ export function RosterTab({ tab }: { readonly tab: AgentRosterTab }) {
       <ResourceView state={roster.state} label="agents">
         {() =>
           rows.length === 0 ? (
-            <EmptyState title={onlyProposals && queue ? "No proposals are waiting." : EMPTY[tab]} />
+            <EmptyState
+              title={emptyTitle(tab, onlyProposals && queue, narrowed(view) && base.length > 0)}
+            />
           ) : tab === "site" ? (
             <SiteTiles rows={rows} extras={extras} itemsFor={actions.itemsFor} />
           ) : (

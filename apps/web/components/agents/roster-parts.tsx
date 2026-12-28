@@ -17,11 +17,7 @@ export const STATUS_TONE: Readonly<Record<AgentRosterRow["status"], BadgeTone>> 
   unavailable: "failed",
 };
 
-export function ownerLabel(row: AgentRosterRow): string {
-  if (row.kind === "gallery") return "Kaiju gallery";
-  if (row.kind === "team_owned") return row.ownerName ? `${row.ownerName} (team)` : "The team";
-  return row.ownerName ?? "—";
-}
+export { ownerLabel } from "../../lib/agents/roster-labels";
 
 /**
  * Edit for the owner (or, for team-owned and gallery agents, today's editors), View for anyone

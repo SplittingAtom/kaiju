@@ -19,7 +19,7 @@ export const MODELS_EVENT_DOCS = {
   "models.catalog.changed": {
     fields:
       "`alias`, `change` (added, updated, removed), `providerId?`, `model?`, `pricesChanged?` (KOBE-43), `priceId?` (the price-history row the change started, KOBE-977; the amounts are there, not in the event)",
-    when: "A catalog alias was added, re-pointed, re-priced or removed (removal also disables it for every team); a price change starts a new row of the price history, so past spend keeps its price",
+    when: "A catalog alias was added, re-pointed, re-priced or removed (removal also disables it for every team); a price change starts a new row of the price history, so past spend keeps its price; once per site the system ticks image input (`imageSupportChanged`) for models Bifrost reports as image-capable (KOBE-1144)",
   },
   "models.followups.changed": {
     fields: "`enabled`",

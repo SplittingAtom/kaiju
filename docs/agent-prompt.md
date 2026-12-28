@@ -28,11 +28,12 @@ events and the OpenAPI document are no longer conflict hotspots (KOBE-815).
 | Job                                                                    | Model  |
 | ---------------------------------------------------------------------- | ------ |
 | Coordinator; review of auth, RLS/migrations, sandbox isolation, policy | Opus   |
-| Ticket implementation                                                  | Sonnet |
+| Ticket implementation (Opus since 2026-10-11)                          | Opus   |
+| Mechanical fixes                                                       | Sonnet |
 | CI watching, rebase/merge chores, ledger and Hadron bookkeeping        | Haiku  |
 
-Use Opus for a ticket agent only when the ticket is mostly a security or isolation design problem
-(for example KOBE-71).
+Ticket agents use Opus (Chris, 2026-10-11); use Sonnet only for mechanical fixes. This matches
+[development-process.md](development-process.md).
 
 ## Prompt template
 

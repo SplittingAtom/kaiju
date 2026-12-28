@@ -40,7 +40,8 @@ test("skill-creator saves a private Workbench draft, and saving again updates it
   await chat.ask(
     `Add the line "Keep it to three lines." to the end of the ${NAME} SKILL.md body, validate it and save it to my Workbench again. Then reply DONE.`,
   );
-  await expect(page.getByText(new RegExp(`^Skill draft updated: ${NAME}$`))).toBeVisible({
+  // A real model may save more than once in the turn: each save updates the same draft.
+  await expect(page.getByText(new RegExp(`^Skill draft updated: ${NAME}$`)).last()).toBeVisible({
     timeout: RUN_TIMEOUT_MS,
   });
   await expect(page.getByRole("link", { name: "Open in Workbench" }).last()).toHaveAttribute(

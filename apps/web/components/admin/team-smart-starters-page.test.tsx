@@ -187,6 +187,17 @@ describe("Team console › Smart Starters (KOBE-896 ac-1)", () => {
     await screen.findByText(/A refresh started less than 5 minutes ago/);
   });
 
+  it("never shows a generated suggestion as Pinned, even when its row is pinned (KOBE-1149)", async () => {
+    const base = preview();
+    const starters = base.starters.map((s) => (s.id === "g-1" ? { ...s, pinned: true } : s));
+    stubApi({ [`GET ${BASE}/preview`]: [200, { ...base, starters }] });
+    renderTeam(<TeamSmartStartersPage />);
+    const suggestions = await screen.findByRole("table", { name: "Suggestions" });
+    const row = must(within(suggestions).getByText("Summarise last week's sales").closest("tr"));
+    expect(within(row).queryByText("Pinned")).toBeNull();
+    expect(within(row).getByText("Shown")).toBeTruthy();
+  });
+
   it("hides a suggestion", async () => {
     const calls = stubApi({
       [`GET ${BASE}/preview`]: [200, preview()],

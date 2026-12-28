@@ -54,7 +54,7 @@ describe("approvalVariant (AC-3)", () => {
 });
 
 describe("summaryRows (AC-2)", () => {
-  it("lists top-level arguments in order, as one line each, hidden characters escaped", () => {
+  it("lists top-level arguments in order, hidden characters escaped, newlines kept as line breaks", () => {
     expect(
       summaryRows({ path: "a\u202eb", n: 2, ok: true, tags: ["x"], body: "one\ntwo" }),
     ).toEqual([
@@ -62,8 +62,13 @@ describe("summaryRows (AC-2)", () => {
       { key: "n", value: "2" },
       { key: "ok", value: "true" },
       { key: "tags", value: '["x"]' },
-      { key: "body", value: "one\\u000atwo" },
+      // KOBE-1151: a newline shows as a line break, never as the text \u000a.
+      { key: "body", value: "one\ntwo" },
     ]);
+  });
+
+  it("still escapes a carriage return and a newline in a key (KOBE-1151)", () => {
+    expect(summaryRows({ "a\nb": "x\r\ny" })).toEqual([{ key: "a\\u000ab", value: "x\\u000d\ny" }]);
   });
 
   it("cuts long values and says how many arguments are left for the exact input", () => {

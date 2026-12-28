@@ -150,7 +150,8 @@ describe("CT-2 overflow", () => {
     render(<Harness initial={views()} start={A} />);
     const more = await screen.findByRole("button", { name: "… 2 more tabs" });
     await user.click(more);
-    const menu = await screen.findByRole("menu");
+    // KOBE-1151: the menu has its own name, not its trigger's (Radix labels it by the trigger).
+    const menu = await screen.findByRole("menu", { name: "All open tabs" });
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items.map((i) => i.textContent)).toEqual(["Plan", "notes.md", "report.pdf"]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");

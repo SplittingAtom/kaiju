@@ -15,6 +15,7 @@ import { sharingRefusal } from "./orbit-gate/sharing.js";
 import { insertAgent, type AgentLocation, type AgentRecord, type CreateError } from "./store.js";
 import { publishDraftIn } from "./versions.js";
 import { scenarioInputsOf } from "./scenarios/copy.js";
+import { sendSiteNotices, writeTeamNotices, type RosterNotices } from "./roster-notices.js";
 
 /**
  * Adopt (KOBE-568, agents-roster AR10): a roster's admin copies an assigned entry's agent, at its
@@ -56,21 +57,35 @@ export interface AdoptInput {
 class AdoptPublishError extends Error {}
 
 export async function adoptEntry(db: KaijuDb, input: AdoptInput): Promise<AdoptResult> {
-  const run = (tx: KaijuTx) => adoptIn(tx, input);
   if (input.target === "team" && input.teamId === null) {
     throw new Error("adopt: a team roster adopt needs a team");
   }
   try {
-    return input.target === "site"
-      ? await db.transaction(run)
-      : await withTeam(db, input.teamId ?? "", run);
+    if (input.target === "team") {
+      const teamId = input.teamId ?? "";
+      return await withTeam(db, teamId, async (tx) => {
+        const notices: RosterNotices = [];
+        const result = await adoptIn(tx, input, notices);
+        if (result.ok) await writeTeamNotices(tx, teamId, notices);
+        return result;
+      });
+    }
+    // The site roster: the owner's notice once the adopt committed (roster-notices.ts).
+    const notices: RosterNotices = [];
+    const result = await db.transaction((tx) => adoptIn(tx, input, notices));
+    if (result.ok) await sendSiteNotices(db, notices);
+    return result;
   } catch (err) {
     if (err instanceof AdoptPublishError) return fail("invalid_agent");
     throw err;
   }
 }
 
-async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
+async function adoptIn(
+  tx: KaijuTx,
+  input: AdoptInput,
+  notices: RosterNotices,
+): Promise<AdoptResult> {
   const { target, agentId, teamId } = input;
   await lockRoster(tx, target, teamId);
   const agent = await lockPersonalAgent(tx, agentId);
@@ -160,6 +175,14 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     false,
   );
   await audit(tx, "removed", target, teamId, agent);
+  // The owner hears their agent left the roster (§7.9); the admin adopting is never told.
+  notices.push({
+    kind: "agent.roster.removed",
+    to: [agent.ownerUserId],
+    agentId,
+    roster: target,
+    actorUserId: input.userId,
+  });
   const copy = published.value.agent;
   await recordAudit(tx, {
     action: "agent.adopted",

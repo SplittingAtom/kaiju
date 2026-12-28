@@ -54,7 +54,8 @@ use remembered approvals, and the card says so. A team allow rule does (team adm
 
 The card reads "Approval needed to run _tool_" with a badge: **Reads data**, **Changes data** or
 **Can delete or overwrite**, and why it asks. Below that, a short list sums up the call's main
-arguments (long values are cut), and under it "Runs exactly as shown if you allow it:" shows the
+arguments (long values are cut; a line break in a value shows as a line break, up to three
+lines), and under it "Runs exactly as shown if you allow it:" shows the
 complete input in a small scrolling box. That box is always there and never folds away: it is
 exactly what runs. Press **Allow** or **Deny**; the card says when it expires. Only you, the
 conversation's owner, can decide; people you shared the thread with see "Waiting for the person
@@ -71,7 +72,7 @@ who started the run to answer."
 
 The card shrinks to one line: **Allowed**, **Denied** or **Expired**, the tool, and a
 **remembered** tag when you remembered it. **Show details** opens the input and the reason: how to
-revoke a remembered approval, or why a request expired (after one hour, because the run stopped,
+revoke a remembered approval (in **My approvals**), or why a request expired (after one hour, because the run stopped,
 or because the budget ran out). People you shared the thread with see the same line.
 
 - While an approval waits, "Waiting for your approval" shows above the composer and the edge of
@@ -149,6 +150,15 @@ may offer fewer choices, and the arrow is missing when the call can't be remembe
 says why). For file tools, **Only this path** in the same menu limits it to that one file; for
 other tools **Only this exact action** limits it to exactly this input, and the card lists what
 will be matched before you pick.
+
+A deny or ask rule on a file path (the site's, the team's, or an agent's tool list) matches the
+file under either spelling of its name: a curly or straight apostrophe, accents written as one
+character or two, and a narrow or plain space before AM/PM (as in macOS screenshot names). Agents'
+file tools can open a file under those spellings, so a rule naming `Capture d’écran.png` also
+covers a call that types `Capture d'écran.png`, and the reverse. An allow rule or remembered
+approval does the same only for reading, editing, listing and searching files; for writing a file
+(and Kaiju's own file tools) it covers exactly the name approved, because another spelling there
+is another file.
 
 Exactly this input means the same values of the same kind: the number `5` and the text `"5"` are
 different inputs, as are a list and the same list written out as text (the order of the fields
