@@ -97,9 +97,9 @@ family. `pnpm license:check` names anything missing.
 ## Notes on specific components
 
 - **Bifrost** (`docker.io/maximhq/bifrost`, pinned by tag and digest in the chart and tracked by
-  Dependabot through `images/bifrost/Dockerfile`): Apache-2.0. Checked at v2.9.1
-  (`github.com/maximhq/bifrost`, tag `transports/v2.9.1`, KOBE-1047; before that v2.6.0 in
-  KOBE-867, v2.5.1 in KOBE-600 and v2.2.5): the repository has a single `LICENSE` (Apache-2.0) at
+  Dependabot through `images/bifrost/Dockerfile`): Apache-2.0. Checked at v2.9.2
+  (`github.com/maximhq/bifrost`, tag `transports/v2.9.2`, KOBE-1143, pending gate approval
+  KOBE-1079; before that v2.9.1 in KOBE-1047, v2.6.0 in KOBE-867, v2.5.1 in KOBE-600 and v2.2.5): the repository has a single `LICENSE` (Apache-2.0) at
   its root, unchanged since v2.5.1, and a `THIRD_PARTY_NOTICES.md` (also unchanged) naming MPL-2.0 Go dependencies
   used unmodified (within the allowed family) and MIT-derived embedded code; the
   code Kaiju relies on — the HTTP transport (`transports/bifrost-http`), the admin API handlers,
@@ -121,12 +121,14 @@ family. `pnpm license:check` names anything missing.
   and Kaiju ships none of it: no Kaiju image contains pgvector, so no notice is carried. If Kaiju ever
   builds its own Postgres image, that image must ship pgvector's `LICENSE`. CI installs Debian's
   `postgresql-17-pgvector` into the test Postgres of the db-server jobs (`scripts/ci-postgres.sh`).
-- **Pi** (`@earendil-works/pi-coding-agent`, pinned 1.10.0): MIT. Checked at `v1.0.0`, `v1.4.0`,
+- **Pi** (`@earendil-works/pi-coding-agent`, pinned 1.11.0): MIT. Checked at `v1.0.0`, `v1.4.0`,
   `v1.6.0` and `v1.6.1` (`github.com/earendil-works/pi`): one `LICENSE` (MIT) at the root, every
   `@earendil-works/pi-*` npm package declares MIT, and the MIT license of the MCP TypeScript SDK it
   includes is in `packages/mcp/LICENSES` (to 1.4.0) or `packages/mcp/THIRD_PARTY_NOTICES/` (1.6.x).
   At 1.10.0 (KOBE-1046) the npm packages: the same eight `@earendil-works/pi-*` packages, each
   MIT, the SDK notice in `pi-mcp/THIRD_PARTY_NOTICES/`, and no new dependency.
+  At 1.11.0 (KOBE-1142) the same again: eight MIT packages, the SDK notice, no new dependency
+  (only patch updates of existing ones).
 - **agent-sandbox** (`kubernetes-sigs/agent-sandbox`, v1.0.15): Apache-2.0, a single `LICENSE` at
   the root of the tag (the same file as at v1.0.4, KOBE-1073) and no NOTICE. Installed by the site, not shipped by Kaiju.
 - **Orbit and Inspect AI** (Orbit eval image, KOBE-92): Orbit v1.0.3 is Apache-2.0 (`LICENSE` at

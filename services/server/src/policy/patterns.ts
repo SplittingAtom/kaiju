@@ -8,6 +8,7 @@ import {
   type JsonObject,
   type ToolDescriptor,
 } from "@kaiju/protocol";
+import { foldPathSpelling, isPathArgument, opensOtherSpellings } from "./tool-inputs.js";
 
 /**
  * Pattern matching for policy rules, built on the protocol's glob grammar (`*`, `?`, `\` escape;
@@ -68,13 +69,27 @@ function subjectOf(value: unknown): string | undefined {
  * leaving a key out); an allow rule doesn't. JSON Pointer has no array wildcard: `/edits/0/oldText`
  * names one element only.
  */
-export function matchArgPattern(pattern: ArgPattern, input: JsonObject, bias: MatchBias): boolean {
+export function matchArgPattern(
+  pattern: ArgPattern,
+  input: JsonObject,
+  bias: MatchBias,
+  tool?: ToolDescriptor,
+): boolean {
   return Object.entries(pattern).every(([pointer, glob]) => {
     const value = resolveJsonPointer(input, pointer);
     if (value === undefined) return unmatchable(bias);
     const subject = subjectOf(value);
     if (subject === undefined) return unmatchable(bias);
-    return matchSubject(glob, subject, bias);
+    if (matchSubject(glob, subject, bias)) return true;
+    // A file tool's path (KOBE-1142): Pi 1.11 may open another spelling of it. A restricting rule
+    // also matches in folded spelling (raw first, so `?` still spans an NFD accent as typed); an
+    // allow rule only for the tools that open other spellings themselves, never for write or
+    // Kaiju's own tools, which open exactly the path typed.
+    if (tool === undefined || typeof value !== "string" || !isPathArgument(tool, pointer)) {
+      return false;
+    }
+    if (bias === "loosen" && !opensOtherSpellings(tool)) return false;
+    return matchSubject(foldPathSpelling(glob), foldPathSpelling(subject), bias);
   });
 }
 
@@ -119,7 +134,7 @@ export function matchAgentToolEntry(
   if (arg === undefined) return true;
   const pointer = primaryArgPointer(tool);
   if (pointer === undefined) return unmatchable(bias);
-  return matchArgPattern({ [pointer]: arg }, input, bias);
+  return matchArgPattern({ [pointer]: arg }, input, bias, tool);
 }
 
 /** A glob's literal prefix: everything before its first unescaped `*` or `?`, unescaped. */

@@ -9,7 +9,11 @@ import { createRunEventHub, type RunEventHub } from "../event-stream/hub.js";
 import { createStreamReader, type StreamReader } from "../event-stream/read.js";
 import { logger } from "../logger.js";
 import { createListenClient, type ListenClient } from "../pg-listen.js";
-import { HINT_CONNECTIONS, SITE_FACTS_POOL_MAX } from "../startup/db-budget.js";
+import {
+  HINT_CONNECTIONS,
+  SITE_FACTS_POOL_MAX,
+  SITE_FACTS_POOL_MIN,
+} from "../startup/db-budget.js";
 
 /** App-role session settings shared by every pool (KOBE-732). */
 export type DbSession = Partial<DbTimeouts> & {
@@ -45,6 +49,8 @@ export function createDatabases(options: ServerDepsOptions): Databases {
   const siteFactsDatabase = createDb(options.databaseUrl, {
     ...session,
     max: SITE_FACTS_POOL_MAX,
+    // KOBE-1152: a warm connection, so a send's run start does not open a session first.
+    min: SITE_FACTS_POOL_MIN,
     applicationName: "kaiju-server-site-facts",
   });
   observePool("site-facts", siteFactsDatabase.pool);

@@ -123,6 +123,13 @@ describe("notification", () => {
       "connector.input.answered",
       "mcp.task.failed",
       "mcp.task.expired",
+      "agent.roster.proposal_received",
+      "agent.roster.proposal_approved",
+      "agent.roster.proposal_declined",
+      "agent.roster.assigned",
+      "agent.roster.pinned_behind",
+      "agent.roster.suspended",
+      "agent.roster.removed",
     ]);
   });
   it("a connector task notice names its task and conversation, nothing else (KOBE-1024)", () => {

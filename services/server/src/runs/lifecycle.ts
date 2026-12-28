@@ -52,6 +52,7 @@ import {
   type RunModelResolution,
 } from "./models.js";
 import type { AgentResolution, RunAgentResolver } from "./seams.js";
+import { prefetchedFactsFor, type PrefetchedSiteFacts } from "./site-facts.js";
 
 /** Everything a replica needs to send `run.start` for a run it just moved to `running`. */
 export interface StartPlan {
@@ -134,7 +135,11 @@ export async function promoteInTx(
   agents: RunAgentResolver,
   teamId: string,
   threadId: string,
-  options: { readonly abortHoldMs?: number } = {},
+  options: {
+    readonly abortHoldMs?: number;
+    /** KOBE-1152: the owner's Site credential facts, read ahead by their send. */
+    readonly siteFacts?: PrefetchedSiteFacts;
+  } = {},
 ): Promise<Promotion> {
   const transitions: AppliedTransition[] = [];
   let thread = await lockThreadRow(tx, teamId, threadId);
@@ -144,8 +149,10 @@ export async function promoteInTx(
   // be mirrored and move the leaf, which would leave a card on a side branch the model never sees.
   const hold = options.abortHoldMs ?? 0;
   if (hold > 0 && (await abortPending(tx, teamId, threadId, hold))) return { transitions };
-  // App cards launched during the run that just ended go in first (KOBE-440, D17).
-  if (!(await threadRunRows(tx, teamId, threadId)).some((r) => isActiveRunStatus(r.status))) {
+  // App cards launched during the run that just ended go in first (KOBE-440, D17). They change no
+  // run row, so the loop's first step reuses these rows (KOBE-1152: one round trip less).
+  let firstRows: readonly RunRow[] | undefined = await threadRunRows(tx, teamId, threadId);
+  if (!firstRows.some((r) => isActiveRunStatus(r.status))) {
     thread = {
       ...thread,
       ...(await insertQueuedAppCardsInTx(tx, teamId, thread, agents.siteCredentialFacts)),
@@ -164,7 +171,8 @@ export async function promoteInTx(
     return { ...t, status: applied.threadStatus };
   };
   for (let step = 0; step < MAX_PROMOTION_STEPS; step += 1) {
-    const rows = await threadRunRows(tx, teamId, threadId);
+    const rows = firstRows ?? (await threadRunRows(tx, teamId, threadId));
+    firstRows = undefined;
     if (rows.some((r) => isActiveRunStatus(r.status))) return { transitions };
     const next = rows.find((r) => r.status === "queued");
     if (!next) return { transitions };
@@ -178,7 +186,7 @@ export async function promoteInTx(
       }
       return { transitions };
     }
-    const resolved = await resolveForStart(tx, agents, thread, next);
+    const resolved = await resolveForStart(tx, agents, thread, next, options.siteFacts);
     if (!resolved.ok) {
       // The agent's pinned model is not enabled for the team: the agreed error, no fallback.
       thread =
@@ -237,16 +245,17 @@ export async function promoteInTx(
     transitions.push(applied.transition);
     // The gateway reads the thinking level for every call of the run (KOBE-260): fixed now, never
     // raised. The agent version the run starts on (KOBE-420), read from the pin under the thread
-    // lock like `run.started`'s: the chat marks where it changes between the thread's runs.
+    // lock like `run.started`'s: the chat marks where it changes between the thread's runs. The
+    // run's connectors (KOBE-451) in the same statement (KOBE-1152: one round trip less).
     await tx
       .update(runs)
       .set({
         agentVersion: resolved.agent?.version ?? null,
         ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+        mcpConnectorIds: runMcpConnectorIds(resolved),
       })
       .where(and(eq(runs.teamId, teamId), eq(runs.id, next.id)));
     await recordRunSkillRefsInTx(tx, teamId, next.id, resolved.skillRefs ?? []);
-    await recordRunMcpInTx(tx, teamId, next.id, resolved);
     // KOBE-315 (CE12): skills at another version than this thread's last run with them.
     const updates = await skillUpdatesInTx(tx, teamId, threadId, next.id, resolved.skillRefs ?? []);
     if (updates.length > 0) {
@@ -330,16 +339,19 @@ export function requestedModel(
  * The connectors of the run's `run.start.mcp` (KOBE-451 review HIGH-1), kept with the run: the
  * MCP proxy's decisions, lists and reveals allow only these for it (`mcp/run-context.ts`).
  */
+const runMcpConnectorIds = (resolved: Resolved): string[] =>
+  (resolved.mcp?.servers ?? []).map((s) => s.connector_id);
+
+/** Records the run's connectors on their own (a recovery restart's re-resolved start). */
 async function recordRunMcpInTx(
   tx: KaijuTx,
   teamId: string,
   runId: string,
   resolved: Resolved,
 ): Promise<void> {
-  const ids = (resolved.mcp?.servers ?? []).map((s) => s.connector_id);
   await tx
     .update(runs)
-    .set({ mcpConnectorIds: ids })
+    .set({ mcpConnectorIds: runMcpConnectorIds(resolved) })
     .where(and(eq(runs.teamId, teamId), eq(runs.id, runId)));
 }
 
@@ -354,7 +366,13 @@ export async function resolveForStart(
   agents: RunAgentResolver,
   thread: ThreadRow,
   run: RunRow,
+  /** KOBE-1152: facts read ahead by the owner's send; used only for the owner's own thread. */
+  siteFacts?: PrefetchedSiteFacts,
 ): Promise<AgentResolution> {
+  const facts = await prefetchedFactsFor(siteFacts, thread);
+  // The early read failed: the run fails as a failed read inside the resolver did, without a
+  // second wait for the Site facts pool under the thread lock (KOBE-1152 review).
+  if (facts === "failed") return { ok: false, error: { code: "agent_unavailable", message: "" } };
   // A resolver that throws must not poison the queue: the run fails like any resolution error.
   const resolved = await agents
     .resolve(tx, {
@@ -369,6 +387,7 @@ export async function resolveForStart(
       approvalMode: run.approvalMode,
       ...(thread.skillTest ? { skillTest: { draftId: thread.skillDraftId ?? null } } : {}),
       ...(thread.skillEval ? { skillEval: true as const } : {}),
+      ...(facts === undefined ? {} : { siteCredentialFacts: facts }),
     })
     .catch(() => ({ ok: false as const, error: { code: "agent_unavailable", message: "" } }));
   if (!resolved.ok) return resolved;

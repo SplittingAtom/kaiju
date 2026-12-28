@@ -1,8 +1,7 @@
 import path from "node:path";
-import { homedir } from "node:os";
-import { fileURLToPath } from "node:url";
 import type { ExecTransport } from "./client.js";
-import { pathExists, toError } from "./remote-ops.js";
+import { findExisting, isAbsence, lookupFailure, readCandidates } from "./path-lookup.js";
+import { pathExists, RemoteError, toError } from "./remote-ops.js";
 import { OP_EXEC, OP_STAT } from "./protocol.js";
 
 /**
@@ -10,7 +9,7 @@ import { OP_EXEC, OP_STAT } from "./protocol.js";
  * and `fd` from Pi's process (`core/tools/grep.js`, `find.js`: custom `operations` cover only
  * `isDirectory` / `readFile` / `glob`, not the spawn, and with a custom `glob` find formats its
  * output differently), so these two re-implement the tools' `execute` from the same source, with
- * the same arguments, parsing, limits and messages (verified Pi 1.6.0 and 1.6.1). What Pi exports
+ * the same arguments, parsing, limits and messages (verified Pi 1.6.0 and 1.6.1; the path lookup Pi 1.11.0's, path-lookup.ts). What Pi exports
  * (truncation helpers, size formatting) is reused through {@link SearchHelpers}.
  */
 export interface SearchHelpers {
@@ -37,17 +36,16 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 const GREP_MAX_LINE_LENGTH = 500;
 const DEFAULT_GREP_LIMIT = 100;
 const DEFAULT_FIND_LIMIT = 1000;
-const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+/** Whether a path is a directory, asked of the executor; rejects with the errno code (ENOENT). */
+async function isDirectoryRemote(transport: ExecTransport, file: string): Promise<boolean> {
+  const stat = await transport.request({ op: OP_STAT, path: file });
+  if (!stat.ok) throw toError(stat);
+  return stat.fields.kind === "dir";
+}
 
-/** Pi's `resolveToCwd`: unicode spaces, leading `@`, `~`, `file://`, then against the cwd. */
-export function resolveToCwd(input: string, cwd: string, homeDir?: string): string {
-  let value = input.replace(UNICODE_SPACES, " ");
-  if (value.startsWith("@")) value = value.slice(1);
-  const home = homeDir ?? process.env.HOME ?? homedir();
-  if (value === "~") value = home;
-  else if (value.startsWith("~/")) value = path.join(home, value.slice(2));
-  if (/^file:\/\//.test(value)) value = fileURLToPath(value);
-  return path.isAbsolute(value) ? path.resolve(value) : path.resolve(cwd, value);
+/** A dead executor is reported as such, not as a failed path check. */
+function rethrowUnavailable(error: unknown): void {
+  if (error instanceof RemoteError && error.code === "unavailable") throw error;
 }
 
 /** Lines of a stream of chunks, as Node's readline gives them (split on LF, CR before it kept). */
@@ -103,13 +101,32 @@ export async function executeGrep(
   homeDir?: string,
 ): Promise<ToolResultLike> {
   if (isAborted(signal)) throw new Error("Operation aborted");
-  const searchPath = resolveToCwd(input.path || ".", cwd, homeDir);
-  const stat = await transport.request({ op: OP_STAT, path: searchPath });
-  if (!stat.ok) {
-    if (stat.error.code === "unavailable") throw toError(stat);
-    throw new Error(`Path not found: ${searchPath}`);
+  // Pi 1.11's grep: the path as written, else the first other spelling that names an entry.
+  const lookup = await findExisting(
+    readCandidates(input.path || ".", cwd, homeDir),
+    (candidate) => isDirectoryRemote(transport, candidate),
+    signal,
+  );
+  if (isAborted(signal)) throw new Error("Operation aborted");
+  const searchPath = lookup.candidate.absolutePath;
+  if (lookup.kind === "missing") throw new Error(`Path not found: ${searchPath}`);
+  if (lookup.kind === "failed") {
+    rethrowUnavailable(lookup.error);
+    throw lookupFailure(lookup.candidate, lookup.error);
   }
-  const isDirectory = stat.fields.kind === "dir";
+  let isDirectory: boolean;
+  if (lookup.kind === "found") isDirectory = lookup.answer;
+  else {
+    try {
+      isDirectory = await isDirectoryRemote(transport, searchPath);
+    } catch (error) {
+      rethrowUnavailable(error);
+      throw isAbsence(error)
+        ? new Error(`Path not found: ${searchPath}`)
+        : lookupFailure(lookup.candidate, error);
+    }
+    if (isAborted(signal)) throw new Error("Operation aborted");
+  }
   // Clamped so String() never gives exponent notation, which rg rejects.
   const contextValue =
     input.context && input.context > 0
@@ -294,7 +311,18 @@ export async function executeFind(
   homeDir?: string,
 ): Promise<ToolResultLike> {
   if (isAborted(signal)) throw new Error("Operation aborted");
-  const searchPath = resolveToCwd(input.path || ".", cwd, homeDir);
+  // Pi 1.11's find: the path as written, else the first other spelling that names an entry.
+  const lookup = await findExisting(
+    readCandidates(input.path || ".", cwd, homeDir),
+    async (candidate) => ((await pathExists(transport, candidate)) ? true : undefined),
+    signal,
+  );
+  if (isAborted(signal)) throw new Error("Operation aborted");
+  if (lookup.kind === "failed") {
+    rethrowUnavailable(lookup.error);
+    throw lookupFailure(lookup.candidate, lookup.error);
+  }
+  const searchPath = lookup.candidate.absolutePath;
   const effectiveLimit = Math.max(1, Math.floor(input.limit ?? DEFAULT_FIND_LIMIT));
   // Inside a git repository fd keeps its git-aware default; elsewhere --no-require-git.
   let insideGitRepo = false;
