@@ -18,6 +18,7 @@ import { IMPORT_FETCH_MAX_BYTES } from "../skills/import/service.js";
 import { skillSandboxRoutes } from "../skills/sandbox-routes.js";
 import { createSandboxAuthenticator, type WorkspaceSync } from "../workspace-sync/index.js";
 import { DRAIN_TIMEOUT_MS } from "./process-jobs.js";
+import { applyKeepAlive } from "./http-timeouts.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
 import { teamStateOf } from "@kaiju/db";
 
@@ -267,6 +268,7 @@ export async function startListeners(i: ListenersInput): Promise<Listeners> {
     },
     (info) => log.info({ port: info.port, process: config.process }, "listening"),
   );
+  applyKeepAlive(server as Server, config.httpKeepAliveMs);
   const sandboxClosing = new AbortController();
   let sandboxServer: NodeServer | undefined;
   let internalServer: NodeServer | undefined;

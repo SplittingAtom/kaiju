@@ -175,6 +175,8 @@ import { connectorTaskRoutes } from "./routes/connector-tasks.js";
 import { threadAppCardRoutes } from "./routes/thread-app-cards.js";
 import { threadRetentionRoutes } from "./routes/thread-retention.js";
 import { webVitalsRoutes } from "./routes/web-vitals.js";
+import { requestFailureRoutes } from "./routes/request-failures.js";
+import { isDraining } from "./startup/draining.js";
 import { threadRoutes } from "./routes/threads.js";
 import { threadFolderRoutes } from "./routes/thread-folders.js";
 import { threadConnectorRoutes } from "./routes/thread-connectors.js";
@@ -285,6 +287,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   });
   app.get("/healthz", (c) => c.json({ status: "ok", service: SERVICE }));
   app.get("/readyz", (c) => {
+    // Shutting down (KOBE-1155): out of the endpoints while open requests and streams finish.
+    if (isDraining()) return c.json({ status: "draining", service: SERVICE }, 503);
     if (!isolation) return c.json({ status: "ready", service: SERVICE });
     // Ready once the startup check has an answer; a missing runtime keeps serving (D4). The
     // answer itself is not disclosed here (unauthenticated): see /v1/site/isolation and logs.
@@ -335,6 +339,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
     await next();
   });
   api.route("/telemetry", webVitalsRoutes());
+  // KOBE-1155: requests the browser got no answer to, so "Kaiju is unreachable" is diagnosable.
+  api.route("/telemetry", requestFailureRoutes());
   api.route("/me/teams", myTeamsRoutes(deps));
   api.route("/me/invites", myInvitesRoutes(deps));
   api.route("/me/connector-notices", meConnectorNoticesRoutes(deps));

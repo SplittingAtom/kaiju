@@ -106,6 +106,14 @@ const configSchema = z
       .min(1, "KAIJU_AGENT_MAX_VERSIONS must be between 1 and 100000")
       .max(100_000, "KAIJU_AGENT_MAX_VERSIONS must be between 1 and 100000")
       .default(1000),
+    // Keep-alive of the user-facing listener (KOBE-1155): longer than the ingress proxy keeps a
+    // pooled connection idle (Traefik: 90 s), so the proxy never reuses one Node is closing.
+    KAIJU_HTTP_KEEP_ALIVE_SECONDS: z.coerce
+      .number({ error: "KAIJU_HTTP_KEEP_ALIVE_SECONDS must be a number" })
+      .int("KAIJU_HTTP_KEEP_ALIVE_SECONDS must be an integer")
+      .min(1, "KAIJU_HTTP_KEEP_ALIVE_SECONDS must be between 1 and 3600")
+      .max(3600, "KAIJU_HTTP_KEEP_ALIVE_SECONDS must be between 1 and 3600")
+      .default(95),
     // Internal listener (KOBE-58): the MCP proxy's policy re-check. Only with the proxy's key.
     KAIJU_INTERNAL_PORT: z.coerce
       .number({ error: "KAIJU_INTERNAL_PORT must be a number" })
@@ -455,6 +463,8 @@ export interface Config {
   readonly agentMaxVersions: number;
   /** Internal listener port (MCP proxy re-check, KOBE-58). */
   readonly internalPort: number;
+  /** Keep-alive of the user-facing listener, ms (KOBE-1155). */
+  readonly httpKeepAliveMs: number;
   /** Shared with the MCP proxy; without it the internal listener is not started. */
   readonly mcpProxyInternalKey: string | undefined;
   /** The egress proxy's key for git decisions on the internal listener (KOBE-763). */
@@ -558,6 +568,7 @@ export function loadConfig(
     runtimeClassName: base.data.KAIJU_RUNTIME_CLASS,
     agentMaxVersions: base.data.KAIJU_AGENT_MAX_VERSIONS,
     internalPort: base.data.KAIJU_INTERNAL_PORT,
+    httpKeepAliveMs: base.data.KAIJU_HTTP_KEEP_ALIVE_SECONDS * 1000,
     mcpProxyInternalKey: base.data.KAIJU_MCP_PROXY_INTERNAL_KEY,
     egressProxyInternalKey: base.data.KAIJU_EGRESS_PROXY_INTERNAL_KEY,
     modelGatewayInternalKey: base.data.KAIJU_MODEL_GATEWAY_INTERNAL_KEY,

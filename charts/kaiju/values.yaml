@@ -249,6 +249,19 @@ smtp:
   # Secret with keys "username" and "password" for SMTP AUTH. Empty: no authentication.
   existingSecret: ""
 
+# Rolling updates and shutdown of the Kaiju Node services (KOBE-1155). A rollout surges each new
+# pod before an old one goes; the old pod sleeps preStopSeconds in its preStop hook (still serving)
+# so the ingress and the Service stop sending it requests, then gets SIGTERM and drains open
+# requests and event streams (the server: up to 10 s). terminationGracePeriodSeconds must cover
+# both, plus a margin (at least preStopSeconds + 20). keepAliveTimeoutSeconds is how long the
+# server and the web keep an idle connection open: longer than the ingress proxy keeps pooled
+# connections to the pods (Traefik's default is 90 s), so the proxy never reuses one the pod is
+# closing. Raise it with the proxy's own idle timeout. preStopSeconds 0 leaves the hook out.
+serving:
+  preStopSeconds: 5
+  terminationGracePeriodSeconds: 45
+  keepAliveTimeoutSeconds: 95
+
 web:
   replicas: 1
   # PodDisruptionBudget and soft topology spread while replicas > 1 (see server, KOBE-515).

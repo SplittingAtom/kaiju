@@ -126,10 +126,64 @@ describe("apiRequest", () => {
     expect(other.error.code).toBe("server_error");
   });
 
-  it("reports a network failure without throwing", async () => {
+  it("reports a network failure without throwing, after one retry of a GET (KOBE-1155)", async () => {
     const fetchFn = vi.fn(async () => {
       throw new TypeError("Failed to fetch");
     });
+    const res = await apiRequest("/v1/x", { fetchFn });
+    expect(res).toMatchObject({ ok: false, error: { status: 0, code: "network_error" } });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("a GET whose first try gets no answer is answered by the retry (KOBE-1155)", async () => {
+    let n = 0;
+    const fetchFn = vi.fn(async () => {
+      n += 1;
+      if (n === 1) throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify({ a_b: 1 }), { status: 200 });
+    });
+    expect(await apiRequest("/v1/x", { fetchFn })).toEqual({ ok: true, status: 200, data: { aB: 1 } });
+  });
+
+  it("repeats a POST only when it carries an Idempotency-Key (KOBE-1155)", async () => {
+    const plain = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await apiRequest("/v1/x", { fetchFn: plain, method: "POST", json: {} });
+    expect(plain).toHaveBeenCalledTimes(1);
+    const keyed = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await apiRequest("/v1/x", { fetchFn: keyed, method: "POST", json: {}, idempotencyKey: "k" });
+    expect(keyed).toHaveBeenCalledTimes(2);
+  });
+
+  it("an aborted request is 'aborted', never 'Kaiju is unreachable' (KOBE-1155)", async () => {
+    const ctl = new AbortController();
+    const fetchFn = vi.fn(async () => {
+      ctl.abort();
+      throw new DOMException("The operation was aborted.", "AbortError");
+    });
+    const res = await apiRequest("/v1/x", { fetchFn, signal: ctl.signal });
+    expect(res).toEqual({
+      ok: false,
+      error: { status: 0, code: "aborted", message: "The request was cancelled." },
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("a body cut off mid-read is a network failure, not a thrown error (KOBE-1155)", async () => {
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.error(new TypeError("network error"));
+            },
+          }),
+          { status: 200 },
+        ),
+    );
     const res = await apiRequest("/v1/x", { fetchFn });
     expect(res).toMatchObject({ ok: false, error: { status: 0, code: "network_error" } });
   });

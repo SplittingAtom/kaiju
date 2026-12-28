@@ -1,3 +1,4 @@
+import { fetchResilient } from "../api/resilient-fetch";
 import { teamHeaders } from "../teams";
 import type { ToolCallAnswer, ToolListAnswer } from "./host-bridge";
 
@@ -40,17 +41,20 @@ async function send(
 ): Promise<{ status: number; json: unknown } | Failure> {
   const headers = new Headers({ accept: "application/json", ...teamHeaders(teamId) });
   if (body !== undefined) headers.set("content-type", "application/json");
-  let res: Response;
-  try {
-    res = await fetchFn(path, {
+  // KOBE-1155: a GET (a tool list) is tried once more without an answer; a tool call is not.
+  const outcome = await fetchResilient(
+    fetchFn,
+    path,
+    {
       method: body === undefined ? "GET" : "POST",
       headers,
       credentials: "same-origin",
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch {
-    return NETWORK;
-  }
+    },
+    { replayable: body === undefined },
+  );
+  if (!outcome.ok) return NETWORK;
+  const res = outcome.res;
   try {
     return { status: res.status, json: (await res.json()) as unknown };
   } catch {

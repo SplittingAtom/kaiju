@@ -480,6 +480,16 @@
         }
       }
     },
+    "serving": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Rolling updates and shutdown of the Kaiju Node services (KOBE-1155).",
+      "properties": {
+        "preStopSeconds": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "keepAliveTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      }
+    },
     "web": {
       "type": "object",
       "additionalProperties": false,

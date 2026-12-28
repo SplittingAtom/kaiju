@@ -5,6 +5,7 @@
  */
 import { setTeamHeader } from "../teams";
 import { camelizeKeys } from "./casing";
+import { fetchResilient } from "./resilient-fetch";
 import { isSameOriginPath } from "../security/same-origin-path";
 import { WORKSPACE_PENDING_DELETION, announceWorkspaceState } from "../workspace-deletion";
 
@@ -106,6 +107,13 @@ const SHOWN_5XX_CODES: ReadonlySet<string> = new Set([
   "credential_unavailable",
 ]);
 
+/** The caller (or the page) cancelled the request (KOBE-1155): not a connection problem. */
+export const ABORTED: ApiError = {
+  status: 0,
+  code: "aborted",
+  message: "The request was cancelled.",
+};
+
 function fallback(status: number): ApiError {
   const known = FALLBACK[status];
   if (known) return { status, code: known[0], message: known[1] };
@@ -119,11 +127,18 @@ function fallback(status: number): ApiError {
   return { status, code: "http_error", message: `The request failed (HTTP ${status}).` };
 }
 
-async function readJson(res: Response): Promise<unknown> {
-  const text = await res.text();
+function parseJson(text: string): unknown {
   if (text === "") return undefined;
   try {
     return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  try {
+    return parseJson(await res.text());
   } catch {
     return undefined;
   }
@@ -191,20 +206,24 @@ export async function apiRequest<T>(
   if (ifMatch !== undefined) headers.set("if-match", ifMatch);
   if (idempotencyKey !== undefined) headers.set("idempotency-key", idempotencyKey);
 
-  let res: Response;
-  try {
-    res = await fetchFn(path, {
+  // KOBE-1155: a GET, or a create with an Idempotency-Key, is tried once more when it gets no
+  // answer; an abort is reported as one, never as "Kaiju is unreachable".
+  const outcome = await fetchResilient(
+    fetchFn,
+    path,
+    {
       method,
       headers,
       body,
       credentials: "same-origin",
       ...(keepalive ? { keepalive: true } : {}),
       ...(signal ? { signal } : {}),
-    });
-  } catch {
-    return { ok: false, error: fallback(0) };
-  }
-  const parsed = await readJson(res);
+    },
+    { replayable: method === "GET" || idempotencyKey !== undefined, readText: true },
+  );
+  if (!outcome.ok) return { ok: false, error: outcome.aborted ? ABORTED : fallback(0) };
+  const res = outcome.res;
+  const parsed = parseJson(outcome.text ?? "");
   if (!res.ok) {
     const error = toError(res.status, parsed);
     // The Workspace turned read-only meanwhile (KOBE-791): the chat and the Team console read the
@@ -237,16 +256,18 @@ export async function apiTextFile(
   const { teamId, fetchFn = fetch } = options;
   const headers = new Headers({ accept: "*/*" });
   if (teamId !== undefined) setTeamHeader(headers, teamId);
-  let res: Response;
-  try {
-    res = await fetchFn(path, { method: "GET", headers, credentials: "same-origin" });
-  } catch {
-    return { ok: false, error: fallback(0) };
-  }
-  if (!res.ok) return { ok: false, error: toError(res.status, await readJson(res)) };
+  const outcome = await fetchResilient(
+    fetchFn,
+    path,
+    { method: "GET", headers, credentials: "same-origin" },
+    { replayable: true, readText: true },
+  );
+  if (!outcome.ok) return { ok: false, error: outcome.aborted ? ABORTED : fallback(0) };
+  const { res, text = "" } = outcome;
+  if (!res.ok) return { ok: false, error: toError(res.status, parseJson(text)) };
   const disposition = res.headers.get("content-disposition") ?? "";
   const filename = /filename="([^"\\/]{1,200})"/.exec(disposition)?.[1] ?? null;
-  return { ok: true, status: res.status, data: { text: await res.text(), filename } };
+  return { ok: true, status: res.status, data: { text, filename } };
 }
 
 /** At most `maxBytes` of a binary body, and whether there was more (`size`: Content-Length). */
@@ -321,17 +342,20 @@ async function getBinary(
   if (teamId !== undefined) setTeamHeader(headers, teamId);
   const post = options.json !== undefined;
   if (post) headers.set("content-type", "application/json");
-  let res: Response;
-  try {
-    res = await fetchFn(path, {
+  // The GET (a preview, a bundle) is tried once more without an answer; the POST (audited) is not.
+  const outcome = await fetchResilient(
+    fetchFn,
+    path,
+    {
       method: post ? "POST" : "GET",
       headers,
       credentials: "same-origin",
       ...(post ? { body: JSON.stringify(options.json) } : {}),
-    });
-  } catch {
-    return { ok: false, error: fallback(0) };
-  }
+    },
+    { replayable: !post },
+  );
+  if (!outcome.ok) return { ok: false, error: outcome.aborted ? ABORTED : fallback(0) };
+  const res = outcome.res;
   if (!res.ok) return { ok: false, error: toError(res.status, await readJson(res)) };
   return { ok: true, res };
 }

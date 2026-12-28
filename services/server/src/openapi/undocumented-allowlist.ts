@@ -102,6 +102,12 @@ export const UNDOCUMENTED_ROUTES: readonly AllowlistEntry[] = [
     reason: "Web Vitals beacon from Kaiju's own web app; not an API for other clients.",
   },
   {
+    route: "POST /v1/telemetry/request-failures",
+    category: "telemetry",
+    reason:
+      "Request-failure beacon from Kaiju's own web app (KOBE-1155); not an API for other clients.",
+  },
+  {
     route: "POST /v1/site/gallery/agents/{id}/unarchive",
     category: "fallback",
     reason:
