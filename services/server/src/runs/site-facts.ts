@@ -33,8 +33,12 @@ export function withSiteCredentialFacts(
 export interface PrefetchedSiteFacts {
   /** Whose facts these are: they stand only for that member's own threads. */
   readonly userId: string;
-  /** The facts; undefined when the read failed (the resolver then reads them itself). */
-  readonly facts: Promise<readonly SiteCredentialFact[] | undefined>;
+  /**
+   * The facts, or `failed` when the read failed (a full pool's acquire timeout, a lost
+   * connection). A failed read is not tried again under the thread lock: the run start fails as
+   * the in-lock read's failure did (`agent_unavailable`), after one wait, not two.
+   */
+  readonly facts: Promise<readonly SiteCredentialFact[] | "failed">;
 }
 
 /** Starts reading `userId`'s facts now; undefined without a reader. Never rejects. */
@@ -44,17 +48,18 @@ export function prefetchSiteFacts(
 ): PrefetchedSiteFacts | undefined {
   if (read === undefined) return undefined;
   const facts = new Promise<readonly SiteCredentialFact[]>((resolve) => resolve(read(userId)));
-  return { userId, facts: facts.catch(() => undefined) };
+  return { userId, facts: facts.catch(() => "failed" as const) };
 }
 
 /**
  * The prefetched facts for a run of `thread`: only its owner's, and never for a skill eval's
- * thread (an eval reads no personal credentials, KOBE-325). Undefined: the resolver reads them.
+ * thread (an eval reads no personal credentials, KOBE-325). Undefined: none apply, the resolver
+ * reads them itself; `failed`: the read was made and failed.
  */
 export async function prefetchedFactsFor(
   prefetched: PrefetchedSiteFacts | undefined,
   thread: { readonly ownerUserId: string; readonly skillEval?: boolean },
-): Promise<readonly SiteCredentialFact[] | undefined> {
+): Promise<readonly SiteCredentialFact[] | "failed" | undefined> {
   if (prefetched === undefined || prefetched.userId !== thread.ownerUserId) return undefined;
   if (thread.skillEval === true) return undefined;
   return prefetched.facts;

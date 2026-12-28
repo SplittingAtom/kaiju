@@ -56,11 +56,11 @@ describe("Site facts read ahead of the run-start transaction (KOBE-1152)", () =>
     expect(read).toHaveBeenCalledWith("u1");
     await expect(pre?.facts).resolves.toEqual([FACT]);
     const failing = prefetchSiteFacts(() => Promise.reject(new Error("pool down")), "u1");
-    await expect(failing?.facts).resolves.toBeUndefined();
+    await expect(failing?.facts).resolves.toBe("failed");
     const throwing = prefetchSiteFacts(() => {
       throw new Error("sync");
     }, "u1");
-    await expect(throwing?.facts).resolves.toBeUndefined();
+    await expect(throwing?.facts).resolves.toBe("failed");
     expect(prefetchSiteFacts(undefined, "u1")).toBeUndefined();
   });
 
@@ -82,15 +82,23 @@ describe("Site facts read ahead of the run-start transaction (KOBE-1152)", () =>
     expect(inside).not.toHaveBeenCalled();
   });
 
-  it("falls back to the read inside when the prefetch failed or is for someone else", async () => {
+  it("never waits for the pool twice: a failed early read fails the start as before", async () => {
     const inside = vi.fn(async () => [FACT]);
     const { agents, seen } = resolverWith(inside);
-    const failed = prefetchSiteFacts(() => Promise.reject(new Error("x")), "u1");
-    await resolveForStart(tx, agents, thread(), run as RunRow, failed);
+    const failed = prefetchSiteFacts(() => Promise.reject(new Error("timeout exceeded")), "u1");
+    const resolved = await resolveForStart(tx, agents, thread(), run as RunRow, failed);
+    expect(resolved).toEqual({ ok: false, error: { code: "agent_unavailable", message: "" } });
+    expect(inside).not.toHaveBeenCalled();
+    expect(seen).toEqual([]);
+  });
+
+  it("reads inside when the early read is someone else's or there is none", async () => {
+    const inside = vi.fn(async () => [FACT]);
+    const { agents, seen } = resolverWith(inside);
     const other = prefetchSiteFacts(async () => [], "u2");
     await resolveForStart(tx, agents, thread(), run as RunRow, other);
     await resolveForStart(tx, agents, thread(), run as RunRow);
-    expect(inside).toHaveBeenCalledTimes(3);
-    expect(seen).toEqual([[FACT], [FACT], [FACT]]);
+    expect(inside).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual([[FACT], [FACT]]);
   });
 });

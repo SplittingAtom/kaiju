@@ -374,6 +374,9 @@ export async function resolveForStart(
   siteFacts?: PrefetchedSiteFacts,
 ): Promise<AgentResolution> {
   const facts = await prefetchedFactsFor(siteFacts, thread);
+  // The early read failed: the run fails as a failed read inside the resolver did, without a
+  // second wait for the Site facts pool under the thread lock (KOBE-1152 review).
+  if (facts === "failed") return { ok: false, error: { code: "agent_unavailable", message: "" } };
   // A resolver that throws must not poison the queue: the run fails like any resolution error.
   const resolved = await agents
     .resolve(tx, {

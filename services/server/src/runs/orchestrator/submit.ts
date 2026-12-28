@@ -2,6 +2,7 @@ import {
   imitatesAppContext,
   imitatesConnectorTaskResult,
   imitatesSkillRequest,
+  queueMayAdvance,
   withItemReferences,
   withSkillRequest,
   type ActorContext,
@@ -250,14 +251,18 @@ async function submitInTx(
   steps: SendSteps = NO_SEND_STEPS,
 ): Promise<SubmitMessageResult> {
   const teamId = actor.team_id;
-  // KOBE-1152: the sender's Site credential facts are read on their own pool while the
-  // transaction opens and the message is checked; the run start below uses them for the sender's
-  // own thread (only an owner sends) instead of reading them under the thread lock.
-  const siteFacts = prefetchSiteFacts(core.agents.siteCredentialFacts, actor.user_id);
   const out = await core.threadTx(actor, async (tx, viewer) => {
     await scheduled?.before(tx);
     const thread = await lockOwnedThread(tx, viewer, command.thread_id, "thread_not_found");
     steps.mark("lock");
+    // KOBE-1152: the sender's Site credential facts are read on their own pool while the message
+    // is checked and inserted; the run start below uses them instead of reading them itself.
+    // Only when this send starts a run (an idle thread's queue advances): a send that queues
+    // behind an active run, or a skill eval's thread, reads nothing extra.
+    const siteFacts =
+      queueMayAdvance(thread.status) && thread.skillEval !== true
+        ? prefetchSiteFacts(core.agents.siteCredentialFacts, actor.user_id)
+        : undefined;
     if (clientKey !== null) {
       // A repeated submission (same key, same thread) answers with the run it created.
       const seen = await runByClientKey(tx, teamId, thread.id, clientKey);

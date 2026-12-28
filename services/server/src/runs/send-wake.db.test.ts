@@ -1,6 +1,12 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withTeam } from "@kaiju/db";
+import type { SiteCredentialFact } from "../connectors/site-credential-store.js";
 import { RunFixture } from "../testing/run-fixture.js";
+import { promoteInTx } from "./lifecycle.js";
+import type { RunAgentResolver } from "./seams.js";
+import { withSiteCredentialFacts } from "./site-facts.js";
+import { insertQueuedRun } from "./store.js";
 
 /**
  * KOBE-1152: the run start of a send (its `wake` step, `promoteInTx`) against a real Postgres, by
@@ -93,5 +99,68 @@ describe("a send's run start (KOBE-1152)", () => {
     expect(start).toMatchObject({ thread_id: threadId, message: "measure me" });
     ws.reply(start, "done");
     await f.until(w.team, runId, "completed");
+  });
+
+  it("reads no facts ahead for a send that only queues behind the active run", async () => {
+    const w = await f.world();
+    const ws = await f.connect(w, 0);
+    const threadId = await f.thread(w.owner);
+    const first = await f.message(w.owner, threadId, "first", 1);
+    const start = await ws.started(first);
+    const sent = await capture(async () => {
+      const res = await f.send(w.owner, threadId, "behind it", 1);
+      expect(res.status).toBe(201);
+      expect(res.json.queued).toBe(true);
+    });
+    expect(count(sent, (s) => /from "member_connector_credentials"/.test(s.text))).toBe(0);
+    ws.reply(start, "done");
+    await f.until(w.team, first, "completed");
+  });
+
+  it("reads the owner's facts under the lock when the early read is someone else's", async () => {
+    const w = await f.world(1);
+    const other = w.others[0];
+    if (!other) throw new Error("no second member");
+    const threadId = await f.thread(w.owner);
+    const fact = (connectorId: string): SiteCredentialFact => ({
+      connectorId,
+      kind: "api_key",
+      expiresAt: null,
+      urlSha256: "x",
+    });
+    const readFor: string[] = [];
+    const seen: unknown[] = [];
+    const base: RunAgentResolver = {
+      resolve: async (_tx, input) => {
+        seen.push(input.siteCredentialFacts);
+        return { ok: false, error: { code: "agent_unavailable", message: "" } };
+      },
+    };
+    const agents = withSiteCredentialFacts(base, async (userId) => {
+      readFor.push(userId);
+      return [fact("owner-read")];
+    });
+    const rollback = new Error("rollback");
+    await withTeam(f.fx.db, w.team, async (tx) => {
+      await insertQueuedRun(tx, {
+        teamId: w.team,
+        threadId,
+        trigger: "user",
+        approvalMode: "ask-on-write",
+        input: "hi",
+        parentEntryId: null,
+        retryOfRunId: null,
+        clientKey: null,
+      });
+      const promotion = await promoteInTx(tx, agents, w.team, threadId, {
+        siteFacts: { userId: other.id, facts: Promise.resolve([fact("someone-else")]) },
+      });
+      expect(promotion.transitions.map((t) => t.to)).toEqual(["failed"]);
+      throw rollback;
+    }).catch((err: unknown) => {
+      if (err !== rollback) throw err;
+    });
+    expect(readFor).toEqual([w.owner.id]);
+    expect(seen).toEqual([[fact("owner-read")]]);
   });
 });
