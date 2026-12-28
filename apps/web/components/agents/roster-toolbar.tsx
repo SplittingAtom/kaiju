@@ -7,6 +7,7 @@ import {
   rememberedRosterView,
   rememberRosterView,
   ROSTER_SORT_LABELS,
+  rosterCountLabel,
   rosterSorts,
   statusFilterOptions,
   type RosterSort,
@@ -110,7 +111,7 @@ export function RosterToolbar({
       </FormRow>
       <p className="mt-2 mb-0 flex flex-wrap items-center gap-2 text-sm text-console-muted">
         <span role="status">
-          {shown === total ? `${total} agents` : `${shown} of ${total} agents`}
+          {rosterCountLabel(shown, total)}
         </span>
         <ClearRosterView view={view} onChange={onChange} />
         {morePages && (

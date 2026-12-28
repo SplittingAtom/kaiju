@@ -147,11 +147,11 @@ describe("roster search and sort (KOBE-1147)", () => {
     await teamTab();
     await userEvent.click(screen.getByRole("button", { name: /^Proposed/ }));
     expect(order()).toEqual(["Writer"]);
-    expect(count()).toBe("1 agents");
+    expect(count()).toBe("1 agent");
     await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "zzz");
     expect(await screen.findByText("No agent matches.")).toBeTruthy();
     expect(screen.queryByText("No proposals are waiting.")).toBeNull();
-    expect(count()).toBe("0 of 1 agents");
+    expect(count()).toBe("0 of 1 agent");
   });
 
   it("offers Clear in the toolbar whenever a search or filter hides agents", async () => {

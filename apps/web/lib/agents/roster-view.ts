@@ -46,6 +46,12 @@ export function rosterSorts(tab: AgentRosterTab): readonly RosterSort[] {
   return tab === "personal" ? ROSTER_SORTS.filter((s) => s !== "owner") : ROSTER_SORTS;
 }
 
+/** The toolbar's count, pluralised on the total: "1 agent", "0 of 1 agent", "2 of 5 agents". */
+export function rosterCountLabel(shown: number, total: number): string {
+  const noun = total === 1 ? "agent" : "agents";
+  return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+}
+
 /** Whether the view hides rows (a search or a filter; a sort only reorders). */
 export function narrowed(view: RosterView): boolean {
   return (

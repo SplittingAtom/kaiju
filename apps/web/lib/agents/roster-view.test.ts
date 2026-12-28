@@ -7,6 +7,7 @@ import {
   narrowed,
   rememberedRosterView,
   rememberRosterView,
+  rosterCountLabel,
   rosterSorts,
   statusFilterOptions,
 } from "./roster-view";
@@ -148,5 +149,14 @@ describe("remembered view", () => {
   it("drops a remembered owner sort on Personal", () => {
     localStorage.setItem("kaiju.agents.view.personal", JSON.stringify({ sort: "owner" }));
     expect(rememberedRosterView("personal").sort).toBe("name");
+  });
+});
+
+describe("rosterCountLabel", () => {
+  it("pluralises on the total", () => {
+    expect(rosterCountLabel(1, 1)).toBe("1 agent");
+    expect(rosterCountLabel(0, 1)).toBe("0 of 1 agent");
+    expect(rosterCountLabel(2, 5)).toBe("2 of 5 agents");
+    expect(rosterCountLabel(3, 3)).toBe("3 agents");
   });
 });
