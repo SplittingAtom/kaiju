@@ -12,6 +12,7 @@ import { isLockTimeout, type Viewer } from "../../threads/repository.js";
 import { RunDispatcher } from "../dispatch.js";
 import { RunError } from "../errors.js";
 import { promoteInTx, type Promotion } from "../lifecycle.js";
+import type { PrefetchedSiteFacts } from "../site-facts.js";
 import {
   NO_BUDGETS,
   PASS_THROUGH_AGENTS,
@@ -160,8 +161,13 @@ export class RunCore {
     teamId: string,
     threadId: string,
     runId: string,
+    /** KOBE-1152: the sender's Site credential facts, read while the transaction opened. */
+    siteFacts?: PrefetchedSiteFacts,
   ): Promise<{ promotion: Promotion; queued: boolean }> {
-    const promotion = await promoteInTx(tx, this.agents, teamId, threadId, this.hold);
+    const promotion = await promoteInTx(tx, this.agents, teamId, threadId, {
+      ...this.hold,
+      ...(siteFacts === undefined ? {} : { siteFacts }),
+    });
     // Queued only if it really waits (a run can also fail in the same transaction).
     let queued = false;
     if (promotion.plan?.runId !== runId) {
