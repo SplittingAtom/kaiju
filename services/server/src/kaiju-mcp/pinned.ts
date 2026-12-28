@@ -31,7 +31,36 @@ const schemaOf = (type: z.ZodType) =>
     unknown
   >;
 
+/**
+ * KOBE-1153: an entry is a pure function of a catalog tool (code, never data) and the connector's
+ * name, and building one (zod to JSON Schema, then its hash) cost ~15–25 ms per run start for the
+ * Kaiju connector alone. Each is built once per process and frozen; callers pass the catalog's own
+ * tool objects (`gitPinnable` keeps one wrapper per git tool).
+ */
+const pinnedCache = new WeakMap<KaijuPinnable, Map<string, PinnedTool>>();
+
 export function kaijuPinnedTool(connectorName: string, tool: KaijuPinnable): PinnedTool {
+  let byConnector = pinnedCache.get(tool);
+  if (byConnector === undefined) {
+    byConnector = new Map();
+    pinnedCache.set(tool, byConnector);
+  }
+  const cached = byConnector.get(connectorName);
+  if (cached !== undefined) return cached;
+  const built = deepFreeze(buildPinnedTool(connectorName, tool));
+  byConnector.set(connectorName, built);
+  return built;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+function buildPinnedTool(connectorName: string, tool: KaijuPinnable): PinnedTool {
   const definition = {
     name: tool.name,
     title: tool.title,
