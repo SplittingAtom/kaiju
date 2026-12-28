@@ -46,7 +46,9 @@ const ANALYST = row({
 
 /** The agents' names in the table's order. */
 const order = () =>
-  screen.getAllByRole("rowheader").map((h) => h.textContent?.match(/^(Triage|Writer|Analyst)/)?.[0]);
+  screen
+    .getAllByRole("rowheader")
+    .map((h) => h.textContent?.match(/^(Triage|Writer|Analyst)/)?.[0]);
 
 /** The toolbar's live count of the agents shown. */
 const count = () =>
