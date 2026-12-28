@@ -1,5 +1,5 @@
 title: Accepts images (vision) now covers images agents read
-summary: A catalog model without Accepts images (vision) no longer gets images from tools either. Turn it on for every model that can read images, or agents will get files and notes instead of pictures.
+summary: Models without Accepts images (vision) now get no images from tools either. Kaiju ticked it once for models the gateway reports as taking images; check the catalog and untick any you do not want.
 guide: admin/site-admin.md#models-and-connectors
 audience: admin
 icon: settings

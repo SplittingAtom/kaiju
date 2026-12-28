@@ -1,3 +1,4 @@
+import { backfillImageInput } from "../models/image-backfill.js";
 import {
   KEY_FINGERPRINT_PURPOSE,
   PROVIDER_KEY_PURPOSE,
@@ -674,6 +675,8 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
 function modelJobs(o: ServerJobsOptions): ServerJob[] {
   if (!o.models) return [];
   const { config, admin } = o.models;
+  // KOBE-1144: the one-off image input backfill, after a synced pass, until it is done.
+  let imageBackfillDone = false;
   // Bifrost config sync (KOBE-40): every replica listens; one leads and reconciles.
   const sync = new ModelGatewaySync({
     db: o.deps.database.db,
@@ -689,6 +692,11 @@ function modelJobs(o: ServerJobsOptions): ServerJob[] {
     intervalMs: config.syncIntervalMs,
     logger: o.logger,
     ...(config.localEmbedding ? { localEmbedding: config.localEmbedding } : {}),
+    afterPass: async () => {
+      if (imageBackfillDone) return;
+      const result = await backfillImageInput(o.deps.database.db, admin, o.logger);
+      imageBackfillDone = result.done;
+    },
   });
   return [
     job(

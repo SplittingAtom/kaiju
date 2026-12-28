@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ToolResultLike, ToolResultPatch } from "./spill.js";
 
 /**
- * Connector resources (spec docs/specs/connector-resources.md §4.3): two rules Pi 1.10's resource
+ * Connector resources (spec docs/specs/connector-resources.md §4.3): two rules Pi's resource
  * tools do not keep, applied to their results on Pi's `tool_result` event, before the output-file
  * handover (spill.ts) moves the files they write to where the tools can read them.
  *
@@ -27,7 +27,11 @@ const LISTING_KEYS: Readonly<Record<string, string>> = {
   list_mcp_resource_templates: "resourceTemplates",
 };
 
-/** pi-mcp 1.10's `MCP_OUTPUT_MAX_BYTES`: model-facing text beyond this is cut in the middle. */
+/**
+ * pi-mcp's `MCP_OUTPUT_MAX_BYTES` (1.10.0 and 1.11.0 alike): model-facing text beyond this is cut
+ * in the middle. pi-mcp is not one of the modules Pi lets an extension import, so the cut is
+ * copied here; `resources.pi-parity.test.ts` checks it against the pinned Pi's own.
+ */
 const MCP_OUTPUT_MAX_BYTES = 20 * 1024;
 
 export interface ResourceEvent extends ToolResultLike {
@@ -100,7 +104,7 @@ function extensionOf(uri: string, mimeType: string): string {
   );
 }
 
-/** The URIs of the read's image contents, in the order Pi turned them into image blocks. */
+/** The URIs of the read's image contents (blobs of an `image/` type), in the read's order. */
 function imageUris(event: ResourceEvent): string[] {
   const structured = isRecord(event.structuredContent) ? event.structuredContent : {};
   const contents = Array.isArray(structured.contents) ? structured.contents : [];
@@ -110,6 +114,39 @@ function imageUris(event: ResourceEvent): string[] {
       : [],
   );
 }
+
+/**
+ * The URI of the image block at `index`: by URI, not by position, where Pi says which it is (a
+ * read of several contents labels each with a `<uri>:` line just before it); else the read's
+ * only image; else the next image content not yet named (Pi's cut moves images after the text).
+ */
+function uriOfImage(
+  content: readonly Block[],
+  index: number,
+  uris: readonly string[],
+  used: Set<string>,
+  fallback: string,
+): string {
+  const label = content[index - 1];
+  const named =
+    label?.type === "text" && typeof label.text === "string" && label.text.endsWith(":")
+      ? label.text.slice(0, -1)
+      : undefined;
+  const pick =
+    (named !== undefined && uris.includes(named) ? named : undefined) ??
+    (uris.length === 1 ? uris[0] : undefined) ??
+    uris.find((uri) => !used.has(uri)) ??
+    fallback;
+  used.add(pick);
+  return pick;
+}
+
+/** A server's URI or type as text in Pi's line: no brackets, parentheses or control characters. */
+const shownInLine = (text: string) =>
+  Array.from(text, (c) => {
+    const code = c.charCodeAt(0);
+    return code < 0x20 || code === 0x7f || "[]()".includes(c) ? "_" : c;
+  }).join("");
 
 /**
  * KOBE-1144: a resource read's images saved as files for a text-only model; undefined when the
@@ -126,26 +163,26 @@ export async function resourceImagesAsFiles(
   if (!event.content.some((block) => block.type === "image")) return undefined;
   const uris = imageUris(event);
   const fallback = isRecord(event.input) ? (str(event.input.uri) ?? "") : "";
-  let index = 0;
+  const used = new Set<string>();
   const content: Block[] = [];
-  for (const block of event.content) {
+  for (const [index, block] of event.content.entries()) {
     if (block.type !== "image") {
       content.push(block);
       continue;
     }
-    const uri = uris[index] ?? fallback;
-    index += 1;
+    const uri = uriOfImage(event.content, index, uris, used, fallback);
     const mimeType = str(block.mimeType) ?? "image";
     const data = Buffer.from(str(block.data) ?? "", "base64");
-    const kind = `${mimeType}, ${formatSize(data.length)}`;
+    const kind = `${shownInLine(mimeType)}, ${formatSize(data.length)}`;
+    const shown = shownInLine(uri);
     try {
       const file = await files.save(data, extensionOf(uri, mimeType));
-      content.push({ type: "text", text: `[Binary resource ${uri} (${kind}) saved to ${file}]` });
+      content.push({ type: "text", text: `[Binary resource ${shown} (${kind}) saved to ${file}]` });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       content.push({
         type: "text",
-        text: `[Binary resource ${uri} (${kind}) could not be saved: ${reason}]`,
+        text: `[Binary resource ${shown} (${kind}) could not be saved: ${reason}]`,
       });
     }
   }
@@ -219,11 +256,11 @@ export async function capResourceListing(
 }
 
 /**
- * pi-mcp 1.10's `limitMcpContent` for one text: within {@link MCP_OUTPUT_MAX_BYTES} as it is,
+ * pi-mcp's `limitMcpContent` for one text: within {@link MCP_OUTPUT_MAX_BYTES} as it is,
  * else the start and the end with the middle cut, in Pi's format (the chat's tool card reads it),
  * and the full text saved.
  */
-async function limitText(
+export async function limitText(
   text: string,
   files: OutputFiles,
 ): Promise<{ content: Block[]; fullOutputPath?: string }> {
@@ -246,7 +283,7 @@ async function limitText(
   };
 }
 
-/** pi-mcp 1.10's `truncateMiddle`: half of `maxBytes` from each end, cut at character starts. */
+/** pi-mcp's `truncateMiddle`: half of `maxBytes` from each end, cut at character starts. */
 function truncateMiddle(
   text: string,
   maxBytes: number,
