@@ -28,8 +28,19 @@ export async function loadGitBuiltin(db: Reader): Promise<GitBuiltinRow | undefi
   return res.rows[0];
 }
 
+/** One wrapper per git tool, so its pinned entry is built once (KOBE-1153, `kaijuPinnedTool`). */
+const pinnables = new WeakMap<GitToolDef, KaijuPinnable>();
+
 /** A git host tool as a pinned entry: open world (it acts on the git host), never destructive. */
 export function gitPinnable(tool: GitToolDef): KaijuPinnable {
+  const known = pinnables.get(tool);
+  if (known !== undefined) return known;
+  const made = makePinnable(tool);
+  pinnables.set(tool, made);
+  return made;
+}
+
+function makePinnable(tool: GitToolDef): KaijuPinnable {
   const common = {
     name: tool.name,
     title: tool.title,
