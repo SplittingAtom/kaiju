@@ -110,9 +110,7 @@ export function RosterToolbar({
         </span>
       </FormRow>
       <p className="mt-2 mb-0 flex flex-wrap items-center gap-2 text-sm text-console-muted">
-        <span role="status">
-          {rosterCountLabel(shown, total)}
-        </span>
+        <span role="status">{rosterCountLabel(shown, total)}</span>
         <ClearRosterView view={view} onChange={onChange} />
         {morePages && (
           <span>Searches the agents loaded so far; Load more to include the rest.</span>
