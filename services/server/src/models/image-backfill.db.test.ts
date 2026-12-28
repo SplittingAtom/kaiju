@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   auditLog,
   eq,
+  gatewayProviderName,
   modelCatalog,
   modelProviders,
   siteSettings,
@@ -9,6 +10,9 @@ import {
   type KaijuDb,
 } from "@kaiju/db";
 import { openHarness, type Harness } from "../testing/harness.js";
+
+/** The LAN provider's gateway name (an older prefix the rename kept on purpose). */
+const LAN = gatewayProviderName("lan", "openai_compatible");
 import type { ListedModel } from "./bifrost-admin.js";
 import { IMAGE_BACKFILL_SETTING, backfillImageInput } from "./image-backfill.js";
 
@@ -132,9 +136,9 @@ describe("image input backfill (KOBE-1144)", () => {
       .values([entry("a", "openai", "gpt-eye"), entry("b", "lan", "llava")]);
     const lists = {
       openai: [{ name: "gpt-eye", inputModalities: ["text", "image"] }],
-      "kobe-lan": [{ name: "llava", inputModalities: ["text", "image"] }],
+      [LAN]: [{ name: "llava", inputModalities: ["text", "image"] }],
     };
-    const first = bifrost(lists, new Set(["kobe-lan"]));
+    const first = bifrost(lists, new Set([LAN]));
     expect(await backfillImageInput(db, first, silent)).toMatchObject({
       ticked: ["a"],
       done: false,
@@ -142,13 +146,13 @@ describe("image input backfill (KOBE-1144)", () => {
     await db.insert(modelCatalog).values(entry("c", "lan", "llava-2"));
     const second = bifrost({
       ...lists,
-      "kobe-lan": [...lists["kobe-lan"], { name: "llava-2", inputModalities: ["text", "image"] }],
+      [LAN]: [...(lists[LAN] ?? []), { name: "llava-2", inputModalities: ["text", "image"] }],
     });
     expect(await backfillImageInput(db, second, silent)).toMatchObject({
       ticked: ["b"],
       done: true,
     });
-    expect(second.asked).toEqual(["kobe-lan"]);
+    expect(second.asked).toEqual([LAN]);
     expect(await modalities()).toEqual({ a: "text,image", b: "text,image", c: "text" });
   });
 });
