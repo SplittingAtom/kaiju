@@ -76,8 +76,9 @@ export async function sendMessage(port: SendPort, ...args: SendArgs): Promise<bo
     ...viewingBody(viewing),
     references,
   };
-  let res = await port.api.sendMessage(threadId, body, key);
-  if (!res.ok && res.error.status === 0) res = await port.api.sendMessage(threadId, body, key);
+  // One send; the request layer tries it once more (same Idempotency-Key) when it gets no answer
+  // (KOBE-1155), so there is no second resend here.
+  const res = await port.api.sendMessage(threadId, body, key);
   if (port.disposed()) return res.ok;
   if (!res.ok) {
     // Nothing was sent: the follow-ups come back with the draft (review N2).

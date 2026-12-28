@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setRequestFailureSink, type RequestFailureReport } from "../api/request-failures";
 import { createChatApi } from "./api";
 import { FakeKaiju } from "./testing/fake-kaiju";
 import { ThreadController } from "./thread-controller";
@@ -188,6 +189,43 @@ describe("ThreadController", () => {
       fake.requests.filter((r) => r.path.endsWith("/messages")).map((r) => r.idempotencyKey),
     ).toEqual(["same-key", "same-key"]);
     expect(c.getState().phase).toBe("ready");
+  });
+
+  it("retries a send in one layer only: two POSTs at most, one report per outcome (KOBE-1155)", async () => {
+    const reports: RequestFailureReport[] = [];
+    setRequestFailureSink((r) => reports.push(r));
+    try {
+      const t = fake.addThread("x");
+      let posts = 0;
+      const down: typeof fetch = async (input, init) => {
+        if (String(input).endsWith("/messages")) {
+          posts += 1;
+          throw new TypeError("network down");
+        }
+        return fake.fetch(input, init);
+      };
+      const c = open(t, 0, down);
+      await c.load();
+      expect(await c.send("never arrives")).toBe(false);
+      // The request layer's one retry is the only one: no second resend around it.
+      expect(posts).toBe(2);
+      expect(reports.map((r) => r.kind)).toEqual(["network"]);
+
+      reports.length = 0;
+      let calls = 0;
+      const blip: typeof fetch = async (input, init) => {
+        if (String(input).endsWith("/messages") && ++calls === 1) throw new TypeError("blip");
+        return fake.fetch(input, init);
+      };
+      const c2 = open(t, 0, blip);
+      await c2.load();
+      expect(await c2.send("arrives")).toBe(true);
+      expect(calls).toBe(2);
+      // Recovered: counted as a recovery, never as an "unreachable" the member did not see.
+      expect(reports.map((r) => r.kind)).toEqual(["recovered"]);
+    } finally {
+      setRequestFailureSink(undefined);
+    }
   });
 
   it("sends on a plain-HTTP origin (no crypto.randomUUID) and recovers from any send failure", async () => {
