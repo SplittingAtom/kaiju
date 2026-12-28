@@ -298,6 +298,7 @@ extraVolumes / extraMounts / extraPorts / extraServicePorts (YAML list strings),
 */}}
 {{- define "kaiju.nodeService" -}}
 {{- $root := .root -}}
+{{- include "kaiju.validateServing" $root -}}
 {{- $fullname := include "kaiju.fullname" $root -}}
 {{- $sel := dict "root" $root "component" .component -}}
 {{- $metrics := include "kaiju.metricsValues" $root | fromJson -}}
@@ -311,6 +312,10 @@ metadata:
     app.kubernetes.io/component: {{ .component }}
 spec:
   replicas: {{ .values.replicas }}
+  # KOBE-1155: the new pod is ready before an old one goes, whatever the replica count.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
   selector:
     matchLabels:
       {{- include "kaiju.selectorLabels" $sel | nindent 6 }}
@@ -326,6 +331,8 @@ spec:
       {{- include "kaiju.imagePullSecrets" $root | nindent 6 }}
       serviceAccountName: {{ .serviceAccount | default (printf "%s-workload" $fullname) }}
       automountServiceAccountToken: {{ .automountToken | default false }}
+      # preStop sleep + the server's drain (open requests and event streams, 10 s) + job stop.
+      terminationGracePeriodSeconds: {{ int $root.Values.serving.terminationGracePeriodSeconds }}
       # No Service env vars (KOBE-836): nothing reads them, and Services named <release>-* would
       # inject <RELEASE>_*_PORT names that look like product settings. KUBERNETES_SERVICE_* stays.
       enableServiceLinks: false
@@ -380,6 +387,13 @@ spec:
           livenessProbe:
             httpGet: { path: {{ .healthPath | default "/healthz" }}, port: http }
             periodSeconds: 10
+          {{- with int $root.Values.serving.preStopSeconds }}
+          # KOBE-1155: keep serving while the ingress and the Service drop this pod, then SIGTERM;
+          # without it new requests reach a closed port during a rollout.
+          lifecycle:
+            preStop:
+              sleep: { seconds: {{ . }} }
+          {{- end }}
           resources:
             {{- toYaml .values.resources | nindent 12 }}
           volumeMounts:
@@ -656,4 +670,18 @@ install whose own large shared_buffers would OOM-loop under the chart's 2Gi defa
 {{- fail (printf "postgres.cnpg.parameters.shared_buffers (%s) must be at most 40%% of the Postgres pod's memory (%s): raise postgres.cnpg.resources (requests and limits) with it, e.g. a quarter of the memory for shared_buffers (docs/install.md, Postgres sizing)" (toString $sb) (toString $mem)) -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
+
+{{/* KOBE-1155: the grace period must cover the preStop sleep, the server's 10 s drain and a margin. */}}
+{{- define "kaiju.validateServing" -}}
+{{- $s := .Values.serving -}}
+{{- if lt (int $s.terminationGracePeriodSeconds) (add (int $s.preStopSeconds) 20) -}}
+{{- fail (printf "serving.terminationGracePeriodSeconds (%d) must be at least serving.preStopSeconds + 20 (%d): the server drains open requests and event streams for up to 10 s after the preStop sleep" (int $s.terminationGracePeriodSeconds) (add (int $s.preStopSeconds) 20)) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* KOBE-1155: keep-alive of the server's user-facing listener (seconds). */}}
+{{- define "kaiju.serverKeepAliveEnv" -}}
+- name: KAIJU_HTTP_KEEP_ALIVE_SECONDS
+  value: {{ int .Values.serving.keepAliveTimeoutSeconds | quote }}
 {{- end -}}

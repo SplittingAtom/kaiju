@@ -1,5 +1,6 @@
 import { apiRequest, type ApiResult } from "../api/client";
 import { teamHeaders } from "../teams";
+import { fetchResilient } from "../api/resilient-fetch";
 import type { AppPlacement } from "./app-cards";
 
 /**
@@ -77,15 +78,15 @@ export async function readAppResult(
   fetchFn: typeof fetch = fetch,
 ): Promise<StoredResult> {
   const path = `/v1/threads/${encodeURIComponent(threadId)}/app-results/${encodeURIComponent(ref)}`;
-  let res: Response;
-  try {
-    res = await fetchFn(path, {
-      headers: { accept: "application/json", ...teamHeaders(teamId) },
-      credentials: "same-origin",
-    });
-  } catch {
-    return { ok: false, code: "network_error" };
-  }
+  // KOBE-1155: tried once more when it gets no answer.
+  const outcome = await fetchResilient(
+    fetchFn,
+    path,
+    { headers: { accept: "application/json", ...teamHeaders(teamId) }, credentials: "same-origin" },
+    { replayable: true },
+  );
+  if (!outcome.ok) return { ok: false, code: "network_error" };
+  const res = outcome.res;
   let body: unknown;
   try {
     body = await res.json();

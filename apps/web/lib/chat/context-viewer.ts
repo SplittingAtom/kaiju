@@ -4,6 +4,7 @@
  * search. The body is validated against `@kaiju/protocol` as sent (wire casing, no camelizing);
  * every section text is untrusted and is only ever rendered as plain text.
  */
+import { fetchResilient } from "../api/resilient-fetch";
 import {
   THREAD_CONTEXT_ERROR_MESSAGES,
   threadContextErrorCodeSchema,
@@ -84,21 +85,26 @@ export async function readThreadContext(
   teamId: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<ContextRead> {
-  let res: Response;
-  try {
-    res = await fetchFn(`/v1/threads/${encodeURIComponent(threadId)}/context`, {
+  // KOBE-1155: tried once more when it gets no answer (a reset, a pod restarting).
+  const outcome = await fetchResilient(
+    fetchFn,
+    `/v1/threads/${encodeURIComponent(threadId)}/context`,
+    {
       method: "GET",
       headers: { accept: "application/json", ...teamHeaders(teamId) },
       credentials: "same-origin",
       cache: "no-store",
-    });
-  } catch {
+    },
+    { replayable: true },
+  );
+  if (!outcome.ok) {
     return fail(
       "network_error",
       "Kaiju is unreachable. Check your connection and try again.",
       false,
     );
   }
+  const res = outcome.res;
   const body = await readJson(res);
   if (res.status === 202) {
     const waking = threadContextWakingSchema.safeParse(body);

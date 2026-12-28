@@ -4,6 +4,7 @@
  * defaults, used only for client-side pre-checks; the server's own limit (`limit_bytes` in the
  * error) is what a refusal reports.
  */
+import { reportRequestFailure } from "../api/request-failures";
 import {
   UPLOAD_DEFAULT_MAX_FILE_BYTES,
   UPLOAD_DEFAULT_MAX_MESSAGE_BYTES,
@@ -162,7 +163,17 @@ export const xhrUploadTransport: UploadTransport = ({
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
     };
-    xhr.onerror = () => done(failureFrom(0, undefined));
+    const started = Date.now();
+    xhr.onerror = () => {
+      // KOBE-1155: the server learns of it too (the member retries; never automatically).
+      reportRequestFailure({
+        kind: "network",
+        method: "POST",
+        path: "/v1/uploads",
+        ms: Date.now() - started,
+      });
+      done(failureFrom(0, undefined));
+    };
     xhr.onabort = () => done(fail("aborted", "The upload was cancelled."));
     xhr.onload = () => {
       const body = parseJson(xhr.responseText);

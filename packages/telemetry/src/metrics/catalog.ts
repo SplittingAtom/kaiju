@@ -89,6 +89,12 @@ export const kaijuMetrics = {
     buckets: CLS_BUCKETS,
   }),
 
+  webRequestFailures: metrics.counter({
+    name: "kaiju_web_request_failures_total",
+    help: 'Browser requests to Kaiju that got no HTTP answer (KOBE-1155), as the web reports them: kind network (no answer after the one retry; the member saw "Kaiju is unreachable") or recovered (the retry answered), by method and API area.',
+    labels: ["kind", "method", "route"],
+  }),
+
   // ---- send (server, KOBE-1085) -------------------------------------------------------------
   sendStepDuration: metrics.histogram({
     name: "kaiju_send_step_duration_seconds",

@@ -114,6 +114,9 @@ jobs:
       # baseline; a route more than 5 % over fails (the message says how to record intended growth).
       - name: First-load JS budget per route (KOBE-1080)
         run: node --test e2e/browser/perf/budget.test.ts && node e2e/browser/perf/check-budget.ts
+      # KOBE-1155: the reachability benchmark's record classifier (the benchmark itself runs on demand).
+      - name: Reachability benchmark records (KOBE-1155)
+        run: node --test e2e/browser/reach/record.test.ts
       # Saved right after the build, so the entry holds build output only (typecheck and lint
       # results are not cached across runs). Only main writes, at most once a day per lockfile
       # (setup-kaiju's key): pull requests and merge-queue runs read main's entries and spend no

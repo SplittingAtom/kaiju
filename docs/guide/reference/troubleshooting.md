@@ -14,6 +14,18 @@ these fits, ask your team admin; they can see your team's settings and audit log
 **The first answer of the day takes a while.** Your sandbox sleeps when you are away. The first
 message wakes it, which can take a little time; your files are kept.
 
+**"Kaiju is unreachable. Check your connection and try again."** Your browser sent a request and
+got no answer at all: the connection dropped or could not be made. Kaiju already tried once more
+by itself before showing this (for anything that only reads, and for sending a message, which is
+never sent twice), so a short blip, such as Kaiju restarting for an update, does not show it.
+Check your network (VPN, Wi-Fi), then use Try again or reload the page; your conversation and
+files are kept and a running answer goes on. If it keeps happening, tell your site admin: Kaiju
+records each such failure (the kind of request and when, never its content), so they can see
+whether it was your connection or the site.
+
+**"The request was cancelled."** The page stopped a request itself, for example because you
+moved on or typed again before the answer came. Nothing failed; do it again if you still need it.
+
 **"Your sandbox ran out of temporary space and is restarting".** The sandbox's home folder
 (`$HOME`, 1 GiB by default) or its `/tmp` (2 GiB) filled up, usually with packages installed
 outside My files or large temporary files, so Kubernetes stopped it. Kaiju starts a fresh sandbox on

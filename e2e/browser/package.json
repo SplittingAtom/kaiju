@@ -9,7 +9,9 @@
     "typecheck": "tsc -p .",
     "perf:test": "node --test perf/*.test.ts",
     "perf:measure": "playwright test -c playwright.perf.config.ts",
-    "perf:bundles": "node perf/print-bundles.ts"
+    "perf:bundles": "node perf/print-bundles.ts",
+    "reach:test": "node --test reach/*.test.ts",
+    "reach": "playwright test -c playwright.reach.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.55.1",

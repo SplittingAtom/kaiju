@@ -169,7 +169,8 @@ describe("a thread that cannot be read right now (M1)", () => {
   it("keeps the composer locked, shows the error and Try again, which opens it", async () => {
     const t = fake.addThread("Work");
     unlisted = t;
-    failSummary = 1;
+    // Both tries fail: a GET without an answer is tried once more before it shows (KOBE-1155).
+    failSummary = 2;
     mount(t);
     release();
     const box = await waitFor(() => {

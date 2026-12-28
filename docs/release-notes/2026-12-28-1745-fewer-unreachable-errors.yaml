@@ -1,0 +1,5 @@
+title: Fewer "Kaiju is unreachable" errors
+summary: When a request gets no answer, for example while Kaiju restarts for an update, the page now tries once more by itself before showing the error, and a request the page cancelled no longer says Kaiju is unreachable.
+guide: reference/troubleshooting.md#conversations
+audience: member
+icon: zap

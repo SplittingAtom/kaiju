@@ -38,6 +38,8 @@ ALL /v1/* (anonymous)
 ALL /v1/* (anonymous)
 POST /v1/telemetry/web-vitals bodyLimit
 POST /v1/telemetry/web-vitals (anonymous)
+POST /v1/telemetry/request-failures bodyLimit
+POST /v1/telemetry/request-failures (anonymous)
 GET /v1/me/teams (anonymous)
 PUT /v1/me/teams/active (anonymous)
 GET /v1/me/invites (anonymous)

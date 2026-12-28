@@ -55,6 +55,27 @@ Without a local browser, run the same command in the matching image,
 `mcr.microsoft.com/playwright:v1.55.0-noble`, with the three variables passed through
 `docker run -e KAIJU_BASE_URL -e KAIJU_USER -e KAIJU_PW …`.
 
+## Reachability benchmark (KOBE-1155)
+
+`reach/bench.reach.ts`, on demand only (not in the suite or CI): three signed-in sessions converse
+with the agent at once (short turns, and every fourth a Python turn with a large output and a
+chart), open the Threads panel and read the context viewer's data, idle between turns with the
+page and its event streams open, while an API loop polls `/v1/me`, `/v1/threads` and the thread. It counts every
+failed request by kind (`network` = status 0 without an abort, `aborted`, `5xx`) and source (the
+browser's network log, the page's own `fetch`, the API loop) and every "Kaiju is unreachable" the
+page shows (with where it showed), and prints `REACH {json}` lines and a `REACH-SUMMARY` block.
+
+```bash
+npx playwright test -c playwright.reach.config.ts -g steady   # 22 min, gaps of 30-90 s
+npx playwright test -c playwright.reach.config.ts -g restart  # 14 min; restart the server and
+#   web Deployments (kubectl rollout restart) a few minutes in, from another shell
+npx playwright test -c playwright.reach.config.ts -g idle     # 18 min, gaps of 200-260 s
+```
+
+`KAIJU_REACH_MINUTES` and `KAIJU_REACH_SESSIONS` (default 3) override the length and the sessions.
+Browser aborts (`net::ERR_ABORTED`: prefetches and beacons cut by a navigation) are normal; the
+numbers to watch are `network`, `5xx` and `dom/shown`. Each session's threads go to Trash.
+
 ## Files panel stays current (KOBE-599)
 
 `files-refresh.spec.ts`: Refresh files syncs the running sandbox first (the agent writes a file

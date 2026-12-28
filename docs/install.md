@@ -2017,6 +2017,34 @@ off per workload with `<component>.podDisruptionBudget.enabled` or
 `<component>.topologySpread.enabled`, or spread over zones with
 `<component>.topologySpread.topologyKey: topology.kubernetes.io/zone`.
 
+### Rolling updates, shutdown and keep-alive
+
+Members should never see "Kaiju is unreachable" because a pod was replaced (KOBE-1155). Every
+Kaiju Node service (`web`, `server`, `scheduler`, `mcpProxy`, `egressProxy`, `modelGateway`) rolls
+with `maxUnavailable: 0` and `maxSurge: 1`: the new pod is ready before an old one goes. The old
+pod first sleeps `serving.preStopSeconds` (default 5) in a `preStop` hook while still serving, so
+the ingress and the Service stop sending it requests; then it gets SIGTERM. The server answers
+`/readyz` with 503 from that moment, ends its event streams (browsers resume them on the other
+replica with `Last-Event-ID`) and drains open requests for up to 10 s.
+`serving.terminationGracePeriodSeconds` (default 45) must cover both: the chart refuses a value
+below `preStopSeconds + 20`. The hook uses the `sleep` action (Kubernetes 1.30 or later);
+`preStopSeconds: 0` leaves it out.
+
+`serving.keepAliveTimeoutSeconds` (default 95) is how long the server and the web keep an idle
+connection open. It must be longer than the ingress proxy keeps its pooled connections to the pods
+idle (Traefik: `serversTransport` `idleConnTimeout`, 90 s by default; ingress-nginx:
+`upstream-keepalive-timeout`, 60 s), so the proxy, not the pod, closes an idle connection and never
+writes a request onto one the pod is closing (a 502 for a request it cannot repeat). Raise it if
+your proxy keeps connections longer.
+
+The web retries a read (and a send carrying an Idempotency-Key) once when it gets no answer, and
+reports every request that got none to the server: `kaiju_web_request_failures_total{kind}`
+(`network` when the member saw "Kaiju is unreachable", `recovered` when the retry answered; see
+[metrics](metrics.md)) and a server log line (`source: web-request-failures`) with the API route,
+the page, whether the browser was online and the tab visible. Many `network` reports with
+`online: false` or from one member point at the member's network; reports from everyone at once
+point at the ingress or the pods.
+
 ### Rate limit at the ingress (optional)
 
 Kaiju's server limits sign-in, uploads and other costly routes itself. To also cap how many

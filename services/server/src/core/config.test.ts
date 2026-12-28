@@ -37,6 +37,19 @@ describe("loadConfig", () => {
     }
   });
 
+  it("reads the keep-alive timeout of the user-facing listener (KOBE-1155)", () => {
+    // Longer than the ingress proxy's idle timeout for pooled connections (Traefik: 90 s).
+    expect(loadConfig(REQUIRED).httpKeepAliveMs).toBe(95_000);
+    expect(loadConfig({ ...REQUIRED, KAIJU_HTTP_KEEP_ALIVE_SECONDS: "650" }).httpKeepAliveMs).toBe(
+      650_000,
+    );
+    for (const bad of ["0", "3601", "x"]) {
+      expect(() => loadConfig({ ...REQUIRED, KAIJU_HTTP_KEEP_ALIVE_SECONDS: bad })).toThrow(
+        /KAIJU_HTTP_KEEP_ALIVE_SECONDS/,
+      );
+    }
+  });
+
   it("reads the System health thresholds override and fails fast on a bad one (KOBE-928, D7)", () => {
     const c = loadConfig({
       ...REQUIRED,

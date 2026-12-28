@@ -9,5 +9,12 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["playwright.config.ts", "playwright.perf.config.ts", "tests/**/*.ts", "perf/**/*.ts"]
+  "include": [
+    "playwright.config.ts",
+    "playwright.perf.config.ts",
+    "tests/**/*.ts",
+    "perf/**/*.ts",
+    "playwright.reach.config.ts",
+    "reach/**/*.ts"
+  ]
 }
