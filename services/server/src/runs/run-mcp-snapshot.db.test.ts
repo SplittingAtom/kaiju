@@ -142,9 +142,7 @@ describe("team connector rows (KOBE-1153)", () => {
         } as unknown as ReturnType<ParsedSnapshots["pinned"]>;
       },
     };
-    const got = await withTeam(fx.db, w.team, (tx) =>
-      loadTeamConnectorRows(tx, w.team, forgetful),
-    );
+    const got = await withTeam(fx.db, w.team, (tx) => loadTeamConnectorRows(tx, w.team, forgetful));
     expect(got.find((r) => r.id === w.connector.id)?.tools.map((t) => t.name)).toEqual(names);
   });
 });
