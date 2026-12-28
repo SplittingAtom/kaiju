@@ -148,6 +148,8 @@ describe("run model resolution (D30)", () => {
       model: { alias: "smart", gateway_model: "anthropic/claude-fake", api: "anthropic-messages" },
       // KOBE-259: no catalog limits, not a reasoning model: the site defaults.
       model_limits: { max_output_tokens: 12_000, context_window: 100_000 },
+      // KOBE-1144: the catalog's default image input is text only.
+      model_accepts_images: false,
       agent: null,
       approval_mode: "ask-on-write",
     });

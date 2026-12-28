@@ -1,0 +1,5 @@
+title: Text-only models get resource images as files
+summary: For a model not set to accept images, an image an agent reads from a connector resource is saved as a file in the sandbox and the agent gets its path. Listings across all connectors stop at 1000 entries per connector.
+guide: connectors-and-apps.md#connector-resources
+audience: member
+icon: plug

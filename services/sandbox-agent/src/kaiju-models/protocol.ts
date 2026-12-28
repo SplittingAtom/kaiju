@@ -72,6 +72,11 @@ export interface ModelFileModel {
    */
   readonly max_output_tokens?: number;
   readonly context_window?: number;
+  /**
+   * Whether the model accepts images (KOBE-1144, the catalog's image input via `run.start`);
+   * absent when the server sent nothing: the model is then declared with images, as before.
+   */
+  readonly accepts_images?: boolean;
 }
 
 export interface ModelFileState {
@@ -148,6 +153,10 @@ export function parseModelFile(text: string): ModelFileState {
     throw new Error("model file model is invalid");
   }
   const limits = model === null ? undefined : parseLimits(model as Record<string, unknown>);
+  const images = model === null ? undefined : (model as Record<string, unknown>).accepts_images;
+  if (images !== undefined && typeof images !== "boolean") {
+    throw new Error("model file model accepts_images is invalid");
+  }
   const token = raw.token;
   if (typeof token !== "string" || token.length < 20 || token.length > MAX_TOKEN_CHARS) {
     throw new Error("model file token is invalid");
@@ -170,6 +179,7 @@ export function parseModelFile(text: string): ModelFileState {
             gateway_model: model.gateway_model as string,
             api: model.api as PiModelApi,
             ...limits,
+            ...(images === undefined ? {} : { accepts_images: images }),
           },
     token,
     run_id: runId === null ? null : runId.toLowerCase(),

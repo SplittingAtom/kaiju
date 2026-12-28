@@ -67,6 +67,12 @@ export interface ModelGatewaySyncOptions {
   readonly localEmbedding?: LocalEmbeddingConfig;
   readonly leaderRetryMs?: number;
   readonly debounceMs?: number;
+  /**
+   * Run after each successful pass, on the leader (KOBE-1144: the one-off image input backfill,
+   * which needs Bifrost's model lists, so it waits for the providers to be synced). Its failure
+   * is logged and never fails the pass.
+   */
+  readonly afterPass?: () => Promise<unknown>;
 }
 
 export interface PassResult {
@@ -293,6 +299,11 @@ export class ModelGatewaySync {
         { version, changes: result.changes, keysWritten, errors },
         ok ? "model gateway synced" : "model gateway sync incomplete",
       );
+    }
+    if (ok && this.options.afterPass) {
+      await this.options.afterPass().catch((err: unknown) => {
+        logger.error({ err }, "after-sync task failed");
+      });
     }
     return { ok, version, changes: result.changes, keysWritten, errors };
   }

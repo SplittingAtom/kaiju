@@ -361,7 +361,9 @@ way it calls a read-only tool.
   resource gives the agent an error instead of its content: "This resource is larger than Kaiju
   passes on". Of a long text (over about 20 KB) the model sees the start and the end, with the
   middle cut, and the full text is saved in the sandbox, where the agent can open it. An image
-  reaches the model as an image. Other binary content (a spreadsheet, an archive) is saved as a
+  reaches the model as an image when the conversation's model accepts images (a site admin sets
+  this per model); for a text-only model the image is saved as a file in the sandbox instead, and
+  the model is told where. Other binary content (a spreadsheet, an archive) is saved as a
   file in the sandbox that the agent can work on or copy into **My files**.
 - **Always fresh, never kept.** Kaiju caches nothing: each read asks the connector's server again
   and gets what it has now. Kaiju keeps no copy of a resource beyond what the agent got in the
@@ -369,6 +371,9 @@ way it calls a read-only tool.
   only a hash of each address, never the address or the content.
 - **No live updates.** Kaiju does not subscribe to changes: when a resource changes, nothing tells
   the agent, which sees the change only when it reads the resource again.
+- **Listings across connectors are capped.** When the agent lists the resources of every
+  connector at once, it gets at most 1000 entries per connector, with a note naming each connector
+  that has more; it can then page through that one connector on its own.
 
 In the conversation, each read or listing is a tool card that says what the agent did: **Read**
 _name_ from _connector_, **Listed resources** of _connector_ or **Listed resource templates** of

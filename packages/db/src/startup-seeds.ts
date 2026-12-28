@@ -83,6 +83,9 @@ export const JOB_SETTING_KEYS = [
   // The skill eval and agent scenario timer sweeps' pass leases (KOBE-1089).
   "skill_eval.sweep.last_pass_at",
   "agent_scenario.sweep.last_pass_at",
+  // The one-off image input backfill's progress (KOBE-1144). Replaced on restore, it may run
+  // again there: models an admin or the backfill already changed are skipped by their audit.
+  "models.image_input_backfill",
 ] as const;
 
 /**
@@ -182,7 +185,7 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     rows: "managed_by = 'helm'",
   },
   site_settings: {
-    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), a failing team namespace reconcile (KOBE-850), the pass leases of the reaper, connector refresh and the eval and scenario sweeps (KOBE-1086, KOBE-1087, KOBE-1089), and the chart's branding defaults no admin has changed (KOBE-503)",
+    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), a failing team namespace reconcile (KOBE-850), the pass leases of the reaper, connector refresh and the eval and scenario sweeps (KOBE-1086, KOBE-1087, KOBE-1089), the image input backfill's progress (KOBE-1144), and the chart's branding defaults no admin has changed (KOBE-503)",
     rows: `key IN (${list(JOB_SETTING_KEYS)}) OR key LIKE '${FORWARD_STATE_PREFIX}%' OR ${SEEDED_BRANDING_ROW}`,
   },
 };

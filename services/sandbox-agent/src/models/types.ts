@@ -27,6 +27,11 @@ export interface RunModel {
   readonly api: PiModelApi;
   /** `run.start.config.model_limits` (KOBE-259); absent from an older server. */
   readonly limits?: RunModelLimits;
+  /**
+   * `run.start.config.model_accepts_images` (KOBE-1144): the catalog's image input. Absent from an
+   * older server (and for compaction and branch summaries): the model is declared with images.
+   */
+  readonly acceptsImages?: boolean;
 }
 
 export interface RunModelLimits {
