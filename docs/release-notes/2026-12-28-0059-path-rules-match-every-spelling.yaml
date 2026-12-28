@@ -1,0 +1,5 @@
+title: Path rules match every spelling of a file name
+summary: Deny, ask and allow rules and remembered approvals on a file path now match the file whether its name is typed with a curly or straight apostrophe, composed or decomposed accents, or the narrow space macOS puts before AM/PM.
+guide: internet-and-approvals/approvals.md#remember-an-approval
+audience: admin
+icon: shield

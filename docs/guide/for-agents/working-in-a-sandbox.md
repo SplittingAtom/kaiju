@@ -83,7 +83,8 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   `bash` for such a file. When a plain path names nothing, `read`, `edit`, `ls`, `grep` and `find`
   also try the spellings macOS gives names (a curly apostrophe, decomposed accents, a narrow space
   before AM/PM), so a screenshot's or download's name typed plainly still finds it; `write` creates
-  the path exactly as written. A `read` of an image names the file in its result.
+  the path exactly as written. Rules on a path match both spellings, so another spelling of a
+  refused file is refused too. A `read` of an image names the file in its result.
 
 - A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
   sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,

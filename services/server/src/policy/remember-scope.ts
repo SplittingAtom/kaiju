@@ -130,7 +130,7 @@ export function exactArgPattern(tool: ToolDescriptor, input: JsonObject): ArgPat
   }
   const parsed = argPatternSchema.safeParse(pattern);
   if (!parsed.success) return undefined;
-  return matchArgPattern(parsed.data, prepared.view, "loosen") ? parsed.data : undefined;
+  return matchArgPattern(parsed.data, prepared.view, "loosen", tool) ? parsed.data : undefined;
 }
 
 /**

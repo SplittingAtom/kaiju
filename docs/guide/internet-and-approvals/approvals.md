@@ -151,6 +151,12 @@ says why). For file tools, **Only this path** in the same menu limits it to that
 other tools **Only this exact action** limits it to exactly this input, and the card lists what
 will be matched before you pick.
 
+A rule or remembered approval on a file path (deny, ask or allow, the site's, the team's, yours or
+an agent's tool list) matches the file under either spelling of its name: a curly or straight
+apostrophe, accents written as one character or two, and a narrow or plain space before AM/PM (as
+in macOS screenshot names). Agents' file tools open a file under those spellings too, so a rule
+naming `Capture d’écran.png` also covers a call that types `Capture d'écran.png`, and the reverse.
+
 Exactly this input means the same values of the same kind: the number `5` and the text `"5"` are
 different inputs, as are a list and the same list written out as text (the order of the fields
 doesn't matter). An approval limited this way before November 2026 asks once more when its input

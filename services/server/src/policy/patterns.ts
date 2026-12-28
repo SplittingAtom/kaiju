@@ -8,6 +8,7 @@ import {
   type JsonObject,
   type ToolDescriptor,
 } from "@kaiju/protocol";
+import { foldPathSpelling, isPathArgument } from "./tool-inputs.js";
 
 /**
  * Pattern matching for policy rules, built on the protocol's glob grammar (`*`, `?`, `\` escape;
@@ -68,12 +69,22 @@ function subjectOf(value: unknown): string | undefined {
  * leaving a key out); an allow rule doesn't. JSON Pointer has no array wildcard: `/edits/0/oldText`
  * names one element only.
  */
-export function matchArgPattern(pattern: ArgPattern, input: JsonObject, bias: MatchBias): boolean {
+export function matchArgPattern(
+  pattern: ArgPattern,
+  input: JsonObject,
+  bias: MatchBias,
+  tool?: ToolDescriptor,
+): boolean {
   return Object.entries(pattern).every(([pointer, glob]) => {
     const value = resolveJsonPointer(input, pointer);
     if (value === undefined) return unmatchable(bias);
     const subject = subjectOf(value);
     if (subject === undefined) return unmatchable(bias);
+    // A file tool's path: rule and call compared in the spelling Pi 1.11 folds (KOBE-1142).
+    if (tool !== undefined && isPathArgument(tool, pointer) && typeof value === "string") {
+      if (!isValidGlob(glob)) return unmatchable(bias);
+      return matchSubject(foldPathSpelling(glob), foldPathSpelling(subject), bias);
+    }
     return matchSubject(glob, subject, bias);
   });
 }
@@ -119,7 +130,7 @@ export function matchAgentToolEntry(
   if (arg === undefined) return true;
   const pointer = primaryArgPointer(tool);
   if (pointer === undefined) return unmatchable(bias);
-  return matchArgPattern({ [pointer]: arg }, input, bias);
+  return matchArgPattern({ [pointer]: arg }, input, bias, tool);
 }
 
 /** A glob's literal prefix: everything before its first unescaped `*` or `?`, unescaped. */

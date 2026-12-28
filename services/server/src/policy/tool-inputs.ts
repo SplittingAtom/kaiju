@@ -26,7 +26,9 @@ import {
  *    sandbox cwd (`/workspace`): relative → absolute, `//`, `.`, `..` collapsed. Inputs Pi would
  *    rewrite in ways a glob can't see (`~`, `@` prefix, `file://`, Unicode spaces) are denied.
  *    Rules match the canonical path; the call itself runs with the original input (the signed
- *    one). Omitted optional paths (ls, grep, find) match as the cwd.
+ *    one). Omitted optional paths (ls, grep, find) match as the cwd. Rule and path are compared
+ *    in folded spelling (`foldPathSpelling`, KOBE-1142): the other spellings Pi 1.11 opens
+ *    (curly apostrophe, NFD, U+202F before AM/PM) match a rule naming either one.
  *
  * kaiju-tools: `create_artifact` / `update_artifact` use the published strict schemas
  * (`artifactToolInputSchema`, KOBE-127: kinds, title and 512 KiB content caps, `language` only for
@@ -106,6 +108,27 @@ export function canonicalPath(path: string): string | undefined {
   }
   if (PI_REWRITTEN_SPACES.test(path)) return undefined;
   return posix.resolve(SANDBOX_CWD, path);
+}
+
+/**
+ * KOBE-1142 (Chris 2026-12-27): the spelling a path rule and a call path are compared in. Pi 1.11's
+ * file tools open another spelling when the written one names nothing (core/tools/path-utils.js
+ * `variants`): a curly apostrophe for a straight one, NFD accents, a narrow no-break space before
+ * AM/PM. Folding both sides the same way (NFC, U+2019 → `'`, U+202F before AM/PM → space) makes a
+ * rule naming either spelling match a call using either. A leading `@` before an absolute path
+ * (what Pi 1.10 strips) is dropped too; call paths never keep one (canonicalPath refuses them).
+ */
+export function foldPathSpelling(path: string): string {
+  const folded = path
+    .normalize("NFC")
+    .replace(/\u2019/g, "'")
+    .replace(/\u202F(AM|PM)\./gi, " $1.");
+  return folded.startsWith("@/") ? folded.slice(1) : folded;
+}
+
+/** Whether `pointer` of `tool`'s input is a filesystem path (matched in folded spelling). */
+export function isPathArgument(tool: ToolDescriptor, pointer: string): boolean {
+  return pointer === "/path" && tool.source !== "mcp" && Object.hasOwn(PATH_TOOLS, tool.name);
 }
 
 export type PreparedInput =
