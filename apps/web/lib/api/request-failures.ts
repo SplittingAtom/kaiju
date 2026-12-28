@@ -28,7 +28,10 @@ const MAX_SEGMENTS = 8;
 /** A path as a route template: segments that are not plain lowercase words become `[id]`. */
 function template(path: string): string {
   const bare = path.split(/[?#]/, 1)[0] ?? "";
-  const segments = bare.split("/").filter((s) => s !== "").slice(0, MAX_SEGMENTS);
+  const segments = bare
+    .split("/")
+    .filter((s) => s !== "")
+    .slice(0, MAX_SEGMENTS);
   return `/${segments.map((s) => (WORD.test(s) && !/\d{3,}/.test(s) ? s : "[id]")).join("/")}`;
 }
 

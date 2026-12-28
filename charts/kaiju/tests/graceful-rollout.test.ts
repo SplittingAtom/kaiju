@@ -89,12 +89,17 @@ describe("graceful rollout (KOBE-1155)", () => {
   });
 
   it("preStop 0 leaves the hook out", () => {
-    expect(container(render({ "serving.preStopSeconds": "0" }), "server")?.lifecycle).toBeUndefined();
+    expect(
+      container(render({ "serving.preStopSeconds": "0" }), "server")?.lifecycle,
+    ).toBeUndefined();
   });
 
   it("refuses a grace period that cannot cover preStop and the server's drain", () => {
     expect(
-      renderError({ "serving.preStopSeconds": "20", "serving.terminationGracePeriodSeconds": "30" }),
+      renderError({
+        "serving.preStopSeconds": "20",
+        "serving.terminationGracePeriodSeconds": "30",
+      }),
     ).toMatch(/terminationGracePeriodSeconds/);
   });
 

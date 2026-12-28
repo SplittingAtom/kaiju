@@ -3,15 +3,14 @@ import { metrics } from "@kaiju/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthVariables } from "../auth/session.js";
 import { createRateLimiter } from "../sandbox/rate-limit.js";
-import {
-  apiAreaOf,
-  requestFailureRoutes,
-  REQUEST_FAILURES_MAX_BODY,
-} from "./request-failures.js";
+import { apiAreaOf, requestFailureRoutes, REQUEST_FAILURES_MAX_BODY } from "./request-failures.js";
 
 const USER = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
-function mount(log = { warn: vi.fn(), info: vi.fn() }, limit = { capacity: 100, refillPerSecond: 1 }) {
+function mount(
+  log = { warn: vi.fn(), info: vi.fn() },
+  limit = { capacity: 100, refillPerSecond: 1 },
+) {
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use(async (c, next) => {
     c.set("user", { id: USER, email: "a@b.test", name: "A", twoFactorEnabled: false });

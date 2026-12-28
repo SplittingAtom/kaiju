@@ -24,7 +24,12 @@ describe("fetchResilient (KOBE-1155)", () => {
   it("retries a replayable request once after a network failure and reports it recovered", async () => {
     sink();
     const fetchFn = failing(1);
-    const out = await fetchResilient(fetchFn, "/v1/me", { method: "GET" }, { replayable: true, wait: noWait });
+    const out = await fetchResilient(
+      fetchFn,
+      "/v1/me",
+      { method: "GET" },
+      { replayable: true, wait: noWait },
+    );
     expect(out.ok).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(reports.map((r) => r.kind)).toEqual(["recovered"]);
@@ -33,7 +38,12 @@ describe("fetchResilient (KOBE-1155)", () => {
   it("gives up after the one retry and reports the failure", async () => {
     sink();
     const fetchFn = failing(5);
-    const out = await fetchResilient(fetchFn, "/v1/me", { method: "GET" }, { replayable: true, wait: noWait });
+    const out = await fetchResilient(
+      fetchFn,
+      "/v1/me",
+      { method: "GET" },
+      { replayable: true, wait: noWait },
+    );
     expect(out).toEqual({ ok: false, aborted: false });
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(reports.map((r) => r.kind)).toEqual(["network"]);
@@ -42,7 +52,12 @@ describe("fetchResilient (KOBE-1155)", () => {
   it("never repeats a request that is not safe to repeat", async () => {
     sink();
     const fetchFn = failing(1);
-    const out = await fetchResilient(fetchFn, "/v1/x", { method: "POST" }, { replayable: false, wait: noWait });
+    const out = await fetchResilient(
+      fetchFn,
+      "/v1/x",
+      { method: "POST" },
+      { replayable: false, wait: noWait },
+    );
     expect(out).toEqual({ ok: false, aborted: false });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(reports.map((r) => r.kind)).toEqual(["network"]);
@@ -81,7 +96,12 @@ describe("fetchResilient (KOBE-1155)", () => {
       }
       return new Response('{"a":1}');
     });
-    const out = await fetchResilient(fetchFn, "/v1/me", { method: "GET" }, { replayable: true, wait: noWait, readText: true });
+    const out = await fetchResilient(
+      fetchFn,
+      "/v1/me",
+      { method: "GET" },
+      { replayable: true, wait: noWait, readText: true },
+    );
     expect(out).toMatchObject({ ok: true, text: '{"a":1}' });
     expect(reports.map((r) => r.kind)).toEqual(["recovered"]);
   });

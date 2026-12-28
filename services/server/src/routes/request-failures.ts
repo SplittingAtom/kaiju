@@ -109,7 +109,10 @@ export function requestFailureRoutes(
       }
       const body = await parseBody(c, bodySchema);
       if (!body) {
-        return invalidRequest(c, "Send {reports: [{kind, method, route, page, online, visible, ms}]}.");
+        return invalidRequest(
+          c,
+          "Send {reports: [{kind, method, route, page, online, visible, ms}]}.",
+        );
       }
       for (const r of body.reports) {
         const apiRoute = normalizeRoute(r.route);
@@ -127,7 +130,8 @@ export function requestFailureRoutes(
           visible: r.visible,
           ms: Math.round(r.ms),
         };
-        if (r.kind === "network") log.warn(fields, "a browser request got no answer (shown as unreachable)");
+        if (r.kind === "network")
+          log.warn(fields, "a browser request got no answer (shown as unreachable)");
         else log.info(fields, "a browser request got no answer; its retry did");
       }
       return c.body(null, 204);

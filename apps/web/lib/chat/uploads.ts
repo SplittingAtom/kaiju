@@ -166,7 +166,12 @@ export const xhrUploadTransport: UploadTransport = ({
     const started = Date.now();
     xhr.onerror = () => {
       // KOBE-1155: the server learns of it too (the member retries; never automatically).
-      reportRequestFailure({ kind: "network", method: "POST", path: "/v1/uploads", ms: Date.now() - started });
+      reportRequestFailure({
+        kind: "network",
+        method: "POST",
+        path: "/v1/uploads",
+        ms: Date.now() - started,
+      });
       done(failureFrom(0, undefined));
     };
     xhr.onabort = () => done(fail("aborted", "The upload was cancelled."));

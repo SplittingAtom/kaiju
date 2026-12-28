@@ -142,7 +142,11 @@ describe("apiRequest", () => {
       if (n === 1) throw new TypeError("Failed to fetch");
       return new Response(JSON.stringify({ a_b: 1 }), { status: 200 });
     });
-    expect(await apiRequest("/v1/x", { fetchFn })).toEqual({ ok: true, status: 200, data: { aB: 1 } });
+    expect(await apiRequest("/v1/x", { fetchFn })).toEqual({
+      ok: true,
+      status: 200,
+      data: { aB: 1 },
+    });
   });
 
   it("repeats a POST only when it carries an Idempotency-Key (KOBE-1155)", async () => {

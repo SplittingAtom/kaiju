@@ -850,6 +850,7 @@ chartValues:
   publicUrl: first-party
   auth: first-party
   smtp: site-provided
+  serving: first-party
   web: first-party
   server: first-party
   scheduler: first-party
