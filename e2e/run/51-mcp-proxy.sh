@@ -21,6 +21,14 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" && "${client_ready:-
   # idle hibernation (sandbox.hibernation.idleMinutes) would put it to sleep during the upgrade below,
   # and a sleeping sandbox never reconnects. Waking it (a no-op when awake) records fresh activity.
   contains "the e2e sandbox is awake with fresh activity before the upgrade" '"woken":true' "$(lifecycle wake)"
+  # KOBE-1157: the wake returns once the pod is claimed; a woken agent connects seconds later. That
+  # connection must not land during the upgrade: it would reach the old server and pass the
+  # reconnect check below, and the old server's later shutdown (after its preStop sleep, KOBE-1155)
+  # moves it to the new server, whose hello interrupts the fixture run (not_resumed).
+  until_ok 120 wire_open || true
+  contains "the e2e sandbox's agent is connected before the upgrade" '^connected=1$' \
+    "connected=$(wire_open && echo 1 || echo 0)"
+  server_pods_before=$($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=server -o name 2>/dev/null || true)
   mcp_upgrade_at=$(psql_kaiju "SELECT clock_timestamp()")
   server_gen_before=$($KUBECTL -n "$NS" get deploy/kaiju-server -o jsonpath='{.metadata.generation}' 2>/dev/null || true)
   if out=$($HELM upgrade kaiju charts/kaiju -n "$NS" --reuse-values --wait --timeout 5m \
@@ -43,8 +51,17 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" && "${client_ready:-
   # an arbitrary moment. Its hello lists no run for this fixture lease, so the server interrupts it
   # (D14, not_resumed) and the proxy rightly answers "No active run of this thread". Lease the run
   # only once the sandbox has reconnected to the rolled server, so no hello can still follow.
+  # KOBE-1157: helm --wait returns once the new server pod is ready, while the old one still holds
+  # the sandbox's connection through its preStop sleep and drain (KOBE-1155); only once every old
+  # server pod is gone has the sandbox left it, so the reconnect is counted after that.
   server_gen_after=$($KUBECTL -n "$NS" get deploy/kaiju-server -o jsonpath='{.metadata.generation}' 2>/dev/null || true)
   if [[ "$server_gen_after" != "$server_gen_before" ]]; then
+    if [[ -n "$server_pods_before" ]]; then
+      # shellcheck disable=SC2086 # one pod/<name> per word
+      if ! out=$($KUBECTL -n "$NS" wait --for=delete $server_pods_before --timeout=120s 2>&1); then
+        printf '     old server pods: %s\n' "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+      fi
+    fi
     reconnected=0
     for _ in $(seq 1 120); do
       if [[ "$(psql_kaiju "SELECT count(*) FROM sandbox_connections WHERE team_id = '$E2E_TEAM_ID'
@@ -83,6 +100,11 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" && "${client_ready:-
   contains "tools/list serves the connector's pinned tools (exposure all)" '"name":"get_thing".*"name":"create_thing"' "$listed"
   read_call=$(mcp_rpc "$mcp_token" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_thing","arguments":{"id":"7"}}}')
   contains "a read-only tool call goes through the proxy to the remote MCP server" 'fake:get_thing' "$read_call"
+  if [[ "$read_call" == *"No active run"* ]]; then # diagnostics, only on failure: the hellos since the upgrade
+    printf '     fixture run: %s\n' "$(psql_kaiju "SELECT status FROM runs WHERE team_id = '$E2E_TEAM_ID' AND id = '$MCP_RUN'")"
+    $KUBECTL -n "$NS" logs -l app.kubernetes.io/component=server -c server --since=5m --tail=-1 2>/dev/null \
+      | grep '"msg":"sandbox connected"' | cut -c1-300 | sed 's/^/     server: /' || true
+  fi
   write_call=$(mcp_rpc "$mcp_token" '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_thing","arguments":{"title":"x"}}}')
   printf '     MCP write without approval: %s\n' "$(printf '%s' "$write_call" | tr '\n' ' ' | cut -c1-200)"
   contains "Gate 2: an MCP write without a signed approval is refused at the proxy" '"isError":true' "$write_call"
