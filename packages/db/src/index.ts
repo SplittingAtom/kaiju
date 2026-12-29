@@ -139,6 +139,7 @@ export {
 export {
   TEAM_ROLES,
   getMembership,
+  getMembershipIn,
   listMemberships,
   type TeamMembership,
   type TeamRole,

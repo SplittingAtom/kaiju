@@ -144,6 +144,8 @@ export async function loadCatalogFacts(
     readonly userId: string;
     /** Names the agent lists that are not built-ins or team skills (those resolve locally). */
     readonly namedCatalog: readonly string[];
+    /** KOBE-1154: the team's catalog-adds switch as the caller read it; absent: read here. */
+    readonly membersMayAdd?: boolean;
   },
 ): Promise<CatalogFacts> {
   const notBlocked = (skill: ReturnType<typeof sql>) => sql`NOT EXISTS (
@@ -154,7 +156,8 @@ export async function loadCatalogFacts(
       FROM team_skill_installs i JOIN registry_skills s ON s.id = i.skill_id
       WHERE i.team_id = ${args.teamId} AND ${notBlocked(sql`i.skill_id`)}`)
   ).rows;
-  const { membersMayAdd } = await readCatalogSwitches(tx, args.teamId);
+  const membersMayAdd =
+    args.membersMayAdd ?? (await readCatalogSwitches(tx, args.teamId)).membersMayAdd;
   const installedIds = new Set(installs.map((i) => i.skill_id));
   const enablements = (
     await tx.execute<EnablementRow>(sql`

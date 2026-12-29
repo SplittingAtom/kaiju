@@ -10,7 +10,11 @@ import {
 import { requestStartedAt } from "@kaiju/telemetry";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
-import { refuseEvalThreadWrites } from "./eval-thread-guard.js";
+import {
+  guardedThreadOf,
+  readGuardFlagsAlongside,
+  refuseEvalThreadWrites,
+} from "./eval-thread-guard.js";
 import { RunError } from "../runs/errors.js";
 import { sendSteps } from "../metrics/send-steps.js";
 import { queueOrderBodySchema } from "../runs/queue-order.js";
@@ -80,7 +84,12 @@ function scoped(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
  * project reader is read-only).
  */
 export function threadRunRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
-  const app = scoped(deps);
+  const app = new Hono<{ Variables: TeamVariables }>();
+  // KOBE-1154: the eval guard's (and a send's test-chat) read of the thread in the membership
+  // check's transaction: one transaction less per write. Then as `scoped`.
+  app.use("/:id/*", requireTeam(deps, { alongside: readGuardFlagsAlongside }));
+  app.use(requireTeam(deps));
+  app.use(requireTeamPermission("team.chat"));
   app.use("/:id/*", refuseEvalThreadWrites(deps, "thread"));
 
   app.post("/:id/messages", async (c) => {
@@ -105,6 +114,7 @@ export function threadRunRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
       { db: deps.database.db, blobs: deps.blobs },
       { teamId: actor.team_id, userId: actor.user_id, role: c.get("team").role },
       id,
+      guardedThreadOf(c.req.raw, id),
     );
     if (refused) return c.json({ code: refused.code, message: refused.message }, refused.status);
     steps.mark("gate");

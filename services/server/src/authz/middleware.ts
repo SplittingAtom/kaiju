@@ -4,13 +4,16 @@ import { z } from "zod";
 import {
   eq,
   getMembership,
+  getMembershipIn,
   sessionActiveTeams,
   teams,
+  withTeam,
+  type KaijuTx,
   type TeamRole,
   type TeamState,
 } from "@kaiju/db";
 import { readRenamedHeader } from "@kaiju/protocol";
-import type { AuthVariables } from "../auth/session.js";
+import { sessionActiveTeamOf, type AuthVariables } from "../auth/session.js";
 import type { ServerDeps } from "../deps.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
 import { grantsOf } from "../skills/registry/grants.js";
@@ -99,13 +102,23 @@ export async function requestNamesTeam(
   return (await readActiveTeamId(deps, c.get("sessionId"))) !== null;
 }
 
+export interface RequireTeamOptions {
+  /**
+   * KOBE-1154: reads for a later middleware of the same request, run in the membership check's
+   * own `withTeam` transaction (one transaction less per request) and only once the caller is
+   * found to be a member. Whatever it reads is used only after this middleware let the request
+   * through. Not run for a Kaiju MCP admin tool's delegated call.
+   */
+  readonly alongside?: (c: Context, tx: KaijuTx, teamId: string) => Promise<void>;
+}
+
 /**
  * Resolves exactly one team for the request from the session's active team (spec D9) and
  * re-verifies membership under that team's RLS on every request, so removal takes effect at once.
  * Site roles grant nothing here: a site admin who is not a member is refused like anyone.
  * Handlers run their team queries with `withTeam(db, c.var.team.id, ...)`.
  */
-export function requireTeam(deps: ServerDeps) {
+export function requireTeam(deps: ServerDeps, options: RequireTeamOptions = {}) {
   return createMiddleware<{ Variables: TeamVariables }>(async (c, next) => {
     // Already resolved for this request by an enclosing router (e.g. /team and /team/invites).
     if (c.var.team !== undefined) return next();
@@ -148,12 +161,19 @@ export function requireTeam(deps: ServerDeps) {
     if (claimed !== undefined && !uuid.safeParse(claimed).success) {
       return c.json({ code: "invalid_request", message: `${TEAM_HEADER} must be a team id.` }, 400);
     }
-    // team-walker-ok: the session's one active team; its state is checked below.
-    const [row] = await deps.database.db
-      .select({ id: teams.id, slug: teams.slug, name: teams.name, state: teams.state })
-      .from(sessionActiveTeams)
-      .innerJoin(teams, eq(teams.id, sessionActiveTeams.teamId))
-      .where(eq(sessionActiveTeams.sessionId, c.get("sessionId")));
+    // KOBE-1154: as the session check read it with the account, when it did.
+    const known = sessionActiveTeamOf(c.req.raw, c.get("sessionId"));
+    const [row] =
+      known !== undefined
+        ? known === null
+          ? []
+          : [known]
+        : // team-walker-ok: the session's one active team; its state is checked below.
+          await deps.database.db
+            .select({ id: teams.id, slug: teams.slug, name: teams.name, state: teams.state })
+            .from(sessionActiveTeams)
+            .innerJoin(teams, eq(teams.id, sessionActiveTeams.teamId))
+            .where(eq(sessionActiveTeams.sessionId, c.get("sessionId")));
     const active = row && { id: row.id, slug: row.slug, name: row.name };
     if (!row || !active) {
       return c.json({ code: "no_active_team", message: "Choose a team first." }, 409);
@@ -168,7 +188,16 @@ export function requireTeam(deps: ServerDeps) {
         409,
       );
     }
-    const role = await getMembership(deps.database.db, active.id, c.get("user").id);
+    const alongside = options.alongside;
+    const role =
+      alongside === undefined
+        ? await getMembership(deps.database.db, active.id, c.get("user").id)
+        : await withTeam(deps.database.db, active.id, async (tx) => {
+            const found = await getMembershipIn(tx, active.id, c.get("user").id);
+            // Only a member's request reads more of the team (KOBE-1154).
+            if (found !== null) await alongside(c, tx, active.id);
+            return found;
+          });
     if (role === null) {
       return c.json(
         { code: "not_a_team_member", message: "You are no longer a member of this team." },

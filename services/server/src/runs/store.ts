@@ -19,7 +19,7 @@ import {
   expireRunApprovalsInTx,
   expiryCauseOf,
 } from "../approvals/run-end.js";
-import { appendRunEventsInTx, type NewRunEvent } from "../event-stream/append.js";
+import { appendRunEventsInTx, RUN_ROW_LOCKED, type NewRunEvent } from "../event-stream/append.js";
 import { notifyScheduledRunEndInTx } from "../notifications/record.js";
 import { reportSkippedActionsInTx } from "../policy/skipped-summary.js";
 import { THREAD_LOCK_TIMEOUT } from "../threads/repository.js";
@@ -247,6 +247,11 @@ export async function lockThreadRow(
   tx: KaijuTx,
   teamId: string,
   threadId: string,
+  /**
+   * KOBE-1154: only a row this condition (on `threads`) admits is read and locked, e.g. the
+   * viewer's read access, so an access check and the lock are one statement.
+   */
+  only?: ReturnType<typeof sql>,
 ): Promise<ThreadRow | undefined> {
   const res = await tx.execute<{
     id: string;
@@ -267,7 +272,8 @@ export async function lockThreadRow(
     SELECT id, owner_user_id, status, leaf_entry_id, agent_scope, agent_id, agent_version,
            deleted_at, model_alias, project_id, thinking_level, skill_test, skill_draft_id,
            skill_eval
-      FROM threads WHERE team_id = ${teamId} AND id = ${threadId} FOR NO KEY UPDATE`);
+      FROM threads WHERE team_id = ${teamId} AND id = ${threadId}
+       ${only === undefined ? sql`` : sql`AND (${only})`} FOR NO KEY UPDATE`);
   const r = res.rows[0];
   return r
     ? {
@@ -376,9 +382,19 @@ export async function queuedCount(tx: KaijuTx, teamId: string, threadId: string)
   return Number(res.rows[0]?.n ?? 0);
 }
 
-export async function touchThread(tx: KaijuTx, teamId: string, threadId: string): Promise<void> {
+const RELEASE_QUEUE = sql`, queue_paused_at = NULL`;
+
+export async function touchThread(
+  tx: KaijuTx,
+  teamId: string,
+  threadId: string,
+  /** KOBE-1154: also release a queue paused by Stop (`setQueuePaused(false)`), same statement. */
+  options: { readonly releaseQueue?: boolean } = {},
+): Promise<void> {
+  const release = options.releaseQueue === true ? RELEASE_QUEUE : sql``;
   await tx.execute(sql`
-    UPDATE threads SET last_activity_at = now() WHERE team_id = ${teamId} AND id = ${threadId}`);
+    UPDATE threads SET last_activity_at = now() ${release}
+     WHERE team_id = ${teamId} AND id = ${threadId}`);
 }
 
 export interface NewRun {
@@ -491,8 +507,21 @@ export async function applyTransition(
   to: RunStatus,
   cause: RunTransitionCause,
   event: NewRunEvent | undefined,
-  extra: { readonly parentEntryId?: string | null; readonly approvalMode?: ApprovalMode } = {},
-): Promise<{ threadStatus: ThreadStatus; transition: AppliedTransition }> {
+  extra: {
+    readonly parentEntryId?: string | null;
+    readonly approvalMode?: ApprovalMode;
+    /**
+     * KOBE-1154: a run start's agent version (KOBE-420), thinking level (KOBE-260) and connectors
+     * (KOBE-451), written in the same UPDATE, which also returns the run's viewed file.
+     */
+    readonly start?: RunStartColumns;
+  } = {},
+): Promise<{
+  threadStatus: ThreadStatus;
+  transition: AppliedTransition;
+  /** With `extra.start`: the run's viewed file as `runViewing` reads it. */
+  viewing?: RunViewingContext | null;
+}> {
   if (!canTransition(run.status, to, cause)) {
     throw new RunError("invalid_transition", `A ${run.status} run can't become ${to}.`);
   }
@@ -502,7 +531,8 @@ export async function applyTransition(
     terminal && isActiveRunStatus(run.status)
       ? await expireRunApprovalsInTx(tx, run.teamId, run.id, expiryCauseOf(cause))
       : [];
-  await tx.execute(sql`
+  const start = extra.start;
+  const updated = await tx.execute<{ viewing: unknown }>(sql`
     UPDATE runs
        SET status = ${to},
            queue_pos = NULL,
@@ -511,7 +541,12 @@ export async function applyTransition(
            viewing = ${terminal ? VIEWING_RECORD_ONLY : sql`viewing`},
            parent_entry_id = ${extra.parentEntryId === undefined ? sql`parent_entry_id` : extra.parentEntryId},
            approval_mode = ${extra.approvalMode === undefined ? sql`approval_mode` : extra.approvalMode}
-     WHERE team_id = ${run.teamId} AND id = ${run.id}`);
+           ${start === undefined ? sql`` : startColumns(start)}
+     WHERE team_id = ${run.teamId} AND id = ${run.id}
+     ${start === undefined ? sql`` : sql`RETURNING viewing`}`);
+  // The UPDATE found the run and holds its row lock: the event append need not take it again
+  // (KOBE-1154). Not found: the append's own lock statement refuses it as before.
+  const locked = updated.rowCount === 1 ? RUN_ROW_LOCKED : {};
   const threadStatus = nextThreadStatus(thread.status, {
     kind: "run_status",
     to,
@@ -537,9 +572,9 @@ export async function applyTransition(
           run.trigger === "schedule",
         )
       : event;
-    await appendRunEventsInTx(tx, run.teamId, run.id, [...kept, reported]);
+    await appendRunEventsInTx(tx, run.teamId, run.id, [...kept, reported], locked);
   } else if (kept.length > 0) {
-    await appendRunEventsInTx(tx, run.teamId, run.id, kept);
+    await appendRunEventsInTx(tx, run.teamId, run.id, kept, locked);
   }
   // A scheduled run's end notifies its owner in this transaction (D32, KOBE-179).
   if (terminal) {
@@ -552,10 +587,24 @@ export async function applyTransition(
     });
   }
   await auditExpiredApprovals(tx, run.teamId, expired);
-  return {
-    threadStatus,
-    transition: { runId: run.id, threadId: thread.id, from: run.status, to, cause },
-  };
+  const transition = { runId: run.id, threadId: thread.id, from: run.status, to, cause };
+  if (start === undefined) return { threadStatus, transition };
+  const viewing = runViewingContextSchema.safeParse(updated.rows[0]?.viewing);
+  return { threadStatus, transition, viewing: viewing.success ? viewing.data : null };
+}
+
+/** The columns a run start fixes (KOBE-420, KOBE-260, KOBE-451). */
+export interface RunStartColumns {
+  readonly agentVersion: number | null;
+  /** Absent: left as it is. */
+  readonly thinkingLevel?: ThinkingLevel;
+  readonly mcpConnectorIds: readonly string[];
+}
+
+function startColumns(start: RunStartColumns) {
+  return sql`, agent_version = ${start.agentVersion},
+           ${start.thinkingLevel === undefined ? sql`` : sql`thinking_level = ${start.thinkingLevel},`}
+           mcp_connector_ids = ${sql.param([...start.mcpConnectorIds])}::uuid[]`;
 }
 
 export async function setThreadStatus(

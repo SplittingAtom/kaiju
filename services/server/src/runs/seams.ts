@@ -44,6 +44,11 @@ export interface AgentResolutionInput {
    * transaction; absent: none (`withSiteCredentialFacts` fills them in).
    */
   readonly siteCredentialFacts?: readonly SiteCredentialFact[];
+  /**
+   * KOBE-1154: the site's approval floor as the run-start transaction already read it; absent:
+   * the resolver reads it.
+   */
+  readonly approvalFloor?: ApprovalMode;
 }
 
 export type AgentResolution =

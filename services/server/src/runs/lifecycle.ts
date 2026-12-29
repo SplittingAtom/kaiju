@@ -118,6 +118,21 @@ export function budgetStoppedEvent(scope: "site" | "team" | "user"): NewRunEvent
   };
 }
 
+/**
+ * KOBE-1154: facts a send's own transaction already read before its promotion, each still in
+ * force (same transaction, nothing written in between changes them).
+ */
+export interface KnownAtPromotion {
+  /** The thread row as the caller locked it (`FOR NO KEY UPDATE`) in this transaction. */
+  readonly thread?: ThreadRow;
+  /** The queue's pause as the caller just set it (a member's message releases it). */
+  readonly queuePaused?: boolean;
+  /** A user `principalActive` found active in this transaction (its `FOR SHARE` lock held). */
+  readonly activeUserId?: string;
+  /** The site's approval floor as read in this transaction. */
+  readonly approvalFloor?: ApprovalMode;
+}
+
 /** Bound on queued runs inspected per promotion (each failure moves on to the next). */
 const MAX_PROMOTION_STEPS = 64;
 
@@ -139,10 +154,13 @@ export async function promoteInTx(
     readonly abortHoldMs?: number;
     /** KOBE-1152: the owner's Site credential facts, read ahead by their send. */
     readonly siteFacts?: PrefetchedSiteFacts;
+    /** KOBE-1154: what the caller's transaction already read, so it is not read again. */
+    readonly known?: KnownAtPromotion;
   } = {},
 ): Promise<Promotion> {
   const transitions: AppliedTransition[] = [];
-  let thread = await lockThreadRow(tx, teamId, threadId);
+  const known = options.known;
+  let thread = known?.thread ?? (await lockThreadRow(tx, teamId, threadId));
   if (!thread || thread.deletedAt !== null) return { transitions };
   // Pi is still aborting a stopped run of this thread: the next start would be refused (KOBE-26).
   // Waiting app cards wait too (re-review LOW-R2): Pi's last entries of the stopped run may still
@@ -159,7 +177,7 @@ export async function promoteInTx(
     };
   }
   // Stop paused the queue (KOBE-26): it waits for Resume or a new message.
-  const paused = await isQueuePaused(tx, teamId, threadId);
+  const paused = known?.queuePaused ?? (await isQueuePaused(tx, teamId, threadId));
   const fail = async (
     t: ThreadRow,
     run: RunRow,
@@ -179,14 +197,24 @@ export async function promoteInTx(
     if (next.retryOfRunId === null && (paused || !queueMayAdvance(thread.status))) {
       return { transitions };
     }
-    if (!(await principalActive(tx, teamId, thread.ownerUserId))) {
+    const ownerActive =
+      known?.activeUserId === thread.ownerUserId ||
+      (await principalActive(tx, teamId, thread.ownerUserId));
+    if (!ownerActive) {
       // The owner can't run anything (KOBE-13): their queued messages fail visibly.
       for (const queued of rows.filter((r) => r.status === "queued")) {
         thread = await fail(thread, queued, "account_inactive");
       }
       return { transitions };
     }
-    const resolved = await resolveForStart(tx, agents, thread, next, options.siteFacts);
+    const resolved = await resolveForStart(
+      tx,
+      agents,
+      thread,
+      next,
+      options.siteFacts,
+      known?.approvalFloor,
+    );
     if (!resolved.ok) {
       // The agent's pinned model is not enabled for the team: the agreed error, no fallback.
       thread =
@@ -238,23 +266,21 @@ export async function promoteInTx(
         ...(next.retryOfRunId !== null ? { retry_of_run_id: next.retryOfRunId } : {}),
       },
     };
-    const applied = await applyTransition(tx, thread, next, "running", "dequeued", started, {
-      parentEntryId,
-      approvalMode,
-    });
-    transitions.push(applied.transition);
     // The gateway reads the thinking level for every call of the run (KOBE-260): fixed now, never
     // raised. The agent version the run starts on (KOBE-420), read from the pin under the thread
     // lock like `run.started`'s: the chat marks where it changes between the thread's runs. The
-    // run's connectors (KOBE-451) in the same statement (KOBE-1152: one round trip less).
-    await tx
-      .update(runs)
-      .set({
+    // run's connectors (KOBE-451). All in the status UPDATE, which also returns the run's viewed
+    // file (KOBE-1152/1154: two round trips less).
+    const applied = await applyTransition(tx, thread, next, "running", "dequeued", started, {
+      parentEntryId,
+      approvalMode,
+      start: {
         agentVersion: resolved.agent?.version ?? null,
         ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
         mcpConnectorIds: runMcpConnectorIds(resolved),
-      })
-      .where(and(eq(runs.teamId, teamId), eq(runs.id, next.id)));
+      },
+    });
+    transitions.push(applied.transition);
     await recordRunSkillRefsInTx(tx, teamId, next.id, resolved.skillRefs ?? []);
     // KOBE-315 (CE12): skills at another version than this thread's last run with them.
     const updates = await skillUpdatesInTx(tx, teamId, threadId, next.id, resolved.skillRefs ?? []);
@@ -275,7 +301,7 @@ export async function promoteInTx(
         { type: "context.omitted", payload: { items: markRepeated(items, previous) } },
       ]);
     }
-    const acceptsImages = await modelAcceptsImages(tx, model?.alias);
+    const acceptsImages = resolution.acceptsImages ?? (await modelAcceptsImages(tx, model?.alias));
     return {
       transitions,
       plan: withViewing(
@@ -297,7 +323,7 @@ export async function promoteInTx(
           ),
           await appCardChain(tx, teamId, threadId, parentEntryId),
         ),
-        await runViewing(tx, teamId, next.id),
+        applied.viewing ?? null,
       ),
     };
   }
@@ -368,6 +394,8 @@ export async function resolveForStart(
   run: RunRow,
   /** KOBE-1152: facts read ahead by the owner's send; used only for the owner's own thread. */
   siteFacts?: PrefetchedSiteFacts,
+  /** KOBE-1154: the site's approval floor as read in this transaction; absent: read here. */
+  approvalFloor?: ApprovalMode,
 ): Promise<AgentResolution> {
   const facts = await prefetchedFactsFor(siteFacts, thread);
   // The early read failed: the run fails as a failed read inside the resolver did, without a
@@ -388,6 +416,7 @@ export async function resolveForStart(
       ...(thread.skillTest ? { skillTest: { draftId: thread.skillDraftId ?? null } } : {}),
       ...(thread.skillEval ? { skillEval: true as const } : {}),
       ...(facts === undefined ? {} : { siteCredentialFacts: facts }),
+      ...(approvalFloor === undefined ? {} : { approvalFloor }),
     })
     .catch(() => ({ ok: false as const, error: { code: "agent_unavailable", message: "" } }));
   if (!resolved.ok) return resolved;
@@ -401,7 +430,10 @@ export async function resolveForStart(
   if (run.trigger === "schedule") {
     return {
       ...resolved,
-      approvalMode: clampApprovalMode(run.approvalMode, await readApprovalFloor(tx)),
+      approvalMode: clampApprovalMode(
+        run.approvalMode,
+        approvalFloor ?? (await readApprovalFloor(tx)),
+      ),
     };
   }
   return { ...resolved, approvalMode: clampApprovalMode(resolved.approvalMode, run.approvalMode) };

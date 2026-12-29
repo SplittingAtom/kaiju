@@ -1,5 +1,5 @@
 import type { KaijuTx } from "@kaiju/db";
-import { findThread, type Viewer } from "../threads/repository.js";
+import { findThread, readableBy, type Viewer } from "../threads/repository.js";
 import { RunError } from "./errors.js";
 import { getRunRow, lockRunRow, lockThreadRow, type RunRow, type ThreadRow } from "./store.js";
 
@@ -13,11 +13,10 @@ export async function lockOwnedThread(
   threadId: string,
   notFound: "thread_not_found" | "run_not_found",
 ): Promise<ThreadRow> {
-  const found = await findThread(tx, viewer, threadId, { lock: true });
-  if (!found) throw new RunError(notFound);
-  if (found.access !== "owner") throw new RunError("read_only");
-  const thread = await lockThreadRow(tx, viewer.teamId, threadId);
+  // KOBE-1154: the read check and the lock in one statement (the row only if the viewer may read it).
+  const thread = await lockThreadRow(tx, viewer.teamId, threadId, readableBy(viewer));
   if (!thread) throw new RunError(notFound);
+  if (thread.ownerUserId !== viewer.userId) throw new RunError("read_only");
   if (thread.deletedAt !== null) throw new RunError("thread_in_trash");
   return thread;
 }

@@ -36,6 +36,7 @@ export {
   thresholdReached,
   loadEvalCapLines,
   loadGatewayPrices,
+  loadMemberBudgetLines,
   loadMemberBudgetState,
   loadTeamBudgetLines,
   percentUsed,

@@ -10,6 +10,7 @@ import {
   ssoProviders,
   users,
   type KaijuDb,
+  type TeamState,
 } from "@kaiju/db";
 import type { SiteRole } from "../authz/permissions.js";
 import type { ServerDeps } from "../deps.js";
@@ -39,6 +40,32 @@ export interface AuthVariables {
 }
 
 export const REQUIRE_TWO_FACTOR = "require_2fa";
+
+/** The session's active team (spec D9) with its state, as `requireTeam` reads it. */
+export interface SessionActiveTeam {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly state: TeamState;
+}
+
+/** Per request: the cookie session's active team as read with its account (null: none set). */
+const activeTeams = new WeakMap<
+  Request,
+  { readonly sessionId: string; readonly team: SessionActiveTeam | null }
+>();
+
+/**
+ * The active team of `sessionId` as this request's session check read it; undefined when it
+ * read none (a delegated call, or another session), and the caller reads it itself.
+ */
+export function sessionActiveTeamOf(
+  req: Request,
+  sessionId: string,
+): SessionActiveTeam | null | undefined {
+  const found = activeTeams.get(req);
+  return found?.sessionId === sessionId ? found.team : undefined;
+}
 
 const TWO_FACTOR_ENROLLMENT_REQUIRED = {
   code: "two_factor_enrollment_required",
@@ -81,6 +108,8 @@ type SessionOutcome =
       readonly user: SessionUser;
       readonly sessionId: string;
       readonly siteRole: SiteRole;
+      /** A cookie session's active team, read with its account (KOBE-1154); absent: not read. */
+      readonly activeTeam?: SessionActiveTeam | null;
     }
   | ({ readonly ok: false } & Refusal);
 
@@ -164,6 +193,13 @@ async function cookieSession(deps: ServerDeps, headers: Headers): Promise<Sessio
         WHERE s.key = ${REQUIRE_TWO_FACTOR}), false)`,
       requireSso: sql<boolean>`coalesce((SELECT s.value = 'true' FROM site_settings s
         WHERE s.key = ${REQUIRE_SSO_KEY}), false)`,
+      // KOBE-1154: the session's active team in the same round trip, for `requireTeam` (which
+      // re-verifies membership under that team's RLS as before).
+      activeTeam: sql<SessionActiveTeam | null>`(SELECT json_build_object(
+          'id', t.id, 'slug', t.slug, 'name', t.name, 'state', t.state)
+        -- team-walker-ok: the session's one active team; requireTeam checks its state.
+        FROM session_active_teams a JOIN teams t ON t.id = a.team_id
+        WHERE a.session_id = ${session.session.id})`,
     })
     .from(users)
     .leftJoin(siteRoles, eq(siteRoles.userId, users.id))
@@ -215,7 +251,13 @@ async function cookieSession(deps: ServerDeps, headers: Headers): Promise<Sessio
       return twoFactorRefusal(!sso);
     }
   }
-  return { ok: true, user, sessionId: session.session.id, siteRole: account.role ?? null };
+  return {
+    ok: true,
+    user,
+    sessionId: session.session.id,
+    siteRole: account.role ?? null,
+    activeTeam: account.activeTeam ?? null,
+  };
 }
 
 /**
@@ -236,6 +278,9 @@ export function requireSession(deps: ServerDeps) {
     c.set("user", outcome.user);
     c.set("sessionId", outcome.sessionId);
     c.set("siteRole", outcome.siteRole);
+    if (outcome.activeTeam !== undefined) {
+      activeTeams.set(c.req.raw, { sessionId: outcome.sessionId, team: outcome.activeTeam });
+    }
     await next();
   });
 }

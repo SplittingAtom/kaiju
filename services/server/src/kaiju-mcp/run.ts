@@ -2,7 +2,12 @@ import { agentConnectors, type AgentFrontmatter } from "@kaiju/agent-file";
 import type { KaijuTx } from "@kaiju/db";
 import { matchGlob } from "@kaiju/protocol";
 import { type RunMcpServer } from "@kaiju/protocol/sandbox-wire";
-import { allowedKaijuTools, loadKaijuAccess, loadKaijuBuiltin } from "./access.js";
+import {
+  allowedKaijuTools,
+  loadKaijuAccess,
+  loadKaijuBuiltin,
+  type KaijuBuiltinRow,
+} from "./access.js";
 import { KAIJU_DOCS_TOOLS } from "./docs/index.js";
 import { allowListOffers } from "../policy/agent-allow.js";
 import { kaijuPinnedTool } from "./pinned.js";
@@ -31,9 +36,11 @@ export async function kaijuRunServer(
     readonly frontmatter: AgentFrontmatter | undefined;
     /** Connector ids the owner turned off for the thread. */
     readonly off: ReadonlySet<string>;
+    /** KOBE-1154: `loadKaijuBuiltin`'s answer as the caller read it in this transaction. */
+    readonly builtin?: { readonly row: KaijuBuiltinRow | undefined };
   },
 ): Promise<RunMcpServer | undefined> {
-  const row = await loadKaijuBuiltin(tx);
+  const row = run.builtin === undefined ? await loadKaijuBuiltin(tx) : run.builtin.row;
   if (!row || run.off.has(row.id)) return undefined;
   const globs = run.frontmatter?.tools;
   const allowedByAgent = (piName: string) =>

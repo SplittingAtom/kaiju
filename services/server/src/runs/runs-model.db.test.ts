@@ -109,6 +109,7 @@ describe("run model resolution (D30)", () => {
         site: { control: "none", allowed: false, default: null, max: null, lowest: "off" },
         teamMax: null,
       },
+      acceptsImages: false,
     });
     expect(await resolve("gem")).toMatchObject({
       model: { gateway_model: "gemini/gemini-fake", api: "google-generative-ai" },

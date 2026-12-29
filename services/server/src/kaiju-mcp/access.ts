@@ -61,6 +61,30 @@ export async function loadKaijuBuiltin(db: Reader): Promise<KaijuBuiltinRow | un
   return { id: row.id, name: row.name };
 }
 
+/**
+ * KOBE-1154: in one statement, {@link loadKaijuBuiltin}'s row (`live`) and
+ * {@link kaijuBuiltinName}'s name (`name`, whatever the switches say), for a run start that
+ * needs both.
+ */
+export async function loadKaijuBuiltinAndName(db: Reader): Promise<{
+  readonly live: KaijuBuiltinRow | undefined;
+  readonly name: string | undefined;
+}> {
+  const res = await db.execute<{ id: string; name: string; active: boolean; mode: string | null }>(
+    sql`
+    SELECT c.id, c.name,
+           (c.id = ${KAIJU_BUILTIN_CONNECTOR_ID} AND c.status = 'active'
+             AND c.deleted_at IS NULL) AS active,
+           ${siteSettingValue(KAIJU_MCP_MODE_KEY)} AS mode
+      FROM public.connectors c
+     WHERE c.builtin = 'kaiju'`,
+  );
+  const row = res.rows[0];
+  if (row === undefined) return { live: undefined, name: undefined };
+  const live = row.active === true && parseKaijuMcpMode(row.mode) !== "off";
+  return { live: live ? { id: row.id, name: row.name } : undefined, name: row.name };
+}
+
 /** The built-in row's name whatever the switches say (`kaiju`, or `kaiju-builtin`), if seeded. */
 export async function kaijuBuiltinName(db: Reader): Promise<string | undefined> {
   const res = await db.execute<{ name: string }>(
