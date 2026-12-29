@@ -382,6 +382,8 @@ export async function queuedCount(tx: KaijuTx, teamId: string, threadId: string)
   return Number(res.rows[0]?.n ?? 0);
 }
 
+const RELEASE_QUEUE = sql`, queue_paused_at = NULL`;
+
 export async function touchThread(
   tx: KaijuTx,
   teamId: string,
@@ -389,9 +391,9 @@ export async function touchThread(
   /** KOBE-1154: also release a queue paused by Stop (`setQueuePaused(false)`), same statement. */
   options: { readonly releaseQueue?: boolean } = {},
 ): Promise<void> {
+  const release = options.releaseQueue === true ? RELEASE_QUEUE : sql``;
   await tx.execute(sql`
-    UPDATE threads SET last_activity_at = now()
-           ${options.releaseQueue === true ? sql`, queue_paused_at = NULL` : sql``}
+    UPDATE threads SET last_activity_at = now() ${release}
      WHERE team_id = ${teamId} AND id = ${threadId}`);
 }
 
