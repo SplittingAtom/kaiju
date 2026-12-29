@@ -78,7 +78,7 @@ session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, 
 - **ESM everywhere**, TS `NodeNext` resolution: relative imports in services/packages use `.js` extensions.
   `apps/web` uses `Bundler` resolution.
 - **Config is validated with zod at startup** (`src/config.ts` per service); invalid env fails fast.
-- **Sandbox image:** `images/sandbox/Dockerfile` (Python 3.12 slim + Node 24 + Pi pinned 1.11.0 +
+- **Sandbox image:** `images/sandbox/Dockerfile` (Python 3.12 slim + Node 24 + Pi pinned 1.12.0 +
   `kaiju-sandbox-agent` + data stack from `images/sandbox/requirements.txt`); checks in
   `images/sandbox/test-image.sh <image>`; built, tested and Trivy-scanned by
   `.github/workflows/sandbox-image.yml` (fails on fixable CRITICAL).
@@ -184,7 +184,8 @@ session-token,address-policy,agent-file,skill-scanner}`, `tools/license-check`, 
   pass would hide a violation planted outside `packages/db`. Do not re-enable its cache.
 - Server decides every tool call; approvals are HMAC-signed over (run_id, tool_call_id, canonical input).
   No approval bypass.
-- Pi `1.11.x` in RPC mode behind `kaiju-sandbox-agent` (moved from 1.10.x by KOBE-1142,
+- Pi `1.12.x` in RPC mode behind `kaiju-sandbox-agent` (moved from 1.11.x by KOBE-1163,
+  pending Chris approval; from 1.10.x by KOBE-1142,
   user-approved 2026-12-27 at the final gate KOBE-1079; from 1.6.x by KOBE-1046,
   user-approved 2026-12-27 at the final gate KOBE-1079; from 1.4.x by KOBE-890, user-approved 2026-12-05 after the KOBE-855
   evaluation), which dials out over WSS; sandboxes accept no
