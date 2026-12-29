@@ -12,7 +12,7 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 | Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                                                                                    |
 | S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                                                                                   |
 | Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                                                                        |
-| Pinned by the chart          | Bifrost `v2.9.2` (by digest, `bifrost.image`); Pi `1.11.0` in the sandbox image; agent-sandbox `v1.0.15` (CRDs served as `v1beta1`). Nothing to install for the first two                                           |
+| Pinned by the chart          | Bifrost `v2.9.2` (by digest, `bifrost.image`); Pi `1.12.0` in the sandbox image; agent-sandbox `v1.0.15` (CRDs served as `v1beta1`). Nothing to install for the first two                                           |
 | CloudNativePG operator       | Only with `postgres.mode=cnpg`: minimum 1.31.0, the version the test install runs; older operators are untested (the chart does not enforce a version; 1.26 or later for the Barman Cloud plugin); install it first |
 | Node 24 (development only)   | Building or testing the repository needs Node ≥ 24 and pnpm; a deployed install does not                                                                                                                            |
 | metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                                                                                     |
@@ -2443,7 +2443,7 @@ yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemp
 
 - **Supported sandbox images (KOBE-1112).** A server supports only sandbox images whose Pi has
   the server's pinned minor or one of the previous minors it still accepts (`PI_PREVIOUS_MINORS`
-  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.11, 1.10 and 1.6). A sandbox on any
+  in `packages/protocol/src/sandbox-wire/pi-rpc.ts`; today Pi 1.12, 1.11, 1.10 and 1.6). A sandbox on any
   other image is refused at its hello (close `unsupported_version`) and moved to the current
   image on its next wake (see "When a running sandbox's Pi is no longer accepted" above). The
   server keeps no compatibility code for older images: this release removed the retired web
