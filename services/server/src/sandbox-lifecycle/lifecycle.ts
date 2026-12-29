@@ -1,3 +1,4 @@
+import { startJitteredLoop, type StopLoop } from "../loops.js";
 import {
   SYSTEM_ACTOR,
   eq,
@@ -147,8 +148,11 @@ export interface SandboxLifecycle {
    * skips only the idle-time check, never the busy checks. True when it was hibernated.
    */
   hibernate(target: SandboxTarget, options?: { readonly force?: boolean }): Promise<boolean>;
-  /** Runs `sweep` every `everyMs` (jittered); returns a stop function. */
-  start(everyMs: number): () => void;
+  /**
+   * Runs `sweep` every `everyMs` (jittered); returns a stop function that resolves once the sweep
+   * in flight has ended (KOBE-1156).
+   */
+  start(everyMs: number): StopLoop;
   metrics(): LifecycleMetrics;
 }
 
@@ -615,28 +619,11 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
       return hibernateOne(team, target, idle, opts?.force === true);
     },
     start(everyMs) {
-      let timer: NodeJS.Timeout | undefined;
-      let stopped = false;
-      const schedule = () => {
-        if (stopped) return;
-        timer = setTimeout(
-          () => {
-            sweep()
-              .catch((err: unknown) => {
-                countBackgroundFailure("hibernation");
-                log.error({ err }, "hibernation sweep failed");
-              })
-              .finally(schedule);
-          },
-          everyMs * (0.5 + Math.random()),
-        );
-        timer.unref();
-      };
-      schedule();
-      return () => {
-        stopped = true;
-        if (timer) clearTimeout(timer);
-      };
+      // KOBE-1156: the stop waits for a sweep in flight (the pools end after the jobs stop).
+      return startJitteredLoop(everyMs, sweep, (err: unknown) => {
+        countBackgroundFailure("hibernation");
+        log.error({ err }, "hibernation sweep failed");
+      });
     },
     metrics: () => ({ ...metrics, wakeMs: [...metrics.wakeMs] }),
   };

@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-963 packages, 643 of them shipped in an image.
+940 packages, 643 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -100,76 +100,54 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @esbuild-kit/esm-loader | 2.6.5 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@esbuild-kit/esm-loader@2.6.5/LICENSE) |
 | @esbuild/aix-ppc64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/aix-ppc64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/android-arm64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/android-arm | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-arm | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-arm | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/android-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/android-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/darwin-arm64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/darwin-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/darwin-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/darwin-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/darwin-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/darwin-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/freebsd-arm64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/freebsd-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/freebsd-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/freebsd-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/freebsd-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/freebsd-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-arm64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-arm | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-arm | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-arm | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-ia32 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-ia32 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-ia32 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-loong64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-loong64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-loong64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-mips64el | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-mips64el | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-mips64el | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-ppc64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-ppc64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-ppc64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-riscv64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-riscv64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-riscv64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-s390x | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-s390x | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-s390x | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/linux-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/linux-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/netbsd-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/netbsd-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/netbsd-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/netbsd-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/netbsd-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openbsd-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openbsd-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/openbsd-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openbsd-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openbsd-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openharmony-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/openharmony-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/sunos-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/sunos-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/sunos-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/win32-arm64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-arm64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-arm64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/win32-ia32 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-ia32 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-ia32 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
-| @esbuild/win32-x64 | 0.18.20 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-x64 | 0.25.12 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @esbuild/win32-x64 | 0.28.2 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/evanw/esbuild/blob/main/LICENSE.md) |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@eslint-community/eslint-utils@4.10.1/LICENSE) |
@@ -195,7 +173,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@humanwhocodes/retry@0.4.3/LICENSE) |
 | @iconify/types | 2.0.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@iconify/types@2.0.0/license.txt) |
 | @iconify/utils | 3.1.7 | MIT | linked, bundled | web | [license](https://unpkg.com/@iconify/utils@3.1.7/license.txt) |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@isaacs/nonrecursive-glob-match@1.1.0/LICENSE.md) |
+| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@isaacs/nonrecursive-glob-match@1.1.13/LICENSE.md) |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | linked, bundled | web | [license](https://unpkg.com/@jridgewell/gen-mapping@0.3.13/LICENSE) |
 | @jridgewell/remapping | 2.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@jridgewell/remapping@2.3.5/LICENSE) |
 | @jridgewell/resolve-uri | 3.1.2 | MIT | linked, bundled | web | [license](https://unpkg.com/@jridgewell/resolve-uri@3.1.2/LICENSE) |
@@ -520,7 +498,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | better-auth | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-auth@1.7.31/LICENSE.md) |
 | better-call | 1.4.6 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-call@1.4.6/LICENSE) |
 | bowser | 2.14.1 | MIT | linked, bundled | server | [license](https://unpkg.com/bowser@2.14.1/LICENSE) |
-| brace-expansion | 5.0.12 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/brace-expansion@5.0.12/LICENSE) |
+| brace-expansion | 5.1.6 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/brace-expansion@5.1.6/LICENSE) |
 | braces | 3.0.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/braces@3.0.3/LICENSE) |
 | buffer-from | 1.1.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/buffer-from@1.1.2/LICENSE) |
 | buffer-image-size | 0.6.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/buffer-image-size@0.6.4/LICENSE) |
@@ -619,7 +597,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | es-object-atoms | 1.1.2 | MIT | linked, bundled | server | [license](https://unpkg.com/es-object-atoms@1.1.2/LICENSE) |
 | es-set-tostringtag | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/es-set-tostringtag@2.1.0/LICENSE) |
 | es-toolkit | 1.54.0 | MIT | linked, bundled | web | [license](https://unpkg.com/es-toolkit@1.54.0/LICENSE) |
-| esbuild | 0.18.20 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.18.20/LICENSE.md) |
 | esbuild | 0.25.12 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.25.12/LICENSE.md) |
 | esbuild | 0.28.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.28.2/LICENSE.md) |
 | escape-string-regexp | 4.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/escape-string-regexp@4.0.0/license) |
@@ -795,7 +772,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | mime-db | 1.52.0 | MIT | linked, bundled | server | [license](https://unpkg.com/mime-db@1.52.0/LICENSE) |
 | mime-types | 2.1.35 | MIT | linked, bundled | server | [license](https://unpkg.com/mime-types@2.1.35/LICENSE) |
 | mimic-response | 3.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/mimic-response@3.1.0/license) |
-| minimatch | 11.0.9 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/minimatch@11.0.9/LICENSE.md) |
+| minimatch | 11.0.28 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/minimatch@11.0.28/LICENSE.md) |
 | minimist | 1.2.8 | MIT | linked, bundled | server | [license](https://unpkg.com/minimist@1.2.8/LICENSE) |
 | minimisted | 2.0.1 | MIT | linked, bundled | server | [license](https://www.npmjs.com/package/minimisted/v/2.0.1) |
 | ms | 2.1.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/ms@2.1.3/license.md) |

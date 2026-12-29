@@ -13,6 +13,7 @@ import {
 import { namesOf } from "./constants.js";
 import { createKubeClient, type KubeClient } from "./kube.js";
 import { logger } from "../logger.js";
+import { startPassInterval, type StopLoop } from "../loops.js";
 import type { ReconcileLock } from "./reconcile-lock.js";
 import type { TeamReconcileSummary } from "./team-reconcile.js";
 import { createSandboxProvider, type ReconcileResult, type SandboxProvider } from "./provider.js";
@@ -20,17 +21,21 @@ import { createSandboxProvider, type ReconcileResult, type SandboxProvider } fro
 export const RECONCILE_INTERVAL_MS = 60_000;
 
 export interface SandboxRuntime {
-  /** Runs the isolation reconciler now and every minute; returns a stop function. */
-  startReconciler(onResult: (result: ReconcileResult) => void): () => void;
+  /**
+   * Runs the isolation reconciler now and every minute; returns a stop function that resolves
+   * once the pass in flight has ended (KOBE-1156).
+   */
+  startReconciler(onResult: (result: ReconcileResult) => void): StopLoop;
   /**
    * Reconciles every team namespace now and every `intervalMs` (0: only now); one replica at a
-   * time under `lock`. Returns a stop function.
+   * time under `lock`. Returns a stop function that resolves once the pass in flight has ended
+   * (KOBE-1156: the lock and the summary use the pool, which ends after the jobs stop).
    */
   startTeamReconciler(options: {
     readonly lock: ReconcileLock;
     readonly intervalMs: number;
     readonly onSummary?: (summary: TeamReconcileSummary) => void;
-  }): () => void;
+  }): StopLoop;
   readonly provider: SandboxProvider;
   /** The Kubernetes client the provider uses (Orbit evals create Jobs through it, KOBE-93). */
   readonly kube: KubeClient;
@@ -96,30 +101,15 @@ export function createSandboxRuntime(
     provider,
     kube,
     startReconciler(onResult) {
-      let running = false;
-      const run = () => {
-        if (running) return;
-        running = true;
-        provider
-          .reconcileIsolation()
-          .then(onResult, (err: unknown) => {
-            countBackgroundFailure("pod-reconciler");
-            logger.warn({ err }, "sandbox isolation reconcile failed");
-          })
-          .finally(() => {
-            running = false;
-          });
-      };
-      run();
-      const timer = setInterval(run, RECONCILE_INTERVAL_MS);
-      timer.unref();
-      return () => clearInterval(timer);
+      const pass = () =>
+        provider.reconcileIsolation().then(onResult, (err: unknown) => {
+          countBackgroundFailure("pod-reconciler");
+          logger.warn({ err }, "sandbox isolation reconcile failed");
+        });
+      return startPassInterval(RECONCILE_INTERVAL_MS, pass, { now: true });
     },
     startTeamReconciler({ lock, intervalMs, onSummary }) {
-      let running = false;
-      const run = () => {
-        if (running) return;
-        running = true;
+      const pass = () =>
         lock
           .runExclusive(() => provider.reconcileTeams())
           .then((outcome) => {
@@ -130,15 +120,8 @@ export function createSandboxRuntime(
           .catch((err: unknown) => {
             countBackgroundFailure("team-reconcile");
             logger.warn({ err }, "team namespace reconcile failed");
-          })
-          .finally(() => {
-            running = false;
           });
-      };
-      run();
-      const timer = intervalMs > 0 ? setInterval(run, intervalMs) : undefined;
-      timer?.unref();
-      return () => clearInterval(timer);
+      return startPassInterval(intervalMs, pass, { now: true });
     },
     ...(config.sessionKeys
       ? { sessionKeys: config.sessionKeys, sessionVerifyKeys: config.sessionVerifyKeys }
