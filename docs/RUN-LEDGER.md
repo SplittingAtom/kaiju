@@ -9,6 +9,13 @@ Index only: the coordinator edits this file; each ticket keeps notes in `docs/le
 Parallel-work rules: [parallel-work.md](parallel-work.md); handoff: [agent-prompt.md](agent-prompt.md);
 Hadron via `scripts/hadron.sh`.
 
+- **Final gate approved (2026-12-29):** KOBE-1079 done. Waves 0–8 plus the gate backlog wave
+  (KOBE-1142..1148, 1152, 1153, 1155) merged; gate1 on `local-ca2b2768ffd3` (main `ca2b2768f`).
+  Evidence: `docs/gates/2026-12-27-final.md`. Backlog left: KOBE-769 (Git hosts), 1154 (send p95),
+  1156 (shutdown sweep uses closed pools), Pi 1.12 evaluation, connector listing past the 1000 cap,
+  node disk at 82 %, the load-test dumps (Chris decides), old image tag `local-22f3c192216e` (still
+  used by pods).
+
 - **Pipeline B (2026-11-10, one PR, one CI run):** KOBE-601 (Responses keep a valid
   `reasoning.summary`), KOBE-600 (Bifrost v2.5.1 by digest; back up the Bifrost PVC before
   upgrading: its store migration is one-way), KOBE-606 (built-in web search removed, migration
