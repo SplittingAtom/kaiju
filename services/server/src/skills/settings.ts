@@ -82,6 +82,27 @@ export async function readPersonalSkillsDisabled(tx: KaijuTx, teamId: string): P
   return row?.disabled ?? false;
 }
 
+/**
+ * The switches a run start reads (KOBE-1154: one statement for both): the personal-skills switch
+ * and whether members may add catalog skills.
+ */
+export async function readRunSkillSwitches(
+  tx: KaijuTx,
+  teamId: string,
+): Promise<{ readonly personalSkillsDisabled: boolean; readonly membersMayAddCatalog: boolean }> {
+  const [row] = await tx
+    .select({
+      disabled: teamSkillSettings.personalSkillsDisabled,
+      membersMayAdd: teamSkillSettings.membersMayAddCatalog,
+    })
+    .from(teamSkillSettings)
+    .where(eq(teamSkillSettings.teamId, teamId));
+  return {
+    personalSkillsDisabled: row?.disabled ?? false,
+    membersMayAddCatalog: row?.membersMayAdd ?? true,
+  };
+}
+
 export function getPersonalSkillsDisabled(db: KaijuDb, teamId: string): Promise<boolean> {
   return withTeam(db, teamId, (tx) => readPersonalSkillsDisabled(tx, teamId));
 }

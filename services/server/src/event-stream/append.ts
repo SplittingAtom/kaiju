@@ -152,15 +152,30 @@ export async function appendRunEventsInTx(
   teamId: string,
   runId: string,
   events: readonly NewRunEvent[],
+  options: AppendOptions = {},
 ): Promise<KaijuEvent[]> {
-  return appendValid(tx, teamId, runId, validate(events));
+  return appendValid(tx, teamId, runId, validate(events), options);
 }
+
+export interface AppendOptions {
+  /**
+   * KOBE-1154: the caller's transaction already holds the run's row lock, taken by a statement
+   * of its own that changed the row (an UPDATE of the run, which found it in the team) before
+   * this append: the append skips its own lock statement. Only ever from a statement that is
+   * already done, so the open-run check below still reads after the lock was taken.
+   */
+  readonly runRowLocked?: true;
+}
+
+/** {@link AppendOptions} of a caller that has just updated the run's row in this transaction. */
+export const RUN_ROW_LOCKED: AppendOptions = { runRowLocked: true };
 
 async function appendValid(
   tx: KaijuTx,
   teamId: string,
   runId: string,
   valid: readonly ValidEvent[],
+  options: AppendOptions = {},
 ): Promise<KaijuEvent[]> {
   if (valid.length === 0) return [];
 
@@ -168,12 +183,14 @@ async function appendValid(
   // row lock re-checks only the locked row; a subselect in the same statement would keep its
   // pre-wait snapshot and miss a terminal event committed by the lock holder (review HIGH-1). The
   // next statement takes a fresh snapshot that includes everything committed before we got the lock.
-  const locked = await tx.execute<{ id: string }>(sql`
-    SELECT r.id FROM runs r
-     WHERE r.team_id = ${teamId} AND r.id = ${runId}
-       FOR NO KEY UPDATE OF r`);
-  if (!locked.rows[0])
-    throw new AppendError("run_not_found", `run ${runId} not found in the active team`);
+  if (options.runRowLocked !== true) {
+    const locked = await tx.execute<{ id: string }>(sql`
+      SELECT r.id FROM runs r
+       WHERE r.team_id = ${teamId} AND r.id = ${runId}
+         FOR NO KEY UPDATE OF r`);
+    if (!locked.rows[0])
+      throw new AppendError("run_not_found", `run ${runId} not found in the active team`);
+  }
   await checkRunOpen(tx, teamId, runId, valid);
 
   // Rows get seq in VALUES order (row trigger); RETURNING order is not guaranteed, so sort.

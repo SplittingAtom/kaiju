@@ -30,7 +30,7 @@ import { connectorsOffIn } from "../connectors/thread-connectors.js";
 import { gateConnectorSkills } from "./connector-skill-gate.js";
 import { gitRunServer } from "../git-tools/run.js";
 import { kaijuRunServer } from "../kaiju-mcp/run.js";
-import { kaijuBuiltinName } from "../kaiju-mcp/access.js";
+import { loadKaijuBuiltinAndName } from "../kaiju-mcp/access.js";
 import { hiddenBuiltins } from "../policy/agent-allow.js";
 
 /** The skill facts of a test chat's run: its draft as the agent's only skill, nothing else. */
@@ -176,7 +176,7 @@ export const PINNED_AGENTS: RunAgentResolver = {
     return pinned.ok ? pinned.version.definition.frontmatter.model : undefined;
   },
   async resolve(tx, input) {
-    const floor = await readApprovalFloor(tx);
+    const floor = input.approvalFloor ?? (await readApprovalFloor(tx));
     if (input.agentId === null || input.agentScope === null) {
       const required = await requiredOnly(tx, input);
       // KOBE-620 (KA7): a run without an agent still gets the Kaiju docs tools.
@@ -233,6 +233,9 @@ export const PINNED_AGENTS: RunAgentResolver = {
             userId: input.ownerUserId,
             agentSkillNames: agentSkills(frontmatter).names,
             personalSkillsDisabled: team.personalSkillsDisabled,
+            ...(team.membersMayAddCatalog === undefined
+              ? {}
+              : { membersMayAddCatalog: team.membersMayAddCatalog }),
             // A published team version runs the local skill versions it froze (KOBE-318).
             ...(pinned.version.skillManifest
               ? { frozen: pinned.version.skillManifest.skills }
@@ -284,8 +287,11 @@ export const PINNED_AGENTS: RunAgentResolver = {
       await loadRunResourceFacts(tx, input.teamId),
     );
     // KOBE-619/620: the built-in Kaiju connector: docs tools on every run (KA7), admin tools for a
-    // run its person can answer when the agent names the connector.
+    // run its person can answer when the agent names the connector. Its row and its name (for
+    // the omissions below) in one read (KOBE-1154).
+    const builtin = await loadKaijuBuiltinAndName(tx);
     const kaiju = await kaijuRunServer(tx, {
+      builtin: { row: builtin.live },
       teamId: input.teamId,
       userId: input.ownerUserId,
       answerable:
@@ -331,7 +337,7 @@ export const PINNED_AGENTS: RunAgentResolver = {
           );
     // A connector the owner turned off here is no "connect it" notice (review LOW-4): left out.
     // The built-in Kaiju connector is never a "connect it" notice (KOBE-619): it has no team row.
-    const builtinName = await kaijuBuiltinName(tx);
+    const builtinName = builtin.name;
     const omissions = [
       ...value.omissions.filter(
         (o) => !(o.kind === "connector" && (offNames.has(o.name) || o.name === builtinName)),

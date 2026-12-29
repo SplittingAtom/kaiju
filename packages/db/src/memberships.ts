@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import type { KaijuDb } from "./client.js";
+import type { KaijuDb, KaijuTx } from "./client.js";
 import { teamMembers, teamRole } from "./schema/index.js";
 import { scanTeams } from "./team-scan.js";
 import { VISIBLE_TEAM_STATES } from "./team-states.js";
@@ -35,13 +35,24 @@ export async function getMembership(
   teamId: string,
   userId: string,
 ): Promise<TeamRole | null> {
-  const user = parseUserId("getMembership", userId);
-  const [row] = await withTeam(db, teamId, (tx) =>
-    tx
-      .select({ role: teamMembers.role })
-      .from(teamMembers)
-      .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, user))),
-  );
+  parseUserId("getMembership", userId);
+  return withTeam(db, teamId, (tx) => getMembershipIn(tx, teamId, userId));
+}
+
+/**
+ * {@link getMembership} inside the caller's `withTeam(teamId)` transaction (KOBE-1154: a request
+ * that reads more of the team in the same transaction).
+ */
+export async function getMembershipIn(
+  tx: KaijuTx,
+  teamId: string,
+  userId: string,
+): Promise<TeamRole | null> {
+  const user = parseUserId("getMembershipIn", userId);
+  const [row] = await tx
+    .select({ role: teamMembers.role })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, user)));
   return row?.role ?? null;
 }
 

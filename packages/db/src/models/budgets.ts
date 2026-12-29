@@ -193,6 +193,23 @@ export function loadTeamBudgetLines(
   return budgetLines(tx, teamId, undefined, now);
 }
 
+/**
+ * The lines that apply to one member (site, team and their own), without the team eval cap
+ * (which applies to skill evals' calls only): for the run-start gate (KOBE-1154: one statement
+ * less than {@link loadMemberBudgetState}). Inside `withTeam`.
+ */
+export function loadMemberBudgetLines(
+  tx: KaijuTx,
+  teamId: string,
+  userId: string,
+  now = new Date(),
+): Promise<{
+  readonly lines: readonly BudgetLine[];
+  readonly requestsPerMinute: number;
+}> {
+  return budgetLines(tx, teamId, userId, now);
+}
+
 async function budgetLines(
   tx: KaijuTx,
   teamId: string,

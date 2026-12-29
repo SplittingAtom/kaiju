@@ -6,7 +6,7 @@ import { blockedAmong } from "../skills/blocklist.js";
 import { frozenStates, type FrozenSkill } from "../skills/frozen.js";
 import { personalSkillUsage, teamSkillStates } from "../skills/review.js";
 import { currentSkillNames } from "../skills/renamed-skills.js";
-import { readPersonalSkillsDisabled } from "../skills/settings.js";
+import { readRunSkillSwitches } from "../skills/settings.js";
 import { loadCatalogFacts } from "./catalog-facts.js";
 
 /**
@@ -23,6 +23,8 @@ export interface TeamResolverFacts {
   /** Active connectors the team enabled, by name, with their ids. */
   readonly connectors: readonly { readonly id: string; readonly name: string }[];
   readonly personalSkillsDisabled: boolean;
+  /** The team's "members may add catalog skills" switch (read with the one above, KOBE-1154). */
+  readonly membersMayAddCatalog?: boolean;
 }
 
 /** The skills of a run in SK27 order (KOBE-315): Required, named, installs and adds, personal. */
@@ -174,10 +176,12 @@ export async function loadTeamFacts(tx: KaijuTx, teamId: string): Promise<TeamRe
     .from(teamConnectors)
     .innerJoin(connectors, eq(connectors.id, teamConnectors.connectorId))
     .where(and(eq(teamConnectors.teamId, teamId), eq(connectors.status, "active")));
+  const switches = await readRunSkillSwitches(tx, teamId);
   return {
     models,
     connectors: enabled,
-    personalSkillsDisabled: await readPersonalSkillsDisabled(tx, teamId),
+    personalSkillsDisabled: switches.personalSkillsDisabled,
+    membersMayAddCatalog: switches.membersMayAddCatalog,
   };
 }
 
@@ -265,6 +269,8 @@ export async function loadSkillFacts(
     agentSkillNames: readonly string[];
     /** The team switch: personal skills are then not even queued for review. */
     personalSkillsDisabled: boolean;
+    /** KOBE-1154: the team's catalog-adds switch as already read; absent: read here. */
+    membersMayAddCatalog?: boolean;
     /**
      * A published team agent version's frozen local skill versions (KOBE-318, SK28). Absent for
      * drafts and for personal and gallery agents (no team to freeze in): named team skills then
@@ -294,6 +300,9 @@ export async function loadSkillFacts(
     teamId: args.teamId,
     userId: args.userId,
     namedCatalog,
+    ...(args.membersMayAddCatalog === undefined
+      ? {}
+      : { membersMayAdd: args.membersMayAddCatalog }),
   });
   const requiredLocal = await localByAccess(tx, args.teamId, access.required, true);
   const offeredLocal = await localByAccess(tx, args.teamId, access.on, false);

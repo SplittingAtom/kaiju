@@ -53,6 +53,8 @@ interface EnabledModel {
   readonly api: PiModelApi;
   readonly limits: CatalogTokenLimits;
   readonly thinking: RunModelThinking;
+  /** The catalog lists image input (KOBE-191), read with the row (KOBE-1154). */
+  readonly acceptsImages: boolean;
 }
 
 /** The model's thinking settings for the team (KOBE-260): the site's and the team's maximum. */
@@ -79,6 +81,7 @@ async function enabledModels(tx: KaijuTx, teamId: string): Promise<EnabledModel[
       thinkingMax: modelCatalog.thinkingMax,
       thinkingLowest: modelCatalog.thinkingLowest,
       teamThinkingMax: teamModels.thinkingMax,
+      inputModalities: modelCatalog.inputModalities,
     })
     .from(teamModels)
     .innerJoin(modelCatalog, eq(modelCatalog.alias, teamModels.alias))
@@ -95,6 +98,7 @@ async function enabledModels(tx: KaijuTx, teamId: string): Promise<EnabledModel[
       reasoning: r.reasoning,
     },
     thinking: { site: catalogThinking(r), teamMax: r.teamThinkingMax },
+    acceptsImages: r.inputModalities.includes("image"),
   }));
 }
 
@@ -109,6 +113,11 @@ export type RunModelResolution =
       readonly limits?: CatalogTokenLimits;
       /** The model's thinking settings for the team (KOBE-260); absent without a model. */
       readonly thinking?: RunModelThinking;
+      /**
+       * Whether the model accepts image input, as `modelAcceptsImages` answers (KOBE-1154: read
+       * with the model's row); absent without a model.
+       */
+      readonly acceptsImages?: boolean;
     }
   | { readonly ok: false; readonly code: "agent_model_not_enabled"; readonly alias: string };
 
@@ -139,6 +148,7 @@ export async function resolveRunModel(
     model: { alias: chosen.alias, gateway_model: chosen.gatewayModel, api: chosen.api },
     limits: chosen.limits,
     thinking,
+    acceptsImages: chosen.acceptsImages,
   };
 }
 

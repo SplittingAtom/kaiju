@@ -40,7 +40,6 @@ import {
   queuedCount,
   runByClientKey,
   runViewingPath,
-  setQueuePaused,
   touchThread,
   type StoredViewing,
 } from "../store.js";
@@ -327,7 +326,8 @@ async function submitInTx(
     }
     const requested: ApprovalMode =
       command.trigger === "schedule" ? "auto" : (command.approval_mode ?? "ask-on-write");
-    const approvalMode = clampApprovalMode(requested, await readApprovalFloor(tx));
+    const approvalFloor = await readApprovalFloor(tx);
+    const approvalMode = clampApprovalMode(requested, approvalFloor);
     steps.mark("policy");
     const id = await insertQueuedRun(tx, {
       teamId,
@@ -346,7 +346,11 @@ async function submitInTx(
         ?.commit(tx, attach.owner, attach.caller, thread.id, id, attach.staged);
       onAttached();
     }
-    await touchThread(tx, teamId, thread.id);
+    // A user's new message releases a queue paused by Stop: it joins the end, earlier ones go
+    // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it. In the
+    // thread's touch (KOBE-1154: one statement); a user's send is never budget-blocked below.
+    const releases = command.trigger === "user";
+    await touchThread(tx, teamId, thread.id, { releaseQueue: releases });
     if (budgetBlocked) {
       const run = await getRunRow(tx, teamId, id);
       if (!run) throw new Error("scheduled run vanished in its own transaction");
@@ -361,11 +365,16 @@ async function submitInTx(
       await scheduled?.after(tx, { runId: id, budgetBlocked });
       return { result: { run_id: id, queued: false }, transitions: [applied.transition] };
     }
-    // A user's new message releases a queue paused by Stop: it joins the end, earlier ones go
-    // first. Scheduled runs (KOBE-64) queue behind a paused queue without releasing it.
-    if (command.trigger === "user") await setQueuePaused(tx, teamId, thread.id, false);
     steps.mark("insert");
-    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id, siteFacts);
+    // KOBE-1154: the promotion reuses what this transaction read: the thread row it locked (no
+    // column of it changed since), the sender's account (`assertMayRun`, its row still locked),
+    // the floor, and the queue's pause a member's message just released.
+    const { promotion, queued } = await core.promoteOrQueue(tx, teamId, thread.id, id, siteFacts, {
+      thread,
+      activeUserId: actor.user_id,
+      approvalFloor,
+      ...(releases ? { queuePaused: false } : {}),
+    });
     await scheduled?.after(tx, { runId: id, budgetBlocked });
     steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };

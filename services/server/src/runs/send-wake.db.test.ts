@@ -1,7 +1,7 @@
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
 import type { SiteCredentialFact } from "../connectors/site-credential-store.js";
+import { captureStatements, type SentStatement } from "../testing/capture-statements.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import { promoteInTx } from "./lifecycle.js";
 import type { RunAgentResolver } from "./seams.js";
@@ -24,36 +24,8 @@ afterAll(async () => {
   await f.teardown();
 });
 
-interface Sent {
-  readonly app: string;
-  readonly text: string;
-}
-
-/** Every statement any pg client sends while `fn` runs, with its pool's application name. */
-async function capture(fn: () => Promise<void>): Promise<Sent[]> {
-  const seen: Sent[] = [];
-  const original = pg.Client.prototype.query;
-  const patched = function (this: pg.Client, ...args: unknown[]) {
-    const [first] = args;
-    const text =
-      typeof first === "string"
-        ? first
-        : first && typeof first === "object" && "text" in first
-          ? String((first as { text: unknown }).text)
-          : "";
-    const app = (this as unknown as { connectionParameters?: { application_name?: string } })
-      .connectionParameters?.application_name;
-    seen.push({ app: app ?? "", text: text.replace(/\s+/g, " ").trim() });
-    return (original as (...a: unknown[]) => unknown).apply(this, args);
-  };
-  pg.Client.prototype.query = patched as typeof original;
-  try {
-    await fn();
-  } finally {
-    pg.Client.prototype.query = original;
-  }
-  return seen;
-}
+type Sent = SentStatement;
+const capture = captureStatements;
 
 const index = (sent: readonly Sent[], match: (s: Sent) => boolean) => sent.findIndex(match);
 const count = (sent: readonly Sent[], match: (s: Sent) => boolean) => sent.filter(match).length;
@@ -95,11 +67,14 @@ describe("a send's run start (KOBE-1152)", () => {
     expect(count(sent, (s) => s.app === "kaiju-server-site-facts" && /^SET /i.test(s.text))).toBe(
       0,
     );
-    // Version and connectors in one UPDATE; the thread's runs read once by the promotion.
-    const versionUpdate = (s: Sent) => /^update "runs" set "agent_version"/.test(s.text);
-    expect(count(sent, versionUpdate)).toBe(1);
-    expect(sent.find(versionUpdate)?.text).toMatch(/"mcp_connector_ids" = /);
-    expect(count(sent, (s) => /^update "runs" set "mcp_connector_ids"/.test(s.text))).toBe(0);
+    // Version and connectors in one UPDATE (since KOBE-1154 the status UPDATE itself); the
+    // thread's runs read once by the promotion.
+    const startUpdate = (s: Sent) => /^UPDATE runs SET status = .* agent_version = /.test(s.text);
+    expect(count(sent, startUpdate)).toBe(1);
+    expect(sent.find(startUpdate)?.text).toMatch(/mcp_connector_ids = /);
+    expect(
+      count(sent, (s) => /^update "runs" set "(agent_version|mcp_connector_ids)"/.test(s.text)),
+    ).toBe(0);
     const after = sent.slice(index(sent, runInsert));
     expect(
       count(after, (s) => /status IN \('running', 'waiting_approval', 'queued'\)/.test(s.text)),

@@ -49,8 +49,13 @@ function noStore<T>(c: Ctx, body: T) {
 export function threadFileLinkRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
   const db = deps.database.db;
-  app.use(requireTeam(deps));
-  app.use(requireTeamPermission("team.chat"));
+  // Its own routes only (KOBE-1154): mounted first under /threads, a bare `use` would resolve the
+  // team for every thread route before their own middleware (each has its own requireTeam and
+  // team.chat check), so no route could read alongside the membership check.
+  for (const path of ["/file-links", "/:id/file-links"]) {
+    app.use(path, requireTeam(deps));
+    app.use(path, requireTeamPermission("team.chat"));
+  }
 
   app.get("/file-links", async (c) => {
     const threads = listQuery(c, "threads");

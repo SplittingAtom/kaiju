@@ -77,19 +77,33 @@ export async function prepareTestChat(
   deps: { readonly db: KaijuDb; readonly blobs: BlobStore | undefined },
   who: { readonly teamId: string; readonly userId: string; readonly role: TeamRole },
   threadId: string,
+  /**
+   * KOBE-1154: the thread's flags as this request already read them in the team (the eval-thread
+   * guard's read); without them they are read here.
+   */
+  known?: {
+    readonly skillTest: boolean;
+    readonly skillDraftId: string | null;
+    readonly ownerUserId: string;
+  },
 ): Promise<TestChatRefusal | null> {
-  const [thread] = await withTeam(deps.db, who.teamId, (tx) =>
-    tx
-      .select({ skillTest: threads.skillTest, draftId: threads.skillDraftId })
-      .from(threads)
-      .where(
-        and(
-          eq(threads.teamId, who.teamId),
-          eq(threads.id, threadId),
-          eq(threads.ownerUserId, who.userId),
-        ),
-      ),
-  );
+  const [thread] =
+    known === undefined
+      ? await withTeam(deps.db, who.teamId, (tx) =>
+          tx
+            .select({ skillTest: threads.skillTest, draftId: threads.skillDraftId })
+            .from(threads)
+            .where(
+              and(
+                eq(threads.teamId, who.teamId),
+                eq(threads.id, threadId),
+                eq(threads.ownerUserId, who.userId),
+              ),
+            ),
+        )
+      : known.ownerUserId === who.userId
+        ? [{ skillTest: known.skillTest, draftId: known.skillDraftId }]
+        : [];
   if (!thread?.skillTest) return null;
   if (thread.draftId === null)
     return { status: 409, code: "skill_draft_unavailable", message: UNAVAILABLE_MESSAGE };
