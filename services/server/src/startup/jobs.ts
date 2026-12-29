@@ -8,6 +8,7 @@ import {
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { logger as rootLogger } from "../logger.js";
+import { startPassInterval } from "../loops.js";
 import {
   AUDIT_FORWARD_INTERVAL_MS,
   AUDIT_FORWARD_LOCK,
@@ -426,14 +427,13 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     job(
       "elicitations",
       () => {
-        const timer = setInterval(() => {
+        // KOBE-1156: the stop waits for the pass in flight (the pools end after the jobs stop).
+        const pass = () =>
           sweepStrandedElicitations(deps.database.db).catch((err: unknown) => {
             countBackgroundFailure("elicitations");
             o.logger.error({ err }, "connector input request sweep failed");
           });
-        }, ELICITATION_SWEEP_MS);
-        timer.unref();
-        return () => clearInterval(timer);
+        return startPassInterval(ELICITATION_SWEEP_MS, pass);
       },
       () => sweepStrandedElicitations(deps.database.db),
     ),

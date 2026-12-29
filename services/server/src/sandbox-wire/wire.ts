@@ -51,6 +51,7 @@ import { CommandRouter } from "./router.js";
 import { RelayBudget } from "./trace-budget.js";
 import { TraceIntake } from "./trace-intake.js";
 import { sweepOnce, type SweepResult } from "./sweeper.js";
+import { startJitteredLoop } from "../loops.js";
 import type {
   ApprovalBroker,
   RunLifecycleHooks,
@@ -542,22 +543,14 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     }
     return result;
   };
-  let sweepTimer: NodeJS.Timeout | undefined;
-  const scheduleSweep = () => {
-    sweepTimer = setTimeout(
-      () => {
-        sweep()
-          .catch((err: unknown) => {
-            countBackgroundFailure("sandbox-wire-sweep");
-            log.error({ err }, "sandbox sweep failed");
-          })
-          .finally(scheduleSweep);
-      },
-      tuning.sweepMs * (0.5 + Math.random()),
-    );
-    sweepTimer.unref();
-  };
-  if (options.sweep !== false) scheduleSweep();
+  // KOBE-1156: close() waits for a sweep in flight (the deps end the pools right after it).
+  const stopSweep =
+    options.sweep === false
+      ? undefined
+      : startJitteredLoop(tuning.sweepMs, sweep, (err: unknown) => {
+          countBackgroundFailure("sandbox-wire-sweep");
+          log.error({ err }, "sandbox sweep failed");
+        });
 
   const detachers: (() => void)[] = [];
   let sockets = 0;
@@ -628,7 +621,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     async close() {
       if (closed) return;
       closed = true;
-      if (sweepTimer) clearTimeout(sweepTimer);
+      const swept = stopSweep?.();
       for (const detach of detachers) detach();
       router.close();
       syncNow.close();
@@ -636,6 +629,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
       for (const c of registry.all()) c.close("internal", "server shutting down");
       // Ended runs' roots now (their grace timers would outlive the replica).
       traceRelay?.runs.close();
+      await swept;
       await bus.close();
     },
   };
