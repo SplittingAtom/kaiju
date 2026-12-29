@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Pi RPC records as bridged over the sandbox wire. VERIFIED against the published
  * `@earendil-works/pi-coding-agent@1.0.0` tarball and re-checked on 1.4.0 (KOBE-511), 1.6.0
- * (KOBE-855), 1.6.1 (KOBE-890), 1.10.0 (KOBE-1046) and 1.11.0 (KOBE-1142) (docs/rpc.md, rpc-commands.md, json.md, rpc-extension-ui.md,
+ * (KOBE-855), 1.6.1 (KOBE-890), 1.10.0 (KOBE-1046), 1.11.0 (KOBE-1142) and 1.12.0 (KOBE-1163) (docs/rpc.md, rpc-commands.md, json.md, rpc-extension-ui.md,
  * dist/modes/rpc/rpc-types.d.ts):
  *
  * - `pi --mode rpc`: strict JSONL on stdin/stdout, split on LF only (Node `readline` is unsafe: it
@@ -21,13 +21,13 @@ import { z } from "zod";
  * which would split the thread from the session file Kaiju mirrors; edit-and-regenerate branches
  * with `run.start.parent_entry_id` instead (KOBE-23 refused it before the contract dropped it).
  */
-export const PI_PINNED_VERSION = "1.11.0";
+export const PI_PINNED_VERSION = "1.12.0";
 /**
  * Minor versions the server accepts besides the pinned one during a Pi upgrade (KOBE-511):
  * sandboxes started from the previous image keep connecting until they are recreated from the new
- * template, and the server logs a warning for each such hello. `1.10` while the Pi 1.11 upgrade
- * rolls out (KOBE-1142), and still `1.6` from the Pi 1.10 upgrade (KOBE-1046; its removal is its
- * own follow-up); RPC records unchanged since 1.6. On the next Pi upgrade,
+ * template, and the server logs a warning for each such hello. `1.11` while the Pi 1.12 upgrade
+ * rolls out (KOBE-1163), and still `1.10` (KOBE-1142) and `1.6` (KOBE-1046) from earlier upgrades
+ * (their removal is its own follow-up); RPC records unchanged since 1.6. On the next Pi upgrade,
  * add the previous image's minor here (after checking the RPC records above still match) and
  * remove it again once every sandbox runs the new image.
  *
@@ -36,7 +36,7 @@ export const PI_PINNED_VERSION = "1.11.0";
  * oldest of them (its hello is refused, and KOBE-904 moves the sandbox to the current image on
  * wake); when a minor leaves this list, remove the shims only its images needed.
  */
-export const PI_PREVIOUS_MINORS: readonly string[] = ["1.6", "1.10"];
+export const PI_PREVIOUS_MINORS: readonly string[] = ["1.6", "1.10", "1.11"];
 
 const piId = z.string().min(1).max(256);
 const imageContent = z.looseObject({
