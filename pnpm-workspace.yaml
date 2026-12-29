@@ -44,5 +44,8 @@ overrides:
   # Apache-2.0 stub takes its place (KOBE-861); re-check mermaid's import path on each bump.
   # `file:`, not `link:`: pnpm 12.30 refuses a registry package snapshot that links to a host path.
   elkjs: "file:./tools/elkjs-stub"
+  # GHSA-67mh-4wv8-2f99 (esbuild dev server CORS, KOBE-1162): drizzle-kit 0.31 pulls esbuild 0.18
+  # through the deprecated @esbuild-kit loaders; drizzle-kit only bundles with them, never serves.
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"
 patchedDependencies:
   sonner@2.0.8: patches/sonner@2.0.8.patch
