@@ -94,7 +94,17 @@ export const agentQuestions = pgTable(
     ),
     check(
       "agent_questions_decided_by",
-      sql`(${t.answeredBy} = 'member') = (${t.decidedBy} IS NOT NULL)`,
+      sql`(${t.answeredBy} IS NOT DISTINCT FROM 'member') = (${t.decidedBy} IS NOT NULL)`,
+    ),
+    // Each status with who resolves it (AGENT_QUESTION_RESOLVED_BY in @kaiju/protocol).
+    check(
+      "agent_questions_resolved_by",
+      sql`CASE ${t.status}
+        WHEN 'pending' THEN ${t.answeredBy} IS NULL
+        WHEN 'timed_out' THEN ${t.answeredBy} IS NOT DISTINCT FROM 'timeout'
+        WHEN 'declined' THEN ${t.answeredBy} IS NOT DISTINCT FROM 'kaiju'
+        WHEN 'cancelled' THEN ${t.answeredBy} IS NOT DISTINCT FROM 'run_ended'
+        ELSE ${t.answeredBy} IS NOT DISTINCT FROM 'member' END`,
     ),
     check("agent_questions_reason", sql`(${t.status} = 'declined') = (${t.reason} IS NOT NULL)`),
     check(

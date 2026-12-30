@@ -123,8 +123,8 @@ export const askQuestionSchema = z
     /** `single` / `multi`: a last "Other" option with a text box. */
     allow_other: z.boolean().optional(),
     /** `multi`: how many choices the member must and may make. */
-    min: z.number().int().min(0).max(ASK_USER_OPTIONS_MAX).optional(),
-    max: z.number().int().min(1).max(ASK_USER_OPTIONS_MAX).optional(),
+    min: z.number().int().min(0).max(ASK_USER_OPTIONS_MAX + 1).optional(),
+    max: z.number().int().min(1).max(ASK_USER_OPTIONS_MAX + 1).optional(),
     /** `yes_no`: the two labels, "Yes" and "No" when absent. */
     yes_label: line(ASK_USER_YES_NO_LABEL_MAX).optional(),
     no_label: line(ASK_USER_YES_NO_LABEL_MAX).optional(),
@@ -157,10 +157,12 @@ export const askQuestionSchema = z
     if (new Set(values).size !== values.length) {
       ctx.addIssue({ code: "custom", path: ["options"], message: "option values must be unique" });
     }
-    if (q.max !== undefined && q.max > q.options.length) {
+    // "Other" counts as one more choice (checkAskAnswers counts it too).
+    const choices = q.options.length + (q.allow_other === true ? 1 : 0);
+    if (q.max !== undefined && q.max > choices) {
       ctx.addIssue({ code: "custom", path: ["max"], message: "max is above the option count" });
     }
-    if (q.min !== undefined && q.min > (q.max ?? q.options.length)) {
+    if (q.min !== undefined && q.min > (q.max ?? choices)) {
       ctx.addIssue({ code: "custom", path: ["min"], message: "min is above max" });
     }
   });
@@ -354,6 +356,22 @@ export const AGENT_QUESTION_ANSWERED_BY = ["member", "timeout", "run_ended", "ka
 export const agentQuestionAnsweredBySchema = z.enum(AGENT_QUESTION_ANSWERED_BY);
 export type AgentQuestionAnsweredBy = z.infer<typeof agentQuestionAnsweredBySchema>;
 
+/**
+ * Who resolves each final status (the table's `agent_questions_resolved_by` check says the same):
+ * the member answers, skips or replies; the time limit (or the stranded sweep) times out; Kaiju
+ * declines; the run ending cancels.
+ */
+export const AGENT_QUESTION_RESOLVED_BY: Readonly<
+  Record<Exclude<AgentQuestionStatus, "pending">, AgentQuestionAnsweredBy>
+> = {
+  answered: "member",
+  skipped: "member",
+  replied: "member",
+  timed_out: "timeout",
+  declined: "kaiju",
+  cancelled: "run_ended",
+};
+
 // ----------------------------------------------------------------------------- events
 
 /** `ask.requested`: the card (server-written only), shown until `expires_at`. */
@@ -371,7 +389,8 @@ export type AskRequestedPayload = z.infer<typeof askRequestedPayloadSchema>;
  * `ask.resolved`: how a question ended, with the answers for the card (they are conversation
  * content, AU-1). Also written alone for a call Kaiju declined without a card ("Not shown").
  */
-export const askResolvedPayloadSchema = z.strictObject({
+export const askResolvedPayloadSchema = z
+  .strictObject({
   question_id: uuidSchema,
   tool_call_id: idSchema,
   status: agentQuestionStatusSchema.exclude(["pending"]),
@@ -383,7 +402,23 @@ export const askResolvedPayloadSchema = z.strictObject({
   answers: askAnswersSchema.optional(),
   /** `timed_out`: seconds the question waited. */
   waited_s: z.number().int().nonnegative().optional(),
-});
+})
+  .superRefine((p, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    if (AGENT_QUESTION_RESOLVED_BY[p.status] !== p.by) {
+      issue("by", `a ${p.status} question is resolved by ${AGENT_QUESTION_RESOLVED_BY[p.status]}`);
+    }
+    if ((p.by === "member") !== (p.decided_by !== undefined)) {
+      issue("decided_by", "decided_by comes with by member, and only with it");
+    }
+    if ((p.status === "declined") !== (p.reason !== undefined)) {
+      issue("reason", "a reason comes with declined, and only with it");
+    }
+    if (p.answers !== undefined && p.status !== "answered") {
+      issue("answers", "answers come only with answered");
+    }
+  });
 export type AskResolvedPayload = z.infer<typeof askResolvedPayloadSchema>;
 
 // ----------------------------------------------------------------------------- REST

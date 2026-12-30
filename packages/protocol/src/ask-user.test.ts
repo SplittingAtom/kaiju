@@ -17,6 +17,7 @@ import {
   askAnswersSchema,
   askCreateToolsRequestSchema,
   askPollToolsRequestSchema,
+  askResolvedPayloadSchema,
   askToolsResponseSchema,
   askUserInputSchema,
   askUserResultSchema,
@@ -166,6 +167,20 @@ describe("ask_user input (§4)", () => {
     expect(parse(withQuestion({ ...multi, min: 0, max: 2 })).success).toBe(true);
   });
 
+  it("counts Other as one more option for min and max", () => {
+    const multi = { ...single, kind: "multi" };
+    expect(parse(withQuestion({ ...multi, allow_other: true, max: 3 })).success).toBe(true);
+    expect(parse(withQuestion({ ...multi, allow_other: true, min: 3, max: 3 })).success).toBe(true);
+    expect(parse(withQuestion({ ...multi, allow_other: true, max: 4 })).success).toBe(false);
+    expect(parse(withQuestion({ ...multi, allow_other: true, min: 4 })).success).toBe(false);
+    const all = askUserInputSchema.parse(
+      withQuestion({ ...multi, allow_other: true, min: 3, max: 3 }),
+    );
+    expect(checkAskAnswers(all.questions, { region: { choices: ["eu", "us"], other: "apac" } })).toEqual(
+      [],
+    );
+  });
+
   it("rejects a text max_length above the cap", () => {
     const text = { id: "t", prompt: "Note", kind: "text" };
     expect(parse(withQuestion({ ...text, max_length: ASK_USER_TEXT_MAX + 1 })).success).toBe(false);
@@ -300,6 +315,33 @@ describe("ask_user result", () => {
       false,
     );
     expect(askUserResultSchema.safeParse({ status: "cancelled" }).success).toBe(false);
+  });
+});
+
+describe("ask.resolved", () => {
+  const base = { question_id: "c24d5e6f-7081-4c93-a4b5-c6d7e8f90a1b", tool_call_id: "tc_1" };
+  const user = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+  const ok = (p: Record<string, unknown>) =>
+    askResolvedPayloadSchema.safeParse({ ...base, ...p }).success;
+
+  it("pairs each status with who resolved it", () => {
+    expect(ok({ status: "answered", by: "member", decided_by: user, answers: {} })).toBe(true);
+    expect(ok({ status: "skipped", by: "member", decided_by: user })).toBe(true);
+    expect(ok({ status: "replied", by: "member", decided_by: user })).toBe(true);
+    expect(ok({ status: "timed_out", by: "timeout", waited_s: 1800 })).toBe(true);
+    expect(ok({ status: "declined", by: "kaiju", reason: "busy" })).toBe(true);
+    expect(ok({ status: "cancelled", by: "run_ended" })).toBe(true);
+    expect(ok({ status: "answered", by: "kaiju", answers: {} })).toBe(false);
+    expect(ok({ status: "timed_out", by: "member", decided_by: user })).toBe(false);
+    expect(ok({ status: "cancelled", by: "timeout" })).toBe(false);
+  });
+
+  it("carries decided_by only for the member, a reason only when declined", () => {
+    expect(ok({ status: "skipped", by: "member" })).toBe(false);
+    expect(ok({ status: "cancelled", by: "run_ended", decided_by: user })).toBe(false);
+    expect(ok({ status: "declined", by: "kaiju" })).toBe(false);
+    expect(ok({ status: "timed_out", by: "timeout", reason: "limit" })).toBe(false);
+    expect(ok({ status: "skipped", by: "member", decided_by: user, answers: {} })).toBe(false);
   });
 });
 

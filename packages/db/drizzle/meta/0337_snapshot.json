@@ -1,5 +1,5 @@
 {
-  "id": "358c5924-4914-4cd4-b1f6-a0559db42b25",
+  "id": "8001b1db-47e2-485e-97ee-66cf6076e198",
   "prevId": "d615a336-54d2-4070-a8b2-d2abfa0617d5",
   "version": "7",
   "dialect": "postgresql",
@@ -37838,7 +37838,11 @@
         },
         "agent_questions_decided_by": {
           "name": "agent_questions_decided_by",
-          "value": "(\"agent_questions\".\"answered_by\" = 'member') = (\"agent_questions\".\"decided_by\" IS NOT NULL)"
+          "value": "(\"agent_questions\".\"answered_by\" IS NOT DISTINCT FROM 'member') = (\"agent_questions\".\"decided_by\" IS NOT NULL)"
+        },
+        "agent_questions_resolved_by": {
+          "name": "agent_questions_resolved_by",
+          "value": "CASE \"agent_questions\".\"status\"\n        WHEN 'pending' THEN \"agent_questions\".\"answered_by\" IS NULL\n        WHEN 'timed_out' THEN \"agent_questions\".\"answered_by\" IS NOT DISTINCT FROM 'timeout'\n        WHEN 'declined' THEN \"agent_questions\".\"answered_by\" IS NOT DISTINCT FROM 'kaiju'\n        WHEN 'cancelled' THEN \"agent_questions\".\"answered_by\" IS NOT DISTINCT FROM 'run_ended'\n        ELSE \"agent_questions\".\"answered_by\" IS NOT DISTINCT FROM 'member' END"
         },
         "agent_questions_reason": {
           "name": "agent_questions_reason",

@@ -19,7 +19,13 @@ CREATE TABLE "agent_questions" (
 	CONSTRAINT "agent_questions_status" CHECK ("agent_questions"."status" IN ('pending', 'answered', 'skipped', 'timed_out', 'declined', 'replied', 'cancelled')),
 	CONSTRAINT "agent_questions_answered_by" CHECK ("agent_questions"."answered_by" IS NULL OR "agent_questions"."answered_by" IN ('member', 'timeout', 'run_ended', 'kaiju')),
 	CONSTRAINT "agent_questions_answered" CHECK (("agent_questions"."status" = 'pending') = ("agent_questions"."answered_at" IS NULL AND "agent_questions"."answered_by" IS NULL)),
-	CONSTRAINT "agent_questions_decided_by" CHECK (("agent_questions"."answered_by" = 'member') = ("agent_questions"."decided_by" IS NOT NULL)),
+	CONSTRAINT "agent_questions_decided_by" CHECK (("agent_questions"."answered_by" IS NOT DISTINCT FROM 'member') = ("agent_questions"."decided_by" IS NOT NULL)),
+	CONSTRAINT "agent_questions_resolved_by" CHECK (CASE "agent_questions"."status"
+        WHEN 'pending' THEN "agent_questions"."answered_by" IS NULL
+        WHEN 'timed_out' THEN "agent_questions"."answered_by" IS NOT DISTINCT FROM 'timeout'
+        WHEN 'declined' THEN "agent_questions"."answered_by" IS NOT DISTINCT FROM 'kaiju'
+        WHEN 'cancelled' THEN "agent_questions"."answered_by" IS NOT DISTINCT FROM 'run_ended'
+        ELSE "agent_questions"."answered_by" IS NOT DISTINCT FROM 'member' END),
 	CONSTRAINT "agent_questions_reason" CHECK (("agent_questions"."status" = 'declined') = ("agent_questions"."reason" IS NOT NULL)),
 	CONSTRAINT "agent_questions_answers" CHECK ("agent_questions"."answers" IS NULL OR ("agent_questions"."status" = 'answered' AND jsonb_typeof("agent_questions"."answers") = 'object')),
 	CONSTRAINT "agent_questions_tool_call_id" CHECK (char_length("agent_questions"."tool_call_id") BETWEEN 1 AND 128),
