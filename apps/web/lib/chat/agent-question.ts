@@ -150,7 +150,8 @@ export function questionState({ live, result, runEnded, now }: StateInput): Ques
   const requested = live?.requested;
   if (requested === undefined) return { kind: "loading" };
   const expiresAt = Date.parse(requested.expires_at);
-  if (Number.isFinite(expiresAt) && expiresAt <= now) return { kind: "timed_out", minutes: undefined };
+  if (Number.isFinite(expiresAt) && expiresAt <= now)
+    return { kind: "timed_out", minutes: undefined };
   return { kind: "waiting", expiresAt };
 }
 
@@ -320,7 +321,9 @@ export function countdownAnnouncement(left: number): string | undefined {
 
 /** The live region's words when a card appears (AU-14). */
 export function askedAnnouncement(count: number): string {
-  return count === 1 ? "The agent asked you a question." : `The agent asked you ${count} questions.`;
+  return count === 1
+    ? "The agent asked you a question."
+    : `The agent asked you ${count} questions.`;
 }
 
 /** The newest question of the live run still waiting for the member, if any. */

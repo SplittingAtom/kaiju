@@ -36,10 +36,7 @@ async function axeViolations(page: Page, card: Locator): Promise<string[]> {
     const axe = (
       window as unknown as {
         axe: {
-          run(
-            el: Element,
-            opts: unknown,
-          ): Promise<{ violations: { id: string; help: string }[] }>;
+          run(el: Element, opts: unknown): Promise<{ violations: { id: string; help: string }[] }>;
         };
       }
     ).axe;

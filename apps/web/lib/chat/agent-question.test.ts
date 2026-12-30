@@ -57,22 +57,41 @@ const requested = (expires: number) => ({
 });
 
 const resolved = (p: Partial<AskResolvedPayload>): AskResolvedPayload =>
-  ({ question_id: QID, tool_call_id: "tc1", status: "skipped", by: "member", ...p }) as AskResolvedPayload;
+  ({
+    question_id: QID,
+    tool_call_id: "tc1",
+    status: "skipped",
+    by: "member",
+    ...p,
+  }) as AskResolvedPayload;
 
 describe("questionState", () => {
   const now = 1_000_000;
   it("waits while the stream's card is open and before its time", () => {
     expect(
-      questionState({ live: { requested: requested(now + 60_000) }, result: undefined, runEnded: false, now }),
+      questionState({
+        live: { requested: requested(now + 60_000) },
+        result: undefined,
+        runEnded: false,
+        now,
+      }),
     ).toEqual({ kind: "waiting", expiresAt: now + 60_000 });
   });
   it("times out once past expires_at", () => {
     expect(
-      questionState({ live: { requested: requested(now - 1) }, result: undefined, runEnded: false, now }).kind,
+      questionState({
+        live: { requested: requested(now - 1) },
+        result: undefined,
+        runEnded: false,
+        now,
+      }).kind,
     ).toBe("timed_out");
   });
   it("follows ask.resolved first", () => {
-    const live = { requested: requested(now + 1), resolved: resolved({ status: "answered", answers: { region: { choice: "eu" } } }) };
+    const live = {
+      requested: requested(now + 1),
+      resolved: resolved({ status: "answered", answers: { region: { choice: "eu" } } }),
+    };
     expect(questionState({ live, result: undefined, runEnded: false, now })).toEqual({
       kind: "answered",
       answers: { region: { choice: "eu" } },
@@ -81,7 +100,14 @@ describe("questionState", () => {
       ["skipped", "skipped"],
       ["replied", "replied"],
     ] as const) {
-      expect(questionState({ live: { resolved: resolved({ status }) }, result: undefined, runEnded: true, now }).kind).toBe(kind);
+      expect(
+        questionState({
+          live: { resolved: resolved({ status }) },
+          result: undefined,
+          runEnded: true,
+          now,
+        }).kind,
+      ).toBe(kind);
     }
     expect(
       questionState({
@@ -114,11 +140,17 @@ describe("questionState", () => {
       kind: "answered",
       answers: { region: { other: "APAC" } },
     });
-    expect(questionState({ live: undefined, result: { status: "skipped" }, runEnded: true, now }).kind).toBe("skipped");
+    expect(
+      questionState({ live: undefined, result: { status: "skipped" }, runEnded: true, now }).kind,
+    ).toBe("skipped");
   });
   it("a call without a result in an ended run was cut short; a running one loads", () => {
-    expect(questionState({ live: undefined, result: undefined, runEnded: true, now }).kind).toBe("ended");
-    expect(questionState({ live: undefined, result: undefined, runEnded: false, now }).kind).toBe("loading");
+    expect(questionState({ live: undefined, result: undefined, runEnded: true, now }).kind).toBe(
+      "ended",
+    );
+    expect(questionState({ live: undefined, result: undefined, runEnded: false, now }).kind).toBe(
+      "loading",
+    );
   });
 });
 
@@ -182,7 +214,9 @@ describe("drafts and answers", () => {
 describe("words", () => {
   it("answers in labels, never values or ids", () => {
     expect(answerText(region, { choice: "eu" })).toBe("EU");
-    expect(answerText(tables, { choices: ["a", "c"], other: "Tax" })).toBe("Orders, Refunds, Other: Tax");
+    expect(answerText(tables, { choices: ["a", "c"], other: "Tax" })).toBe(
+      "Orders, Refunds, Other: Tax",
+    );
     expect(answerText(confirm, { value: true })).toBe("Overwrite");
     expect(answerText(confirm, { value: false })).toBe("No");
     expect(answerText(note, { skipped: true })).toBe("No answer");
@@ -214,7 +248,9 @@ describe("waitingQuestion", () => {
   it("finds the open question of the live run", () => {
     const open = requested(5_000);
     expect(waitingQuestion({ a: {}, b: { question: { requested: open } } }, 0)).toBe(open);
-    expect(waitingQuestion({ b: { question: { requested: open, resolved: resolved({}) } } }, 0)).toBeUndefined();
+    expect(
+      waitingQuestion({ b: { question: { requested: open, resolved: resolved({}) } } }, 0),
+    ).toBeUndefined();
     expect(waitingQuestion({ b: { question: { requested: open } } }, 6_000)).toBeUndefined();
   });
 });

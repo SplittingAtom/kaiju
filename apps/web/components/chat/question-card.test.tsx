@@ -66,7 +66,13 @@ function requested(overrides: Partial<AskRequestedPayload> = {}): AskRequestedPa
 }
 
 function resolved(p: Partial<AskResolvedPayload>): AskResolvedPayload {
-  return { question_id: QID, tool_call_id: "tc1", status: "skipped", by: "member", ...p } as AskResolvedPayload;
+  return {
+    question_id: QID,
+    tool_call_id: "tc1",
+    status: "skipped",
+    by: "member",
+    ...p,
+  } as AskResolvedPayload;
 }
 
 function fakeApi(result: Awaited<ReturnType<ChatApi["answerAgentQuestion"]>> = okView()) {
@@ -182,7 +188,10 @@ describe("QuestionCard: waiting", () => {
     // Enter in a one-line box never sends the card.
     expect(calls).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Send answers" }));
-    expect(calls[0]?.body).toEqual({ action: "answer", answers: { region_code: { other: "APAC" } } });
+    expect(calls[0]?.body).toEqual({
+      action: "answer",
+      answers: { region_code: { other: "APAC" } },
+    });
   });
 
   it("says when too many are chosen, linked to the group", async () => {
@@ -259,7 +268,9 @@ describe("QuestionCard: waiting", () => {
       <QuestionCard
         args={INPUT}
         result={undefined}
-        live={{ requested: requested({ expires_at: new Date(Date.now() + 4.5 * 60_000).toISOString() }) }}
+        live={{
+          requested: requested({ expires_at: new Date(Date.now() + 4.5 * 60_000).toISOString() }),
+        }}
         api={api}
       />,
     );
@@ -268,14 +279,39 @@ describe("QuestionCard: waiting", () => {
 });
 
 describe("QuestionCard: finished states, live and after a reload", () => {
-  const ANSWERS = { region_code: { other: "APAC" }, table_ids: { choices: ["val_a"] }, confirm_it: { value: true }, note_text: { skipped: true as const } };
+  const ANSWERS = {
+    region_code: { other: "APAC" },
+    table_ids: { choices: ["val_a"] },
+    confirm_it: { value: true },
+    note_text: { skipped: true as const },
+  };
 
   it.each([
-    ["skipped", resolved({ status: "skipped", decided_by: MEMBER }), /^You skipped these questions; the agent decided itself\.$/],
-    ["timed out", resolved({ status: "timed_out", by: "timeout", waited_s: 1800 }), /^No answer within 30 minutes/],
-    ["ended", resolved({ status: "cancelled", by: "run_ended" }), /^The run ended before you answered\.$/],
-    ["replied", resolved({ status: "replied", decided_by: MEMBER }), /^You replied in the conversation\.$/],
-    ["not shown", resolved({ status: "declined", by: "kaiju", reason: "secret_question" }), /^Kaiju did not show these questions: /],
+    [
+      "skipped",
+      resolved({ status: "skipped", decided_by: MEMBER }),
+      /^You skipped these questions; the agent decided itself\.$/,
+    ],
+    [
+      "timed out",
+      resolved({ status: "timed_out", by: "timeout", waited_s: 1800 }),
+      /^No answer within 30 minutes/,
+    ],
+    [
+      "ended",
+      resolved({ status: "cancelled", by: "run_ended" }),
+      /^The run ended before you answered\.$/,
+    ],
+    [
+      "replied",
+      resolved({ status: "replied", decided_by: MEMBER }),
+      /^You replied in the conversation\.$/,
+    ],
+    [
+      "not shown",
+      resolved({ status: "declined", by: "kaiju", reason: "secret_question" }),
+      /^Kaiju did not show these questions: /,
+    ],
   ])("%s, with no controls", (_name, res, text) => {
     const { container } = renderCard({ requested: requested(), resolved: res });
     expect(screen.getByRole("note").textContent).toMatch(text);
@@ -345,7 +381,16 @@ describe("QuestionCard: a reader of a shared thread", () => {
     renderCard(
       {
         requested: requested(),
-        resolved: resolved({ status: "answered", decided_by: MEMBER, answers: { region_code: { choice: "val_eu" }, table_ids: { choices: ["val_a"] }, confirm_it: { value: false }, note_text: { skipped: true } } }),
+        resolved: resolved({
+          status: "answered",
+          decided_by: MEMBER,
+          answers: {
+            region_code: { choice: "val_eu" },
+            table_ids: { choices: ["val_a"] },
+            confirm_it: { value: false },
+            note_text: { skipped: true },
+          },
+        }),
       },
       { readOnly: true },
     );

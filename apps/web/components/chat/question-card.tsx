@@ -86,7 +86,10 @@ function TextQuestion({ id, q, draft, disabled, onChange }: FieldProps) {
   const help = helpOf(q);
   const problem = draftProblem(q, draft);
   const describedBy =
-    [help === undefined ? undefined : `${id}-help`, problem === undefined ? undefined : `${id}-error`]
+    [
+      help === undefined ? undefined : `${id}-help`,
+      problem === undefined ? undefined : `${id}-error`,
+    ]
       .filter((x) => x !== undefined)
       .join(" ") || undefined;
   const common = {
@@ -111,7 +114,11 @@ function TextQuestion({ id, q, draft, disabled, onChange }: FieldProps) {
         </span>
       )}
       {q.multiline === true ? (
-        <textarea {...common} rows={3} onChange={(e) => onChange({ ...draft, text: e.target.value })} />
+        <textarea
+          {...common}
+          rows={3}
+          onChange={(e) => onChange({ ...draft, text: e.target.value })}
+        />
       ) : (
         <input
           {...common}
@@ -218,7 +225,8 @@ interface AskProps {
   readonly api: Api | undefined;
 }
 
-type Sent = { readonly kind: "answered"; readonly answers: AskAnswers } | { readonly kind: "skipped" };
+type Sent =
+  { readonly kind: "answered"; readonly answers: AskAnswers } | { readonly kind: "skipped" };
 
 /** The live controls: one group per question, Send answers and Skip. */
 function Ask({ ids, questionId, questions, expiresAt, now, api }: AskProps) {
@@ -244,7 +252,8 @@ function Ask({ ids, questionId, questions, expiresAt, now, api }: AskProps) {
       ...(answers === undefined ? {} : { answers }),
     });
     setBusy(false);
-    if (res.ok) setSent(answers === undefined ? { kind: "skipped" } : { kind: "answered", answers });
+    if (res.ok)
+      setSent(answers === undefined ? { kind: "skipped" } : { kind: "answered", answers });
     else fail(res.error);
   };
 
