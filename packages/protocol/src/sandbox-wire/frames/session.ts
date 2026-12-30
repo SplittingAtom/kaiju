@@ -11,6 +11,12 @@ import {
 import { STATE_FOLDER_OUTCOMES } from "../../state-folder.js";
 import { commandId, frame, openCode, seq } from "./wire.js";
 
+/**
+ * Most `hello.capabilities` a server accepts. Room to grow: an agent is checked against it in
+ * services/sandbox-agent `agent/capabilities.test.ts`, with every optional feature wired.
+ */
+const HELLO_CAPABILITIES_MAX = 64;
+
 /** Connection and Pi session frames: hello, Pi events and commands, restore, acks, shutdown. */
 
 // ----------------------------------------------------------------------------- sandbox → server
@@ -31,11 +37,13 @@ export const helloFrameSchema = frame("hello", {
   /**
    * Optional features this agent supports (KOBE-82), e.g. `skill_bundles`. Absent = none (older
    * agents). The server sends a feature's fields only to agents that list it. An agent that sends
-   * this field needs a server that knows it: roll the server out first.
+   * this field needs a server that knows it: roll the server out first. At most
+   * {@link HELLO_CAPABILITIES_MAX}: a fully wired agent announced 33 once `ask_user` was on
+   * (KOBE-1171), over the old cap of 32, and the server dropped its `hello`.
    */
   capabilities: z
     .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
-    .max(32)
+    .max(HELLO_CAPABILITIES_MAX)
     .optional(),
   /**
    * KOBE-827: what the move of the pre-rename folder `/workspace/.kobe` to `.kaiju` did when this

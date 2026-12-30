@@ -39,11 +39,11 @@ import type { AgentDeps } from "./deps.js";
 
 /**
  * THE ON SWITCH of `ask_user` (KOBE-1170, AU-C; spec docs/specs/ask-user.md §13). Off: the agent
- * neither announces the capability nor gives Pi the tool, so no agent can ask before the answer
- * card exists. AU-D (KOBE-1171, the card) sets it to true; nothing else needs to change.
+ * neither announces the capability nor gives Pi the tool. On since the answer card (KOBE-1171,
+ * AU-D) shipped; set it back to false to withdraw the tool everywhere.
  * Tests turn it on per agent with `deps.askUser`.
  */
-export const ASK_USER_ON = false;
+export const ASK_USER_ON = true;
 
 /**
  * Which optional tools and features this agent offers, from its deps alone. Every predicate
@@ -145,7 +145,7 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     // KOBE-1034: the agent draft tools (only the tools channel).
     ...(caps.agentDraftTools ? [CAPABILITY_AGENT_DRAFT_TOOLS] : []),
     ...(caps.fileEdits ? [CAPABILITY_FILE_EDITS] : []),
-    // KOBE-1170: `ask_user` and its `ask.*` frames (off until the answer card ships, ASK_USER_ON).
+    // KOBE-1170: `ask_user` and its `ask.*` frames (on with ASK_USER_ON).
     ...(caps.askUser ? [CAPABILITY_ASK_USER] : []),
     // Thread kernels (KOBE-464): the kernel commands, and `run_python` with the tools channel.
     // KOBE-803: run timing and variables snapshots (`notebook.inspect`, `with_timing`/`with_variables`).

@@ -237,12 +237,14 @@ describe("what a tool started by Pi can reach", () => {
       fd4Write: false,
       procOpen4: false,
       // KAIJU_TOOLS_MEMORY, KAIJU_MEMORY_FILE (KOBE-157), KAIJU_TOOLS_FILE_EDITS (KOBE-462) and
-      // KAIJU_TOOLS_SKILL_DRAFT_TOOLS (KOBE-962) and KAIJU_TOOLS_AGENT_DRAFT_TOOLS (KOBE-1034) are
-      // removed by the real extension at load; the fake Pi keeps them.
+      // KAIJU_TOOLS_SKILL_DRAFT_TOOLS (KOBE-962), KAIJU_TOOLS_AGENT_DRAFT_TOOLS (KOBE-1034) and
+      // KAIJU_TOOLS_ASK_USER (KOBE-1170) are removed by the real extension at load; the fake Pi
+      // keeps them.
       env: [
         "KAIJU_MEMORY_FILE",
         "KAIJU_POLICY_FD",
         "KAIJU_TOOLS_AGENT_DRAFT_TOOLS",
+        "KAIJU_TOOLS_ASK_USER",
         "KAIJU_TOOLS_FD",
         "KAIJU_TOOLS_FILE_EDITS",
         "KAIJU_TOOLS_MEMORY",
