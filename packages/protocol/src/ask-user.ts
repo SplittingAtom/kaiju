@@ -115,7 +115,11 @@ export const askQuestionSchema = z
     /** Default true; an optional question may be left empty (`{ skipped: true }`). */
     required: z.boolean().default(true),
     /** `single` / `multi`: 2..8 options with unique values. */
-    options: z.array(askOptionSchema).min(ASK_USER_OPTIONS_MIN).max(ASK_USER_OPTIONS_MAX).optional(),
+    options: z
+      .array(askOptionSchema)
+      .min(ASK_USER_OPTIONS_MIN)
+      .max(ASK_USER_OPTIONS_MAX)
+      .optional(),
     /** `single` / `multi`: a last "Other" option with a text box. */
     allow_other: z.boolean().optional(),
     /** `multi`: how many choices the member must and may make. */
@@ -209,7 +213,10 @@ export const askAnswerSchema = z.union([
 export type AskAnswer = z.infer<typeof askAnswerSchema>;
 
 /** Answers keyed by question id. */
-export const askAnswersSchema = z.record(z.string().regex(ASK_QUESTION_ID_PATTERN), askAnswerSchema);
+export const askAnswersSchema = z.record(
+  z.string().regex(ASK_QUESTION_ID_PATTERN),
+  askAnswerSchema,
+);
 export type AskAnswers = z.infer<typeof askAnswersSchema>;
 
 export const ASK_ANSWER_ISSUE_CODES = [

@@ -407,6 +407,9 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
     case "notebook.started":
     case "notebook.output":
     case "notebook.finished":
+    // KOBE-1167: ask_user's answer card is rendered by AU-D; no agent asks before that ships.
+    case "ask.requested":
+    case "ask.resolved":
       return next;
     case "entry.committed":
       return commit(next, event.payload);

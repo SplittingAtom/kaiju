@@ -96,10 +96,7 @@ export const agentQuestions = pgTable(
       "agent_questions_decided_by",
       sql`(${t.answeredBy} = 'member') = (${t.decidedBy} IS NOT NULL)`,
     ),
-    check(
-      "agent_questions_reason",
-      sql`(${t.status} = 'declined') = (${t.reason} IS NOT NULL)`,
-    ),
+    check("agent_questions_reason", sql`(${t.status} = 'declined') = (${t.reason} IS NOT NULL)`),
     check(
       "agent_questions_answers",
       sql`${t.answers} IS NULL OR (${t.status} = 'answered' AND jsonb_typeof(${t.answers}) = 'object')`,
