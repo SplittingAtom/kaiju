@@ -73,6 +73,7 @@ describe("background failures (KOBE-1107)", () => {
       ["workspace-sync/service.ts", "workspace-collector"],
       ["system-health/runner.ts", "system-health"],
       ["sandbox-wire/wire.ts", "sandbox-wire-sweep"],
+      ["sandbox-wire/wire.ts", "run-ended"],
       ["startup/jobs.ts", "elicitations"],
       ["startup/jobs.ts", "agent-questions"],
       ["startup/jobs.ts", "skills-setup-mode-expiry"],
