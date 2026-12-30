@@ -2,6 +2,7 @@
 
 import { splitItemReferences } from "@kaiju/protocol";
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { parseLateAnswers } from "../../lib/chat/late-answers";
 import { moveItem, queuedMessages, queuingText } from "../../lib/chat/steering";
 import type { ThreadController } from "../../lib/chat/thread-controller";
 import { currentRunId, isBusy, type ThreadState } from "../../lib/chat/thread-state";
@@ -20,6 +21,13 @@ interface Props {
 /** A queued message's own text, without the server's references line (KOBE-490 review MEDIUM-2). */
 export function memberOwn(content: string): string {
   return splitItemReferences(content).rest;
+}
+
+/** A queued chip's words: Answer anyway's message (KOBE-1172) by what it is, never its block. */
+export function chipText(content: string): string {
+  return parseLateAnswers(content) === undefined
+    ? memberOwn(content)
+    : "Answers to the agent's questions";
 }
 
 /** Where a drag would drop: the chips whose centre lies left of the pointer (start-of-drag rects). */
@@ -197,12 +205,12 @@ export function SteeringQueue({ state, controller }: Props) {
                 />
                 <button
                   type="button"
-                  title={memberOwn(m.content)}
-                  aria-label={`Edit queued message ${position}: ${memberOwn(m.content)}`}
+                  title={chipText(m.content)}
+                  aria-label={`Edit queued message ${position}: ${chipText(m.content)}`}
                   className="min-w-0 truncate rounded-full px-1 text-start hover:underline"
                   onClick={() => setEditing(m.runId)}
                 >
-                  {memberOwn(m.content)}
+                  {chipText(m.content)}
                 </button>
                 <IconAction
                   command="delete-queued"

@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageCircleQuestionIcon } from "lucide-react";
-import { useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   ASK_USER_OTHER_MAX,
   ASK_USER_TEXT_MAX,
@@ -16,6 +16,7 @@ import {
   countdownAnnouncement,
   draftOf,
   draftProblem,
+  lateAnsweredText,
   minutesLeft,
   multiRange,
   outcomeText,
@@ -28,6 +29,7 @@ import {
   type QuestionState,
   type ToolQuestion,
 } from "../../lib/chat/agent-question";
+import { lateAnswersOf, lateAnswersMessage } from "../../lib/chat/late-answers";
 import type { ToolActivity } from "../../lib/chat/live";
 import { isThreadRunning } from "../../lib/chat/thread-state";
 import { visible } from "../../lib/security/visible";
@@ -216,6 +218,38 @@ function QuestionList({ questions }: { readonly questions: readonly AskQuestion[
   );
 }
 
+type SetDrafts = Dispatch<SetStateAction<Drafts>>;
+
+/** One group per question, the drafts kept by the card (they outlive a timeout, AU-E). */
+function Fields({
+  ids,
+  questions,
+  drafts,
+  setDrafts,
+  disabled,
+}: {
+  readonly ids: string;
+  readonly questions: readonly AskQuestion[];
+  readonly drafts: Drafts;
+  readonly setDrafts: SetDrafts;
+  readonly disabled: boolean;
+}) {
+  return (
+    <div className={styles.fields}>
+      {questions.map((q, i) => (
+        <QuestionField
+          key={q.id}
+          id={`${ids}-q${i}`}
+          q={q}
+          draft={draftOf(drafts, q.id)}
+          disabled={disabled}
+          onChange={(d) => setDrafts((all) => ({ ...all, [q.id]: d }))}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface AskProps {
   readonly ids: string;
   readonly questionId: string;
@@ -223,14 +257,15 @@ interface AskProps {
   readonly expiresAt: number;
   readonly now: number;
   readonly api: Api | undefined;
+  readonly drafts: Drafts;
+  readonly setDrafts: SetDrafts;
 }
 
 type Sent =
   { readonly kind: "answered"; readonly answers: AskAnswers } | { readonly kind: "skipped" };
 
 /** The live controls: one group per question, Send answers and Skip. */
-function Ask({ ids, questionId, questions, expiresAt, now, api }: AskProps) {
-  const [drafts, setDrafts] = useState<Drafts>({});
+function Ask({ ids, questionId, questions, expiresAt, now, api, drafts, setDrafts }: AskProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
@@ -270,18 +305,13 @@ function Ask({ ids, questionId, questions, expiresAt, now, api }: AskProps) {
   const disabled = busy || closed || !api;
   return (
     <div>
-      <div className={styles.fields}>
-        {questions.map((q, i) => (
-          <QuestionField
-            key={q.id}
-            id={`${ids}-q${i}`}
-            q={q}
-            draft={draftOf(drafts, q.id)}
-            disabled={disabled}
-            onChange={(d) => setDrafts((all) => ({ ...all, [q.id]: d }))}
-          />
-        ))}
-      </div>
+      <Fields
+        ids={ids}
+        questions={questions}
+        drafts={drafts}
+        setDrafts={setDrafts}
+        disabled={disabled}
+      />
       {problem !== null && (
         <p className={chat.errorText} role="alert">
           {problem}
@@ -315,6 +345,91 @@ function Ask({ ids, questionId, questions, expiresAt, now, api }: AskProps) {
   );
 }
 
+/** Sends the answers as the member's next message (AU-E); false when it was not sent. */
+type AnswerAnyway = (answers: AskAnswers) => Promise<boolean>;
+
+/**
+ * A timed-out card's **Answer anyway** (KOBE-1172, AU-3): opens the questions again (the drafts
+ * the member left are kept) and sends the answers as their next message, which the agent reads
+ * as the §4 answered shape. The card then shows the answers by label.
+ */
+function LateAnswer({
+  ids,
+  questions,
+  drafts,
+  setDrafts,
+  answerAnyway,
+  onSent,
+}: {
+  readonly ids: string;
+  readonly questions: readonly AskQuestion[];
+  readonly drafts: Drafts;
+  readonly setDrafts: SetDrafts;
+  readonly answerAnyway: AnswerAnyway;
+  onSent(answers: AskAnswers): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const ready = readyToSend(questions, drafts);
+
+  const send = async () => {
+    if (busy || !ready) return;
+    const answers = answersOf(questions, drafts);
+    setBusy(true);
+    setProblem(null);
+    const ok = await answerAnyway(answers);
+    setBusy(false);
+    if (ok) onSent(answers);
+    else setProblem("Your answers were not sent. Try again.");
+  };
+
+  if (!open) {
+    return (
+      <div className={styles.actions}>
+        <button type="button" onClick={() => setOpen(true)}>
+          Answer anyway
+        </button>
+        <span className={chat.hint}>Your answers go to the agent as your next message.</span>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Fields
+        ids={ids}
+        questions={questions}
+        drafts={drafts}
+        setDrafts={setDrafts}
+        disabled={busy}
+      />
+      {problem !== null && (
+        <p className={chat.errorText} role="alert">
+          {problem}
+        </p>
+      )}
+      <div className={styles.actions}>
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={busy || !ready}
+          aria-describedby={ready ? undefined : `${ids}-late-not-ready`}
+        >
+          Send as a message
+        </button>
+        <button type="button" onClick={() => setOpen(false)} disabled={busy}>
+          Cancel
+        </button>
+        {!ready && (
+          <span id={`${ids}-late-not-ready`} className={chat.hint}>
+            Answer the required questions to send.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export interface QuestionCardProps {
   /** The `ask_user` call's input (the questions after a reload, a fork or a copy). */
   readonly args: unknown;
@@ -330,6 +445,13 @@ export interface QuestionCardProps {
   /** The run's member, named to a reader ("Waiting for Ann to answer"). */
   readonly ownerName?: string | null | undefined;
   readonly now?: () => number;
+  /**
+   * Sends answers to a timed-out card as the member's next message (KOBE-1172, AU-E); absent
+   * where the viewer cannot send (a reader, a test without a thread): no Answer anyway then.
+   */
+  readonly answerAnyway?: AnswerAnyway | undefined;
+  /** Answers the member already sent anyway, found in the thread's messages (after a reload). */
+  readonly lateAnswers?: AskAnswers | undefined;
 }
 
 function stateTone(state: QuestionState): "attention" | "done" | "failed" {
@@ -358,8 +480,12 @@ export function QuestionCard({
   agentName,
   ownerName,
   now = defaultNow,
+  answerAnyway,
+  lateAnswers,
 }: QuestionCardProps) {
   const ids = useId();
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const [sentLate, setSentLate] = useState<AskAnswers | undefined>(undefined);
   const waitingNow = live?.requested !== undefined && live.resolved === undefined;
   const time = useMinuteClock(waitingNow && !runEnded, now);
   const state = questionState({ live, result, runEnded, now: time });
@@ -370,6 +496,7 @@ export function QuestionCard({
   const owner = ownerName ?? "the conversation's owner";
   const waiting = state.kind === "waiting";
   const questionId = live?.requested?.question_id;
+  const late = lateAnswers ?? sentLate;
 
   let body: ReactNode;
   if (state.kind === "loading") {
@@ -390,7 +517,18 @@ export function QuestionCard({
         expiresAt={state.expiresAt}
         now={time}
         api={api}
+        drafts={drafts}
+        setDrafts={setDrafts}
       />
+    );
+  } else if (state.kind === "timed_out" && late !== undefined) {
+    body = (
+      <>
+        <p className={chat.notice} role="note">
+          {lateAnsweredText(readOnly, visible(owner))}
+        </p>
+        <AnswerList questions={questions} answers={late} />
+      </>
     );
   } else {
     body = (
@@ -399,6 +537,19 @@ export function QuestionCard({
           {outcomeText(state, readOnly, visible(owner))}
         </p>
         {state.kind === "answered" && <AnswerList questions={questions} answers={state.answers} />}
+        {state.kind === "timed_out" &&
+          !readOnly &&
+          answerAnyway !== undefined &&
+          questions.length > 0 && (
+            <LateAnswer
+              ids={ids}
+              questions={questions}
+              drafts={drafts}
+              setDrafts={setDrafts}
+              answerAnyway={answerAnyway}
+              onSent={setSentLate}
+            />
+          )}
       </>
     );
   }
@@ -452,14 +603,24 @@ export function QuestionSlot({ toolCallId, args, result }: QuestionSlotProps) {
   const running = state !== undefined && isThreadRunning(state);
   const runEnded =
     live?.terminal !== undefined || (!inLiveRun && (!running || (live?.lastSeq ?? 0) > 0));
+  const readOnly = state?.summary?.readOnly === true;
+  const controller = extras?.controller ?? null;
+  // AU-E: answers sent anyway are the member's next message, found again after a reload.
+  const lateAnswers = lateAnswersOf(extras?.projection, toolCallId);
+  const answerAnyway =
+    readOnly || controller === null
+      ? undefined
+      : (answers: AskAnswers) => controller.send(lateAnswersMessage(toolCallId, answers));
   return (
     <QuestionCard
       args={args}
       result={result}
       live={activity?.question}
       api={session?.api}
-      readOnly={state?.summary?.readOnly === true}
+      readOnly={readOnly}
       runEnded={runEnded}
+      answerAnyway={answerAnyway}
+      lateAnswers={lateAnswers}
       agentName={state?.summary?.agentName}
       ownerName={state?.summary?.ownerName}
     />

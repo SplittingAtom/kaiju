@@ -1,0 +1,5 @@
+title: Answer the agent's questions even after the time ran out
+summary: A question card that timed out now has Answer anyway. Your answers go to the agent as your next message, and the card shows them, so you never retype them.
+guide: chat/answering-agent-questions.md#answer-anyway
+audience: member
+icon: message

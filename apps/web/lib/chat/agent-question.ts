@@ -307,6 +307,13 @@ export function outcomeText(state: QuestionState, reader: boolean, who: string):
   }
 }
 
+/** A timed-out card whose answers the member sent anyway, as a message (KOBE-1172, AU-E). */
+export function lateAnsweredText(reader: boolean, who: string): string {
+  return reader
+    ? `${who} answered after the time limit, in a message to the agent.`
+    : "You answered after the time limit; your answers went to the agent as a message.";
+}
+
 /** Whole minutes left (at least 1 while waiting). */
 export function minutesLeft(expiresAt: number, now: number): number {
   return Math.max(1, Math.ceil((expiresAt - now) / 60_000));

@@ -52,6 +52,11 @@ export interface SiteSettings {
    */
   readonly mcpElicitationTimeoutMinutes?: number;
   /**
+   * Minutes an agent's questions (`ask_user`) wait for the member (KOBE-1172, AU-3): 1-60,
+   * default 30. Absent on older servers.
+   */
+  readonly agentQuestionWaitMinutes?: number;
+  /**
    * Minimum Orbit score to publish a widened agent (KOBE-1033, Agent builder AB-8): 0-100,
    * default 80. Absent on older servers.
    */
