@@ -35,6 +35,7 @@ import { SmartStartersSiteForm } from "./smart-starters-site-form";
 import { ContextStartersSiteForm } from "./context-starters-site-form";
 import { SetupModeForm } from "./setup-mode-form";
 import { ElicitationTimeoutForm } from "./elicitation-timeout-form";
+import { AgentQuestionWaitForm } from "./agent-question-wait-form";
 import { OrbitMinimumForm } from "./orbit-minimum-form";
 import { ResourceReadCapForm } from "./resource-read-cap-form";
 
@@ -87,6 +88,9 @@ export function SettingsPage() {
                 minutes={settings.mcpElicitationTimeoutMinutes}
                 onSaved={reload}
               />
+            )}
+            {settings.agentQuestionWaitMinutes !== undefined && (
+              <AgentQuestionWaitForm minutes={settings.agentQuestionWaitMinutes} onSaved={reload} />
             )}
             {settings.mcpResourceReadMaxMib !== undefined &&
               settings.mcpResourceReadCeilingMib !== undefined && (

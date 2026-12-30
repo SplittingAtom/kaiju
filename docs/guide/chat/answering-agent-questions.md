@@ -1,6 +1,6 @@
 ---
 title: Answering the agent's questions
-summary: When the agent asks you something with an answer card (choices, yes or no, a short text, Other), how to send or skip your answers, what each state of the card means, the time limit, who can answer, runs nobody is watching, and what is recorded.
+summary: When the agent asks you something with an answer card (choices, yes or no, a short text, Other), how to send or skip your answers, what each state of the card means, the time limit and Answer anyway, who can answer, runs nobody is watching, and what is recorded.
 section: Chat and threads
 order: 6
 audience: member
@@ -47,7 +47,10 @@ The card keeps its result, also after you reload the page or open the conversati
 
 - **You answered**, with each question and your answer.
 - **You skipped these questions; the agent decided itself.**
-- **No answer within _N_ minutes; the agent went on without it.**
+- **No answer within _N_ minutes; the agent went on without it.**, with **Answer anyway** (see
+  [Time limit](#time-limit)).
+- **You answered after the time limit; your answers went to the agent as a message.**, with each
+  question and your answer.
 - **The run ended before you answered.** You pressed Stop, the run failed, or the sandbox was
   lost before you answered.
 - **You replied in the conversation.** You typed a message instead of using the card.
@@ -71,10 +74,27 @@ background its title starts with a mark. Kaiju sends no notification or email fo
 
 ## Time limit
 
-A question waits 30 minutes by default. While it waits, the agent's sandbox stays awake and the
+A question waits 30 minutes by default; a Site admin can set it from 1 to 60 minutes
+(**Agent question wait** in System settings, see
+[System](../admin/site-admin.md#system)). While it waits, the agent's sandbox stays awake and the
 time counts toward the run's time limits, as an approval does. When the time is up, the agent
 goes on without your answer and the card says so; the screen reader tells you when 5 minutes and
 1 minute are left.
+
+### Answer anyway
+
+A card that timed out keeps an **Answer anyway** button, so you never have to type your answers
+again. It opens the questions once more, with whatever you had already picked before the time ran
+out. Answer them and press **Send as a message** (**Cancel** closes the questions again): your
+answers go to the agent as your next message in the conversation, in the same form the card
+would have sent them, and the card then shows **You answered after the time limit** with each
+answer. Your message itself shows as "Answers to the agent's questions, sent after the time
+limit"; the card holds the answers. If the agent is still busy with the run, the message waits in
+the queue like any other message.
+
+The agent reads the message as your answer, but it has already gone on without it, so it may
+need to redo part of its work. Answer anyway is not offered on a card whose run ended before you
+answered, nor to people reading a shared conversation.
 
 ## Who answers
 
