@@ -176,7 +176,8 @@ Counters only appear once they have counted something.
 `git-mirror`, `model-gateway-sync`, `skill-default-sync`, `connector-skill-sync`,
 `skill-usage-snapshot`, `skill-hash-recompute`, `skill-rescan`, `skill-mirror-sweep`,
 `connector-tasks`, `hibernation`, `pod-reconciler`, `team-reconcile` (also a pass with a failed
-namespace), `workspace-collector`, `system-health`, `sandbox-wire-sweep`, `elicitations`, `agent-questions`,
+namespace), `workspace-collector`, `system-health`, `sandbox-wire-sweep`, `run-ended` (the sandbox wire's
+work after a run ends: binding its prompt entry, advancing the thread's queue), `elicitations`, `agent-questions`,
 `skills-setup-mode-expiry`, `egress-header-reseal`, and `background`. The log line of the failure
 (`<what> failed`, with the error) says why. A pass that only skipped (another replica held the
 lock) is not a failure.

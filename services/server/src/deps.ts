@@ -183,6 +183,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       await approvals.stop();
       await budgets.close();
       runs.close();
+      // Also waits for run-ended hooks in flight (KOBE-1175): they use the pools ended below.
       await sandboxWire.close();
       await approvals.broker.close();
       // In-flight emails and audit writes finish before the mailer and database go away.

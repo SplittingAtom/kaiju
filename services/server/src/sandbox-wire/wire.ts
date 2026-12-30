@@ -155,6 +155,11 @@ export interface SandboxWire {
   /** One lost-sandbox sweep + command expiry now. */
   sweep(): Promise<SweepResult>;
   metrics(): WireMetrics & { readonly connections: number; readonly waiting: number };
+  /**
+   * Resolves once no run-ended hook is in flight, including ones started while waiting
+   * (KOBE-1175); `close()` waits for them too.
+   */
+  idle(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -287,6 +292,12 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     traceRuns: () => telemetryState().enabled,
   });
   bus.start();
+
+  /** Run-ended hooks in flight (bind the prompt entry, advance the thread's queue). */
+  const runEnds = new Set<Promise<void>>();
+  const runEndsIdle = async (): Promise<void> => {
+    while (runEnds.size > 0) await Promise.allSettled([...runEnds]);
+  };
 
   const principalAllowed = async (target: SandboxTarget): Promise<boolean> => {
     const [account] = await db
@@ -533,9 +544,18 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     auditTokenRejected,
     localResult: (id) => router.onResult(id),
     runEnded(event) {
-      void Promise.resolve()
+      // KOBE-1175: tracked, so close() (before the deps end the pools) and idle() wait for it.
+      const task: Promise<void> = Promise.resolve()
         .then(() => hooks.onRunEnded?.(event))
-        .catch((err: unknown) => log.error({ err, run_id: event.runId }, "run-ended hook failed"));
+        .then(
+          () => undefined,
+          (err: unknown) => {
+            countBackgroundFailure("run-ended");
+            log.error({ err, run_id: event.runId }, "run-ended hook failed");
+          },
+        )
+        .finally(() => runEnds.delete(task));
+      runEnds.add(task);
     },
     principalAllowed,
   };
@@ -626,6 +646,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     metrics() {
       return { ...metrics, connections: registry.size, waiting: router.waiting };
     },
+    idle: runEndsIdle,
     async close() {
       if (closed) return;
       closed = true;
@@ -638,6 +659,8 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
       // Ended runs' roots now (their grace timers would outlive the replica).
       traceRelay?.runs.close();
       await swept;
+      // Run ends the sweep or the last frames reported (KOBE-1175).
+      await runEndsIdle();
       await bus.close();
     },
   };
