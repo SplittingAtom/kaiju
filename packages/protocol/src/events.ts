@@ -21,6 +21,7 @@ import {
   elicitationRequestedPayloadSchema,
   elicitationResolvedPayloadSchema,
 } from "./elicitation.js";
+import { askRequestedPayloadSchema, askResolvedPayloadSchema } from "./ask-user.js";
 import { rememberScopeSchema } from "./remember.js";
 import { kaijuAdminApprovalSchema } from "./kaiju-mcp.js";
 import { gitApprovalSchema } from "./git-tools.js";
@@ -63,6 +64,9 @@ export const KAIJU_EVENT_TYPES = [
   // KOBE-986 (MCP-4): a connector asked the member for input during a tool call (server-written).
   "elicitation.requested",
   "elicitation.resolved",
+  // KOBE-1167 (ask_user): the agent asked the run's member questions (server-written).
+  "ask.requested",
+  "ask.resolved",
   "policy.denied",
   "policy.rule_applied",
   "egress.blocked",
@@ -345,6 +349,13 @@ export const EVENT_PAYLOAD_SCHEMAS = {
   "elicitation.requested": elicitationRequestedPayloadSchema,
   /** KOBE-986: how the request was answered (never the answer itself). */
   "elicitation.resolved": elicitationResolvedPayloadSchema,
+  /**
+   * KOBE-1167 (ask_user): the agent's questions, shown on the call's tool card as an answer card
+   * until `expires_at` (the run waits in `waiting_approval`). Server-written only.
+   */
+  "ask.requested": askRequestedPayloadSchema,
+  /** KOBE-1167: how the questions ended, with the member's answers (conversation content). */
+  "ask.resolved": askResolvedPayloadSchema,
   "policy.denied": z.strictObject({
     tool_call_id: idSchema,
     tool: z.string().min(1).max(256),

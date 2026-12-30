@@ -25,6 +25,8 @@ export const conversations = defineDomain({
     // Context-aware starters (KOBE-1001): a member's cached chips and their own hide.
     "context_starter_cache",
     "context_starter_member_prefs",
+    // The agent's ask_user questions to the run's member (KOBE-1167, AU-1): they follow their run.
+    "agent_questions",
   ],
   siteWide: [],
   grants: {},

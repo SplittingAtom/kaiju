@@ -5,7 +5,7 @@ export {
   RunContractError,
   type FakeRunOrchestrator,
 } from "./run-orchestrator.js";
-export { EVENT_PAYLOAD_EXAMPLES } from "./event-examples.js";
+export { ASK_FRAME_EXAMPLES, EVENT_PAYLOAD_EXAMPLES } from "./event-examples.js";
 export { EXAMPLE_IDS } from "./ids.js";
 export * from "./skill-hash-vectors.js";
 export { toLegacyEnv } from "./legacy-env.js";

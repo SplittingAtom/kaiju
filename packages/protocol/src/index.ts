@@ -10,6 +10,7 @@ export * from "./policy.js";
 export * from "./remember.js";
 export * from "./events.js";
 export * from "./elicitation.js";
+export * from "./ask-user.js";
 export * from "./artifacts.js";
 export * from "./memory.js";
 export * from "./semantic-memory/index.js";

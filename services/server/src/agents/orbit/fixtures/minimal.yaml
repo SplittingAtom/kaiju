@@ -5,6 +5,7 @@ setup:
       role: assistant
       system_prompt: You are a careful analyst.
       tools:
+        - ask_user
         - bash
         - codemode
         - commit_project

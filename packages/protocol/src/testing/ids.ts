@@ -14,4 +14,5 @@ export const EXAMPLE_IDS = {
   sandbox: "af1a2b3c-4d5e-4f60-9182-93a4b5c6d7e8",
   pass: "b02b3c4d-5e6f-4a71-8293-a4b5c6d7e8f9",
   elicitation: "c13c4d5e-6f70-4b82-93a4-b5c6d7e8f90a",
+  question: "c24d5e6f-7081-4c93-a4b5-c6d7e8f90a1b",
 } as const;

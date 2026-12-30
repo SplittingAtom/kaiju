@@ -1,11 +1,63 @@
 import type { KaijuEventPayload, KaijuEventType } from "../events.js";
+import type { AskAnswers, AskQuestion } from "../ask-user.js";
 import type { PolicyReason } from "../policy.js";
+import type {
+  AskCreateFrame,
+  AskCreateResultFrame,
+  AskPollFrame,
+  AskPollResultFrame,
+} from "../sandbox-wire/ask-frames.js";
 import { EXAMPLE_IDS } from "./ids.js";
 
 const reason: PolicyReason = {
   code: "risk_write",
   stage: "risk_class",
   message: "Writes to Jira need your approval",
+};
+
+/** The `ask_user` example of docs/specs/ask-user.md §4 (KOBE-1167), defaults applied. */
+const ASK_QUESTIONS_EXAMPLE: AskQuestion[] = [
+  {
+    id: "region",
+    prompt: "Which region?",
+    hint: "Data is copied there",
+    kind: "single",
+    required: true,
+    options: [
+      { value: "eu", label: "EU", description: "Frankfurt" },
+      { value: "us", label: "US", description: "Virginia" },
+    ],
+    allow_other: true,
+  },
+  {
+    id: "tables",
+    prompt: "Which tables?",
+    kind: "multi",
+    required: true,
+    options: [
+      { value: "a", label: "Orders" },
+      { value: "b", label: "Customers" },
+      { value: "c", label: "Invoices" },
+    ],
+    allow_other: true,
+    min: 1,
+    max: 2,
+  },
+  { id: "confirm", prompt: "Overwrite last month's report?", kind: "yes_no", required: true },
+  {
+    id: "note",
+    prompt: "Anything the report should mention?",
+    kind: "text",
+    required: false,
+    multiline: true,
+    max_length: 500,
+  },
+];
+const ASK_ANSWERS_EXAMPLE: AskAnswers = {
+  region: { choice: "eu" },
+  tables: { choices: ["a"], other: "c_v2" },
+  confirm: { value: true },
+  note: { skipped: true },
 };
 
 /** One valid payload per event type: contract documentation and fixtures for consumers' tests. */
@@ -97,6 +149,21 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     action: "accept",
     by: "member",
     decided_by: EXAMPLE_IDS.user,
+  },
+  "ask.requested": {
+    question_id: EXAMPLE_IDS.question,
+    tool_call_id: "tc_12",
+    title: "Set up the report",
+    questions: ASK_QUESTIONS_EXAMPLE,
+    expires_at: "2026-12-30T10:30:00Z",
+  },
+  "ask.resolved": {
+    question_id: EXAMPLE_IDS.question,
+    tool_call_id: "tc_12",
+    status: "answered",
+    by: "member",
+    decided_by: EXAMPLE_IDS.user,
+    answers: ASK_ANSWERS_EXAMPLE,
   },
   "policy.denied": {
     tool_call_id: "tc_10",
@@ -225,4 +292,88 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     message: "No learning model is enabled for this Workspace.",
     retryable: false,
   },
+};
+
+/** `ask_user` sandbox-wire frames (KOBE-1167, sandbox-wire/ask-frames.ts): one of each kind. */
+export const ASK_FRAME_EXAMPLES: {
+  readonly "ask.create": AskCreateFrame;
+  readonly "ask.create_result": readonly AskCreateResultFrame[];
+  readonly "ask.poll": AskPollFrame;
+  readonly "ask.poll_result": readonly AskPollResultFrame[];
+} = {
+  "ask.create": {
+    v: 1,
+    type: "ask.create",
+    request_id: "rq_1",
+    run_id: EXAMPLE_IDS.run,
+    thread_id: EXAMPLE_IDS.thread,
+    tool_call_id: "tc_12",
+    tool: "ask_user",
+    input: { title: "Set up the report", questions: ASK_QUESTIONS_EXAMPLE },
+  },
+  "ask.create_result": [
+    {
+      v: 1,
+      type: "ask.create_result",
+      request_id: "rq_1",
+      ok: true,
+      op: "ask_waiting",
+      question_id: EXAMPLE_IDS.question,
+      expires_at: "2026-12-30T10:30:00Z",
+    },
+    {
+      v: 1,
+      type: "ask.create_result",
+      request_id: "rq_1",
+      ok: true,
+      op: "ask_result",
+      question_id: EXAMPLE_IDS.question,
+      result: { status: "declined", reason: "unattended" },
+    },
+    {
+      v: 1,
+      type: "ask.create_result",
+      request_id: "rq_1",
+      ok: false,
+      error: { code: "invalid_request", message: "question ids must be unique" },
+    },
+  ],
+  "ask.poll": {
+    v: 1,
+    type: "ask.poll",
+    request_id: "rq_2",
+    run_id: EXAMPLE_IDS.run,
+    thread_id: EXAMPLE_IDS.thread,
+    tool_call_id: "tc_12",
+    question_id: EXAMPLE_IDS.question,
+  },
+  "ask.poll_result": [
+    {
+      v: 1,
+      type: "ask.poll_result",
+      request_id: "rq_2",
+      ok: true,
+      op: "ask_waiting",
+      question_id: EXAMPLE_IDS.question,
+      expires_at: "2026-12-30T10:30:00Z",
+    },
+    {
+      v: 1,
+      type: "ask.poll_result",
+      request_id: "rq_2",
+      ok: true,
+      op: "ask_result",
+      question_id: EXAMPLE_IDS.question,
+      result: { status: "answered", answers: ASK_ANSWERS_EXAMPLE },
+    },
+    {
+      v: 1,
+      type: "ask.poll_result",
+      request_id: "rq_2",
+      ok: true,
+      op: "ask_result",
+      question_id: EXAMPLE_IDS.question,
+      result: { status: "timed_out", waited_s: 1800 },
+    },
+  ],
 };

@@ -404,9 +404,12 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
         fileOpened: event.payload,
       }));
     // KOBE-464: notebook executions: the notebook panel shows them (KOBE-465, lib/notebooks/executions.ts).
+    // KOBE-1167: ask_user's answer card (ask.*) is rendered by AU-D; no agent asks before then.
     case "notebook.started":
     case "notebook.output":
     case "notebook.finished":
+    case "ask.requested":
+    case "ask.resolved":
       return next;
     case "entry.committed":
       return commit(next, event.payload);

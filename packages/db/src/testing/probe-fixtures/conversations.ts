@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { KaijuTx } from "../../client.js";
 import {
+  agentQuestions,
   answerFeedback,
   answerFeedbackHistory,
   connectors,
@@ -295,5 +296,26 @@ export const conversationsFixtures: Record<(typeof conversations.team)[number], 
     await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
     await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
     await tx.insert(contextStarterMemberPrefs).values({ teamId, userId, hidden: true });
+  },
+  agent_questions: async (tx, teamId) => {
+    // An answered ask_user card (KOBE-1167): the answers are kept as conversation content.
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const threadId = await insertThread(tx, teamId, { ownerUserId: userId });
+    const runId = await insertRun(tx, teamId, threadId);
+    await tx.insert(agentQuestions).values({
+      teamId,
+      runId,
+      threadId,
+      userId,
+      toolCallId: "probe-call",
+      request: { questions: [{ id: "region", prompt: "Which region?", kind: "yes_no" }] },
+      status: "answered",
+      answeredBy: "member",
+      decidedBy: userId,
+      answers: { region: { value: true } },
+      expiresAt: new Date(Date.now() + 1_800_000),
+      answeredAt: new Date(),
+    });
   },
 };
