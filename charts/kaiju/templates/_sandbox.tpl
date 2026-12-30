@@ -128,6 +128,11 @@ the server's `sandboxNames`, so namespace and object names never mix.
 {{- trimSuffix "-team-" (include "kaiju.teamNamespacePrefix" .) | default "kaiju" -}}
 {{- end -}}
 
+{{/* KOBE-1166: the ConfigMap holding the config generation Helm applied last. */}}
+{{- define "kaiju.configGenerationName" -}}
+{{- printf "%s-config-generation" (include "kaiju.fullname" .) -}}
+{{- end -}}
+
 {{/* Names shared by RBAC, admission policies and the server's sandbox config. */}}
 {{- define "kaiju.sandboxManagerRole" -}}
 {{- include "kaiju.clusterName" (dict "root" . "suffix" "sandbox-manager") -}}
@@ -243,6 +248,10 @@ pod labels and port for the team NetworkPolicy).
     "resources" (dict
       "requests" (dict "cpu" (toString $s.orbitEval.resources.requests.cpu) "memory" (toString $s.orbitEval.resources.requests.memory))
       "limits" (dict "cpu" (toString $s.orbitEval.resources.limits.cpu) "memory" (toString $s.orbitEval.resources.limits.memory))))) -}}
+{{- /* KOBE-1166: the config generation (the Helm revision this config was rendered in) and the
+  ConfigMap holding the current one: a pod of the previous release never puts back a team object
+  that a pod of the current one wrote (templates/config-generation.yaml). */ -}}
+{{- $_ := set $cfg "configGeneration" (dict "value" (int .Release.Revision) "configMap" (include "kaiju.configGenerationName" .)) -}}
 {{- /* The external skill scanner's image only when the install has it (KOBE-341, review L10). */ -}}
 {{- if $s.skillScan.enabled -}}
 {{- $_ := set $cfg "skillScan" (dict

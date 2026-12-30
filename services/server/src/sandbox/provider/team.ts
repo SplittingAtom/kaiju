@@ -1,3 +1,4 @@
+import { kaijuMetrics } from "@kaiju/telemetry";
 import type { VerifiedIsolation } from "../../isolation/gate.js";
 import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE, POD_SECURITY_LEVEL, namesOf } from "../constants.js";
 import {
@@ -32,6 +33,7 @@ import {
   checkNamespaceDeleteAdmission,
 } from "../namespace-delete-check.js";
 import { reconcileTeamNamespaces, type TeamReconcileSummary } from "../team-reconcile.js";
+import { StaleConfigGenerationError, createConfigGenerationGuard } from "../config-generation.js";
 import { SandboxWakeError } from "../../sandbox-wire/types.js";
 import { WORKSPACE_NOT_ACTIVE_MESSAGE } from "../../sandbox-lifecycle/ready.js";
 import {
@@ -65,6 +67,8 @@ export function createTeamOps(
 ): Pick<SandboxProvider, "ensureTeam" | "reconcileTeams"> {
   const { kube, isolation, settings, sleep, now, endpointAddresses, activeTeams } = ctx;
   const names = namesOf(settings);
+  /** KOBE-1166: a process on a config older (or other) than the chart's current one writes nothing. */
+  const generation = createConfigGenerationGuard(kube, settings);
 
   /**
    * KOBE-751: no team namespace exists under another prefix than the configured one (the start-up
@@ -151,11 +155,14 @@ export function createTeamOps(
    */
   const ensured = new Map<string, { readonly at: number; readonly pending: Promise<string> }>();
 
-  /** RoleBindings take a moment to reach the authorizer: retry 403s right after creating one. */
+  /**
+   * RoleBindings take a moment to reach the authorizer: retry 403s right after creating one. The
+   * object is written through the config-generation guard (KOBE-1166): read, compare, write.
+   */
   const applyWithRbacRetry = async (object: KubeObject): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
       try {
-        await kube.apply(object);
+        await generation.apply(object);
         return;
       } catch (err) {
         if (!isKubeStatus(err, 403) || attempt >= RBAC_RETRIES) throw err;
@@ -170,7 +177,7 @@ export function createTeamOps(
    */
   const applyNamespace = async (namespace: string, team: TeamRef): Promise<void> => {
     try {
-      await kube.apply(namespaceManifest(team, settings));
+      await generation.apply(namespaceManifest(team, settings));
     } catch (err) {
       if (err instanceof KubeApiError && RANCHER_NAMESPACE_WEBHOOK.test(err.message)) {
         throw new SandboxProvisioningError(rancherRefusal(namespace));
@@ -199,15 +206,17 @@ export function createTeamOps(
         throw new SandboxProvisioningError(`Namespace ${namespace} is being deleted; retry later`);
       }
     }
+    // KOBE-1166: nothing is written by a process whose config is not the chart's current one.
+    await generation.assertCurrent(namespace);
     await applyNamespace(namespace, team);
-    await kube.apply(serverRoleBindingManifest(namespace, settings));
+    await generation.apply(serverRoleBindingManifest(namespace, settings));
     // The NetworkPolicy goes first: no pod may ever run here without default deny.
     await applyWithRbacRetry(networkPolicyManifest(namespace, settings));
     await applyWithRbacRetry(evalNetworkPolicyManifest(namespace, settings));
     // Scan pods are left out of the namespace-wide policy too (KOBE-341): theirs is in place
     // before any could start, in every team namespace, not only the Registry team's.
     await applyWithRbacRetry(skillScanNetworkPolicyManifest(namespace, settings));
-    await kube.apply(resourceQuotaManifest(namespace, settings));
+    await generation.apply(resourceQuotaManifest(namespace, settings));
     // The scoped quotas split the team quota between members and evals (KOBE-325). Neither may
     // stop member sandboxes: without the eval quota evals stay inside the team quota; without the
     // member quota members are held by the team quota alone (it includes the eval share). Each
@@ -218,8 +227,9 @@ export function createTeamOps(
       memberResourceQuotaManifest(namespace, settings),
     ]) {
       try {
-        await kube.apply(manifest);
+        await generation.apply(manifest);
       } catch (err) {
+        if (err instanceof StaleConfigGenerationError) throw err;
         degraded.push(manifest.metadata.name);
         logger.error(
           { namespace, quota: manifest.metadata.name, err },
@@ -227,8 +237,8 @@ export function createTeamOps(
         );
       }
     }
-    await kube.apply(limitRangeManifest(namespace, settings));
-    await kube.apply(sandboxServiceAccountManifest(namespace, settings));
+    await generation.apply(limitRangeManifest(namespace, settings));
+    await generation.apply(sandboxServiceAccountManifest(namespace, settings));
     for (const name of settings.imagePullSecrets) {
       const source = await kube.get(ref("v1", "Secret", name, settings.releaseNamespace));
       if (!source) {
@@ -236,13 +246,13 @@ export function createTeamOps(
           `Image pull Secret ${settings.releaseNamespace}/${name} does not exist`,
         );
       }
-      await kube.apply(pullSecretManifest(namespace, source, settings));
+      await generation.apply(pullSecretManifest(namespace, source, settings));
     }
     const addresses = await endpointAddresses();
-    await kube.apply(sandboxTemplateManifest(namespace, verified, settings, addresses));
-    await kube.apply(warmPoolManifest(namespace, settings));
-    await kube.apply(evalSandboxTemplateManifest(namespace, verified, settings, addresses));
-    await kube.apply(evalWarmPoolManifest(namespace, settings));
+    await generation.apply(sandboxTemplateManifest(namespace, verified, settings, addresses));
+    await generation.apply(warmPoolManifest(namespace, settings));
+    await generation.apply(evalSandboxTemplateManifest(namespace, verified, settings, addresses));
+    await generation.apply(evalWarmPoolManifest(namespace, settings));
     return { namespace, degraded };
   };
 
@@ -259,11 +269,34 @@ export function createTeamOps(
     // A degraded namespace (a scoped quota refused) still serves its members.
     const entry = { at: now(), pending: convergeTeam(team, verified).then((c) => c.namespace) };
     ensured.set(key, entry);
-    // A failed attempt is retried by the next caller rather than cached.
+    // A failed attempt is retried by the next caller rather than cached; so is a stale one.
     entry.pending.catch(() => {
       if (ensured.get(key) === entry) ensured.delete(key);
     });
-    return entry.pending;
+    return entry.pending.catch((err: unknown) => {
+      if (err instanceof StaleConfigGenerationError) return useAsIs(err);
+      throw err;
+    });
+  };
+
+  /**
+   * KOBE-1166: a stale process (the previous release's pod during a rollout) leaves the namespace
+   * to the current config. A namespace that is already set up (its default-deny policy in place)
+   * still serves the member; one that is not is left to a current process: retry.
+   */
+  const useAsIs = async (err: StaleConfigGenerationError): Promise<string> => {
+    logger.info(
+      { namespace: err.namespace, generation: err.generation, current: err.current },
+      "team namespace left to the current config generation (rolling upgrade)",
+    );
+    kaijuMetrics.teamReconcileGenerationSkips.inc({ kind: "setup" });
+    const policy = await kube.get(
+      ref("networking.k8s.io/v1", "NetworkPolicy", names.networkPolicy, err.namespace),
+    );
+    if (policy) return err.namespace;
+    throw new SandboxProvisioningError(
+      "Kaiju is being upgraded and this Workspace's sandbox space is not set up yet; try again in a minute",
+    );
   };
 
   const reconcileTeams = async (): Promise<TeamReconcileSummary> => {

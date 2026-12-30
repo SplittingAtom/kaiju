@@ -202,6 +202,11 @@ export const kaijuMetrics = {
     help: "Teams whose namespace failed to reconcile in a pass.",
     labels: [],
   }),
+  teamReconcileGenerationSkips: metrics.counter({
+    name: "kaiju_team_reconcile_generation_skips_total",
+    help: "Team namespaces a process left alone because its config generation is not the chart's current one (a rolling upgrade or rollback), by kind (reconcile | setup).",
+    labels: ["kind"],
+  }),
 
   // ---- workspace deletion (server; KOBE-793, spec delete-workspace §5.16) ----------------------
   workspaceDeletionRows: metrics.counter({
