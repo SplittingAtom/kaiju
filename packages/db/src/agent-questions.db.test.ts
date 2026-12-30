@@ -69,7 +69,12 @@ const insert = (r: Row) =>
 
 describe("agent_questions checks (KOBE-1168)", () => {
   it("accepts each status with who resolves it", async () => {
-    await insert({ status: "answered", by: "member", decided: ann, answers: { a: { value: true } } });
+    await insert({
+      status: "answered",
+      by: "member",
+      decided: ann,
+      answers: { a: { value: true } },
+    });
     await insert({ status: "skipped", by: "member", decided: ann });
     await insert({ status: "replied", by: "member", decided: ann });
     await insert({ status: "timed_out", by: "timeout" });
@@ -78,15 +83,39 @@ describe("agent_questions checks (KOBE-1168)", () => {
   });
 
   it.each<[string, Row, string]>([
-    ["a pending row with decided_by", { status: "pending", decided: ann }, "agent_questions_decided_by"],
+    [
+      "a pending row with decided_by",
+      { status: "pending", decided: ann },
+      "agent_questions_decided_by",
+    ],
     ["an answer by kaiju", { status: "answered", by: "kaiju" }, "agent_questions_resolved_by"],
-    ["a timeout by the member", { status: "timed_out", by: "member", decided: ann }, "agent_questions_resolved_by"],
+    [
+      "a timeout by the member",
+      { status: "timed_out", by: "member", decided: ann },
+      "agent_questions_resolved_by",
+    ],
     ["a cancel by timeout", { status: "cancelled", by: "timeout" }, "agent_questions_resolved_by"],
-    ["a member answer without decided_by", { status: "skipped", by: "member" }, "agent_questions_decided_by"],
-    ["decided_by on a timeout", { status: "timed_out", by: "timeout", decided: ann }, "agent_questions_decided_by"],
+    [
+      "a member answer without decided_by",
+      { status: "skipped", by: "member" },
+      "agent_questions_decided_by",
+    ],
+    [
+      "decided_by on a timeout",
+      { status: "timed_out", by: "timeout", decided: ann },
+      "agent_questions_decided_by",
+    ],
     ["declined without a reason", { status: "declined", by: "kaiju" }, "agent_questions_reason"],
-    ["a reason off declined", { status: "timed_out", by: "timeout", reason: "limit" }, "agent_questions_reason"],
-    ["answers on a skip", { status: "skipped", by: "member", decided: ann, answers: {} }, "agent_questions_answers"],
+    [
+      "a reason off declined",
+      { status: "timed_out", by: "timeout", reason: "limit" },
+      "agent_questions_reason",
+    ],
+    [
+      "answers on a skip",
+      { status: "skipped", by: "member", decided: ann, answers: {} },
+      "agent_questions_answers",
+    ],
   ])("refuses %s", async (_what, row, constraint) => {
     await expect(insert(row)).rejects.toMatchObject({ code: "23514", constraint });
   });

@@ -176,9 +176,9 @@ describe("ask_user input (§4)", () => {
     const all = askUserInputSchema.parse(
       withQuestion({ ...multi, allow_other: true, min: 3, max: 3 }),
     );
-    expect(checkAskAnswers(all.questions, { region: { choices: ["eu", "us"], other: "apac" } })).toEqual(
-      [],
-    );
+    expect(
+      checkAskAnswers(all.questions, { region: { choices: ["eu", "us"], other: "apac" } }),
+    ).toEqual([]);
   });
 
   it("rejects a text max_length above the cap", () => {

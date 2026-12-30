@@ -123,8 +123,18 @@ export const askQuestionSchema = z
     /** `single` / `multi`: a last "Other" option with a text box. */
     allow_other: z.boolean().optional(),
     /** `multi`: how many choices the member must and may make. */
-    min: z.number().int().min(0).max(ASK_USER_OPTIONS_MAX + 1).optional(),
-    max: z.number().int().min(1).max(ASK_USER_OPTIONS_MAX + 1).optional(),
+    min: z
+      .number()
+      .int()
+      .min(0)
+      .max(ASK_USER_OPTIONS_MAX + 1)
+      .optional(),
+    max: z
+      .number()
+      .int()
+      .min(1)
+      .max(ASK_USER_OPTIONS_MAX + 1)
+      .optional(),
     /** `yes_no`: the two labels, "Yes" and "No" when absent. */
     yes_label: line(ASK_USER_YES_NO_LABEL_MAX).optional(),
     no_label: line(ASK_USER_YES_NO_LABEL_MAX).optional(),
@@ -391,18 +401,18 @@ export type AskRequestedPayload = z.infer<typeof askRequestedPayloadSchema>;
  */
 export const askResolvedPayloadSchema = z
   .strictObject({
-  question_id: uuidSchema,
-  tool_call_id: idSchema,
-  status: agentQuestionStatusSchema.exclude(["pending"]),
-  by: agentQuestionAnsweredBySchema,
-  reason: askDeclineReasonSchema.optional(),
-  /** The member who answered, skipped or replied (`by: "member"`). */
-  decided_by: uuidSchema.optional(),
-  /** `answered`: the member's answers. */
-  answers: askAnswersSchema.optional(),
-  /** `timed_out`: seconds the question waited. */
-  waited_s: z.number().int().nonnegative().optional(),
-})
+    question_id: uuidSchema,
+    tool_call_id: idSchema,
+    status: agentQuestionStatusSchema.exclude(["pending"]),
+    by: agentQuestionAnsweredBySchema,
+    reason: askDeclineReasonSchema.optional(),
+    /** The member who answered, skipped or replied (`by: "member"`). */
+    decided_by: uuidSchema.optional(),
+    /** `answered`: the member's answers. */
+    answers: askAnswersSchema.optional(),
+    /** `timed_out`: seconds the question waited. */
+    waited_s: z.number().int().nonnegative().optional(),
+  })
   .superRefine((p, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
