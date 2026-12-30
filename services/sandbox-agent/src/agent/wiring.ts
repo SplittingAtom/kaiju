@@ -1,6 +1,7 @@
 import type { KaijuToolsRequest, KaijuToolsResponse } from "@kaiju/protocol";
 import type { SandboxToServerFrame, ServerToSandboxFrame } from "@kaiju/protocol/sandbox-wire";
 import { ArtifactBroker } from "../tools/broker.js";
+import { AskBroker } from "../tools/ask-broker.js";
 import { toolsError } from "../tools/channel.js";
 import { FileEditBroker } from "../tools/file-edit-broker.js";
 import { FileOpenBroker } from "../tools/file-open-broker.js";
@@ -28,6 +29,8 @@ export interface ToolBrokers {
   readonly fileOpens: FileOpenBroker;
   readonly notebooks: NotebookBroker;
   readonly memory: MemoryBroker;
+  /** KOBE-1170: `ask_user`. */
+  readonly asks: AskBroker;
 }
 
 export interface ToolBrokerWiring {
@@ -73,7 +76,9 @@ export function createToolBrokers(deps: AgentDeps, wiring: ToolBrokerWiring): To
   });
   const draftTools = new SkillDraftToolBroker({ send: (frame) => send(frame) });
   const agentDraftTools = new AgentDraftToolBroker({ send: (frame) => send(frame) });
+  const asks = new AskBroker({ send: (frame) => send(frame) });
   return {
+    asks,
     artifacts,
     shares,
     commits,
@@ -142,6 +147,11 @@ export function routeToolsRequest(
     else reply(toolsError(request.id, "not_allowed", "agent draft tools are not available"));
     return;
   }
+  if (request.op === "ask.create" || request.op === "ask.poll") {
+    if (caps.askUser) tools.asks.request(threadId, runId, request, reply);
+    else reply(toolsError(request.id, "not_allowed", "ask_user is not available"));
+    return;
+  }
   if (request.op === "file.share") {
     if (caps.files) tools.shares.share(threadId, runId, request, reply);
     else reply(toolsError(request.id, "not_allowed", "file sharing is not available"));
@@ -185,6 +195,10 @@ export function routeToolResult(tools: ToolBrokers, frame: ServerToSandboxFrame)
       return true;
     case "memory.result":
       tools.memory.onResult(frame);
+      return true;
+    case "ask.create_result":
+    case "ask.poll_result":
+      tools.asks.onResult(frame);
       return true;
     default:
       return false;

@@ -16,7 +16,9 @@ import {
   TOOLS_AGENT_DRAFT_TOOLS_ENV,
   TOOLS_FILE_EDITS_ENV,
   TOOLS_NOTEBOOKS_ENV,
+  TOOLS_ASK_USER_ENV,
 } from "./protocol.js";
+import { askUserTool } from "./ask-user-tool.js";
 import { saveSkillDraftTool } from "./skill-draft-tool.js";
 import { skillDraftAgentTools } from "./skill-draft-agent-tools.js";
 import { agentDraftAgentTools } from "./agent-draft-agent-tools.js";
@@ -120,6 +122,13 @@ export function notebooksEnabled(env: Record<string, string | undefined>): boole
   return raw === "1";
 }
 
+/** Whether the agent announced `ask_user` (KAIJU_TOOLS_ASK_USER=1, KOBE-1170); read once, removed. */
+export function askUserEnabled(env: Record<string, string | undefined>): boolean {
+  const raw = env[TOOLS_ASK_USER_ENV];
+  Reflect.deleteProperty(env, TOOLS_ASK_USER_ENV);
+  return raw === "1";
+}
+
 /** Whether the agent announced the `memory` capability (KAIJU_TOOLS_MEMORY=1); read once, removed. */
 export function memoryEnabled(env: Record<string, string | undefined>): boolean {
   const raw = env[TOOLS_MEMORY_ENV];
@@ -147,6 +156,8 @@ export function registerKaijuTools(
     readonly agentDraftTools?: boolean;
     readonly fileEdits?: boolean;
     readonly notebooks?: boolean;
+    /** KOBE-1170: `ask_user`. */
+    readonly askUser?: boolean;
     readonly memory?: boolean;
     readonly memoryFile?: string | undefined;
   } = {},
@@ -177,6 +188,7 @@ export function registerKaijuTools(
     pi.registerTool(editorRunTool(transport));
     pi.registerTool(editorReadTool(transport));
   }
+  if (options.askUser === true) pi.registerTool(askUserTool(transport));
   if (options.memory === true) {
     pi.registerTool(rememberTool(transport));
     pi.registerTool(recallTool(transport));

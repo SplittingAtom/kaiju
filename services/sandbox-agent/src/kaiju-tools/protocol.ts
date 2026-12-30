@@ -47,6 +47,9 @@ export const OP_FILE_OPEN = "file.open";
 export const OP_NOTEBOOK_RUN = "notebook.run";
 /** KOBE-848: `editor_read` (`editor_run` rides {@link OP_NOTEBOOK_RUN}). */
 export const OP_EDITOR_READ = "editor.read";
+/** KOBE-1170: `ask_user` shows its card with `ask.create`, then waits with `ask.poll`. */
+export const OP_ASK_CREATE = "ask.create";
+export const OP_ASK_POLL = "ask.poll";
 export const OPS = [
   OP_ARTIFACT_PUT,
   OP_FILE_SHARE,
@@ -61,6 +64,8 @@ export const OPS = [
   OP_FILE_OPEN,
   OP_NOTEBOOK_RUN,
   OP_EDITOR_READ,
+  OP_ASK_CREATE,
+  OP_ASK_POLL,
 ] as const;
 
 /** Env var set to `1` by an agent that announced the `memory` capability. Read once, removed. */
@@ -156,6 +161,40 @@ export const AGENT_SCENARIO_CHANGES_MAX = 25;
 export const AGENT_DRAFT_TEST_ANSWER_MARGIN_MS = 30_000;
 
 /**
+ * Env var set to `1` by an agent that announced the `ask_user` capability (KOBE-1170). Read once,
+ * removed. `ask_user` is registered only then; the server also checks the capability.
+ */
+export const TOOLS_ASK_USER_ENV = "KAIJU_TOOLS_ASK_USER";
+export const TOOL_ASK_USER = "ask_user";
+/** Mirror packages/protocol `ask-user.ts` (pinned by a test). */
+export const ASK_USER_QUESTIONS_MAX = 4;
+export const ASK_USER_OPTIONS_MIN = 2;
+export const ASK_USER_OPTIONS_MAX = 8;
+export const ASK_USER_TITLE_MAX = 80;
+export const ASK_USER_PROMPT_MAX = 300;
+export const ASK_USER_HINT_MAX = 200;
+export const ASK_USER_OPTION_VALUE_MAX = 64;
+export const ASK_USER_OPTION_LABEL_MAX = 100;
+export const ASK_USER_OPTION_DESCRIPTION_MAX = 200;
+export const ASK_USER_YES_NO_LABEL_MAX = 40;
+export const ASK_USER_PLACEHOLDER_MAX = 100;
+export const ASK_USER_TEXT_MAX = 2000;
+export const ASK_USER_REQUEST_MAX_BYTES = 16 * 1024;
+export const ASK_QUESTION_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
+export const ASK_QUESTION_KINDS = ["single", "multi", "yes_no", "text"] as const;
+export const ASK_DECLINE_REASONS = [
+  "unattended",
+  "limit",
+  "secret_question",
+  "busy",
+  "disabled",
+] as const;
+/** The server holds a poll this long; the tool's own request deadline adds a margin. */
+export const ASK_POLL_HOLD_MS = 25_000;
+/** After `expires_at`, the tool keeps retrying a dropped poll this long (AU-2). */
+export const ASK_POLL_GRACE_MS = 60_000;
+
+/**
  * Env var set to `1` by an agent that announced the `file_edits` capability (KOBE-462). Read once,
  * removed. `propose_file_edit` is registered only then; the server also checks the capability.
  */
@@ -213,7 +252,10 @@ export interface ToolsRequest {
   readonly tool_call_id: string;
   /** Absent on the memory ops, whose frames carry no tool name (memory.ts). */
   readonly tool?: string;
-  readonly input: Record<string, unknown>;
+  /** Every op but `ask.poll`, which names its question instead. */
+  readonly input?: Record<string, unknown>;
+  /** `ask.poll` only (KOBE-1170). */
+  readonly question_id?: string;
 }
 
 export interface ToolsError {
@@ -364,7 +406,25 @@ export interface MemoryShowAnswer {
   readonly item: SavedMemoryItem & { readonly status: string };
 }
 
+/** `ask_user` still waits (KOBE-1170): poll again, until `expires_at` plus the grace. */
+export interface AskWaitingAnswer {
+  readonly ok: true;
+  readonly op: "ask_waiting";
+  readonly question_id: string;
+  readonly expires_at: string;
+}
+
+/** `ask_user` resolved: the result for the model (checked by `parseAskReply`). */
+export interface AskResultAnswer {
+  readonly ok: true;
+  readonly op: "ask_result";
+  readonly question_id: string;
+  readonly result: Record<string, unknown> & { readonly status: string };
+}
+
 export type ToolsResponse =
+  | ({ readonly id: string } & AskWaitingAnswer)
+  | ({ readonly id: string } & AskResultAnswer)
   | ({ readonly id: string } & MemoryPutAnswer)
   | ({ readonly id: string } & MemoryReadAnswer)
   | ({ readonly id: string } & MemoryShowAnswer)

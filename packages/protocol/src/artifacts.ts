@@ -25,6 +25,12 @@ import { fileEditProposeOkFields, fileEditToolsRequestSchema } from "./file-edit
 import { fileOpenOkFields, fileOpenToolsRequestSchema } from "./file-open.js";
 import { notebookRunOkFields, notebookToolsRequestSchema } from "./notebooks.js";
 import {
+  askCreateToolsRequestSchema,
+  askPollToolsRequestSchema,
+  askResultFields,
+  askWaitingFields,
+} from "./ask-user.js";
+import {
   editorReadOkFields,
   editorReadToolsRequestSchema,
   editorRunToolsRequestSchema,
@@ -164,6 +170,8 @@ export const kaijuToolsRequestSchema = z.union([
   notebookToolsRequestSchema, // KOBE-464 (notebooks.ts)
   editorRunToolsRequestSchema, // KOBE-848 (editor-tools.ts)
   editorReadToolsRequestSchema, // KOBE-848
+  askCreateToolsRequestSchema, // KOBE-1170 (ask-user.ts)
+  askPollToolsRequestSchema, // KOBE-1170
 ]);
 export type KaijuToolsRequest = z.infer<typeof kaijuToolsRequestSchema>;
 
@@ -182,6 +190,8 @@ export const kaijuToolsResponseSchema = z.union([
   z.strictObject({ id: idSchema, ...fileOpenOkFields }), // KOBE-484 (file-open.ts)
   z.strictObject({ id: idSchema, ...notebookRunOkFields }), // KOBE-464 (notebooks.ts)
   z.strictObject({ id: idSchema, ...editorReadOkFields }), // KOBE-848 (editor-tools.ts)
+  z.strictObject({ id: idSchema, ...askWaitingFields }), // KOBE-1170 (ask-user.ts)
+  z.strictObject({ id: idSchema, ...askResultFields }), // KOBE-1170
   z.strictObject({ id: idSchema, ...artifactFailFields }),
 ]);
 export type KaijuToolsResponse = z.infer<typeof kaijuToolsResponseSchema>;

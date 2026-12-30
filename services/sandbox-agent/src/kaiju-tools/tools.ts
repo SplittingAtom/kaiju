@@ -35,7 +35,8 @@ export interface ToolDefinitionLike {
   readonly promptSnippet: string;
   readonly promptGuidelines: string[];
   readonly parameters: Record<string, unknown>;
-  execute(toolCallId: string, params: unknown): Promise<ToolResultLike>;
+  /** Pi passes the run's abort signal third (Stop); only tools that wait long use it. */
+  execute(toolCallId: string, params: unknown, signal?: AbortSignal): Promise<ToolResultLike>;
 }
 
 const KINDS = ["html", "svg", "markdown", "mermaid", "code", "csv"];

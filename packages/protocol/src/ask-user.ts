@@ -510,9 +510,9 @@ export const askPollToolsRequestSchema = z.strictObject({
 export type AskPollToolsRequest = z.infer<typeof askPollToolsRequestSchema>;
 
 /**
- * Both ops' responses. Joined to `kaijuToolsRequestSchema` / `kaijuToolsResponseSchema`
- * (artifacts.ts) by the sandbox agent's ticket (AU-C), with its broker, so no agent routes an op it
- * cannot handle.
+ * Both ops' responses. The requests and the two ok shapes are in `kaijuToolsRequestSchema` /
+ * `kaijuToolsResponseSchema` (artifacts.ts) since the sandbox agent's ticket (AU-C, KOBE-1170);
+ * a failure there is the shared `artifactFailFields` (its codes include these).
  */
 export const askToolsResponseSchema = z.union([
   z.strictObject({ id: idSchema, ...askWaitingFields }),

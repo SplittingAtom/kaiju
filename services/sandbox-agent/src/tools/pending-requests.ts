@@ -77,24 +77,28 @@ export class PendingRequests {
     return true;
   }
 
-  /** Connection lost: the server may have dropped the requests with it. */
-  failAll(message: string): void {
-    this.#failWhere(() => true, message);
+  /**
+   * Connection lost: the server may have dropped the requests with it. `code` is `unavailable`
+   * unless the broker says otherwise (`ask_user` retries its own code, KOBE-1170); the same for
+   * the two below.
+   */
+  failAll(message: string, code = "unavailable"): void {
+    this.#failWhere(() => true, message, code);
   }
 
-  failRun(runId: string, message: string): void {
-    this.#failWhere((p) => p.runId === runId, message);
+  failRun(runId: string, message: string, code = "unavailable"): void {
+    this.#failWhere((p) => p.runId === runId, message, code);
   }
 
-  failThread(threadId: string, message: string): void {
-    this.#failWhere((p) => p.threadId === threadId, message);
+  failThread(threadId: string, message: string, code = "unavailable"): void {
+    this.#failWhere((p) => p.threadId === threadId, message, code);
   }
 
-  #failWhere(match: (pending: PendingRequest) => boolean, message: string): void {
+  #failWhere(match: (pending: PendingRequest) => boolean, message: string, code: string): void {
     for (const [id, pending] of this.#pending) {
       if (!match(pending)) continue;
       this.#pending.delete(id);
-      pending.reply(toolsError(pending.extensionId, "unavailable", message));
+      pending.reply(toolsError(pending.extensionId, code, message));
     }
   }
 }

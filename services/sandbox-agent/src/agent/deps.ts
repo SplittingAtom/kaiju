@@ -70,6 +70,11 @@ export interface AgentDeps {
   readonly skillEval?: SkillEvalHooks;
   /** Thread kernels (KOBE-464); present: the agent announces `notebooks`. */
   readonly kernels?: KernelManager | undefined;
+  /**
+   * `ask_user` (KOBE-1170): overrides {@link ASK_USER_ON} (`agent/capabilities.ts`), for tests
+   * only; still needs the tools channel.
+   */
+  readonly askUser?: boolean;
 }
 
 /** What the agent needs of workspace sync (`workspace/sync.ts`). */

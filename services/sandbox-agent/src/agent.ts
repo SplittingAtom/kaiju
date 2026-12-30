@@ -136,6 +136,7 @@ export class Agent {
       agentDraftTools: this.#caps().agentDraftTools,
       fileEditTools: this.#caps().fileEdits,
       notebookTools: this.#caps().notebookTools,
+      askUserTools: this.#caps().askUser,
       memoryTools: this.#caps().memory,
       traceparentOf: (runId) => this.#traces.modelParentOf(runId),
       ...stateFolderNoticeOption(deps.stateFolder),
@@ -183,6 +184,7 @@ export class Agent {
           this.#tools.notebooks.failRun(runId, "run ended");
           deps.kernels?.runEnded(runId);
           this.#tools.memory.failRun(runId, "run ended");
+          this.#tools.asks.failRun(runId, "run ended");
           deps.workspace?.runEnded();
         },
         uiRequest: (threadId, runId, request) => {
@@ -236,6 +238,7 @@ export class Agent {
           this.#tools.fileOpens.failThread(threadId, reason);
           this.#tools.notebooks.failThread(threadId, reason);
           this.#tools.memory.failThread(threadId, reason);
+          this.#tools.asks.failThread(threadId, reason);
         },
         repoStatus: (frame) => {
           this.#wire.send(frame);
@@ -263,6 +266,8 @@ export class Agent {
         this.#tools.fileOpens.failAll("connection to Kaiju server lost");
         this.#tools.notebooks.failAll("connection to Kaiju server lost");
         this.#tools.memory.failAll("connection to Kaiju server lost");
+        // ask_user polls again after the reconnect (AU-2): its question is a stored row.
+        this.#tools.asks.failAll("connection to Kaiju server lost");
         void this.#threads.abortRestores();
       },
       onFatal: (reason) => void this.#onFatal(reason),
