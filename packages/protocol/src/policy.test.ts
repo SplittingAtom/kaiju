@@ -156,6 +156,8 @@ describe("server-side tool registry", () => {
         "read",
         "propose_file_edit",
         "open_file",
+        // KOBE-1167: ask the run's member.
+        "ask_user",
         "run_python",
         "read_mcp_resource",
         "recall",
