@@ -56,10 +56,15 @@ export function recordApprovalSettled(row: {
 /** One team namespace reconcile pass (any replica that holds the lock). */
 export function recordTeamReconcile(s: {
   readonly failed: number;
+  readonly generationSkipped?: number;
   readonly durationMs: number;
 }): void {
   kaijuMetrics.teamReconcileRuns.inc({ outcome: s.failed > 0 ? "failed" : "ok" });
   kaijuMetrics.teamReconcileFailures.inc({}, s.failed);
+  // KOBE-1166: namespaces left to the current config generation by a stale process.
+  if (s.generationSkipped) {
+    kaijuMetrics.teamReconcileGenerationSkips.inc({ kind: "reconcile" }, s.generationSkipped);
+  }
   kaijuMetrics.jobRuns.inc({ task: "team-reconcile", outcome: s.failed > 0 ? "failed" : "ok" });
   if (s.failed > 0) countBackgroundFailure("team-reconcile");
   kaijuMetrics.jobDuration.observe({ task: "team-reconcile" }, s.durationMs / 1000);

@@ -48,6 +48,8 @@ describe("workloads", () => {
     const value = (ms2: Manifest[], name: string) =>
       envOf(ms2, name).find((e) => e.name === "KAIJU_TEAM_RECONCILE_SECONDS")?.value;
     expect(value(ms, "kaiju-server")).toBe("300");
+    // KOBE-1166: the scheduler runs no team reconcile (only the server does; the scheduler sets
+    // up sandboxes, through the same guarded convergence), so it needs no interval.
     expect(value(ms, "kaiju-scheduler")).toBeUndefined();
     expect(value(render({ "server.teamReconcileSeconds": "0" }), "kaiju-server")).toBe("0");
     expect(renderError({ "server.teamReconcileSeconds": "-1" })).toMatch(/teamReconcileSeconds/);
