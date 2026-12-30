@@ -12,6 +12,8 @@ import type { ChatApi } from "../../lib/chat/api";
 import type { ToolQuestion } from "../../lib/chat/agent-question";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
+import { lateAnswersMessage, parseLateAnswers } from "../../lib/chat/late-answers";
+import { SentLateAnswers } from "./messages";
 import { QuestionCard } from "./question-card";
 
 /**
@@ -397,5 +399,147 @@ describe("QuestionCard: a reader of a shared thread", () => {
     expect(screen.getByText("Ann answered.")).toBeTruthy();
     expect(screen.getByText("EU")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("QuestionCard: Answer anyway (KOBE-1172, AU-E)", () => {
+  const TIMED_OUT = resolved({ status: "timed_out", by: "timeout", waited_s: 1800 });
+
+  function renderLate(extra: Partial<Parameters<typeof QuestionCard>[0]> = {}, ok = true) {
+    const sent: unknown[] = [];
+    const answerAnyway = vi.fn((answers: unknown) => {
+      sent.push(answers);
+      return Promise.resolve(ok);
+    });
+    const view = renderCard(
+      { requested: requested(), resolved: TIMED_OUT },
+      { answerAnyway, ...extra },
+    );
+    return { ...view, sent, answerAnyway };
+  }
+
+  async function answerAll(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("radio", { name: /EU/ }));
+    await user.click(screen.getByRole("checkbox", { name: "Orders" }));
+    await user.click(screen.getByRole("radio", { name: "Yes" }));
+  }
+
+  it("a timed-out card offers Answer anyway, which opens the questions again", async () => {
+    const user = userEvent.setup();
+    const { container } = renderLate();
+    expect(screen.getByRole("note").textContent).toMatch(/^No answer within 30 minutes/);
+    expect(container.querySelector("input")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Answer anyway" }));
+    expect(screen.getAllByRole("group").filter((g) => g.tagName === "FIELDSET")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Send as a message" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(container.querySelector("input")).toBeNull();
+    expectNoIdsOrValues(container);
+  });
+
+  it("sends the answers once, then the card shows them by label", async () => {
+    const user = userEvent.setup();
+    const { container, sent, calls } = renderLate();
+    await user.click(screen.getByRole("button", { name: "Answer anyway" }));
+    await answerAll(user);
+    await user.click(screen.getByRole("button", { name: "Send as a message" }));
+    expect(sent).toEqual([
+      {
+        region_code: { choice: "val_eu" },
+        table_ids: { choices: ["val_a"] },
+        confirm_it: { value: true },
+        note_text: { skipped: true },
+      },
+    ]);
+    expect(calls).toEqual([]); // never the question's own answer route: it timed out
+    await waitFor(() =>
+      expect(screen.getByRole("note").textContent).toBe(
+        "You answered after the time limit; your answers went to the agent as a message.",
+      ),
+    );
+    expect(screen.getByText("EU")).toBeTruthy();
+    expect(screen.getByText("Orders")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expectNoIdsOrValues(container);
+    await expectNoAxeViolations(container);
+  });
+
+  it("keeps what the member picked before the time ran out", async () => {
+    const user = userEvent.setup();
+    const answerAnyway = vi.fn(() => Promise.resolve(true));
+    const view = renderCard({ requested: requested() }, { answerAnyway });
+    await user.click(screen.getByRole("radio", { name: /EU/ }));
+    view.rerender(
+      <QuestionCard
+        args={INPUT}
+        result={undefined}
+        live={{ requested: requested(), resolved: TIMED_OUT }}
+        api={view.api}
+        answerAnyway={answerAnyway}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Answer anyway" }));
+    expect(screen.getByRole("radio", { name: /EU/ })).toHaveProperty("checked", true);
+  });
+
+  it("says so when the message was not sent, and keeps the answers", async () => {
+    const user = userEvent.setup();
+    renderLate({}, false);
+    await user.click(screen.getByRole("button", { name: "Answer anyway" }));
+    await answerAll(user);
+    await user.click(screen.getByRole("button", { name: "Send as a message" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("Your answers were not sent. Try again."),
+    );
+    expect(screen.getByRole("radio", { name: /EU/ })).toHaveProperty("checked", true);
+  });
+
+  it("after a reload: answers found in a later message show on the card, no button", () => {
+    const { container } = renderLate({
+      lateAnswers: {
+        region_code: { other: "APAC" },
+        table_ids: { choices: ["val_b"] },
+        confirm_it: { value: false },
+      },
+    });
+    expect(screen.getByRole("note").textContent).toMatch(/^You answered after the time limit/);
+    expect(screen.getByText("Other: APAC")).toBeTruthy();
+    expect(screen.getByText("Customers")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expectNoIdsOrValues(container);
+  });
+
+  it("a reader never gets Answer anyway, but sees answers sent anyway", () => {
+    const { rerender, api } = renderLate({ readOnly: true });
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(
+      <QuestionCard
+        args={INPUT}
+        result={undefined}
+        live={{ requested: requested(), resolved: TIMED_OUT }}
+        api={api}
+        readOnly
+        ownerName="Ann"
+        lateAnswers={{ region_code: { choice: "val_us" } }}
+      />,
+    );
+    expect(screen.getByRole("note").textContent).toBe(
+      "Ann answered after the time limit, in a message to the agent.",
+    );
+    expect(screen.getByText("US")).toBeTruthy();
+  });
+});
+
+describe("the message Answer anyway sends (KOBE-1172)", () => {
+  it("shows as a note, never its ids or option values", () => {
+    const { container } = render(<SentLateAnswers />);
+    expect(container.textContent).toMatch(/^Answers to the agent's questions, sent after/);
+    expect(
+      parseLateAnswers(lateAnswersMessage("tc1", { region_code: { choice: "val_eu" } })),
+    ).toBeDefined();
+    expectNoIdsOrValues(container);
   });
 });

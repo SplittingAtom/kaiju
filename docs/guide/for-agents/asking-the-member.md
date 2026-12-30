@@ -96,6 +96,14 @@ Reasons for `declined`:
 - `secret_question`: a prompt, hint or option looked like it asks for a password, token or key.
 - `disabled`: asking is turned off here.
 
+## Answers after a timeout
+
+After a `timed_out` result the member may still answer with **Answer anyway**. Their answers
+then arrive as their next message: one sentence, then a JSON block with `tool_call_id` (the
+`ask_user` call it answers), `"status": "answered"` and the `answers` in the shape above. Use them
+as that call's answers: say what changes compared with what you assumed and redo the affected
+work if needed. Do not call `ask_user` again for the same questions.
+
 ## Waiting, Stop and lost connections
 
 While the card waits, the run shows as waiting for the member and your sandbox stays awake. If

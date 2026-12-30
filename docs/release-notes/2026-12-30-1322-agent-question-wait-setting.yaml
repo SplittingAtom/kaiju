@@ -1,0 +1,5 @@
+title: Choose how long the agent's questions wait
+summary: Site admins can set Agent question wait in System settings, from 1 to 60 minutes (30 by default). Every change is audited.
+guide: admin/site-admin.md#system
+audience: admin
+icon: settings

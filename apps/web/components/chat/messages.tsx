@@ -2,6 +2,7 @@
 
 import { usePaneDomId } from "./pane-context";
 import { splitAppContext } from "../../lib/apps/app-context";
+import { parseLateAnswers } from "../../lib/chat/late-answers";
 import {
   splitConnectorTaskResult,
   splitItemReferences,
@@ -104,10 +105,24 @@ export function SentTaskResult({ result }: { readonly result: ConnectorTaskResul
   );
 }
 
+/**
+ * Answers sent with Answer anyway (KOBE-1172, AU-E): the message's JSON block is for the agent
+ * (question ids, option values); the member sees this note, the card above shows the answers.
+ */
+export function SentLateAnswers() {
+  return (
+    <span data-kaiju-sent-late-answers className="text-muted-foreground italic">
+      Answers to the agent&apos;s questions, sent after the time limit. They show on its questions
+      card.
+    </span>
+  );
+}
+
 /** The user's message as typed (React escapes it). */
 function PlainText({ text }: TextMessagePartProps) {
   const task = splitConnectorTaskResult(text);
   if (task !== undefined) return <SentTaskResult result={task} />;
+  if (parseLateAnswers(text) !== undefined) return <SentLateAnswers />;
   // MCP Apps context sent with the message (KOBE-439): shown as chips, the JSON one click away.
   const { contexts, rest: afterContext } = splitAppContext(text);
   // The skill it was sent with (KOBE-451): the projection takes the server's line out of the text
