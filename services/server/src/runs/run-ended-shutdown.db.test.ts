@@ -53,6 +53,7 @@ describe("run-ended work at shutdown (KOBE-1175)", () => {
     const teardown = f.teardown().then(() => {
       tornDown = true;
     });
+    // eslint-disable-next-line kaiju/no-test-sleep -- the point: give teardown time to end the pools
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(tornDown).toBe(false);
     release();

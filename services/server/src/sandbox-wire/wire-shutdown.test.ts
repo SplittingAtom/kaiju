@@ -100,7 +100,7 @@ describe("sandbox wire run-ended hooks (KOBE-1175)", () => {
 
   function gatedHook() {
     const seen: string[] = [];
-    let release = () => undefined as void;
+    let release = (): void => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
