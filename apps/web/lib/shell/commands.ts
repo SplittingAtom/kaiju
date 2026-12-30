@@ -88,6 +88,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
   type LucideIcon,
+  MessageCircleQuestionIcon,
 } from "lucide-react";
 import { consoleHref } from "../admin/nav/paths";
 import type { ConsoleKind } from "../admin/nav/types";
@@ -702,6 +703,14 @@ const LIST = [
     icon: CornerDownRightIcon,
     scope: "composer",
     shortcut: "Mod+Shift+Enter",
+  },
+  // KOBE-1171 (AU-14): the agent's question card never takes the focus; this jumps to it.
+  {
+    id: "go-to-question",
+    name: "Go to the agent's question",
+    icon: MessageCircleQuestionIcon,
+    scope: "composer",
+    shortcut: "Mod+Alt+A",
   },
   { id: "pause-queue", name: "Pause the queue", icon: PauseIcon, scope: "composer" },
   { id: "resume-queue", name: "Resume queue", icon: PlayIcon, scope: "composer" },

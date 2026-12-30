@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { isThreadRunning } from "../../lib/chat/thread-state";
+import { waitingQuestion } from "../../lib/chat/agent-question";
+import { focusWaitingQuestion } from "./question-card";
 import { ComposerAttachments } from "./attachment-chips";
 import { ViewingChip } from "./viewing-chip";
 import { ContinueChip } from "./continue-from";
@@ -170,11 +172,18 @@ export function Composer({
     text,
     aui,
   });
+  // KOBE-1171 (AU-4, AU-14): while the agent's question waits, a message answers it, and the
+  // shortcut jumps to its card (in this pane).
+  const asking =
+    running && !readOnly && waitingQuestion(state.live?.tools, Date.now()) !== undefined;
   useBindCommands(
     composerBindings(
       () => input.current?.focus(),
       { run: () => void steer(), unavailable },
       { running, readOnly, inTrash },
+      asking
+        ? () => focusWaitingQuestion(input.current?.closest("[data-kaiju-pane]") ?? document)
+        : undefined,
     ),
   );
   const editLast = useBoundCommands()["edit-last-message"];
@@ -249,7 +258,11 @@ export function Composer({
             ref={input}
             id={composerId}
             placeholder={
-              running ? "Type to queue a message, or steer the agent" : "Message the agent"
+              asking
+                ? "Type to answer the agent's question, or use its card"
+                : running
+                  ? "Type to queue a message, or steer the agent"
+                  : "Message the agent"
             }
             aria-describedby={hintId}
             aria-keyshortcuts={ariaKeyShortcuts(shortcutOf("focus-composer"))}
@@ -294,6 +307,7 @@ export function Composer({
               piRefusal={piRefusal}
               dictation={dictation}
               running={running}
+              asking={asking}
             />
           }
           lead={

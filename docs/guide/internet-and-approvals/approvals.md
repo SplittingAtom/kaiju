@@ -208,5 +208,7 @@ in any mode: it proposes the change for your review instead. See
 
 ## Related
 
+- [Answering the agent's questions](../chat/answering-agent-questions.md): when the agent asks you
+  to choose rather than to allow a tool call
 - [Internet access](internet-access.md)
 - [Agents](../agents/agents.md): approval modes and Dangerous mode

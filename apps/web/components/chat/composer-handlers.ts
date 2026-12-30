@@ -21,6 +21,8 @@ export function composerBindings(
   focus: () => void,
   steer: { readonly run: () => void; readonly unavailable: string | undefined },
   state: { readonly running: boolean; readonly readOnly: boolean; readonly inTrash: boolean },
+  /** KOBE-1171 (AU-14): jumps to the agent's waiting question; absent when none waits. */
+  question?: (() => void) | undefined,
 ): MenuBindings {
   const closed = state.readOnly ? READ_ONLY : state.inTrash ? IN_TRASH : null;
   return {
@@ -29,8 +31,15 @@ export function composerBindings(
       onSelect: steer.run,
       blocker: closed ?? (state.running ? (steer.unavailable ?? null) : NOTHING_TO_STEER),
     },
+    "go-to-question": {
+      onSelect: () => question?.(),
+      blocker: closed ?? (question === undefined ? NO_QUESTION : null),
+    },
   };
 }
+
+/** Why Go to the agent's question is unavailable. */
+export const NO_QUESTION = "No question of the agent's is waiting for you.";
 
 /** Up arrow edits the last sent message only from an empty input, the caret at its start. */
 export function wantsEditLast(e: KeyboardEvent<HTMLTextAreaElement>): boolean {

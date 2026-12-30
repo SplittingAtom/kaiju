@@ -29,8 +29,11 @@ export const CE23_SHORTCUTS = [
   "focus-composer",
 ] as const satisfies readonly CommandId[];
 
-/** Keyed commands added after CE23, listed in the sheet's own section (KOBE-395: Learn). */
-export const MORE_SHORTCUTS = ["learn"] as const satisfies readonly CommandId[];
+/**
+ * Keyed commands added after CE23, listed in the sheet's own section (KOBE-395: Learn; KOBE-1171:
+ * Go to the agent's question).
+ */
+export const MORE_SHORTCUTS = ["learn", "go-to-question"] as const satisfies readonly CommandId[];
 
 /**
  * The sheet's Columns section (KOBE-913): Mod+Shift+, and Mod+Shift+. (the < and > keys on a US

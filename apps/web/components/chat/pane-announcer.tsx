@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { askedAnnouncement, waitingQuestion } from "../../lib/chat/agent-question";
 import { waitingReason } from "../../lib/chat/edge-glow";
 import { paneAnnouncement } from "../../lib/chat/split-screen";
 import { currentRunId, type ThreadState } from "../../lib/chat/thread-state";
@@ -18,7 +19,8 @@ interface Spoken {
  * The conversation's polite live region: what its controller announces (sent, finished, failed).
  * With two panes open (split conversations SC-D, KOBE-919) each announcement names its
  * conversation ("Quarterly report: The run failed."), and a run that starts waiting for an
- * approval says so, since the member may be in the other pane.
+ * approval says so, since the member may be in the other pane. The agent's question card is
+ * announced once when it appears ("The agent asked you 2 questions", KOBE-1171).
  */
 export function PaneAnnouncer({ state }: { readonly state: ThreadState }) {
   const split = useSplit()?.split === true;
@@ -52,6 +54,17 @@ export function PaneAnnouncer({ state }: { readonly state: ThreadState }) {
     announced.current = waitingRun;
     say(APPROVAL_WAITING);
   }, [waitingRun, split]);
+  // KOBE-1171 (AU-14): the agent's question card is announced once, without moving the focus.
+  const asked =
+    state.summary?.readOnly === true ? undefined : waitingQuestion(state.live?.tools, Date.now());
+  const askedId = asked?.question_id ?? null;
+  const askedCount = asked?.questions.length ?? 0;
+  const announcedQuestion = useRef<string | null>(null);
+  useEffect(() => {
+    if (askedId === null || announcedQuestion.current === askedId) return;
+    announcedQuestion.current = askedId;
+    say(askedAnnouncement(askedCount));
+  }, [askedId, askedCount]);
   return (
     <p role="status" aria-live="polite" className="sr-only" data-kaiju-announcer="">
       {spoken.text}

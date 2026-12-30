@@ -93,6 +93,18 @@ export async function sendMessage(port: SendPort, ...args: SendArgs): Promise<bo
     return false;
   }
   const { runId, queued } = res.data;
+  // KOBE-1169/1171 (AU-4): a message while the agent's question waits answers it (`replied`): the
+  // server names the run that asked, which goes on; its stream stays as it is.
+  if (!queued && queues && runId === currentRunId(port.state())) {
+    port.set((s) => ({
+      ...s,
+      sending: undefined,
+      announcement: "Message sent. It answers the agent's question.",
+      announcementSeq: s.announcementSeq + 1,
+    }));
+    await port.refresh();
+    return true;
+  }
   port.ownRun(runId);
   port.set((s) => ({
     ...s,

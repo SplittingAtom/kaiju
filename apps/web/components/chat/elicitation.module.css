@@ -15,7 +15,7 @@
   border: 0;
 }
 
-.field input:not([type="checkbox"]),
+.field input:not([type="checkbox"], [type="radio"]),
 .field select {
   max-width: 28rem;
   padding: 0.25rem 0.5rem;
@@ -49,4 +49,68 @@
   gap: 0.5rem;
   align-items: center;
   margin-top: 0.5rem;
+}
+
+/* Choice groups (KOBE-1171): radio buttons or checkboxes, a description line, an Other box. */
+.legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  min-height: 1.5rem;
+  padding: 0.125rem 0;
+}
+
+.choice input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.25rem;
+}
+
+.choiceDescription {
+  display: block;
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.other input[type="text"],
+.textAnswer {
+  min-height: 1.75rem;
+  max-width: 28rem;
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  background: var(--admin-bg, transparent);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--kaiju-radius-md);
+}
+
+.textAnswer {
+  width: 100%;
+  font: inherit;
+}
+
+.answers {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.25rem 0;
+}
+
+.answers dt {
+  font-weight: 600;
+}
+
+.answers dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

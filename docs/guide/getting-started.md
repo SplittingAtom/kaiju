@@ -65,6 +65,8 @@ downloads your own conversations. See
    finished card shows how long the tool itself ran (4.8 s, 1 min 12.3 s).
 4. If the agent needs your permission, an approval card ("Approval needed to run …") appears
    with **Allow** and **Deny**. See [Approvals](internet-and-approvals/approvals.md).
+   If it needs a choice only you can make, it asks with an answer card: see
+   [Answering the agent's questions](chat/answering-agent-questions.md).
 5. Press **Stop** (Ctrl+. or Cmd+.) to stop a run at any time.
 
 The first message of the day can take a little longer: Kaiju wakes your sandbox, which sleeps when
@@ -85,5 +87,6 @@ looked; **Got it** closes it. See [What's new](whats-new.md#the-whats-new-dialog
 - [The Kaiju screen](getting-started/layout.md): the Workspace Rail, the conversation and the canvas.
 - [Writing messages](chat/composer.md): slash commands, attachments and mentions.
 - [The Threads panel](chat/threads-panel.md): finding, filing and exporting conversations.
+- [Answering the agent's questions](chat/answering-agent-questions.md): the answer card.
 - [Glossary](glossary.md): the words Kaiju uses.
 - [What's new](whats-new.md): what changed in the latest release (also **Profile** → **What's new**).

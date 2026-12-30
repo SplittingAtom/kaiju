@@ -157,6 +157,32 @@ describe("GET /v1/threads/activity (KOBE-301)", () => {
     expect((await activity(w.owner)).map((t) => t.thread_id)).toEqual([asking]);
   });
 
+  it("marks a thread whose agent question waits for the caller (KOBE-1171, AU-11)", async () => {
+    const w = await f.world();
+    const asking = await f.thread(w.owner);
+    const answered = await f.thread(w.owner);
+    await setStatus(w.team, asking, "running");
+    await setStatus(w.team, answered, "running");
+    const question = async (threadId: string, status: "pending" | "skipped") => {
+      const runId = await f.message(w.owner, threadId, "hello");
+      await f.fx.admin.query(
+        `INSERT INTO agent_questions (team_id, run_id, thread_id, user_id, tool_call_id, request,
+                                      status, answered_by, decided_by, answered_at, expires_at)
+         VALUES ($1, $2, $3, $4, 'tc-ask', '{}', $5,
+                 CASE WHEN $5 = 'pending' THEN NULL ELSE 'member' END,
+                 CASE WHEN $5 = 'pending' THEN NULL ELSE $4::uuid END,
+                 CASE WHEN $5 = 'pending' THEN NULL ELSE now() END,
+                 now() + interval '30 minutes')`,
+        [w.team, runId, threadId, w.owner.id, status],
+      );
+    };
+    await question(asking, "pending");
+    await question(answered, "skipped");
+    const listed = new Map((await activity(w.owner)).map((t) => [t.thread_id, t.activity]));
+    expect(listed.get(asking)).toBe("approval");
+    expect(listed.get(answered)).toBe("running");
+  });
+
   it("says where each thread is: its folder and whether it is archived (KOBE-915)", async () => {
     const w = await f.world();
     const loose = await f.thread(w.owner);

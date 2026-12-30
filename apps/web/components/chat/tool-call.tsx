@@ -24,6 +24,7 @@ import { FullOutputStatus, Output, PRE, useFullOutput, type FullOutput } from ".
 import { useSkillOfToolCall } from "./skill-badge";
 import { ApprovalSlot, ArtifactSlot, EgressBlocked, FileSlot } from "./slots";
 import { ElicitationSlot, waitsForInput } from "./elicitation-card";
+import { QuestionSlot, waitsForAnswer } from "./question-card";
 import { SkillDraftCard } from "./skill-draft-card";
 import { AgentDraftCard } from "./agent-draft-card";
 import { EDIT_AGENT_DRAFT_TOOL } from "../../lib/agents/draft-saves";
@@ -36,7 +37,12 @@ import {
 import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
 import { EDIT_SKILL_DRAFT_TOOL, SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
-import { OPEN_FILE_TOOL, PROPOSE_FILE_EDIT_TOOL, SHOW_MEMORY_ITEM_TOOL } from "@kaiju/protocol";
+import {
+  ASK_USER_TOOL,
+  OPEN_FILE_TOOL,
+  PROPOSE_FILE_EDIT_TOOL,
+  SHOW_MEMORY_ITEM_TOOL,
+} from "@kaiju/protocol";
 import { FileEditCard } from "../files/file-edit-card";
 import { OpenFileCard } from "../files/open-file-card";
 import { OpenInMemoryChip } from "./open-in-memory-chip";
@@ -77,7 +83,7 @@ function outcomeOf(activity: ToolActivity, props: ToolCallMessagePartProps): Out
   if (isError) return "error";
   if (props.result !== undefined || activity.result) return "done";
   if (activity.approvalRequested && !activity.approvalResolved) return "waiting";
-  if (waitsForInput(activity)) return "waiting";
+  if (waitsForInput(activity) || waitsForAnswer(activity)) return "waiting";
   return "running";
 }
 
@@ -98,11 +104,14 @@ export function outcomeLabel(
   denied: { readonly reasons: readonly { readonly code: string }[] } | undefined,
   /** A connector's input request waits (KOBE-986), not an approval. */
   input = false,
+  /** The agent's question waits for the member's answer (KOBE-1171). */
+  answer = false,
 ): string {
   if (outcome === "denied" && denied?.reasons.some((r) => r.code === "viewed_file")) {
     return "Not written: you're viewing this file";
   }
   if (outcome === "waiting" && input) return "Waiting for your input";
+  if (outcome === "waiting" && answer) return "Waiting for your answer";
   return OUTCOME_LABEL[outcome];
 }
 
@@ -305,6 +314,9 @@ function ToolCardSlots({
       ))}
       <ApprovalSlot tool={activity} />
       <ElicitationSlot tool={activity} />
+      {toolName === ASK_USER_TOOL && toolCallId !== undefined && (
+        <QuestionSlot toolCallId={toolCallId} args={args} result={result} />
+      )}
       {activity.artifacts.map((artifact) => (
         <ArtifactSlot key={`${artifact.artifact_id}:${artifact.version}`} artifact={artifact} />
       ))}
@@ -460,6 +472,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         activity.approvalRequested === undefined || activity.approvalResolved !== undefined
           ? waitsForInput(activity)
           : false,
+        waitsForAnswer(activity),
       )}
       took={took}
     />

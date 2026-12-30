@@ -14,6 +14,8 @@ export type RunPhase =
   | { readonly kind: "thinking" }
   | { readonly kind: "tool"; readonly tool: string }
   | { readonly kind: "approval" }
+  /** The agent's question waits for the member's answer (KOBE-1171, `ask_user`). */
+  | { readonly kind: "question" }
   | { readonly kind: "budget" };
 
 const WAKING: Record<NonNullable<LiveRun["waking"]>, string> = {
@@ -39,6 +41,8 @@ export function phaseText(phase: RunPhase): string {
       return `Running tool ${phase.tool}`;
     case "approval":
       return "Waiting for your approval";
+    case "question":
+      return "Waiting for your answer";
     case "budget":
       return "Finishing on budget";
   }
@@ -76,6 +80,12 @@ function awaitsApproval(live: LiveRun | undefined): boolean {
   );
 }
 
+function awaitsAnswer(live: LiveRun | undefined): boolean {
+  return Object.values(live?.tools ?? {}).some(
+    (t) => t.question?.requested !== undefined && t.question.resolved === undefined,
+  );
+}
+
 /** The latest tool call without a result (calls arrive in order; object keys keep it). */
 function runningTool(live: LiveRun | undefined): string | undefined {
   const open = Object.values(live?.tools ?? {}).filter(
@@ -92,6 +102,8 @@ export function runPhase(state: ThreadState, budgetExhausted: boolean): RunPhase
     return waking ? { kind: "waking", reason: waking } : undefined;
   }
   const live = currentLive(state);
+  // The run waits in waiting_approval for a question too (AU-5): the question says what it is.
+  if (awaitsAnswer(live) && !awaitsApproval(live)) return { kind: "question" };
   if (activeRun(state)?.status === "waiting_approval" || awaitsApproval(live)) {
     return { kind: "approval" };
   }
@@ -103,7 +115,7 @@ export function runPhase(state: ThreadState, budgetExhausted: boolean): RunPhase
 
 export function steeringMode(state: ThreadState, phase: RunPhase | undefined): SteeringMode {
   if (isInterrupted(state)) return "interrupted";
-  if (phase?.kind === "approval") return "waiting";
+  if (phase?.kind === "approval" || phase?.kind === "question") return "waiting";
   if (phase !== undefined) return "active";
   if (queuedMessages(state).length > 0 || queuingText(state) !== undefined) return "queued";
   return "idle";

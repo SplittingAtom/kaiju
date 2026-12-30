@@ -8,6 +8,7 @@
  * which the entry is the record and the live copy is dropped (contracts decision).
  */
 import type { KaijuEvent, KaijuEventPayload } from "@kaiju/protocol";
+import type { ToolQuestion } from "./agent-question";
 import { messageContextTokens } from "./context-usage";
 import {
   observeOffset,
@@ -61,6 +62,8 @@ export interface ToolActivity {
   readonly approvalResolved?: Payload<"approval.resolved"> | undefined;
   /** The connector's requests for the member's input, in order (KOBE-986). */
   readonly elicitations?: readonly ToolElicitation[] | undefined;
+  /** `ask_user`'s card and how it ended (KOBE-1171): one per call. */
+  readonly question?: ToolQuestion | undefined;
   readonly artifacts: readonly (Payload<"artifact.created"> | Payload<"artifact.updated">)[];
   readonly files: readonly Payload<"file.shared">[];
   /** A `propose_file_edit` proposal the server recorded (KOBE-463): the card's Review. */
@@ -404,12 +407,20 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
         fileOpened: event.payload,
       }));
     // KOBE-464: notebook executions: the notebook panel shows them (KOBE-465, lib/notebooks/executions.ts).
-    // KOBE-1167: ask_user's answer card (ask.*) is rendered by AU-D; no agent asks before then.
+    // KOBE-1171: ask_user's answer card, on its tool call; a `resolved` alone was not shown.
+    case "ask.requested":
+      return withTool(next, event.payload.tool_call_id, (t) => ({
+        ...t,
+        question: { ...t.question, requested: event.payload },
+      }));
+    case "ask.resolved":
+      return withTool(next, event.payload.tool_call_id, (t) => ({
+        ...t,
+        question: { ...t.question, resolved: event.payload },
+      }));
     case "notebook.started":
     case "notebook.output":
     case "notebook.finished":
-    case "ask.requested":
-    case "ask.resolved":
       return next;
     case "entry.committed":
       return commit(next, event.payload);

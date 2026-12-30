@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import type { KeyboardEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createKeyDown, wantsEditLast, type KeyDownInput } from "./composer-handlers";
+import {
+  composerBindings,
+  createKeyDown,
+  NO_QUESTION,
+  wantsEditLast,
+  type KeyDownInput,
+} from "./composer-handlers";
 
 // KOBE-822: an open trigger popover (the @ picker, the / menu) owns these keys. assistant-ui marks
 // it on the input with aria-haspopup="listbox" + aria-controls (no aria-expanded since 0.15.37).
@@ -87,4 +93,17 @@ describe("composer keys with a trigger popover open (KOBE-822)", () => {
       expect(wantsEditLast(key(el, "ArrowUp").event)).toBe(!open);
     },
   );
+});
+
+describe("Go to the agent's question (KOBE-1171, AU-14)", () => {
+  const steer = { run: () => {}, unavailable: undefined };
+  const state = { running: true, readOnly: false, inTrash: false };
+  it("is bound while a question waits, and says why not otherwise", () => {
+    const jump = vi.fn();
+    const bound = composerBindings(() => {}, steer, state, jump)["go-to-question"];
+    expect(bound?.blocker).toBeNull();
+    bound?.onSelect?.();
+    expect(jump).toHaveBeenCalledOnce();
+    expect(composerBindings(() => {}, steer, state)["go-to-question"]?.blocker).toBe(NO_QUESTION);
+  });
 });

@@ -19,6 +19,10 @@ approval mode. Personal, team or site-wide. See [Agents](agents/agents.md).
 **App.** An interactive card a connector tool returns, shown in an answer, the canvas or
 the Workspace Rail. See [Connectors and apps](connectors-and-apps.md).
 
+**Agent question.** A question the agent asks you with an answer card (choices, yes or no, a
+short text) while its run waits for your answer. See
+[Answering the agent's questions](chat/answering-agent-questions.md).
+
 **Approval.** Your yes or no before a tool call runs. A **remembered approval** lets the same tool
 run without asking for a while. See [Approvals](internet-and-approvals/approvals.md).
 

@@ -700,3 +700,61 @@ describe("agent.draft_saved (KOBE-1035)", () => {
     expect(run.agentDraftsCreated).toEqual([A1]);
   });
 });
+
+describe("agent questions (KOBE-1171)", () => {
+  const qid = "00000000-0000-4000-8000-000000001171";
+  const asked = () =>
+    ev("ask.requested", {
+      question_id: qid,
+      tool_call_id: "tc9",
+      questions: [
+        {
+          id: "region",
+          prompt: "Which region?",
+          kind: "single",
+          required: true,
+          options: [
+            { value: "eu", label: "EU" },
+            { value: "us", label: "US" },
+          ],
+        },
+      ],
+      expires_at: "2026-10-02T10:30:00Z",
+    });
+
+  it("keeps the card on its tool call, then how it ended; a replay rebuilds the same", () => {
+    seq = 0;
+    const events = [
+      ev("tool.call", { tool_call_id: "tc9", tool: "ask_user", input: {}, risk: "read" }),
+      asked(),
+      ev("ask.resolved", {
+        question_id: qid,
+        tool_call_id: "tc9",
+        status: "answered",
+        by: "member",
+        decided_by: "00000000-0000-4000-8000-000000000001",
+        answers: { region: { choice: "eu" } },
+      }),
+    ];
+    const { run } = apply(newLiveRun(RUN), events);
+    expect(run.tools.tc9?.question?.requested?.question_id).toBe(qid);
+    expect(run.tools.tc9?.question?.resolved?.status).toBe("answered");
+    expect(apply(newLiveRun(RUN), events).run.tools.tc9).toEqual(run.tools.tc9);
+  });
+
+  it("keeps a question Kaiju declined without a card", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      ev("ask.resolved", {
+        question_id: qid,
+        tool_call_id: "tc9",
+        status: "declined",
+        by: "kaiju",
+        reason: "unattended",
+      }),
+    ]);
+    expect(run.tools.tc9?.question).toEqual({
+      resolved: expect.objectContaining({ reason: "unattended" }),
+    });
+  });
+});

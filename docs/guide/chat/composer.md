@@ -81,7 +81,8 @@ about what you attached; remove the last attachment and the usual ones come back
 
 The edge of the conversation glows gold while the agent is stopped waiting for you: an approval
 to decide ("Waiting for your approval", see [Approvals](../internet-and-approvals/approvals.md)),
-an interrupted answer to **Retry from last entry** or **Continue without retry**
+a question of the agent's to answer ("Waiting for your answer", see
+[Answering the agent's questions](answering-agent-questions.md)), an interrupted answer to **Retry from last entry** or **Continue without retry**
 ("Interrupted"), or a paused queue to resume
 ("Queue paused."). The glow stays until you respond. After a run fails, the edge glows red until
 you send your next message or press **Retry** on the failed answer (see

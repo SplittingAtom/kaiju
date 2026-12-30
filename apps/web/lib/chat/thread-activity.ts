@@ -33,11 +33,17 @@ export function activityOfSummary(summary: ThreadSummary): ThreadActivity {
   return summary.status === "running" ? "running" : "idle";
 }
 
-/** Approvals the open thread's run waits on, asked of the viewer and not answered yet. */
+/**
+ * Approvals the open thread's run waits on, asked of the viewer and not answered yet; an agent's
+ * question waiting for the viewer's answer counts too (KOBE-1171, AU-11: the rail's amber dot and
+ * the tab title's mark).
+ */
 export function waitingApprovals(state: ThreadState): number {
   if (state.summary?.readOnly === true || !isThreadRunning(state)) return 0;
   return Object.values(state.live?.tools ?? {}).filter(
-    (t) => t.approvalRequested !== undefined && t.approvalResolved === undefined,
+    (t) =>
+      (t.approvalRequested !== undefined && t.approvalResolved === undefined) ||
+      (t.question?.requested !== undefined && t.question.resolved === undefined),
   ).length;
 }
 

@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { ElicitationField } from "@kaiju/protocol";
 import { fieldLabel, type FormValue, type FormValues } from "../../lib/chat/elicitation";
 import { visible } from "../../lib/security/visible";
+import { cn } from "../../lib/utils";
 import chat from "./chat.module.css";
 import styles from "./elicitation.module.css";
 
@@ -40,31 +42,159 @@ function Help({ field, id }: { readonly field: ElicitationField; readonly id: st
   );
 }
 
-function MultiSelect({ field, id, value, disabled, onChange }: FieldProps) {
-  const picked = Array.isArray(value) ? (value as readonly string[]) : [];
-  const toggle = (option: string, on: boolean) =>
-    onChange(on ? [...picked, option] : picked.filter((v) => v !== option));
+/** One choice of a {@link ChoiceGroup}: its label and an optional description line. */
+export interface ChoiceOption {
+  readonly value: string;
+  readonly label: string;
+  readonly description?: string | undefined;
+}
+
+/** The "Other" choice of a {@link ChoiceGroup}: a last option whose text box it enables. */
+export interface OtherChoice {
+  readonly on: boolean;
+  readonly text: string;
+  readonly maxLength: number;
+  /** The text box's accessible name ("Other answer for …"). */
+  readonly label: string;
+  onChange(on: boolean, text: string): void;
+}
+
+/**
+ * A group of radio buttons or checkboxes (KOBE-986, extended for `ask_user` by KOBE-1171): a
+ * `fieldset` with the question as its `legend`, each option's label and description line, and an
+ * optional "Other" with a text box it enables and focuses. Native inputs, so arrow keys move in a
+ * radio group and Space toggles a checkbox. Input values are indexes: no option value reaches the
+ * page.
+ */
+export function ChoiceGroup({
+  id,
+  legend,
+  help,
+  error,
+  type,
+  options,
+  picked,
+  other,
+  disabled,
+  onPick,
+}: {
+  readonly id: string;
+  readonly legend: ReactNode;
+  readonly help?: ReactNode;
+  /** Why the answer does not fit yet, linked to the group with `aria-describedby`. */
+  readonly error?: string | undefined;
+  readonly type: "radio" | "checkbox";
+  readonly options: readonly ChoiceOption[];
+  readonly picked: readonly string[];
+  readonly other?: OtherChoice | undefined;
+  readonly disabled: boolean;
+  onPick(values: readonly string[]): void;
+}) {
+  const otherBox = useRef<HTMLInputElement>(null);
+  const focusOther = useRef(false);
+  useEffect(() => {
+    if (other?.on && focusOther.current) otherBox.current?.focus();
+    focusOther.current = false;
+  }, [other?.on]);
+  const radio = type === "radio";
+  const pick = (value: string, on: boolean) => {
+    if (radio) {
+      onPick([value]);
+      if (other?.on) other.onChange(false, other.text);
+      return;
+    }
+    onPick(on ? [...picked, value] : picked.filter((v) => v !== value));
+  };
+  const setOther = (on: boolean) => {
+    if (!other) return;
+    focusOther.current = on;
+    if (radio && on) onPick([]);
+    other.onChange(on, other.text);
+  };
+  const describedBy =
+    [help === undefined ? undefined : `${id}-help`, error === undefined ? undefined : `${id}-error`]
+      .filter((x) => x !== undefined)
+      .join(" ") || undefined;
   return (
-    <fieldset
-      className={styles.field}
-      aria-describedby={field.description === undefined ? undefined : `${id}-help`}
-    >
-      <legend>
-        <LabelText field={field} />
-      </legend>
-      <Help field={field} id={`${id}-help`} />
-      {(field.options ?? []).map((o) => (
-        <label key={o.value}>
+    <fieldset className={styles.field} aria-describedby={describedBy}>
+      <legend className={styles.legend}>{legend}</legend>
+      {help !== undefined && (
+        <span id={`${id}-help`} className={chat.hint}>
+          {help}
+        </span>
+      )}
+      {options.map((o, i) => (
+        <label key={o.value} className={styles.choice}>
           <input
-            type="checkbox"
-            checked={picked.includes(o.value)}
+            type={type}
+            name={id}
+            value={String(i)}
+            checked={picked.includes(o.value) && !(radio && other?.on === true)}
             disabled={disabled}
-            onChange={(e) => toggle(o.value, e.target.checked)}
-          />{" "}
-          {visible(o.label)}
+            onChange={(e) => pick(o.value, e.target.checked)}
+          />
+          <span>
+            {visible(o.label)}
+            {o.description !== undefined && (
+              <span className={cn(chat.hint, styles.choiceDescription)}>
+                {visible(o.description)}
+              </span>
+            )}
+          </span>
         </label>
       ))}
+      {other && (
+        <div className={styles.other}>
+          <label className={styles.choice}>
+            <input
+              type={type}
+              name={id}
+              value="other"
+              checked={other.on}
+              disabled={disabled}
+              onChange={(e) => setOther(e.target.checked)}
+            />
+            <span>Other</span>
+          </label>
+          <input
+            ref={otherBox}
+            type="text"
+            aria-label={other.label}
+            value={other.text}
+            maxLength={other.maxLength}
+            disabled={disabled || !other.on}
+            onChange={(e) => other.onChange(other.on, e.target.value)}
+            onKeyDown={noEnterSubmit}
+          />
+        </div>
+      )}
+      {error !== undefined && (
+        <span id={`${id}-error`} className={chat.errorText}>
+          {error}
+        </span>
+      )}
     </fieldset>
+  );
+}
+
+/** Enter in a one-line box never sends the card (§10): only its button does. */
+export function noEnterSubmit(e: KeyboardEvent<HTMLInputElement>): void {
+  if (e.key === "Enter") e.preventDefault();
+}
+
+function MultiSelect({ field, id, value, disabled, onChange }: FieldProps) {
+  const picked = Array.isArray(value) ? (value as readonly string[]) : [];
+  return (
+    <ChoiceGroup
+      id={id}
+      legend={<LabelText field={field} />}
+      help={field.description === undefined ? undefined : visible(field.description)}
+      type="checkbox"
+      options={field.options ?? []}
+      picked={picked}
+      disabled={disabled}
+      onPick={(values) => onChange(values)}
+    />
   );
 }
 

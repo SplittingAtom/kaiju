@@ -11,7 +11,7 @@ import { currentRunId, isThreadRunning, type ThreadState } from "./thread-state"
 export type EdgeGlow = "waiting" | "error";
 
 /** Why the conversation waits for the member; null when it doesn't. */
-export type WaitingReason = "approval" | "interrupted" | "queue-paused";
+export type WaitingReason = "approval" | "question" | "interrupted" | "queue-paused";
 
 /**
  * What the run is blocked on, from the member's side. Kaiju runs have no other ask-the-member
@@ -21,7 +21,8 @@ export type WaitingReason = "approval" | "interrupted" | "queue-paused";
  * `awaiting_user` and the run goes on), so it is not here.
  */
 export function waitingReason(state: ThreadState): WaitingReason | null {
-  if (runPhase(state, false)?.kind === "approval") return "approval";
+  const phase = runPhase(state, false)?.kind;
+  if (phase === "approval" || phase === "question") return phase;
   if (currentRunId(state) !== undefined) return null;
   if (isInterrupted(state)) return "interrupted";
   if (state.queuePaused && queuedMessages(state).length > 0) return "queue-paused";
@@ -84,6 +85,7 @@ const COLLAPSED = "Conversation collapsed";
 
 const WAITING: Readonly<Record<WaitingReason, { text: string; why: string }>> = {
   approval: { text: "Approval", why: "waiting for your approval" },
+  question: { text: "Question", why: "waiting for your answer" },
   interrupted: { text: "Interrupted", why: "interrupted, waiting for Retry or Continue" },
   "queue-paused": { text: "Queue paused", why: "the queue is paused" },
 };
