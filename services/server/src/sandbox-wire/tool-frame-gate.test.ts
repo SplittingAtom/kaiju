@@ -571,6 +571,13 @@ describe("tool frame specs (KOBE-706 review)", () => {
       "ask.create": { allowance: "check", tool: "ask_user" },
       "ask.poll": { allowance: "stored", tool: "(frame.tool)" },
     });
+    // KOBE-1169: `stored` skips the in-memory allowance; only ask.poll (bound by its question
+    // row) may use it. A new kind that wants it needs a review of its own row check.
+    expect(
+      Object.entries(specs)
+        .filter(([, spec]) => spec.allowance === "stored")
+        .map(([type]) => type),
+    ).toEqual(["ask.poll"]);
   });
 });
 

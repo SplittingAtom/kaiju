@@ -249,13 +249,27 @@ describe("who answers (ac-2)", () => {
 });
 
 describe("limits (ac-3)", () => {
-  it("a second question while one waits is declined busy", async () => {
+  it("a second question while one waits is declined busy, and busy declines count toward no limit", async () => {
     const w = await world();
-    await ask(w);
-    expect(await ask(w)).toMatchObject({
-      kind: "result",
-      result: { status: "declined", reason: "busy" },
-    });
+    const first = idOf(await ask(w));
+    for (let i = 0; i < ASK_USER_UNANSWERED_IN_A_ROW_MAX + 1; i += 1) {
+      expect(await ask(w)).toMatchObject({
+        kind: "result",
+        result: { status: "declined", reason: "busy" },
+      });
+    }
+    await answerQuestion(deps.db(), { teamId: w.team, userId: w.user }, first, { action: "skip" });
+    // Six busy declines, but the member saw none of them: the next question is asked.
+    expect((await ask(w)).kind).toBe("waiting");
+  });
+
+  it("secret_question declines count toward the in-a-row limit", async () => {
+    const w = await world();
+    const secret = input({ prompt: "What is your password?", kind: "text", options: undefined });
+    for (let i = 0; i < ASK_USER_UNANSWERED_IN_A_ROW_MAX; i += 1) {
+      expect(await ask(w, secret)).toMatchObject({ result: { reason: "secret_question" } });
+    }
+    expect(await ask(w)).toMatchObject({ result: { status: "declined", reason: "limit" } });
   });
 
   it(`declines past ${ASK_USER_PER_RUN_MAX} questions in a run`, async () => {

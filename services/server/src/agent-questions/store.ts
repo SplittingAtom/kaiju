@@ -128,7 +128,11 @@ export async function lockPendingOfRun(
   return raw === undefined ? undefined : toRow(raw);
 }
 
-/** What the AU-8 limits read: the run's questions, and how many of the newest went unanswered. */
+/**
+ * What the AU-8 limits read: the run's questions, and how many of the newest went unanswered.
+ * Kaiju's own `busy` declines count toward neither limit (the member never saw them); every other
+ * decline does (a `secret_question` loop must stop too).
+ */
 export async function runQuestionCounts(
   tx: KaijuTx,
   teamId: string,
@@ -142,11 +146,12 @@ export async function runQuestionCounts(
   const res = await tx.execute<{ total: number; pending: number; recent: string[] | null }>(sql`
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE status = 'pending')::int AS pending,
-           (SELECT array_agg(status) FROM (
-              SELECT status FROM agent_questions
+           (SELECT array_agg(status ORDER BY created_at DESC, id DESC) FROM (
+              SELECT status, created_at, id FROM agent_questions
                WHERE team_id = ${teamId} AND run_id = ${runId} AND status <> 'pending'
+                 AND ${COUNTED}
                ORDER BY created_at DESC, id DESC LIMIT ${window}) recent) AS recent
-      FROM agent_questions WHERE team_id = ${teamId} AND run_id = ${runId}`);
+      FROM agent_questions WHERE team_id = ${teamId} AND run_id = ${runId} AND ${COUNTED}`);
   const row = res.rows[0];
   const recent = row?.recent ?? [];
   let unanswered = 0;
@@ -157,6 +162,9 @@ export async function runQuestionCounts(
   }
   return { total: row?.total ?? 0, pending: row?.pending ?? 0, unansweredInARow: unanswered };
 }
+
+/** The rows the AU-8 limits count: all but Kaiju's `busy` declines. */
+const COUNTED = sql`reason IS DISTINCT FROM 'busy'`;
 
 export interface NewQuestion {
   readonly teamId: string;
@@ -212,7 +220,9 @@ export async function insertDeclinedQuestion(
 /** How a pending question ends. */
 export type Resolution =
   | { readonly status: "answered"; readonly decidedBy: string; readonly answers: AskAnswers }
-  | { readonly status: "skipped" | "replied"; readonly decidedBy: string }
+  | { readonly status: "skipped"; readonly decidedBy: string }
+  /** AU-4: `clientKey` is the send's own key, so a resend answers with the same result. */
+  | { readonly status: "replied"; readonly decidedBy: string; readonly clientKey?: string }
   | { readonly status: "timed_out" | "cancelled" };
 
 const BY: Readonly<Record<Resolution["status"], AgentQuestionAnsweredBy>> = {
@@ -235,10 +245,12 @@ export async function resolveQuestionRow(
 ): Promise<{ readonly row: QuestionRow; readonly event: NewRunEvent }> {
   const decidedBy = "decidedBy" in resolution ? resolution.decidedBy : null;
   const answers = resolution.status === "answered" ? JSON.stringify(resolution.answers) : null;
+  const clientKey = resolution.status === "replied" ? (resolution.clientKey ?? null) : null;
   const res = await tx.execute<RawRow>(sql`
     UPDATE agent_questions
        SET status = ${resolution.status}, answered_by = ${BY[resolution.status]},
-           decided_by = ${decidedBy}, answers = ${answers}::jsonb, answered_at = now()
+           decided_by = ${decidedBy}, answers = ${answers}::jsonb, answered_at = now(),
+           reply_client_key = ${clientKey}
      WHERE team_id = ${row.teamId} AND id = ${row.id} AND status = 'pending'
      RETURNING ${COLUMNS}`);
   const raw = res.rows[0];

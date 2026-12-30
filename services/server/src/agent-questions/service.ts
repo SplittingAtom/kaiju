@@ -423,9 +423,12 @@ export async function replyToPendingQuestionInTx(
   run: RunRow,
   memberId: string,
   text: string,
+  clientKey: string | null = null,
   now: Date = new Date(),
 ): Promise<boolean> {
   if (run.status !== "waiting_approval" || thread.ownerUserId !== memberId) return false;
+  // Longer than the run's event keeps it: never cut, it goes the usual way instead.
+  if (text.length > STEER_EVENT_MAX_CHARS) return false;
   if (run.threadId !== thread.id) return false;
   const res = await tx.execute<{ id: string }>(sql`
     SELECT id FROM agent_questions
@@ -441,9 +444,14 @@ export async function replyToPendingQuestionInTx(
     await resolveQuestionInTx(tx, thread, run, row, { status: "timed_out" });
     return false;
   }
-  await resolveQuestionInTx(tx, thread, run, row, { status: "replied", decidedBy: memberId }, [
-    { type: "steer.applied", payload: { content: text.slice(0, STEER_EVENT_MAX_CHARS) } },
-  ]);
+  await resolveQuestionInTx(
+    tx,
+    thread,
+    run,
+    row,
+    { status: "replied", decidedBy: memberId, ...(clientKey === null ? {} : { clientKey }) },
+    [{ type: "steer.applied", payload: { content: text } }],
+  );
   return true;
 }
 
@@ -458,6 +466,7 @@ export async function replyInThreadInTx(
   thread: ThreadRow,
   memberId: string,
   text: string,
+  clientKey: string | null = null,
 ): Promise<string | undefined> {
   if (thread.ownerUserId !== memberId || text.trim() === "") return undefined;
   // The question's run must be this thread's own run (the table does not enforce it).
@@ -471,7 +480,8 @@ export async function replyInThreadInTx(
   if (runId === undefined) return undefined;
   const run = await lockRunRow(tx, teamId, runId);
   if (!run) return undefined;
-  return (await replyToPendingQuestionInTx(tx, thread, run, memberId, text)) ? run.id : undefined;
+  const replied = await replyToPendingQuestionInTx(tx, thread, run, memberId, text, clientKey);
+  return replied ? run.id : undefined;
 }
 
 /** As the orchestrator's steer (the event payload cap is 256 KiB). */
