@@ -35,6 +35,30 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
       --set "sandbox.modelGatewayAccess=$1" --set server.sessionTokenTtlSeconds=900 2>&1
   }
 
+  # KOBE-1166: the config generation guard. The team NetworkPolicy names the generation (the Helm
+  # revision) that wrote it, and a pod of an older one never writes it again.
+  gen_annotation='kobe\.splittingatom\.io/config-generation'
+  current_generation() { $KUBECTL -n "$NS" get configmap kaiju-config-generation -o jsonpath='{.data.generation}' 2>/dev/null; }
+  policy_state() { # "<generation stamp> <spec>" of the team's sandbox NetworkPolicy
+    $KUBECTL -n "$TEAM_NS" get networkpolicy kaiju-sandbox-isolation \
+      -o jsonpath="{.metadata.annotations.${gen_annotation}} {.spec}" 2>/dev/null
+  }
+  # A pod of the previous release, kept running past the rollout: a copy of a scheduler pod from
+  # before the upgrade (its old config and generation), outside any ReplicaSet (no
+  # pod-template-hash, so none adopts and deletes it). It reconciles at start and every 30 s.
+  STALE_POD=kaiju-scheduler-kobe-1166-stale
+  stale_pod_spec() { # scheduler pod JSON on stdin
+    jq --arg name "$STALE_POD" '{apiVersion: "v1", kind: "Pod",
+      metadata: {name: $name, namespace: .metadata.namespace,
+        labels: (.metadata.labels | del(.["pod-template-hash"]))},
+      spec: (.spec | del(.nodeName))}'
+  }
+  stale_summary() { # its newest team reconcile summary
+    $KUBECTL -n "$NS" logs "pod/$STALE_POD" --all-containers 2>/dev/null |
+      grep '"msg":"team namespaces reconciled"' | tail -n 1 || true
+  }
+  old_scheduler=$($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=scheduler -o json | jq '.items[0]')
+
   mg_url="http://$(svc_ip kaiju-model-gateway)/healthz"
   server_url="http://$(svc_ip kaiju-server):8081/healthz"
   # The sandbox is awake and connected when the section starts (hibernation is off the path here).
@@ -57,6 +81,24 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
     "$(if until_ok 90 sbx_reaches "$server_url"; then echo yes; else echo no; fi)"
   if until_ok 90 sbx_cannot_reach "$mg_url"; then ok "the awake sandbox can no longer reach the model gateway"
   else fail "the awake sandbox can no longer reach the model gateway"; fi
+
+  # KOBE-1166: a pod still on the previous config (gateway allowed) must not put it back.
+  gen_now=$(current_generation)
+  contains "the team policy names the upgrade's config generation ($gen_now)" "^${gen_now:-none} [{]" "$(policy_state)"
+  policy_before_stale=$(policy_state)
+  $KUBECTL delete pod "$STALE_POD" -n "$NS" --ignore-not-found --wait=true >/dev/null 2>&1 || true
+  if stale_pod_spec <<<"$old_scheduler" | $KUBECTL apply -f - >/dev/null; then ok "a pod of the previous release runs past the rollout"
+  else fail "a pod of the previous release runs past the rollout"; fi
+  contains "its team reconcile left the namespaces to the current generation" '"generationSkipped":[1-9]' \
+    "$(wait_for 180 '"generationSkipped":[1-9]' stale_summary)"
+  contains "it changed no team policy" '"policyChanged":0' "$(stale_summary)"
+  policy_after_stale=$(policy_state)
+  if [[ -n "$policy_before_stale" && "$policy_after_stale" == "$policy_before_stale" ]]; then
+    ok "the team policy is still the one the upgrade wrote (same generation and rules)"
+  else fail "the team policy is still the one the upgrade wrote: before [$policy_before_stale] after [$policy_after_stale]"; fi
+  if sbx_cannot_reach "$mg_url"; then ok "the awake sandbox still cannot reach the withdrawn model gateway"
+  else fail "the awake sandbox still cannot reach the withdrawn model gateway (an old pod put it back)"; fi
+  $KUBECTL delete pod "$STALE_POD" -n "$NS" --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 || true
 
   # Allow it again: the newly allowed service, reached by the same sandbox pod, no wake, no recreate.
   before_pods=$(reconciler_pods)

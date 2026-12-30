@@ -174,6 +174,11 @@ export function createFakeKube(): FakeKube {
       fake.calls.push({ verb: "apply", kind: object.kind, ...object.metadata });
       maybeFail("apply", object.kind, object.metadata.name);
       const existing = store.get(key({ ...object, ...object.metadata }));
+      // Like the API server: a resourceVersion in the applied object is a precondition (KOBE-1166).
+      const rv = object.metadata.resourceVersion;
+      if (rv !== undefined && rv !== existing?.metadata.resourceVersion) {
+        throw new KubeApiError(409, `${object.kind} ${object.metadata.name}: the object has been modified`);
+      }
       // Apply keeps status and other managers' fields; the applied fields win.
       const merged = existing
         ? { ...existing, ...object, metadata: { ...existing.metadata, ...object.metadata } }

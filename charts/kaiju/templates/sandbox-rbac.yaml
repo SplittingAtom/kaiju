@@ -161,7 +161,8 @@ subjects:
     namespace: {{ .Release.Namespace }}
 ---
 # In the release namespace: the Services sandboxes reach (their ClusterIPs go into /etc/hosts of
-# sandbox pods) and the image pull Secrets copied into team namespaces, read by name only; and the
+# sandbox pods), the image pull Secrets copied into team namespaces and the config generation
+# (KOBE-1166), read by name only; and the
 # Deployments' replica counts for the Site console's system health summary (KOBE-852).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -186,6 +187,13 @@ rules:
       - {{ .name | quote }}
       {{- end }}
   {{- end }}
+  # KOBE-1166: the config generation in force, so a pod of the previous release writes nothing
+  # into team namespaces during a rolling upgrade. Read by name only.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+    resourceNames:
+      - {{ include "kaiju.configGenerationName" . | quote }}
   # KOBE-852: the Site console's system health summary reads whether Kaiju's Deployments are at
   # their desired replicas. Read-only, this namespace only (list: the server filters the chart's).
   - apiGroups: ["apps"]

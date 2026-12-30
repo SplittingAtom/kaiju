@@ -2293,7 +2293,7 @@ Settings that most installs leave at their defaults; each has a comment in
 | `postgres.external.appUrlKey`, `migrateUrlKey`, `appRole`                           | `app-url`, `migrate-url`, `kobe_app`                           | Keys in `postgres.external.existingSecret` and the app login role the migration runner grants privileges to.                                                                                                                |
 | `postgres.cnpg.operatorNamespace`                                                   | `cnpg-system`                                                  | Namespace of the CloudNativePG operator, admitted through the Postgres NetworkPolicy.                                                                                                                                       |
 | `postgres.cnpg.appRoleInRoles`                                                      | `[]`                                                           | Must stay empty: the migration Job refuses an app role with any membership but `kobe_quick_setup`.                                                                                                                          |
-| `server.teamReconcileSeconds`                                                       | `300`                                                          | Seconds between reconciles of every team namespace (0 = only at start, else 30..86400).                                                                                                                                     |
+| `server.teamReconcileSeconds`                                                       | `300`                                                          | Seconds between reconciles of every team namespace, by the server and the scheduler (0 = only at start, else 30..86400).                                                                                                                                     |
 | `server.connectorRefreshSeconds`                                                    | `3600`                                                         | Seconds between tool-drift probes of pinned MCP connectors (0 = never, else 60..86400).                                                                                                                                     |
 | `server.skillRescanIncompleteSuspendHours`                                          | `24`                                                           | Hours a skill rescan may keep timing out before the version is suspended (0 = never).                                                                                                                                       |
 | `server.sessionTokenTtlSeconds`                                                     | `900`                                                          | Lifetime of sandbox session tokens (10..900); leave it.                                                                                                                                                                     |
@@ -2418,6 +2418,26 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Old pods no longer undo a team policy during a rollout (KOBE-1166).** Each release now
+  carries a config generation, its Helm revision, in the server's and the scheduler's sandbox
+  config and in a new ConfigMap `<release>-config-generation` (which the server and the scheduler
+  may read, by name only). A team namespace's NetworkPolicies and SandboxTemplates carry
+  the generation that wrote them (annotation `kobe.splittingatom.io/config-generation`). A pod
+  whose generation is not the one in that ConfigMap, i.e. a pod of the previous release while an
+  upgrade or a `helm rollback` rolls out, writes nothing into team namespaces: before, it could
+  put a withdrawn permission (the model gateway, an egress rule) back until the next pass of a new
+  pod, up to one interval. Its reconcile logs `generationSkipped` and a warning, and counts
+  `kaiju_team_reconcile_generation_skips_total`; a count that keeps rising after the rollout
+  means a pod runs a config Helm no longer applies. A rollback and a reinstall work as before:
+  the ConfigMap, not the larger number, decides. During the rollout a member whose Workspace has
+  no sandbox namespace yet and lands on an old pod is asked to retry. The first rollout to this
+  release converges as usual (the policies are not stamped yet; the previous release's pods
+  still reconcile until they are gone), and stamps them. **Every `helm upgrade` now restarts the
+  server and the scheduler**, even when nothing else changed: the revision is part of their pod
+  spec. With `helm template` or Argo CD every render is revision 1, so the guard cannot tell
+  releases apart and the reconcile behaves as before. **The scheduler now honours
+  `server.teamReconcileSeconds`** (it reconciled every 300 s whatever the value; `0` now means
+  only at start for it too).
 - **Bifrost v2.9.2 (KOBE-1143, approved by Chris 2026-12-27 at the final gate KOBE-1079).** The chart's Bifrost moves
   from v2.9.1 to v2.9.2 (pinned by digest; the image's busybox security fixes). On its first start
   it adds six nullable columns to its store on the Bifrost PVC (`config.db`); nothing is rewritten,
