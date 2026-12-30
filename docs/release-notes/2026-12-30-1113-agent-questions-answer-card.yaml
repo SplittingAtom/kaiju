@@ -1,0 +1,5 @@
+title: The agent can ask you with an answer card
+summary: When the agent needs a choice only you can make, it can ask up to four questions on a card in the conversation (choices, yes or no, a short text, Other). Send your answers, skip them, or just reply in a message.
+guide: chat/answering-agent-questions.md
+audience: member
+icon: message

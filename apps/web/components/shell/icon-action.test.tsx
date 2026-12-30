@@ -197,6 +197,8 @@ describe("command registry", () => {
       "close-pane": "Mod+Alt+X",
       "focus-first-pane": "Mod+Alt+1",
       "focus-second-pane": "Mod+Alt+2",
+      // KOBE-1171: Go to the agent's question (AU-14), a Mod+Alt chord too.
+      "go-to-question": "Mod+Alt+A",
       // The sheet's own key; not one of the twelve.
       "keyboard-shortcuts": "?",
     });

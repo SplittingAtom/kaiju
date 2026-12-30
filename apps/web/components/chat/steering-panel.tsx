@@ -26,6 +26,7 @@ import { cn } from "../../lib/utils";
 import { IconAction } from "../shell/icon-action";
 import { toneClass } from "../ui/status";
 import { scrollToPendingApproval } from "./approval-card";
+import { focusWaitingQuestion } from "./question-card";
 import { Button } from "../ui/button";
 import { AgentIconBadge } from "../agents/agent-icon";
 import { useDraftAgentIcon, useDraftAgentName } from "./agent-picker";
@@ -102,8 +103,8 @@ function StatusRow({
       {agent && <span aria-hidden>·</span>}
       <Elapsed since={runStartedAt(state)} runId={currentRunId(state) ?? ""} />
       <span aria-hidden>·</span>
-      {phase.kind === "approval" ? (
-        <ApprovalPhase reader={state.summary?.readOnly === true} />
+      {phase.kind === "approval" || phase.kind === "question" ? (
+        <ApprovalPhase kind={phase.kind} reader={state.summary?.readOnly === true} />
       ) : (
         <span data-phase={phase.kind} className="text-foreground">
           {phaseText(phase)}
@@ -114,19 +115,27 @@ function StatusRow({
 }
 
 /**
- * "Waiting for your approval" above the composer until the approval is decided (KOBE-301): amber
- * with a clock, and Show to bring the card back into view when the member scrolled away.
+ * "Waiting for your approval" above the composer until the approval is decided (KOBE-301), or
+ * "Waiting for your answer" while the agent's question waits (KOBE-1171): amber with a clock, and
+ * Show to bring the card back into view when the member scrolled away.
  */
-function ApprovalPhase({ reader }: { readonly reader: boolean }) {
+function ApprovalPhase({
+  kind,
+  reader,
+}: {
+  readonly kind: "approval" | "question";
+  readonly reader: boolean;
+}) {
+  const question = kind === "question";
   return (
     <>
       <span
-        data-phase="approval"
-        data-kaiju-approval-note
+        data-phase={kind}
+        data-kaiju-approval-note={question ? undefined : ""}
         className={cn("inline-flex items-center gap-1 font-medium", toneClass("attention"))}
       >
         <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-        {phaseText({ kind: "approval" })}
+        {phaseText({ kind })}
       </span>
       {!reader && (
         <Button
@@ -134,7 +143,7 @@ function ApprovalPhase({ reader }: { readonly reader: boolean }) {
           variant="link"
           size="xs"
           className="h-auto px-1 py-0 text-xs"
-          onClick={() => scrollToPendingApproval()}
+          onClick={() => (question ? focusWaitingQuestion() : scrollToPendingApproval())}
         >
           Show
         </Button>

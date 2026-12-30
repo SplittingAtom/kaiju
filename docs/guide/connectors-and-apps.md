@@ -227,6 +227,8 @@ a few details, or to finish a step on a page of their own (signing a form, payin
 account). Kaiju shows the question on the tool call's card in the conversation, like an approval,
 and the run waits for your answer. The agent never sees the question or your answer: only the
 tool's final result.
+(Questions the agent itself asks you are a different card: see
+[Answering the agent's questions](chat/answering-agent-questions.md).)
 
 - **A form.** The card shows the connector's name, its message as the connector wrote it, and the
   fields it asks for (required ones are marked). **Accept** sends your answers, **Decline** says no,

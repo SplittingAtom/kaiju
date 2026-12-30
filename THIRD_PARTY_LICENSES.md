@@ -1626,12 +1626,13 @@ Used to develop, test and run CI for Kaiju; never shipped in an image or install
 
 From `e2e/browser/package-lock.json`.
 
-7 packages, 0 of them shipped in an image.
+8 packages, 0 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
 | @playwright/test | 1.55.1 | Apache-2.0 | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/@playwright/test/v/1.55.1) |
 | @types/node | 24.19.0 | MIT | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/@types/node/v/24.19.0) |
+| axe-core | 4.14.1 | MPL-2.0 | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/axe-core/v/4.14.1) |
 | fsevents | 2.3.2 | MIT | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/fsevents/v/2.3.2) |
 | playwright-core | 1.55.1 | Apache-2.0 | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/playwright-core/v/1.55.1) |
 | playwright | 1.55.1 | Apache-2.0 | test-only | e2e/browser (run against a deployment, not shipped) | [license](https://www.npmjs.com/package/playwright/v/1.55.1) |

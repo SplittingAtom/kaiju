@@ -12,6 +12,8 @@ import { ComposerSelectors, type useComposerPicker } from "./composer-selectors"
 import { PlusMenu } from "./plus-menu";
 import styles from "./chat.module.css";
 import { COMPOSER_HINT_ID, usePaneDomId } from "./pane-context";
+import { formatShortcut } from "../../lib/shell/commands";
+import { isMacPlatform, shortcutOf } from "../../lib/shell/shortcuts";
 
 type Dictation = ReturnType<typeof useComposerDictation>;
 type Picker = ReturnType<typeof useComposerPicker>;
@@ -81,12 +83,15 @@ export function ComposerHint({
   piRefusal,
   dictation,
   running,
+  asking = false,
 }: {
   readonly rowDrop: ReturnType<typeof useComposerMentionDrop>;
   readonly blocker: string | undefined;
   readonly piRefusal: string | null;
   readonly dictation: Dictation;
   readonly running: boolean;
+  /** The agent's question waits for the member (KOBE-1171): a message answers it. */
+  readonly asking?: boolean;
 }) {
   const hintId = usePaneDomId(COMPOSER_HINT_ID);
   return (
@@ -116,6 +121,11 @@ export function ComposerHint({
         </span>
       ) : dictation.listening ? (
         "Listening… speak your prompt, then press the mic again to stop"
+      ) : asking ? (
+        <span className="block truncate" data-kaiju-question-hint="">
+          Enter answers the agent&apos;s question with your message ·{" "}
+          {formatShortcut(shortcutOf("go-to-question"), isMacPlatform())} goes to its card
+        </span>
       ) : running ? (
         // Key hints stay on one line (ellipsized on a phone), so the row never grows as a run
         // starts; statuses and errors above still wrap.

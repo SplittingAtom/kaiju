@@ -50,6 +50,7 @@ sheet.
 | Mod+.                              | Stop                                                                  |
 | Mod+Shift+E, or Up in an empty box | Edit your last message                                                |
 | Mod+Shift+L                        | Learn from this chat (new messages since the last pass)               |
+| Mod+Alt+A                          | Go to the agent's question card, from the message box                 |
 | Mod+Shift+X                        | Open the first app in the Workspace Rail (when you have picker apps)  |
 | @                                  | Mention one of your files in the message                              |
 | /                                  | Slash commands, at the start of the message box                       |
