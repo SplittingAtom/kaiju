@@ -276,6 +276,7 @@ export class RunFixture {
   readonly fx = new EventStreamFixture();
   readonly auth = new FakeSandboxAuth();
   readonly listeners: Awaited<ReturnType<typeof sandboxListener>>[] = [];
+  readonly #runEnds = new Set<Promise<void>>();
   readonly workspaces: FakeWorkspace[] = [];
 
   async setup(
@@ -340,9 +341,37 @@ export class RunFixture {
         },
       },
     }));
+    for (const r of this.fx.replicas) this.#trackRunEnds(r.deps.runs);
     for (let i = 0; i < this.fx.replicas.length; i += 1) {
       this.listeners.push(await sandboxListener(this.fx.replica(i).deps, this.auth));
     }
+  }
+
+  /**
+   * The sandbox wire fires `onRunEnded` (bind the prompt entry, advance the thread's queue) without
+   * anyone awaiting it, after the run is already `completed`: `quiesce()` waits for those.
+   */
+  #trackRunEnds(runs: {
+    onRunEnded: (event: { teamId: string; runId: string; threadId: string }) => Promise<void>;
+  }): void {
+    const original = runs.onRunEnded.bind(runs);
+    runs.onRunEnded = (event) => {
+      const task = original(event).finally(() => this.#runEnds.delete(task));
+      this.#runEnds.add(task);
+      return task;
+    };
+  }
+
+  /**
+   * Waits until nothing the runs started is still in flight: every `onRunEnded` (and the queue
+   * advance it ends in) and the orchestrators' own tracked tasks. A test that counts statements
+   * calls it after a run completes, so the run's tail cannot land in the next measured window.
+   */
+  async quiesce(): Promise<void> {
+    do {
+      while (this.#runEnds.size > 0) await Promise.allSettled([...this.#runEnds]);
+      for (const r of this.fx.replicas) await r.deps.runs.idle();
+    } while (this.#runEnds.size > 0);
   }
 
   async teardown(): Promise<void> {

@@ -95,6 +95,9 @@ async function measuredSend(
   const start = await ws.started(runId);
   ws.reply(start, "done");
   await f.until(w.team, runId, "completed");
+  // The run's end binds its prompt entry and advances the queue after "completed": wait for it,
+  // or it lands in the next send's window (KOBE-1174).
+  await f.quiesce();
   return sent;
 }
 
