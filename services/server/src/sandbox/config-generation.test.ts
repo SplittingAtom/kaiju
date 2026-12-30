@@ -270,13 +270,20 @@ describe("config generation guard (KOBE-1166)", () => {
 
   it("treats a missing ConfigMap (a rollback to a chart without it) as not current: no writes, setup as is", async () => {
     const { kube, processOn, verified } = await convergedAt(2);
-    await kube.delete({ apiVersion: "v1", kind: "ConfigMap", name: CM, namespace: SETTINGS.releaseNamespace });
+    await kube.delete({
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      name: CM,
+      namespace: SETTINGS.releaseNamespace,
+    });
     kube.calls.length = 0;
     const summary = await processOn(at(2)).reconcileTeams();
     expect(summary).toMatchObject({ converged: 0, failed: 0, generationSkipped: 2 });
     await expect(processOn(at(2)).ensureTeam(TEAM, verified)).resolves.toBe(NS);
     expect(
-      kube.calls.filter((c) => c.verb === "apply" || (c.verb === "create" && c.name !== "kaiju-admission-probe")),
+      kube.calls.filter(
+        (c) => c.verb === "apply" || (c.verb === "create" && c.name !== "kaiju-admission-probe"),
+      ),
     ).toEqual([]);
   });
 
@@ -317,19 +324,31 @@ describe("config generation guard (KOBE-1166)", () => {
     const { kube } = await convergedAt(7);
     const written = kube
       .all()
-      .filter((o) => o.metadata.namespace === NS || (o.kind === "Namespace" && o.metadata.name === NS));
+      .filter(
+        (o) => o.metadata.namespace === NS || (o.kind === "Namespace" && o.metadata.name === NS),
+      );
     expect(written.length).toBeGreaterThan(8);
     for (const o of written) expect(stampOf(o), `${o.kind} ${o.metadata.name}`).toBe("7");
   });
 
   it("guards every kind, not only policies: a newer quota written mid-pass is not put back", async () => {
     const { kube, processOn } = await convergedAt(1);
-    const quotaRef = { apiVersion: "v1", kind: "ResourceQuota", name: "kaiju-team-quota", namespace: NS };
+    const quotaRef = {
+      apiVersion: "v1",
+      kind: "ResourceQuota",
+      name: "kaiju-team-quota",
+      namespace: NS,
+    };
     const original = kube.beforeGet;
     let flipped = false;
     kube.beforeGet = (ref, fake) => {
       original?.(ref, fake);
-      if (!flipped && ref.kind === "ResourceQuota" && ref.namespace === NS && ref.name === quotaRef.name) {
+      if (
+        !flipped &&
+        ref.kind === "ResourceQuota" &&
+        ref.namespace === NS &&
+        ref.name === quotaRef.name
+      ) {
         flipped = true;
         setCurrent(fake, 2);
         const q = must(fake.peek(quotaRef));

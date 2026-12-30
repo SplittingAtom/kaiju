@@ -100,7 +100,11 @@ export function createConfigGenerationGuard(
       // A rollback to a chart from before KOBE-1166 deletes it: whatever runs now, it is not this
       // process's config. Fail closed for writes; sandbox setup still uses what is in place.
       logger.warn(
-        { namespace, generation: mine, configMap: `${settings.releaseNamespace}/${config.configMap}` },
+        {
+          namespace,
+          generation: mine,
+          configMap: `${settings.releaseNamespace}/${config.configMap}`,
+        },
         "config generation ConfigMap missing (a rollback to an older chart?): writing nothing into the team namespace",
       );
       throw new StaleConfigGenerationError(namespace, mine, undefined);
