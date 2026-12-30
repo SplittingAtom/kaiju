@@ -347,6 +347,9 @@ function sandboxJobs(c: ProcessJobsContext, jobRuns: JobRunRecorder | undefined)
           onSummary: (s) => {
             logTeamReconcile(c.log, s);
             recordTeamReconcileMetrics(s);
+            // KOBE-1166: a pass that left namespaces to the current config generation (this is the
+            // previous release's pod) says nothing about their health: a current pass records it.
+            if (s.generationSkipped > 0) return;
             // The background job record (KOBE-928): a pass with a failed namespace is `partial`.
             if (jobRuns && c.config.teamReconcileSeconds > 0) {
               void jobRuns.record(
@@ -389,6 +392,12 @@ function sandboxJobs(c: ProcessJobsContext, jobRuns: JobRunRecorder | undefined)
 function logTeamReconcile(log: Logger, s: TeamReconcileSummary): void {
   const { policyChanged, ...counts } = s;
   log.info({ ...counts, policyChanged: policyChanged.length }, "team namespaces reconciled");
+  if (counts.generationSkipped > 0) {
+    log.warn(
+      { generationSkipped: counts.generationSkipped },
+      "team namespaces left to the current config generation: this process runs the previous config (rolling upgrade or rollback) and wrote nothing there",
+    );
+  }
   if (policyChanged.length > 0) {
     log.warn(
       { namespaces: policyChanged },

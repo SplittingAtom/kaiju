@@ -115,6 +115,13 @@ describe("team reconcile and site gauges", () => {
     expect(await metrics.value("kaiju_job_runs_total", { task: "team-reconcile" })).toBe(2);
   });
 
+  it("counts namespaces a stale process left to the current config generation (KOBE-1166)", async () => {
+    recordTeamReconcile({ failed: 0, generationSkipped: 3, durationMs: 10 });
+    expect(
+      await metrics.value("kaiju_team_reconcile_generation_skips_total", { kind: "reconcile" }),
+    ).toBe(3);
+  });
+
   it("sets the awake-sandbox and waiting-approval gauges from the site counts", async () => {
     await refreshSiteGauges(() => Promise.resolve({ awakeSandboxes: 3, waitingApprovals: 2 }));
     expect(await metrics.value("kaiju_sandboxes_awake")).toBe(3);

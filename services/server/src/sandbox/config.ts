@@ -219,6 +219,16 @@ export const sandboxSettingsSchema = z.strictObject({
       workspaceSize: quantity.default("2Gi"),
     })
     .default({ maxConcurrentPerTeam: 4, workspaceSize: "2Gi" }),
+  /**
+   * KOBE-1166: the chart's config generation (the Helm revision this config was rendered in) and
+   * the ConfigMap in the release namespace that holds the generation Helm applied last. A process
+   * whose generation is not that one is stale (a pod of the previous release during a rolling
+   * upgrade) and does not write team objects. Absent (a config from an older chart, or outside
+   * the chart): no guard, as before.
+   */
+  configGeneration: z
+    .strictObject({ value: z.number().int().min(1), configMap: dnsName })
+    .optional(),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 

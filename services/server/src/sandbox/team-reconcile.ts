@@ -1,6 +1,7 @@
 import { isKubeStatus, type KubeClient, type ObjectRef } from "./kube.js";
 import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE, type SandboxNames } from "./constants.js";
 import { assertTeamRef, type KubeObject, type TeamRef } from "./manifests.js";
+import { StaleConfigGenerationError } from "./config-generation.js";
 
 /** Team namespaces converged at once: bounded so a large install does not flood the API server. */
 export const TEAM_RECONCILE_CONCURRENCY = 4;
@@ -16,6 +17,11 @@ export interface TeamReconcileSummary {
    */
   readonly skipped: number;
   readonly failed: number;
+  /**
+   * KOBE-1166: left alone because this process's config generation is not the chart's current
+   * one (the previous release's pod during a rolling upgrade): a current process converges them.
+   */
+  readonly generationSkipped: number;
   /** Namespaces whose NetworkPolicy spec changed; their awake sandboxes now run under new rules. */
   readonly policyChanged: readonly string[];
   readonly durationMs: number;
@@ -97,6 +103,7 @@ export async function reconcileTeamNamespaces(
   let converged = 0;
   let skipped = 0;
   let failed = 0;
+  let generationSkipped = 0;
 
   const one = async (ns: KubeObject): Promise<void> => {
     const team = teamOfNamespace(ns, names);
@@ -113,6 +120,7 @@ export async function reconcileTeamNamespaces(
     } catch (err) {
       // Only a namespace deleted mid-run is skipped; every other error is a failure.
       if (isKubeStatus(err, 404)) skipped++;
+      else if (err instanceof StaleConfigGenerationError) generationSkipped++;
       else {
         failed++;
         options.onFailure?.(ns.metadata.name, err);
@@ -131,6 +139,7 @@ export async function reconcileTeamNamespaces(
     converged,
     skipped,
     failed,
+    generationSkipped,
     policyChanged: policyChanged.sort(),
     durationMs: now() - started,
   };

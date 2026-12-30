@@ -1,0 +1,15 @@
+{{- /*
+KOBE-1166: the config generation in force, the Helm revision of the manifests Helm applied last.
+Helm applies ConfigMaps before Deployments, so it already names the new generation when the first
+pod of an upgrade (or a rollback, which re-applies an older release's manifests) starts. The server
+and the scheduler carry their own generation in KAIJU_SANDBOX_CONFIG; one that is not this one is
+the previous release's pod during the rollout and writes nothing into team namespaces.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kaiju.configGenerationName" . }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+data:
+  generation: {{ .Release.Revision | toString | quote }}

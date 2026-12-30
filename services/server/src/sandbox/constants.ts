@@ -39,6 +39,11 @@ export const LABEL_EVAL_THREAD = `${DOMAIN}/eval-thread-id`;
 export const ANNOTATION_EVAL_THREAD = LABEL_EVAL_THREAD;
 export const ANNOTATION_EVAL_RUN = `${DOMAIN}/eval-run-id`;
 export const LABEL_MANAGED_BY = "app.kubernetes.io/managed-by";
+/**
+ * KOBE-1166: on every object the team convergence writes (an older config must never put one
+ * back): the chart's config generation (the Helm revision) that wrote it.
+ */
+export const ANNOTATION_CONFIG_GENERATION = `${DOMAIN}/config-generation`;
 
 /** Pod label the agent-sandbox claim controller sets to the owning claim's UID. */
 export const LABEL_CLAIM_UID = "agents.x-k8s.io/claim-uid";
