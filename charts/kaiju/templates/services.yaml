@@ -34,7 +34,7 @@
 {{ include "kaiju.nodeService" (dict "root" . "component" "scheduler" "image" "server" "values" .Values.scheduler
       "serviceAccount" (include "kaiju.schedulerServiceAccount" .) "automountToken" true "preflight" true "migrations" true
       "annotations" $dbAnnotations
-      "env" (printf "- name: KAIJU_PROCESS\n  value: scheduler\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime $reconcile (printf "%s\n%s" $common $schedPool) (printf "%s\n%s" (include "kaiju.telemetryEnv" .) (include "kaiju.telemetryConfigEnv" (dict "root" . "secret" (include "kaiju.schedulerInternalKeySecretName" .)))) (include "kaiju.retentionEnv" .) (include "kaiju.sandboxConfigEnv" .) $schedTick $schedGrace (include "kaiju.modelDefaultsEnv" .))) }}
+      "env" (printf "- name: KAIJU_PROCESS\n  value: scheduler\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime (printf "%s\n%s" $common $schedPool) (printf "%s\n%s" (include "kaiju.telemetryEnv" .) (include "kaiju.telemetryConfigEnv" (dict "root" . "secret" (include "kaiju.schedulerInternalKeySecretName" .)))) (include "kaiju.retentionEnv" .) (include "kaiju.sandboxConfigEnv" .) $schedTick $schedGrace (include "kaiju.modelDefaultsEnv" .))) }}
 ---
 {{/* MCP proxy (KOBE-58): no database; its own session key and the two internal keys only. The
   server's routes (probe, app calls) listen on their own port (KOBE-693). */}}

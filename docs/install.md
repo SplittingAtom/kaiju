@@ -2293,7 +2293,7 @@ Settings that most installs leave at their defaults; each has a comment in
 | `postgres.external.appUrlKey`, `migrateUrlKey`, `appRole`                           | `app-url`, `migrate-url`, `kobe_app`                           | Keys in `postgres.external.existingSecret` and the app login role the migration runner grants privileges to.                                                                                                                |
 | `postgres.cnpg.operatorNamespace`                                                   | `cnpg-system`                                                  | Namespace of the CloudNativePG operator, admitted through the Postgres NetworkPolicy.                                                                                                                                       |
 | `postgres.cnpg.appRoleInRoles`                                                      | `[]`                                                           | Must stay empty: the migration Job refuses an app role with any membership but `kobe_quick_setup`.                                                                                                                          |
-| `server.teamReconcileSeconds`                                                       | `300`                                                          | Seconds between reconciles of every team namespace, by the server and the scheduler (0 = only at start, else 30..86400).                                                                                                    |
+| `server.teamReconcileSeconds`                                                       | `300`                                                          | Seconds between reconciles of every team namespace (0 = only at start, else 30..86400).                                                                                                    |
 | `server.connectorRefreshSeconds`                                                    | `3600`                                                         | Seconds between tool-drift probes of pinned MCP connectors (0 = never, else 60..86400).                                                                                                                                     |
 | `server.skillRescanIncompleteSuspendHours`                                          | `24`                                                           | Hours a skill rescan may keep timing out before the version is suspended (0 = never).                                                                                                                                       |
 | `server.sessionTokenTtlSeconds`                                                     | `900`                                                          | Lifetime of sandbox session tokens (10..900); leave it.                                                                                                                                                                     |
@@ -2438,9 +2438,8 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
   still reconcile until they are gone), and stamps them. **Every `helm upgrade` now restarts the
   server and the scheduler**, even when nothing else changed: the revision is part of their pod
   spec. With `helm template` or Argo CD every render is revision 1, so the guard cannot tell
-  releases apart and the reconcile behaves as before. **The scheduler now honours
-  `server.teamReconcileSeconds`** (it reconciled every 300 s whatever the value; `0` now means
-  only at start for it too).
+  releases apart and the reconcile behaves as before. The scheduler runs no team
+  reconcile; it sets up a team's namespace for a scheduled run through the same guard.
 - **Bifrost v2.9.2 (KOBE-1143, approved by Chris 2026-12-27 at the final gate KOBE-1079).** The chart's Bifrost moves
   from v2.9.1 to v2.9.2 (pinned by digest; the image's busybox security fixes). On its first start
   it adds six nullable columns to its store on the Bifrost PVC (`config.db`); nothing is rewritten,

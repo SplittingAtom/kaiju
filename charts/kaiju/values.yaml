@@ -316,8 +316,7 @@ server:
   # ephemeral storage.
   tmpSizeLimit: 8Gi
   # Seconds between reconciles of every team namespace's NetworkPolicies, quota and other managed
-  # objects (KOBE-115), by the server and the scheduler (KOBE-1166); also run at their start.
-  # 0 = only at start; otherwise 30..86400.
+  # objects (KOBE-115); also run at server start. 0 = only at start; otherwise 30..86400.
   teamReconcileSeconds: 300
   # Hours a skill version's rescan under a new scanner rule set may keep not finishing (timing out)
   # before the version is suspended like a Block, until a rescan finishes and passes or a reviewer

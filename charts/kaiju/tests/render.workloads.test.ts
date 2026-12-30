@@ -42,17 +42,16 @@ describe("workloads", () => {
     expect(renderError({ "server.replicas": "1" })).toMatch(/replicas/);
   });
 
-  it("passes the team-namespace reconcile interval to the server and the scheduler (KOBE-115, KOBE-1166)", () => {
+  it("passes the team-namespace reconcile interval to the server only (KOBE-115)", () => {
     const envOf = (ms2: Manifest[], name: string): { name: string; value?: string }[] =>
       find(ms2, "Deployment", name)?.spec.template.spec.containers[0].env ?? [];
     const value = (ms2: Manifest[], name: string) =>
       envOf(ms2, name).find((e) => e.name === "KAIJU_TEAM_RECONCILE_SECONDS")?.value;
     expect(value(ms, "kaiju-server")).toBe("300");
-    // Both reconcile team namespaces: 0 ("only at start") holds for the scheduler too.
-    expect(value(ms, "kaiju-scheduler")).toBe("300");
-    const off = render({ "server.teamReconcileSeconds": "0" });
-    expect(value(off, "kaiju-server")).toBe("0");
-    expect(value(off, "kaiju-scheduler")).toBe("0");
+    // KOBE-1166: the scheduler runs no team reconcile (only the server does; the scheduler sets
+    // up sandboxes, through the same guarded convergence), so it needs no interval.
+    expect(value(ms, "kaiju-scheduler")).toBeUndefined();
+    expect(value(render({ "server.teamReconcileSeconds": "0" }), "kaiju-server")).toBe("0");
     expect(renderError({ "server.teamReconcileSeconds": "-1" })).toMatch(/teamReconcileSeconds/);
   });
 
