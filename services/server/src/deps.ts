@@ -36,6 +36,13 @@ export {
 } from "./deps/types.js";
 
 /**
+ * How long the deps' close waits for the run orchestrator's background tasks (KOBE-1176). They
+ * are short once the router has stopped every command still waiting; this stays well inside the
+ * entry point's hard exit (the drain timeout + 1 s) and the pod's termination grace period.
+ */
+export const RUN_DRAIN_TIMEOUT_MS = 2_000;
+
+/**
  * Builds the server's dependencies. KOBE-1109 split the area builders into `deps/<area>.ts`; this
  * function wires them in their original order and assembles ServerDeps.
  */
@@ -179,27 +186,36 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     runWorkspace,
     feedbackScores,
     ...accountHelpers,
-    async close() {
-      await approvals.stop();
-      await budgets.close();
-      runs.close();
-      // Also waits for run-ended hooks in flight (KOBE-1175): they use the pools ended below.
-      await sandboxWire.close();
-      await approvals.broker.close();
-      // In-flight emails and audit writes finish before the mailer and database go away.
-      await background.idle();
-      await feedbackScores?.idle();
-      stream.undeferRunHints();
-      await stream.closeRunHints();
-      await stream.hub.close();
-      await listen.close();
-      await stream.reader.close();
-      options.mailer.close();
-      await authAttempts.stop();
-      await siteFactsDatabase.close();
-      await stream.hintDatabase.close();
-      await database.close();
+    close() {
+      // Memoised: a second caller waits for the same close (the pools end once).
+      closing ??= closeDeps();
+      return closing;
     },
+  };
+  let closing: Promise<void> | undefined;
+  const closeDeps = async () => {
+    await approvals.stop();
+    await budgets.close();
+    runs.close();
+    // Also waits for run-ended hooks in flight (KOBE-1175): they use the pools ended below. Its
+    // router stops every command still waiting (a run start waiting for its sandbox, KOBE-1176).
+    await sandboxWire.close();
+    // The orchestrator's own tasks (starts, stops, sweeps) end before the pools, within a bound.
+    await runs.shutdown(RUN_DRAIN_TIMEOUT_MS);
+    await approvals.broker.close();
+    // In-flight emails and audit writes finish before the mailer and database go away.
+    await background.idle();
+    await feedbackScores?.idle();
+    stream.undeferRunHints();
+    await stream.closeRunHints();
+    await stream.hub.close();
+    await listen.close();
+    await stream.reader.close();
+    options.mailer.close();
+    await authAttempts.stop();
+    await siteFactsDatabase.close();
+    await stream.hintDatabase.close();
+    await database.close();
   };
   built.deps = deps;
   return deps;

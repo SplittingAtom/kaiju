@@ -548,14 +548,23 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
     if (this.#sweepTimer) clearTimeout(this.#sweepTimer);
   }
 
+  /** KOBE-1176: close, then drain the background tasks (a sweep in flight too) for at most `timeoutMs`. */
+  shutdown(timeoutMs: number): Promise<void> {
+    this.close();
+    return this.#core.shutdown(timeoutMs);
+  }
+
   #scheduleSweep(): void {
     this.#sweepTimer = setTimeout(
       () => {
-        this.sweep()
-          .catch((err: unknown) => this.#core.log.error({ err }, "run sweep failed"))
-          .finally(() => {
-            if (!this.#core.closed) this.#scheduleSweep();
-          });
+        // Tracked, so shutdown waits for a sweep in flight before the pools end (KOBE-1176).
+        this.#core.track(
+          this.sweep()
+            .catch((err: unknown) => this.#core.log.error({ err }, "run sweep failed"))
+            .finally(() => {
+              if (!this.#core.closed) this.#scheduleSweep();
+            }),
+        );
       },
       this.#core.tuning.sweepMs * (0.5 + Math.random()),
     );

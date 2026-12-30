@@ -113,4 +113,9 @@ export interface ServerRunOrchestrator extends RunOrchestrator {
   /** Resolves once every background task started so far has finished (tests). */
   idle(): Promise<void>;
   close(): void;
+  /**
+   * KOBE-1176: close, then wait for the background tasks in flight for at most `timeoutMs`
+   * (logged and counted when exceeded). The deps call it before the pools end.
+   */
+  shutdown(timeoutMs: number): Promise<void>;
 }

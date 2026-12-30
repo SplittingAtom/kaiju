@@ -5,6 +5,7 @@ export {
   secondsSince,
   timeJob,
   countBackgroundFailure,
+  countShutdownDrainTimeout,
   type PoolCounts,
 } from "./catalog.js";
 export { loadMetricsConfig, type BuildInfo, type MetricsConfig } from "./config.js";

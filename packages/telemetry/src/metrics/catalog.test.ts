@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   countBackgroundFailure,
+  countShutdownDrainTimeout,
   kaijuMetrics,
   metrics,
   observePool,
@@ -95,6 +96,11 @@ describe("helpers", () => {
     countBackgroundFailure("t-caught");
     countBackgroundFailure("t-caught");
     expect(await metrics.value("kaiju_background_failures_total", { task: "t-caught" })).toBe(2);
+  });
+
+  it("countShutdownDrainTimeout counts a shutdown that stopped waiting (KOBE-1176)", async () => {
+    countShutdownDrainTimeout("t-drain");
+    expect(await metrics.value("kaiju_shutdown_drain_timeouts_total", { task: "t-drain" })).toBe(1);
   });
 
   it("sandbox-wire refusals are counted by reason (KOBE-1107)", async () => {

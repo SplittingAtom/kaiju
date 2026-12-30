@@ -1,5 +1,6 @@
 import type { ActorContext, RunTransition, RunTransitionListener } from "@kaiju/protocol";
 import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { countShutdownDrainTimeout } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { appendRunEventsInTx } from "../../event-stream/append.js";
 import { logger as rootLogger } from "../../logger.js";
@@ -115,6 +116,29 @@ export class RunCore {
 
   async idle(): Promise<void> {
     while (this.#tasks.size > 0) await Promise.allSettled([...this.#tasks]);
+  }
+
+  /**
+   * Shutdown (KOBE-1176): closes, then waits for the tasks in flight (and ones they start) for at
+   * most `timeoutMs`, before the deps end the pools. A run start waiting for its sandbox ends at
+   * once when the router closes (its durable `run.start` stays for the next server), so what is
+   * left is short; past the limit it is logged and counted, and the process exit cuts it.
+   */
+  async shutdown(timeoutMs: number): Promise<void> {
+    this.close();
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), timeoutMs);
+      timer.unref();
+    });
+    const outcome = await Promise.race([this.idle(), deadline]).finally(() => clearTimeout(timer));
+    if (outcome === "timeout") {
+      countShutdownDrainTimeout("run-orchestrator");
+      this.log.warn(
+        { tasks: this.#tasks.size, timeoutMs },
+        "run orchestrator tasks did not finish before shutdown",
+      );
+    }
   }
 
   /** A team transaction as `actor` (thread lock timeout set); a busy thread is 409 thread_busy. */

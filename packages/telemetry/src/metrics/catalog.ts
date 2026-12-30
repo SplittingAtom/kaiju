@@ -74,6 +74,11 @@ export const kaijuMetrics = {
     help: "Failed background work (KOBE-1107), by task: a scheduled job's failed pass (sweeps, syncs, reapers, refreshes) or `background` for off-request tasks.",
     labels: ["task"],
   }),
+  shutdownDrainTimeouts: metrics.counter({
+    name: "kaiju_shutdown_drain_timeouts_total",
+    help: "Shutdowns that stopped waiting for background work still in flight after its time limit (KOBE-1176), by task.",
+    labels: ["task"],
+  }),
 
   // ---- web (field web vitals, KOBE-1082; server records what browsers report) ---------------
   webVitalDuration: metrics.histogram({
@@ -352,6 +357,14 @@ export async function timeJob<T>(job: string, pass: () => Promise<T>): Promise<T
  */
 export function countBackgroundFailure(task: string): void {
   kaijuMetrics.backgroundFailures.inc({ task });
+}
+
+/**
+ * A shutdown that gave up waiting for background work still in flight after its time limit
+ * (KOBE-1176): the work is cut by the process exit. `task` is the fixed name of the work.
+ */
+export function countShutdownDrainTimeout(task: string): void {
+  kaijuMetrics.shutdownDrainTimeouts.inc({ task });
 }
 
 /** Seconds since a `Date` (or epoch ms), for duration histograms; never negative. */
