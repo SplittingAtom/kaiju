@@ -53,6 +53,8 @@
  *   `file_edits` (`CAPABILITY_FILE_EDITS`, file-editor.ts, KOBE-462): `file.edit_propose` /
  *   `file.edit_propose_result`, `run.start.viewing`, and `file.open` / `file.open_result`
  *   (`open_file`, file-open.ts, KOBE-484).
+ *   `ask_user` (`CAPABILITY_ASK_USER`, ask-user.ts, KOBE-1167): `ask.create` / `ask.create_result`
+ *   and `ask.poll` / `ask.poll_result` (sandbox-wire/ask-frames.ts); same refusal rule.
  *   `sync_conflicts` (`CAPABILITY_SYNC_CONFLICTS`, sync-conflicts.ts, KOBE-492): the agent's
  *   `workspace.conflict` frames (a small frame, never answered: one the server will not take is
  *   dropped and logged), the server's `workspace.conflict_note` and `run.start.sync_conflicts`.

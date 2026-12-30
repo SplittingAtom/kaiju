@@ -300,6 +300,12 @@ export const BUILTIN_TOOLS: Readonly<Record<string, BuiltinTool>> = {
     open_world: false,
     primary_arg: "/path",
   },
+  /**
+   * KOBE-1167 (AU-12): asks the run's member one to four questions and waits for the answer;
+   * writes nothing, so it is a read that asks nobody for approval. A deny rule (or an agent's
+   * `tools.deny`) turns it off.
+   */
+  ask_user: { source: "kaiju", risk: "read", scope: "kaiju", open_world: false },
   remember: { source: "kaiju", risk: "write", scope: "kaiju", open_world: false },
   recall: { source: "kaiju", risk: "read", scope: "kaiju", open_world: false },
   /** KOBE-399: shows one saved memory the run was given or recalled; writes nothing. */
