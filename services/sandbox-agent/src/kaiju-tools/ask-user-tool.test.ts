@@ -141,7 +141,9 @@ describe("ask_user (KOBE-1170, AU-C)", () => {
   });
 
   it("checks input like the protocol schema, with errors that name the field (ac-1)", () => {
-    const q0 = INPUT.questions[0];
+    const q0 = INPUT.questions[0] as (typeof INPUT.questions)[0] & {
+      options: { value: string; label: string; description?: string }[];
+    };
     const bad: [unknown, RegExp][] = [
       [{}, /questions: give 1 to 4/],
       [{ questions: [] }, /questions: give 1 to 4/],
@@ -167,18 +169,12 @@ describe("ask_user (KOBE-1170, AU-C)", () => {
         /allow_other: not allowed on a text question/,
       ],
       [{ questions: [{ ...INPUT.questions[1], max: 3 }] }, /max: above the number of choices/],
-      [
-        { questions: [{ ...INPUT.questions[1], min: 2, max: 1 }] },
-        /min: above max/,
-      ],
+      [{ questions: [{ ...INPUT.questions[1], min: 2, max: 1 }] }, /min: above max/],
       [
         { questions: [{ id: "n", prompt: "p", kind: "text", max_length: 2001 }] },
         /max_length: must be between 1 and 2000/,
       ],
-      [
-        { questions: ["a", "b", "c", "d"].map(bigQuestion) },
-        /larger than 16 KiB/,
-      ],
+      [{ questions: ["a", "b", "c", "d"].map(bigQuestion) }, /larger than 16 KiB/],
     ];
     expect(askInputProblems(INPUT)).toEqual([]);
     expect(askUserInputSchema.safeParse(INPUT).success).toBe(true);

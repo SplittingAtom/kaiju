@@ -126,10 +126,7 @@ describe.skipIf(!PI_AVAILABLE)("ask_user in real Pi, through kaiju-sandbox-agent
     expect(first?.frame).toMatchObject({ run_id: RUN, tool_call_id: "q1", question_id: QID });
     const before = t.server.connections;
     t.server.terminate(); // the held poll is lost with the connection
-    await until(
-      () => polls(t).some((p) => p.connection > before),
-      30_000,
-    );
+    await until(() => polls(t).some((p) => p.connection > before), 30_000);
     const again = polls(t).find((p) => p.connection > before)?.frame as PollFrame;
     expect(again).toMatchObject({ tool_call_id: "q1", question_id: QID });
     t.server.send({
@@ -167,7 +164,10 @@ describe.skipIf(!PI_AVAILABLE)("ask_user in real Pi, through kaiju-sandbox-agent
     const t = await start(false);
     const hello = t.server.frames("hello")[0] as { capabilities?: string[] };
     expect(hello.capabilities ?? []).not.toContain("ask_user");
-    await t.server.command(runStart(fauxScript([{ tool: "ask_user", id: "q3", args: ARGS }])), 30_000);
+    await t.server.command(
+      runStart(fauxScript([{ tool: "ask_user", id: "q3", args: ARGS }])),
+      30_000,
+    );
     const end = await toolEnd(t, "q3");
     expect(end.isError).toBe(true);
     expect(creates(t)).toEqual([]);

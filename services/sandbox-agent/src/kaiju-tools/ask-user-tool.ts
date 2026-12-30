@@ -189,8 +189,7 @@ async function ask(
 }
 
 type AskOutcome =
-  | Extract<ToolsOutcome, { op: "ask_waiting" }>
-  | Extract<ToolsOutcome, { op: "ask_result" }>;
+  Extract<ToolsOutcome, { op: "ask_waiting" }> | Extract<ToolsOutcome, { op: "ask_result" }>;
 
 /** The outcome as an ask answer, a retryable failure code, or a thrown model-readable failure. */
 function askOutcome(outcome: ToolsOutcome): AskOutcome | { readonly retry: string } {
@@ -214,7 +213,12 @@ async function create(
   let delay = ASK_RETRY_FIRST_MS;
   for (let attempt = 1; ; attempt++) {
     const outcome = await abortable(
-      transport.request({ op: OP_ASK_CREATE, tool_call_id: toolCallId, tool: TOOL_ASK_USER, input }),
+      transport.request({
+        op: OP_ASK_CREATE,
+        tool_call_id: toolCallId,
+        tool: TOOL_ASK_USER,
+        input,
+      }),
       signal,
     );
     const answer = askOutcome(outcome);
