@@ -1,3 +1,4 @@
+import { cancelRunQuestionsInTx } from "../agent-questions/run-end.js";
 import {
   canTransition,
   isActiveRunStatus,
@@ -531,6 +532,10 @@ export async function applyTransition(
     terminal && isActiveRunStatus(run.status)
       ? await expireRunApprovalsInTx(tx, run.teamId, run.id, expiryCauseOf(cause))
       : [];
+  // KOBE-1169: its pending agent question too, its `ask.resolved` before the terminal event.
+  if (terminal && isActiveRunStatus(run.status)) {
+    await cancelRunQuestionsInTx(tx, run.teamId, run.id);
+  }
   const start = extra.start;
   const updated = await tx.execute<{ viewing: unknown }>(sql`
     UPDATE runs

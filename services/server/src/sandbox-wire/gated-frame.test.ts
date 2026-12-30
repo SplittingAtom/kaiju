@@ -312,6 +312,8 @@ describe("tool frame types (KOBE-706)", () => {
       | "skill.draft_save"
       | "skill.draft_tool"
       | "agent.draft_tool"
+      | "ask.create"
+      | "ask.poll"
     >();
   });
 

@@ -2,6 +2,7 @@ import { PI_PINNED_VERSION, SANDBOX_CLOSE_CODES } from "@kaiju/protocol/sandbox-
 import { EventEmitter } from "node:events";
 import {
   CAPABILITY_ARTIFACTS,
+  CAPABILITY_ASK_USER,
   CAPABILITY_FILE_EDITS,
   CAPABILITY_FILES,
   CAPABILITY_MEMORY,
@@ -235,6 +236,19 @@ const KINDS: readonly Kind[] = [
     capped: true,
     allowance: "consume",
     tool: "save_skill_draft",
+  },
+  {
+    // KOBE-1169: ask.poll's allowance is the row its create stored (ask-user.test.ts).
+    type: "ask.create",
+    result: "ask.create_result",
+    capabilities: [CAPABILITY_ASK_USER],
+    fields: {
+      tool: "ask_user",
+      input: { questions: [{ id: "go", prompt: "Go ahead?", kind: "yes_no", required: true }] },
+    },
+    capped: true,
+    allowance: "check",
+    tool: "ask_user",
   },
 ];
 
@@ -525,6 +539,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
         skillDraftTools: { count: 0 },
         agentDraftTools: { count: 0 },
         fileEdits: { count: 0 },
+        asks: { count: 0 },
       },
       allowed: new AllowedArtifactCalls(),
       recalled: new RecalledItems(),
@@ -553,6 +568,8 @@ describe("tool frame specs (KOBE-706 review)", () => {
       "skill.draft_save": { allowance: "consume", tool: "(frame.tool)" },
       "skill.draft_tool": { allowance: "consume", tool: "(frame.tool)" },
       "agent.draft_tool": { allowance: "consume", tool: "(frame.tool)" },
+      "ask.create": { allowance: "check", tool: "ask_user" },
+      "ask.poll": { allowance: "stored", tool: "(frame.tool)" },
     });
   });
 });

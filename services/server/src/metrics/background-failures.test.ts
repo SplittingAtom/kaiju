@@ -74,6 +74,7 @@ describe("background failures (KOBE-1107)", () => {
       ["system-health/runner.ts", "system-health"],
       ["sandbox-wire/wire.ts", "sandbox-wire-sweep"],
       ["startup/jobs.ts", "elicitations"],
+      ["startup/jobs.ts", "agent-questions"],
       ["startup/jobs.ts", "skills-setup-mode-expiry"],
       ["startup/jobs.ts", "egress-header-reseal"],
     ];

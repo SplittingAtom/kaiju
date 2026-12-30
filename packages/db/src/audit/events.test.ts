@@ -53,6 +53,7 @@ describe("audit event taxonomy", () => {
   it("has the categories the read API filters on", () => {
     expect(AUDIT_CATEGORIES.sort()).toEqual([
       "agent",
+      "agent_question",
       "approval",
       "audit",
       "auth",

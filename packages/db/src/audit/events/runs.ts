@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  AGENT_QUESTION_ANSWERED_BY,
+  AGENT_QUESTION_STATUSES,
+  ASK_DECLINE_REASONS,
+} from "@kaiju/protocol";
 import { count, event, id, toolCallId, toolName, type AuditEventDef } from "./fragments.js";
 import { APPROVAL_REJECT_REASONS } from "./vocab.js";
 
@@ -38,6 +43,26 @@ export const RUNS_EVENTS = {
    * events stopped, e.g. at a database failover; system). Pi was told to abort it.
    */
   "run.failed_stalled": event("team", { runId: id, threadId: id, idleMinutes: count }),
+  /**
+   * KOBE-1169 (ask_user, AU-13): an agent's question card ended: answered, skipped or replied to by
+   * the member (`decidedBy`), timed out, cancelled by the run's end, or declined by Kaiju
+   * (`reason`; throttled per run and reason, `suppressed` repeats since the last row). Status and
+   * counts only: never the prompts or the answers (the audit log outlives the conversation).
+   */
+  "agent_question.resolved": event("team", {
+    questionId: id,
+    runId: id,
+    threadId: id,
+    status: z.enum(AGENT_QUESTION_STATUSES).exclude(["pending"]),
+    answeredBy: z.enum(AGENT_QUESTION_ANSWERED_BY),
+    reason: z.enum(ASK_DECLINE_REASONS).optional(),
+    decidedBy: id.optional(),
+    /** Questions on the card. */
+    questions: count,
+    /** `answered`: how many of them the member answered (the rest were optional and left empty). */
+    answered: count.optional(),
+    suppressed: count.optional(),
+  }),
   /** A run ended because a budget is used up, after its current step (D30; system). */
   "run.budget_stopped": event("team", {
     runId: id,

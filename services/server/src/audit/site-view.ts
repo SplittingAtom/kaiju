@@ -457,6 +457,11 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "approvalId",
   // KOBE-986: a connector's input request inside a run (like an approval).
   "elicitationId",
+  // KOBE-1169: an agent's question inside a run (like an approval), and how many it asked and
+  // the member answered (one card's content).
+  "questionId",
+  "questions",
+  "answered",
   "artifactId",
   "caseId",
   "entries",
@@ -525,6 +530,7 @@ export const SITE_CONTENT_KEYS: ReadonlySet<string> = new Set([
 
 /** Reviewed: the content-like keys each Workspace action shows the Site (enums, ids, labels). */
 export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly string[]>> = {
+  "agent_question.resolved": ["reason"],
   "approval.rejected": ["reason"],
   "audit.exported": ["from", "to"],
   "egress.connection": ["from", "reason", "to"],

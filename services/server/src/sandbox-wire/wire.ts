@@ -1,3 +1,4 @@
+import { QuestionWaiters } from "../agent-questions/waiters.js";
 import type { RepoCommitWiring } from "../git/repo-commit/dispatch.js";
 import type { SessionSigningKey } from "@kaiju/session-token";
 import type { QueryEmbedder } from "../memory/embeddings/service.js";
@@ -205,6 +206,8 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
   };
   const userListeners = new Set<(userId: string) => void>();
   const violationAudits = new Map<string, number>();
+  /** Polls held on agent questions (KOBE-1169), woken by `ask:<id>` hints. */
+  const questions = new QuestionWaiters();
 
   const onHint = (hint: BusHint) => {
     switch (hint.kind) {
@@ -227,6 +230,9 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
       case "apr":
         approvals.onHint?.(hint.id);
         return;
+      case "ask":
+        questions.onHint(hint.id);
+        return;
       case "mv":
         registry.get(hint.id)?.workspaceMoved();
         return;
@@ -245,6 +251,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     onResync: () => {
       router.resync();
       approvals.onResync?.();
+      questions.onResync();
       for (const c of registry.all()) c.pokeCommands();
     },
     reconnectMinMs: tuning.reconnectMinMs,
@@ -318,6 +325,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
   const ctx: WireContext = {
     db,
     bus,
+    questions,
     tuning,
     replicaId,
     ...(options.runTokenKey ? { runTokenKey: options.runTokenKey } : {}),

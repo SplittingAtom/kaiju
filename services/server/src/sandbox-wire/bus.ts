@@ -24,6 +24,8 @@ export type BusHint =
   | { readonly kind: "hib"; readonly id: string }
   /** This approval left `pending` (KOBE-37): the broker waiting on it re-reads the row. */
   | { readonly kind: "apr"; readonly id: string }
+  /** This agent question left `pending` (KOBE-1169): a poll held on it re-reads the row. */
+  | { readonly kind: "ask"; readonly id: string }
   /** The member moved files (KOBE-304): this connection's holder sends `workspace.moved`. */
   | { readonly kind: "mv"; readonly id: string }
   /**
@@ -35,7 +37,18 @@ export type BusHint =
   | { readonly kind: "synced"; readonly id: string }
   | { readonly kind: "unsynced"; readonly id: string };
 
-const KINDS = new Set(["cmd", "res", "kick", "user", "hib", "apr", "mv", "synced", "unsynced"]);
+const KINDS = new Set([
+  "cmd",
+  "res",
+  "kick",
+  "user",
+  "hib",
+  "apr",
+  "ask",
+  "mv",
+  "synced",
+  "unsynced",
+]);
 const uuid = z.uuid();
 
 export function encodeBusHint(hint: BusHint): string {

@@ -1,3 +1,4 @@
+import { replyInThreadInTx } from "../../agent-questions/service.js";
 import {
   imitatesAppContext,
   imitatesConnectorTaskResult,
@@ -309,6 +310,21 @@ async function submitInTx(
     const text = skill === undefined ? own : withSkillRequest(skill, own);
     // The member's chips go first, fenced as untrusted data (KOBE-439, spec §8).
     const input = withAppContext(appContext, text);
+    // KOBE-1169 (AU-4): a plain message while the agent's question waits answers it (`replied`)
+    // instead of queuing behind the run that asked: never stuck in the queue.
+    if (
+      command.trigger === "user" &&
+      !queueMayAdvance(thread.status) &&
+      attach === undefined &&
+      scheduled === undefined &&
+      appContext.length === 0 &&
+      skill === undefined &&
+      (command.references ?? []).length === 0 &&
+      (command.parent_entry_id ?? null) === null
+    ) {
+      const answered = await replyInThreadInTx(tx, teamId, thread, actor.user_id, own);
+      if (answered !== undefined) return { result: { run_id: answered, queued: false } };
+    }
     // The rendered blocks count toward the input's limit (review LOW-F): a clear 413.
     if (input.length > RUN_INPUT_MAX_CHARS) throw new RunError("message_too_large");
     // A scheduled run the budget refuses is recorded as failed below (no retry storm, KOBE-174).

@@ -10,9 +10,9 @@ import { idSchema, uuidSchema } from "../common.js";
 import { SANDBOX_WIRE_VERSION } from "./connection.js";
 
 /**
- * `ask_user` frames (KOBE-1167, ask-user.ts), behind hello capability `ask_user`. Joined to the
- * frame unions (frames.ts) by the server's ticket (AU-B), together with their gated specs: a tool
- * frame in the union does not compile on the server without one.
+ * `ask_user` frames (KOBE-1167, ask-user.ts), behind hello capability `ask_user`. In the frame
+ * unions (frames.ts) since the server's ticket (AU-B, KOBE-1169), which gave them their gated specs
+ * (`services/server/src/sandbox-wire/ask-user.ts`).
  */
 function frame<T extends string, S extends z.ZodRawShape>(type: T, shape: S) {
   return z.strictObject({ v: z.literal(SANDBOX_WIRE_VERSION), type: z.literal(type), ...shape });

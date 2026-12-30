@@ -36,7 +36,11 @@ const FALLBACK_HEIGHT = 640;
 /** An icon and colour per category group, so the eye finds kinds of events (theme tokens only). */
 const GROUPS: readonly (readonly [readonly string[], LucideIcon, string])[] = [
   [["auth", "identity"], KeyRound, "text-status-running"],
-  [["governance", "audit", "retention", "policy", "approval"], Shield, "text-status-attention"],
+  [
+    ["governance", "audit", "retention", "policy", "approval", "agent_question"],
+    Shield,
+    "text-status-attention",
+  ],
   [["sandbox", "egress", "platform", "site"], Activity, "text-status-failed"],
   [["mcp", "git", "quick_setup"], Plug, "text-status-done"],
   [["agent", "skill", "registry", "models", "schedule", "run"], Bot, "text-console-accent"],

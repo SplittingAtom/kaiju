@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import {
   AGENT_DRAFT_AGENT_TOOLS,
   ARTIFACT_TOOLS,
+  ASK_USER_TOOL,
   SKILL_DRAFT_AGENT_TOOLS,
+  askUserInputSchema,
   canonicalJson,
 } from "@kaiju/protocol";
 
@@ -33,6 +35,7 @@ export const BOUND_TOOLS = [
   "run_python",
   "editor_run",
   "editor_read",
+  ASK_USER_TOOL,
 ] as const;
 export type BoundToolName = (typeof BOUND_TOOLS)[number];
 
@@ -56,6 +59,8 @@ const REUSABLE_TOOLS: ReadonlySet<string> = new Set<string>([
   "remember",
   "recall",
   "show_memory_item",
+  // KOBE-1169: `ask.create` is idempotent on run and tool call (a re-sent one finds its row).
+  ASK_USER_TOOL,
 ]);
 
 /**
@@ -80,6 +85,17 @@ export function inputHash(input: unknown): string | undefined {
   }
 }
 
+/**
+ * The input as the tool's frame carries it once decoded. `ask.create`'s input is decoded with the
+ * tool schema's defaults applied (`required: true` on each question), so the allowed input is
+ * hashed the same way; an input that does not parse is hashed as sent (its frame cannot decode).
+ */
+function boundInput(tool: BoundToolName, input: unknown): unknown {
+  if (tool !== ASK_USER_TOOL) return input;
+  const parsed = askUserInputSchema.safeParse(input);
+  return parsed.success ? parsed.data : input;
+}
+
 export class AllowedArtifactCalls {
   readonly #calls = new Map<string, Allowed>();
 
@@ -100,7 +116,7 @@ export class AllowedArtifactCalls {
     } = {},
   ): void {
     if (!isArtifactTool(tool)) return;
-    const hash = inputHash(input);
+    const hash = inputHash(boundInput(tool, input));
     if (hash === undefined) return;
     const key = this.#key(runId, toolCallId);
     if (this.#calls.has(key)) return;

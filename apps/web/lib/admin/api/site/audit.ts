@@ -13,6 +13,7 @@ import { apiRequest, type ApiResult } from "../../../api/client";
  */
 export const AUDIT_CATEGORIES = [
   "agent",
+  "agent_question",
   "approval",
   "audit",
   "auth",

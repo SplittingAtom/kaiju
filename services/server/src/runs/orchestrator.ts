@@ -1,3 +1,4 @@
+import { replyToPendingQuestionInTx } from "../agent-questions/service.js";
 import {
   imitatesAppContext,
   imitatesConnectorTaskResult,
@@ -156,6 +157,15 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
     // A compaction (KOBE-213) has no turn to steer.
     if (!isActiveRunStatus(run.status) || !isMessageRun(run)) {
       throw new RunError("invalid_transition", `A ${run.status} run can't be steered.`);
+    }
+    // KOBE-1169 (AU-4): while the agent's question waits, the message answers it (`replied`):
+    // recorded in the run, and given to the agent as the question's result, not steered to Pi.
+    if (run.status === "waiting_approval") {
+      const replied = await core.threadTx(actor, async (tx, viewer) => {
+        const locked = await ownedRun(tx, viewer, runId, true);
+        return replyToPendingQuestionInTx(tx, locked.thread, locked.run, actor.user_id, message);
+      });
+      if (replied) return this.getRun(actor, runId);
     }
     const outcome = await core.router.steerRun(
       { teamId: actor.team_id, userId: actor.user_id },
