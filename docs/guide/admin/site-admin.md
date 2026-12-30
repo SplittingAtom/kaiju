@@ -906,8 +906,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   default 10; a tool call's own shorter time limit wins (see
   [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
   **Agent question wait (minutes)** (**Save question wait**): how long an agent's questions (its
-  answer card) wait for the member before the agent goes on without the answer, 1 to 60, default
-  30. Questions already waiting keep their time; after a timeout the member can still
+  answer card) wait for the member before the agent goes on without the answer, 1 to 60, default 30. Questions already waiting keep their time; after a timeout the member can still
   **Answer anyway**, as a message (see
   [Answering the agent's questions](../chat/answering-agent-questions.md#time-limit)).
   **Largest resource read (MiB)**: the most one read of a connector resource passes on to an

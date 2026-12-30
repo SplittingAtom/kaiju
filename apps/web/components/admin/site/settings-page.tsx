@@ -90,10 +90,7 @@ export function SettingsPage() {
               />
             )}
             {settings.agentQuestionWaitMinutes !== undefined && (
-              <AgentQuestionWaitForm
-                minutes={settings.agentQuestionWaitMinutes}
-                onSaved={reload}
-              />
+              <AgentQuestionWaitForm minutes={settings.agentQuestionWaitMinutes} onSaved={reload} />
             )}
             {settings.mcpResourceReadMaxMib !== undefined &&
               settings.mcpResourceReadCeilingMib !== undefined && (

@@ -112,8 +112,8 @@ export function SentTaskResult({ result }: { readonly result: ConnectorTaskResul
 export function SentLateAnswers() {
   return (
     <span data-kaiju-sent-late-answers className="text-muted-foreground italic">
-      Answers to the agent&apos;s questions, sent after the time limit. They show on its
-      questions card.
+      Answers to the agent&apos;s questions, sent after the time limit. They show on its questions
+      card.
     </span>
   );
 }

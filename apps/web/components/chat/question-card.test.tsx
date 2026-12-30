@@ -405,16 +405,16 @@ describe("QuestionCard: a reader of a shared thread", () => {
 describe("QuestionCard: Answer anyway (KOBE-1172, AU-E)", () => {
   const TIMED_OUT = resolved({ status: "timed_out", by: "timeout", waited_s: 1800 });
 
-  function renderLate(
-    extra: Partial<Parameters<typeof QuestionCard>[0]> = {},
-    ok = true,
-  ) {
+  function renderLate(extra: Partial<Parameters<typeof QuestionCard>[0]> = {}, ok = true) {
     const sent: unknown[] = [];
     const answerAnyway = vi.fn((answers: unknown) => {
       sent.push(answers);
       return Promise.resolve(ok);
     });
-    const view = renderCard({ requested: requested(), resolved: TIMED_OUT }, { answerAnyway, ...extra });
+    const view = renderCard(
+      { requested: requested(), resolved: TIMED_OUT },
+      { answerAnyway, ...extra },
+    );
     return { ...view, sent, answerAnyway };
   }
 
@@ -492,9 +492,7 @@ describe("QuestionCard: Answer anyway (KOBE-1172, AU-E)", () => {
     await answerAll(user);
     await user.click(screen.getByRole("button", { name: "Send as a message" }));
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toBe(
-        "Your answers were not sent. Try again.",
-      ),
+      expect(screen.getByRole("alert").textContent).toBe("Your answers were not sent. Try again."),
     );
     expect(screen.getByRole("radio", { name: /EU/ })).toHaveProperty("checked", true);
   });
@@ -539,8 +537,9 @@ describe("the message Answer anyway sends (KOBE-1172)", () => {
   it("shows as a note, never its ids or option values", () => {
     const { container } = render(<SentLateAnswers />);
     expect(container.textContent).toMatch(/^Answers to the agent's questions, sent after/);
-    expect(parseLateAnswers(lateAnswersMessage("tc1", { region_code: { choice: "val_eu" } })))
-      .toBeDefined();
+    expect(
+      parseLateAnswers(lateAnswersMessage("tc1", { region_code: { choice: "val_eu" } })),
+    ).toBeDefined();
     expectNoIdsOrValues(container);
   });
 });
