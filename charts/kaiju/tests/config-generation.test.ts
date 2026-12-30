@@ -40,8 +40,7 @@ describe("config generation (KOBE-1166)", () => {
       },
     ]);
     const binding = find(ms, "RoleBinding", "kaiju-sandbox-orchestrator") as
-      | (Manifest & { subjects: { name: string }[] })
-      | undefined;
+      (Manifest & { subjects: { name: string }[] }) | undefined;
     expect(binding?.subjects.map((s) => s.name).sort()).toEqual([
       "kaiju-scheduler",
       "kaiju-server",

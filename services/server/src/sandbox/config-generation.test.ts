@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createFakeKube, type FakeKube } from "../testing/fake-kube.js";
-import { OTHER_TEAM, SETTINGS, TEAM, gateFor, must, seedCluster } from "../testing/sandbox-fixtures.js";
+import {
+  OTHER_TEAM,
+  SETTINGS,
+  TEAM,
+  gateFor,
+  must,
+  seedCluster,
+} from "../testing/sandbox-fixtures.js";
 import type { SandboxSettings } from "./config.js";
 import { sandboxSettingsSchema } from "./config.js";
 import { ANNOTATION_CONFIG_GENERATION, namesOf } from "./constants.js";
@@ -42,7 +49,8 @@ const setCurrent = (kube: FakeKube, generation: number | string) =>
     metadata: { name: CM, namespace: SETTINGS.releaseNamespace },
     data: { generation: String(generation) },
   } as KubeObject);
-const stampOf = (o: KubeObject | undefined) => o?.metadata.annotations?.[ANNOTATION_CONFIG_GENERATION];
+const stampOf = (o: KubeObject | undefined) =>
+  o?.metadata.annotations?.[ANNOTATION_CONFIG_GENERATION];
 
 /** Two processes of one cluster: their settings differ (the pod's config), the cluster is shared. */
 function cluster() {
@@ -68,7 +76,11 @@ async function convergedAt(generation: number, settings = at(generation)) {
 describe("config generation guard (KOBE-1166)", () => {
   it("stamps the team NetworkPolicies and SandboxTemplates with the generation that wrote them", async () => {
     const { kube } = await convergedAt(7);
-    for (const name of [names.networkPolicy, names.evalNetworkPolicy, names.skillScanNetworkPolicy]) {
+    for (const name of [
+      names.networkPolicy,
+      names.evalNetworkPolicy,
+      names.skillScanNetworkPolicy,
+    ]) {
       expect(stampOf(kube.peek(policyRef(name)))).toBe("7");
     }
     expect(stampOf(kube.peek(templateRef()))).toBe("7");
@@ -78,7 +90,9 @@ describe("config generation guard (KOBE-1166)", () => {
     const c = cluster();
     const verified = await c.gate.require();
     await c.processOn(SETTINGS).ensureTeam(TEAM, verified);
-    expect(must(c.kube.peek(policyRef())).metadata.annotations?.[ANNOTATION_CONFIG_GENERATION]).toBeUndefined();
+    expect(
+      must(c.kube.peek(policyRef())).metadata.annotations?.[ANNOTATION_CONFIG_GENERATION],
+    ).toBeUndefined();
     expect(c.kube.all("ConfigMap")).toEqual([]);
   });
 
@@ -100,7 +114,11 @@ describe("config generation guard (KOBE-1166)", () => {
     const { kube, processOn } = await convergedAt(2, { ...at(2), modelGatewayAccess: false });
     setCurrent(kube, 1); // as if release 1 were current
     const summary = await processOn({ ...at(1), modelGatewayAccess: true }).reconcileTeams();
-    expect(summary).toMatchObject({ converged: 2, generationSkipped: 0, policyChanged: [NS, "kaiju-team-marketing"] });
+    expect(summary).toMatchObject({
+      converged: 2,
+      generationSkipped: 0,
+      policyChanged: [NS, "kaiju-team-marketing"],
+    });
     expect(stampOf(kube.peek(policyRef()))).toBe("1");
   });
 
@@ -134,7 +152,10 @@ describe("config generation guard (KOBE-1166)", () => {
     expect(summary.generationSkipped).toBeGreaterThanOrEqual(1);
     expect(summary.failed).toBe(0);
     expect(stampOf(kube.peek(policyRef()))).toBe("2");
-    expect(must(kube.peek(policyRef())).spec).toEqual({ podSelector: {}, policyTypes: ["Ingress", "Egress"] });
+    expect(must(kube.peek(policyRef())).spec).toEqual({
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+    });
   });
 
   it("a write between its read and its apply makes the old pod read again (conditional write), then skip", async () => {
@@ -146,7 +167,10 @@ describe("config generation guard (KOBE-1166)", () => {
       if (!raced) {
         raced = true; // a new pod's write lands first
         setCurrent(kube, 2);
-        kube.seed({ ...policy, metadata: { ...policy.metadata, annotations: { [ANNOTATION_CONFIG_GENERATION]: "2" } } });
+        kube.seed({
+          ...policy,
+          metadata: { ...policy.metadata, annotations: { [ANNOTATION_CONFIG_GENERATION]: "2" } },
+        });
       }
       return kube.apply(o);
     };
@@ -166,9 +190,9 @@ describe("config generation guard (KOBE-1166)", () => {
       kube.seed(must(kube.peek(policyRef()))); // someone bumps resourceVersion every time
       return kube.apply(o);
     };
-    await expect(guard.apply({ ...policy, metadata: { name: policy.metadata.name, namespace: NS } }, write)).rejects.toThrow(
-      /kept changing/,
-    );
+    await expect(
+      guard.apply({ ...policy, metadata: { name: policy.metadata.name, namespace: NS } }, write),
+    ).rejects.toThrow(/kept changing/);
     expect(writes).toBe(GUARDED_WRITE_ATTEMPTS);
   });
 
@@ -199,7 +223,11 @@ describe("config generation guard (KOBE-1166)", () => {
     expect(stampOf(kube.peek(policyRef()))).toBeUndefined();
     setCurrent(kube, 5);
     const summary = await processOn({ ...at(5), modelGatewayAccess: true }).reconcileTeams();
-    expect(summary).toMatchObject({ converged: 2, generationSkipped: 0, policyChanged: [NS, "kaiju-team-marketing"] });
+    expect(summary).toMatchObject({
+      converged: 2,
+      generationSkipped: 0,
+      policyChanged: [NS, "kaiju-team-marketing"],
+    });
     expect(stampOf(kube.peek(policyRef()))).toBe("5");
     expect(stampOf(kube.peek(templateRef()))).toBe("5");
   });
@@ -209,7 +237,9 @@ describe("config generation guard (KOBE-1166)", () => {
     kube.calls.length = 0;
     await processOn({ ...at(1), teamQuota: { "requests.cpu": "99" } }).reconcileTeams();
     expect(
-      kube.calls.filter((c) => c.verb === "apply" || (c.verb === "create" && c.name !== "kaiju-admission-probe")),
+      kube.calls.filter(
+        (c) => c.verb === "apply" || (c.verb === "create" && c.name !== "kaiju-admission-probe"),
+      ),
     ).toEqual([]);
   });
 
@@ -249,11 +279,21 @@ describe("config generation guard (KOBE-1166)", () => {
 
   it("the settings accept the chart's configGeneration and refuse a bad one", () => {
     const base = sandboxSettingsSchema.parse(SETTINGS);
-    expect(sandboxSettingsSchema.parse({ ...base, configGeneration: { value: 3, configMap: CM } }).configGeneration).toEqual({
+    expect(
+      sandboxSettingsSchema.parse({ ...base, configGeneration: { value: 3, configMap: CM } })
+        .configGeneration,
+    ).toEqual({
       value: 3,
       configMap: CM,
     });
-    expect(() => sandboxSettingsSchema.parse({ ...base, configGeneration: { value: 0, configMap: CM } })).toThrow();
-    expect(() => sandboxSettingsSchema.parse({ ...base, configGeneration: { value: 3, configMap: "Bad_Name" } })).toThrow();
+    expect(() =>
+      sandboxSettingsSchema.parse({ ...base, configGeneration: { value: 0, configMap: CM } }),
+    ).toThrow();
+    expect(() =>
+      sandboxSettingsSchema.parse({
+        ...base,
+        configGeneration: { value: 3, configMap: "Bad_Name" },
+      }),
+    ).toThrow();
   });
 });
