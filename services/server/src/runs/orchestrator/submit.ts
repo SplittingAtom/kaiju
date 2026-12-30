@@ -1,3 +1,4 @@
+import { replyInThreadInTx } from "../../agent-questions/service.js";
 import {
   imitatesAppContext,
   imitatesConnectorTaskResult,
@@ -39,6 +40,7 @@ import {
   promptViewingPath,
   queuedCount,
   runByClientKey,
+  sendByClientKey,
   runViewingPath,
   touchThread,
   type StoredViewing,
@@ -263,9 +265,14 @@ async function submitInTx(
         ? prefetchSiteFacts(core.agents.siteCredentialFacts, actor.user_id)
         : undefined;
     if (clientKey !== null) {
-      // A repeated submission (same key, same thread) answers with the run it created.
-      const seen = await runByClientKey(tx, teamId, thread.id, clientKey);
-      if (seen) return { result: { run_id: seen.id, queued: seen.status === "queued" } };
+      // A repeated submission (same key, same thread) answers with the run it created, or with
+      // the run whose question it answered (KOBE-1169, AU-4): never queued a second time.
+      const seen = await sendByClientKey(tx, teamId, thread.id, clientKey);
+      if (seen) {
+        return {
+          result: { run_id: seen.id, queued: !seen.replied && seen.status === "queued" },
+        };
+      }
     }
     // App context from a connector turned off in this thread is refused (review LOW-5).
     if (appContext.length > 0) {
@@ -311,6 +318,21 @@ async function submitInTx(
     const input = withAppContext(appContext, text);
     // The rendered blocks count toward the input's limit (review LOW-F): a clear 413.
     if (input.length > RUN_INPUT_MAX_CHARS) throw new RunError("message_too_large");
+    // KOBE-1169 (AU-4): a plain message while the agent's question waits answers it (`replied`)
+    // instead of queuing behind the run that asked: never stuck in the queue.
+    if (
+      command.trigger === "user" &&
+      !queueMayAdvance(thread.status) &&
+      attach === undefined &&
+      scheduled === undefined &&
+      appContext.length === 0 &&
+      skill === undefined &&
+      (command.references ?? []).length === 0 &&
+      (command.parent_entry_id ?? null) === null
+    ) {
+      const answered = await replyInThreadInTx(tx, teamId, thread, actor.user_id, own, clientKey);
+      if (answered !== undefined) return { result: { run_id: answered, queued: false } };
+    }
     // A scheduled run the budget refuses is recorded as failed below (no retry storm, KOBE-174).
     const budgetBlocked = await budgetBlocksSchedule(core, tx, actor, scheduled !== undefined);
     const parent = command.parent_entry_id ?? null;

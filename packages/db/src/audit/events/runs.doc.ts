@@ -6,6 +6,11 @@ import type { RUNS_EVENTS } from "./runs.js";
  * generated from these (`pnpm --filter @kaiju/db audit:doc`). Add an event's row here in name order.
  */
 export const RUNS_EVENT_DOCS = {
+  "agent_question.resolved": {
+    fields:
+      "`questionId`, `runId`, `threadId`, `status` (answered, skipped, timed_out, declined, replied, cancelled), `answeredBy` (member, timeout, run_ended, kaiju), `reason?` (unattended, limit, secret_question, busy, disabled), `decidedBy?`, `questions`, `answered?`, `suppressed?`",
+    when: "An agent's question card (`ask_user`, KOBE-1169) ended: the member answered, skipped or replied in the conversation, it timed out, the run ended, or Kaiju declined it (throttled per run and reason). Status and counts only, never the prompts or the answers",
+  },
   "approval.consumed": {
     fields: "`approvalId`, `runId`, `toolCallId`, `tool`, `enforcementPoint` (mcp_proxy, server)",
     when: "The MCP proxy verified the signed approval and used it, once (system)",

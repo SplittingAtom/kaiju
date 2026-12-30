@@ -1,3 +1,8 @@
+import { agentQuestionWaitMinutesSchema } from "@kaiju/protocol";
+import {
+  readAgentQuestionWaitMinutes,
+  storeAgentQuestionWaitMinutes,
+} from "../agent-questions/settings.js";
 import { Hono } from "hono";
 import { z } from "zod";
 import {
@@ -114,6 +119,11 @@ export const settingsSchema = z
      */
     mcpElicitationTimeoutMinutes: elicitationTimeoutMinutesSchema.optional(),
     /**
+     * Minutes an agent's question (`ask_user`) waits for the member (KOBE-1169, AU-3): 1-60,
+     * default 30. Audited as `site.settings.updated`.
+     */
+    agentQuestionWaitMinutes: agentQuestionWaitMinutesSchema.optional(),
+    /**
      * Minimum Orbit score to publish a widened agent (KOBE-1033, Agent builder AB-8): 0-100,
      * default 80. Audited as `site.settings.updated`.
      */
@@ -152,6 +162,7 @@ export const settingsSchema = z
       v.contextStartersAllowed !== undefined ||
       v.skillsSetupMode !== undefined ||
       v.mcpElicitationTimeoutMinutes !== undefined ||
+      v.agentQuestionWaitMinutes !== undefined ||
       v.agentsPublishMinOrbitScore !== undefined ||
       v.dictationProvider !== undefined ||
       v.dictationModelAlias !== undefined ||
@@ -196,6 +207,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupMode: setupMode.on,
       skillsSetupModeUntil: setupMode.until,
       mcpElicitationTimeoutMinutes: await readElicitationTimeoutMinutes(db),
+      agentQuestionWaitMinutes: await readAgentQuestionWaitMinutes(db),
       agentsPublishMinOrbitScore: await readPublishMinOrbitScore(db),
       dictationProvider: dictation.provider,
       dictationModelAlias: dictation.modelAlias,
@@ -224,7 +236,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
             "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false), and/or " +
-            "mcpElicitationTimeoutMinutes (1-30), agentsPublishMinOrbitScore (0-100), " +
+            "mcpElicitationTimeoutMinutes (1-30), agentQuestionWaitMinutes (1-60), agentsPublishMinOrbitScore (0-100), " +
             "mcpResourceReadMaxMib (1 to the chart's ceiling), and/or dictationProvider (browser or site_model) " +
             "and dictationModelAlias (a transcription model's alias, or null).",
         },
@@ -243,6 +255,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       contextStartersAllowed,
       skillsSetupMode,
       mcpElicitationTimeoutMinutes,
+      agentQuestionWaitMinutes,
       agentsPublishMinOrbitScore,
       dictationProvider,
       dictationModelAlias,
@@ -341,6 +354,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         if (skillsSetupMode !== undefined) await storeSetupMode(tx, skillsSetupMode);
         if (mcpElicitationTimeoutMinutes !== undefined) {
           await storeElicitationTimeoutMinutes(tx, mcpElicitationTimeoutMinutes);
+        }
+        if (agentQuestionWaitMinutes !== undefined) {
+          await storeAgentQuestionWaitMinutes(tx, agentQuestionWaitMinutes);
         }
         if (agentsPublishMinOrbitScore !== undefined) {
           await storePublishMinOrbitScore(tx, agentsPublishMinOrbitScore);

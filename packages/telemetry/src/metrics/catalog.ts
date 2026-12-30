@@ -148,6 +148,17 @@ export const kaijuMetrics = {
     labels: ["outcome"],
     buckets: LONG_SECONDS,
   }),
+  agentQuestions: metrics.counter({
+    name: "kaiju_agent_questions_total",
+    help: "Agent questions (ask_user, KOBE-1169) resolved, by status (answered | skipped | replied | timed_out | declined | cancelled).",
+    labels: ["status"],
+  }),
+  agentQuestionWait: metrics.histogram({
+    name: "kaiju_agent_question_wait_seconds",
+    help: "Time an agent question waited from its card to its end, by status (declined ones never wait).",
+    labels: ["status"],
+    buckets: LONG_SECONDS,
+  }),
   approvalsWaiting: metrics.gauge({
     name: "kaiju_approvals_waiting",
     help: "Approvals currently waiting for an answer (site-wide; set by the scheduler).",

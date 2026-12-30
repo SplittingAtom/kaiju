@@ -15,6 +15,7 @@ import {
   type KaijuTx,
   type RunKind,
 } from "@kaiju/db";
+import { cancelRunQuestionsInTx } from "../agent-questions/run-end.js";
 import { recordAudit } from "../audit/record.js";
 import { auditExpiredApprovals, expireRunApprovalsInTx } from "../approvals/run-end.js";
 import { appendRunEventsInTx, type NewRunEvent } from "../event-stream/append.js";
@@ -171,6 +172,8 @@ export async function endRunInTx(
     return { ended: false, threadId };
   }
   const expired = await expireRunApprovalsInTx(tx, teamId, runId, expiryCauseOfEnd(to));
+  // KOBE-1169: a pending agent question ends with the run (`cancelled`, before the terminal event).
+  await cancelRunQuestionsInTx(tx, teamId, runId);
   await tx.execute(sql`
     UPDATE runs SET status = ${to}, ended_at = now(), viewing = ${VIEWING_RECORD_ONLY}
      WHERE team_id = ${teamId} AND id = ${runId}`);

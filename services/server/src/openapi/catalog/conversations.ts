@@ -26,6 +26,12 @@ export const conversationsAreas: readonly CatalogArea[] = [
       ],
       [
         "post",
+        "/v1/agent-questions/{id}",
+        "Answer or skip the questions an agent asked you (ask_user)",
+        "The run's member only (`team.chat`). `answers` only with `action: answer`, keyed by question id and checked against the stored questions. 400 `invalid_answer`, 404 `not_found`, 409 `already_answered`, `expired` or `run_not_active` (the question's view in `question`).",
+      ],
+      [
+        "post",
         "/v1/elicitations/{id}",
         "Answer a connector's request for your input during a tool call",
         "The run's member only (`team.chat`). `content` only to accept a form, checked against its fields. 400 `invalid_answer`, 404 `not_found`, 409 `already_answered`, `expired` or `run_not_active`.",

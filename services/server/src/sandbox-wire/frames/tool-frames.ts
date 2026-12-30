@@ -10,6 +10,7 @@ import { projectCommitSpec } from "../project-commit.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
 import { skillDraftToolSpec } from "../skill-draft-tool.js";
 import { agentDraftToolSpec } from "../agent-draft-tool.js";
+import { askCreateSpec, askPollSpec, type AskUserConnection } from "../ask-user.js";
 import type { CommandOutcome } from "../types.js";
 import { artifactPutSpec, fileShareSpec } from "./artifacts-files.js";
 import { memoryPutSpec, memoryReadSpec, memoryShowSpec } from "./memory.js";
@@ -29,6 +30,8 @@ export interface ToolFrameDeps {
     /** KOBE-1034: the agent draft tool calls (a test prompt waits for its reply). */
     readonly agentDraftTools: InFlight;
     readonly fileEdits: InFlight;
+    /** KOBE-1169: `ask.create` and held `ask.poll` frames together. */
+    readonly asks: InFlight;
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
   readonly recalled: RecalledItems;
@@ -49,6 +52,15 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
   const { port } = d;
   const { ctx, target } = port;
   const memory = { port, inFlight: d.inFlight.memory, recalled: d.recalled, signal: d.signal };
+  const asks: AskUserConnection = {
+    db: ctx.db,
+    target,
+    ...(ctx.questions ? { waiters: ctx.questions } : {}),
+    signal: d.signal,
+    inFlight: d.inFlight.asks,
+    log: port.log,
+    send: (out) => port.send(out),
+  };
   return {
     "artifact.put": artifactPutSpec(port, d.inFlight.artifacts),
     "file.share": fileShareSpec(port, d.inFlight.fileShares),
@@ -115,6 +127,8 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       inFlight: d.inFlight.skillDraftTools,
       send: (out) => port.send(out),
     }),
+    "ask.create": askCreateSpec(asks),
+    "ask.poll": askPollSpec(asks),
     "agent.draft_tool": agentDraftToolSpec({
       ctx,
       target,

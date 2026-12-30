@@ -42,6 +42,7 @@ import { GIT_MIRROR_LOCK, GitMirrorJob, sweepGitMirrors } from "../git/mirror/jo
 import { endSsoSessionsWhenOff, seedHelmProviders } from "../sso/providers.js";
 import { notifySsoRequiredOff } from "../sso/required-notify.js";
 import { ELICITATION_SWEEP_MS, sweepStrandedElicitations } from "../mcp/elicitation/sweep.js";
+import { AGENT_QUESTION_SWEEP_MS, sweepStrandedQuestions } from "../agent-questions/sweep.js";
 import { EgressRequestSweeper, sweepEgressRequestNotifications } from "../egress/request-notify.js";
 import { seedGalleryAgents } from "../gallery/seed.js";
 import { seedGitBuiltinConnector, seedKaijuBuiltinConnector } from "@kaiju/db";
@@ -436,6 +437,19 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return startPassInterval(ELICITATION_SWEEP_MS, pass);
       },
       () => sweepStrandedElicitations(deps.database.db),
+    ),
+    // Agent questions no poll touched for 2 minutes: their sandbox or replica is gone (KOBE-1169).
+    job(
+      "agent-questions",
+      () => {
+        const pass = () =>
+          sweepStrandedQuestions(deps.database.db).catch((err: unknown) => {
+            countBackgroundFailure("agent-questions");
+            o.logger.error({ err }, "agent question sweep failed");
+          });
+        return startPassInterval(AGENT_QUESTION_SWEEP_MS, pass);
+      },
+      () => sweepStrandedQuestions(deps.database.db),
     ),
     // Budgets: spend hints from the model gateway and a sweep over every team (KOBE-42).
     job(

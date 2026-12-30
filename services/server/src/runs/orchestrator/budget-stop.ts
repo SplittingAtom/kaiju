@@ -1,6 +1,7 @@
 import { isTerminalRunStatus, type BudgetStopCommand } from "@kaiju/protocol";
 import { SYSTEM_ACTOR, sql, withTeam } from "@kaiju/db";
 import { auditExpiredApprovals, expireRunApprovalsInTx } from "../../approvals/run-end.js";
+import { cancelRunQuestionsInTx } from "../../agent-questions/run-end.js";
 import { recordAudit } from "../../audit/record.js";
 import { withAppendTx } from "../../event-stream/append.js";
 import { endRunInTx } from "../../sandbox-wire/run-state.js";
@@ -81,8 +82,10 @@ export async function stopForBudget(
           await requestStop(tx, teamId, run.id, "after_step");
           // D30: pending approvals expire, so the waiting call is denied and the step can finish.
           const expired = await expireRunApprovalsInTx(tx, teamId, run.id, "budget_exhausted");
+          // KOBE-1169: and its pending agent question, so the waiting `ask_user` call ends too.
+          const questions = await cancelRunQuestionsInTx(tx, teamId, run.id);
           const resumed =
-            expired.length > 0 && run.status === "waiting_approval"
+            expired.length + questions > 0 && run.status === "waiting_approval"
               ? (await applyTransition(tx, thread, run, "running", "approval_resolved", undefined))
                   .transition
               : undefined;

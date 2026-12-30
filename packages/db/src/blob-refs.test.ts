@@ -67,6 +67,7 @@ const KEY_LIKE = /(^|_)(key|ref|blob_ref|blob_key|object_key)$/;
 
 /** Key-named columns that hold no object-store key, with what they hold instead. */
 const NOT_OBJECT_KEYS: Record<string, string> = {
+  "agent_questions.reply_client_key": "an idempotency key of the send that replied (KOBE-1169)",
   "context_starter_cache.cache_key": "a SHA-256 cache key of a member's attachment set (KOBE-1001)",
   "events.ref": "a reference to the event's subject, not an object",
   "jwks.public_key": "a signing key",

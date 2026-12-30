@@ -173,6 +173,154 @@ exports[`tool frame gate: artifact.put > refuses without the artifacts capabilit
 }
 `;
 
+exports[`tool frame gate: ask.create > closes the connection for a run never leased here 1`] = `
+{
+  "answers": [],
+  "audits": [
+    {
+      "kind": "violation",
+      "reason": "unknown_run",
+    },
+  ],
+  "closed": 4007,
+  "errors": [
+    "unknown_run",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses a call the policy check did not allow (input_mismatch) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The questions differ from the call that was allowed.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses a call the policy check did not allow (not_allowed) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "This tool call was not allowed for ask_user.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses for a compaction run (KOBE-213) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The run has ended, so nobody can answer the question.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [
+    "run_not_active",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses for a run that has ended 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The run has ended, so nobody can answer the question.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [
+    "run_not_active",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses past the in-flight cap without reaching the action 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "storage_failed",
+        "message": "Too many questions are being sent at once. Try again.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: ask.create > refuses without the ask_user capability 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "This sandbox did not announce ask_user.",
+      },
+      "ok": false,
+      "type": "ask.create_result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
 exports[`tool frame gate: each kind's own stages (KOBE-706 review) > refuses file.edit_propose from a skill eval's sandbox before the run check 1`] = `
 {
   "answers": [

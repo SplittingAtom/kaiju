@@ -1,0 +1,3 @@
+ALTER TABLE "agent_questions" ADD COLUMN "reply_client_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "agent_questions_reply_client_key_uq" ON "agent_questions" USING btree ("team_id","thread_id","reply_client_key") WHERE "agent_questions"."reply_client_key" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "agent_questions" ADD CONSTRAINT "agent_questions_reply_client_key" CHECK ("agent_questions"."reply_client_key" IS NULL OR ("agent_questions"."status" = 'replied' AND char_length("agent_questions"."reply_client_key") BETWEEN 1 AND 128));

@@ -104,3 +104,17 @@ describe("ruleAllowed (KOBE-579, commit_project)", () => {
     expect(calls.check("run", "first", "commit_project", commit)).toBe("not_allowed");
   });
 });
+
+describe("ask_user allowances (KOBE-1169)", () => {
+  const asked = { questions: [{ id: "go", prompt: "Go ahead?", kind: "yes_no" }] };
+  it("hash the input as its frame decodes it (defaults applied), and stay reusable", () => {
+    const calls = new AllowedArtifactCalls();
+    calls.record("run", "call", "ask_user", asked);
+    const decoded = {
+      questions: [{ id: "go", prompt: "Go ahead?", kind: "yes_no", required: true }],
+    };
+    expect(calls.check("run", "call", "ask_user", decoded)).toBe("ok");
+    expect(calls.check("run", "call", "ask_user", asked)).toBe("input_mismatch");
+    expect(isSingleUseTool("ask_user")).toBe(false);
+  });
+});

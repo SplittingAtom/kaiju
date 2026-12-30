@@ -1,3 +1,4 @@
+import type { QuestionWaiters } from "../agent-questions/waiters.js";
 import type { EditorAudit } from "./editor-audit.js";
 import type { SessionSigningKey } from "@kaiju/session-token";
 import type { QueryEmbedder } from "../memory/embeddings/service.js";
@@ -137,6 +138,8 @@ export interface WireContext {
    * (operator CLI, tests): `run.start` carries no git context.
    */
   readonly gitSiteHost?: string;
+  /** KOBE-1169: polls held on agent questions, woken by the bus hint `ask:<id>`. */
+  readonly questions?: QuestionWaiters;
   readonly ui: UiBroker;
   readonly hooks: RunLifecycleHooks;
   readonly liveness: SandboxLiveness;

@@ -39,7 +39,12 @@ import {
 } from "../../../routes/workspace-proposal-frame.js";
 import { runUsageSchema } from "../../usage.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
-import { elicitationAnswerSchema, elicitationViewSchema } from "@kaiju/protocol";
+import {
+  agentQuestionAnswerBodySchema,
+  agentQuestionViewSchema,
+  elicitationAnswerSchema,
+  elicitationViewSchema,
+} from "@kaiju/protocol";
 import { any, arr, bool, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 
 /**
@@ -101,6 +106,11 @@ const teamQuery = {
 };
 
 export const threadsDetails: Readonly<Record<string, CatalogDetail>> = {
+  "post /v1/agent-questions/{id}": {
+    body: named("AgentQuestionAnswerBody", agentQuestionAnswerBodySchema),
+    response: named("AgentQuestion", agentQuestionViewSchema),
+    errors: ["400", "404", "409"],
+  },
   "post /v1/elicitations/{id}": {
     body: named("ElicitationAnswerBody", elicitationAnswerSchema),
     response: named("Elicitation", elicitationViewSchema),

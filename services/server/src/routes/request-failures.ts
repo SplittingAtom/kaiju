@@ -22,6 +22,7 @@ import { normalizeRoute } from "./web-vitals.js";
 
 /** Kaiju's API areas (the first path segment under /v1): the metric's only route values. */
 const API_AREAS: ReadonlySet<string> = new Set([
+  "agent-questions",
   "agents",
   "approvals",
   "artifacts",

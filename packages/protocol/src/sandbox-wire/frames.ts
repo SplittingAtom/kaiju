@@ -13,6 +13,12 @@ import {
   evalSnapshotFrameSchema,
 } from "./eval-frames.js";
 import { threadContextFrameSchema } from "./context-frames.js";
+import {
+  askCreateFrameSchema,
+  askCreateResultFrameSchema,
+  askPollFrameSchema,
+  askPollResultFrameSchema,
+} from "./ask-frames.js";
 import { repoStatusFrameSchema } from "./git-config.js";
 import { sessionRenewFrameSchema } from "./session-renew-frames.js";
 import {
@@ -118,6 +124,8 @@ export const sandboxToServerFrameSchema = z.union([
   ...agentDraftToolFrameSchema.options, // KOBE-1034
   fileEditProposeFrameSchema,
   fileOpenFrameSchema,
+  askCreateFrameSchema, // KOBE-1169
+  askPollFrameSchema,
   workspaceConflictFrameSchema,
   workspaceSyncedFrameSchema,
   repoStatusFrameSchema,
@@ -157,6 +165,8 @@ export const serverToSandboxFrameSchema = z.union([
   agentDraftToolResultFrameSchema, // KOBE-1034
   fileEditProposeResultFrameSchema,
   fileOpenResultFrameSchema,
+  ...askCreateResultFrameSchema.options, // KOBE-1169
+  ...askPollResultFrameSchema.options,
   workspaceConflictNoteFrameSchema,
   notebookRunResultFrameSchema,
   editorReadResultFrameSchema,

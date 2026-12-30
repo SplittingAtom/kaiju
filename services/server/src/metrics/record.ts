@@ -53,6 +53,18 @@ export function recordApprovalSettled(row: {
   }
 }
 
+/** KOBE-1169: an agent question (`ask_user`) ended; how long its card waited, unless declined. */
+export function recordAgentQuestionResolved(row: {
+  readonly status: string;
+  readonly createdAt: Date;
+  readonly answeredAt: Date | null;
+}): void {
+  kaijuMetrics.agentQuestions.inc({ status: row.status });
+  if (row.status === "declined") return;
+  const wait = secondsSince(row.createdAt, (row.answeredAt ?? new Date()).getTime());
+  kaijuMetrics.agentQuestionWait.observe({ status: row.status }, wait);
+}
+
 /** One team namespace reconcile pass (any replica that holds the lock). */
 export function recordTeamReconcile(s: {
   readonly failed: number;

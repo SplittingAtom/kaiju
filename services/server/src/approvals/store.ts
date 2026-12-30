@@ -181,12 +181,17 @@ export async function otherPendingCount(
   runId: string,
   approvalId: string,
 ): Promise<number> {
-  // KOBE-986: a connector's pending input request keeps the run waiting too.
+  // KOBE-986: a connector's pending input request keeps the run waiting too (and KOBE-1169 an
+  // agent question).
   const res = await tx.execute<{ n: number }>(sql`
     SELECT (SELECT count(*)::int FROM approvals
              WHERE team_id = ${teamId} AND run_id = ${runId} AND status = 'pending'
                AND id <> ${approvalId})
          + (SELECT count(*)::int FROM mcp_elicitations
+             WHERE team_id = ${teamId} AND run_id = ${runId} AND status = 'pending'
+               AND id <> ${approvalId})
+         -- KOBE-1169: and an agent question waiting for the member's answer.
+         + (SELECT count(*)::int FROM agent_questions
              WHERE team_id = ${teamId} AND run_id = ${runId} AND status = 'pending'
                AND id <> ${approvalId}) AS n`);
   return res.rows[0]?.n ?? 0;

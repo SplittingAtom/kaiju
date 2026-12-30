@@ -40,6 +40,7 @@ export const PLATFORM_EVENTS = {
       "context_starters_allowed",
       // KOBE-986 (EL-4): minutes a connector's input request waits for the member, value 1-30.
       "mcp_elicitation_timeout_minutes",
+      "agent_question_wait_minutes", // KOBE-1169
       // KOBE-1033 (Agent builder AB-8): the minimum Orbit score to publish a widened agent, 0-100.
       "agents_publish_min_orbit_score",
       // KOBE-1070: composer dictation, value `browser` or `site_model`, and its transcription

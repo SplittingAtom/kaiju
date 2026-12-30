@@ -60,6 +60,12 @@ export const agentQuestions = pgTable(
     answeredAt: timestamp({ withTimezone: true }),
     /** The last `ask.poll` for this pending question; the sweep times out stranded ones. */
     lastPolledAt: timestamp({ withTimezone: true }),
+    /**
+     * KOBE-1169 (AU-4): the client key of the member's send that answered it `replied`, so a
+     * resend of that request (same key, same thread) answers with the same result instead of
+     * queuing the message again.
+     */
+    replyClientKey: text(),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.id] }),
@@ -75,6 +81,9 @@ export const agentQuestions = pgTable(
     }).onDelete("cascade"),
     uniqueIndex("agent_questions_run_tool_call_uq").on(t.teamId, t.runId, t.toolCallId),
     index("agent_questions_thread_idx").on(t.teamId, t.threadId),
+    uniqueIndex("agent_questions_reply_client_key_uq")
+      .on(t.teamId, t.threadId, t.replyClientKey)
+      .where(sql`${t.replyClientKey} IS NOT NULL`),
     // AU-8: one pending question per run (a parallel second call is declined `busy`).
     uniqueIndex("agent_questions_one_pending_uq")
       .on(t.teamId, t.runId)
@@ -113,5 +122,9 @@ export const agentQuestions = pgTable(
     ),
     check("agent_questions_tool_call_id", sql`char_length(${t.toolCallId}) BETWEEN 1 AND 128`),
     check("agent_questions_request", sql`jsonb_typeof(${t.request}) = 'object'`),
+    check(
+      "agent_questions_reply_client_key",
+      sql`${t.replyClientKey} IS NULL OR (${t.status} = 'replied' AND char_length(${t.replyClientKey}) BETWEEN 1 AND 128)`,
+    ),
   ],
 );

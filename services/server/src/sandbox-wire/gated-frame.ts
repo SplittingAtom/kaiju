@@ -11,7 +11,10 @@ import type { AllowedArtifactCalls, AllowedVerdict } from "../artifacts/allowed.
  * 3. the run: leased here, active, not a compaction (`#checkToolRun`); a violation was already
  *    answered (and the connection closed), so nothing else is sent;
  * 4. the allowed call: this tool call was allowed here by the policy check, for this tool, with the
- *    same canonical input hash (`check`, or `consume` for single-use tools);
+ *    same canonical input hash (`check`, or `consume` for single-use tools); or, for a later step of
+ *    a call whose first frame passed this gate (`stored`, KOBE-1169 `ask.poll`), the action checks
+ *    the row that first frame stored (run, tool call, thread and member) instead, so the step
+ *    survives a reconnect, which drops this connection's allowances;
  * 5. the kind's optional check after the allowance (storage configured);
  * 6. the per-connection in-flight cap, when the kind has one;
  * 7. the action, which gets a {@link GatePassed} only this module can make.
@@ -50,8 +53,13 @@ export type ToolFrameType = ToolFrame["type"];
 export type ToolFrameOf<K extends ToolFrameType> = Extract<ToolFrame, { type: K }>;
 
 export type RunCheck = "ok" | "ended" | "violation";
-/** `check` (idempotent actions) or `consume` (single use: a repeat is "replayed"). */
-export type AllowanceMode = "check" | "consume";
+/**
+ * `check` (idempotent actions), `consume` (single use: a repeat is "replayed"), or `stored`: a
+ * follow-up frame of a call whose first frame passed `check` or `consume` and stored a row keyed
+ * by (run, tool call); the action must find that row for this run, tool call, thread and member,
+ * else refuse. Only for frames that carry no input of their own (KOBE-1169 `ask.poll`).
+ */
+export type AllowanceMode = "check" | "consume" | "stored";
 export type GateVerdict<M extends AllowanceMode = AllowanceMode> = M extends "consume"
   ? AllowedVerdict | "replayed"
   : AllowedVerdict;
@@ -97,7 +105,7 @@ export interface ToolFrameSpec<F extends ToolFrame, M extends AllowanceMode = Al
 
 /** Either allowance mode, each with its own refusals. */
 export type AnyToolFrameSpec<F extends ToolFrame> =
-  ToolFrameSpec<F, "check"> | ToolFrameSpec<F, "consume">;
+  ToolFrameSpec<F, "check"> | ToolFrameSpec<F, "consume"> | ToolFrameSpec<F, "stored">;
 
 /** A spec for every tool frame kind: a new kind does not compile until it has one. */
 export type ToolFrameSpecs = { readonly [K in ToolFrameType]: AnyToolFrameSpec<ToolFrameOf<K>> };
@@ -116,11 +124,14 @@ function allowanceOf<F extends ToolFrame, M extends AllowanceMode>(
   spec: ToolFrameSpec<F, M>,
   frame: F,
 ): GateVerdict<M> {
+  // Bound by the row the call's first (gated) frame stored: the action checks it.
+  if (spec.allowance === "stored") return "ok" as GateVerdict<M>;
   const named: unknown = (frame as { tool?: unknown }).tool;
   const tool = spec.tool ?? (typeof named === "string" ? named : undefined);
   // Fail closed: a frame that names no tool (and a spec that names none) is never allowed.
   if (tool === undefined) return "not_allowed";
-  const { run_id: runId, tool_call_id: toolCallId, input } = frame;
+  const { run_id: runId, tool_call_id: toolCallId } = frame;
+  const input: unknown = (frame as { input?: unknown }).input;
   return (
     spec.allowance === "consume"
       ? gate.allowance.consume(runId, toolCallId, tool, input)

@@ -1,3 +1,4 @@
+import { cancelRunQuestionsInTx } from "../agent-questions/run-end.js";
 import {
   canTransition,
   isActiveRunStatus,
@@ -531,6 +532,10 @@ export async function applyTransition(
     terminal && isActiveRunStatus(run.status)
       ? await expireRunApprovalsInTx(tx, run.teamId, run.id, expiryCauseOf(cause))
       : [];
+  // KOBE-1169: its pending agent question too, its `ask.resolved` before the terminal event.
+  if (terminal && isActiveRunStatus(run.status)) {
+    await cancelRunQuestionsInTx(tx, run.teamId, run.id);
+  }
   const start = extra.start;
   const updated = await tx.execute<{ viewing: unknown }>(sql`
     UPDATE runs
@@ -652,6 +657,27 @@ export async function runByClientKey(
   const res = await tx.execute<{ id: string; status: RunStatus }>(sql`
     SELECT id, status FROM runs
      WHERE team_id = ${teamId} AND thread_id = ${threadId} AND client_key = ${clientKey}`);
+  return res.rows[0];
+}
+
+/**
+ * {@link runByClientKey} for a member's send, in one statement: also the run whose waiting agent
+ * question the keyed send answered as a typed reply (KOBE-1169, AU-4; `replied`), which made no run.
+ */
+export async function sendByClientKey(
+  tx: KaijuTx,
+  teamId: string,
+  threadId: string,
+  clientKey: string,
+): Promise<{ id: string; status: RunStatus; replied: boolean } | undefined> {
+  const res = await tx.execute<{ id: string; status: RunStatus; replied: boolean }>(sql`
+    SELECT id, status, false AS replied FROM runs
+     WHERE team_id = ${teamId} AND thread_id = ${threadId} AND client_key = ${clientKey}
+    UNION ALL
+    SELECT r.id, r.status, true AS replied FROM agent_questions q
+      JOIN runs r ON r.team_id = q.team_id AND r.id = q.run_id
+     WHERE q.team_id = ${teamId} AND q.thread_id = ${threadId} AND q.reply_client_key = ${clientKey}
+     LIMIT 1`);
   return res.rows[0];
 }
 

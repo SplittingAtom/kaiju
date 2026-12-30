@@ -199,6 +199,9 @@ export const POLICY_REASON_CODES = [
   // KOBE-986 (EL-1): a scheduled run's connector asked the member for input during a call, and
   // Kaiju declined it (nobody was there to answer). A skipped action only; never an engine code.
   "elicitation_declined",
+  // KOBE-1169 (AU-6): an unattended run's agent asked the member a question (`ask_user`), and
+  // Kaiju declined it (nobody was there to answer). A skipped action only; never an engine code.
+  "question_declined",
   // KOBE-1032 (Agent builder 5.7): a scenario run never changes anything outside its sandbox, so a
   // connector tool that writes is skipped there even when allow-listed (stage approval_mode).
   "scenario_connector_write",
