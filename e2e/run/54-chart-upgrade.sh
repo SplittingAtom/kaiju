@@ -30,9 +30,10 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
       reconciler_logs "$pod"
     done | grep '"msg":"team namespaces reconciled"' | grep '"policyChanged":[1-9]' | tail -n 1 || true
   }
-  upgrade_gateway_access() { # true|false → sets the flag; prints the helm output
+  upgrade_gateway_access() { # true|false [reconcile seconds] → sets the flag; prints the helm output
     $HELM upgrade kaiju charts/kaiju -n "$NS" --reuse-values --wait --timeout 5m \
-      --set "sandbox.modelGatewayAccess=$1" --set server.sessionTokenTtlSeconds=900 2>&1
+      --set "sandbox.modelGatewayAccess=$1" --set server.sessionTokenTtlSeconds=900 \
+      --set "server.teamReconcileSeconds=${2:-30}" 2>&1
   }
 
   # KOBE-1166: the config generation guard. The team NetworkPolicy names the generation (the Helm
@@ -47,8 +48,8 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   # before the upgrade (its old config and generation), outside any ReplicaSet (no
   # pod-template-hash, so none adopts and deletes it). It reconciles at start and every 30 s.
   STALE_POD=kaiju-scheduler-kobe-1166-stale
-  # Small requests and no spread rules, so it schedules on a full CI node; its own
-  # 30 s interval (the copy keeps the old config, not the interval) retries a busy lock.
+  # Small requests and no spread rules, so it schedules on a full CI node; a 30 s interval of its
+  # own retries a busy lock, and debug logging shows when another process held it.
   stale_pod_spec() { # scheduler pod JSON on stdin
     jq --arg name "$STALE_POD" '{apiVersion: "v1", kind: "Pod",
       metadata: {name: $name, namespace: .metadata.namespace,
@@ -56,8 +57,8 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
       spec: (.spec | del(.nodeName, .topologySpreadConstraints, .affinity)
         | .initContainers |= ((. // []) | map(.resources.requests = {cpu: "10m", memory: "64Mi"}))
         | .containers |= map(.resources.requests = {cpu: "10m", memory: "128Mi"}
-          | .env = ([(.env // [])[] | select(.name != "KAIJU_TEAM_RECONCILE_SECONDS")]
-            + [{name: "KAIJU_TEAM_RECONCILE_SECONDS", value: "30"}])))}'
+          | .env = ([(.env // [])[] | select(.name != "KAIJU_TEAM_RECONCILE_SECONDS" and .name != "LOG_LEVEL")]
+            + [{name: "KAIJU_TEAM_RECONCILE_SECONDS", value: "30"}, {name: "LOG_LEVEL", value: "debug"}])))}'
   }
   stale_logs() { $KUBECTL -n "$NS" logs "pod/$STALE_POD" -c scheduler 2>/dev/null || true; }
   stale_summary() { # its newest team reconcile summary
@@ -70,6 +71,8 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
     $KUBECTL -n "$NS" get pod "$STALE_POD" \
       -o jsonpath='{range .status.initContainerStatuses[*]}{.name}: {.state}{"\n"}{end}{range .status.containerStatuses[*]}{.name}: {.state}{"\n"}{end}' 2>&1 || true
     $KUBECTL -n "$NS" get events --field-selector "involvedObject.name=$STALE_POD" 2>&1 | tail -n 10 || true
+    echo "---- $STALE_POD: team reconcile lines"
+    stale_logs | grep -E 'team namespace|reconcile' | tail -n 10 | cut -c1-400 || true
     echo "---- $STALE_POD: last log lines (all containers)"
     $KUBECTL -n "$NS" logs "pod/$STALE_POD" --all-containers --tail=30 2>&1 | cut -c1-400 || true
   }
@@ -91,7 +94,10 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
 
   # Withdraw the model gateway: the live sandbox must lose it once the reconcile applies the policy.
   before_pods=$(reconciler_pods)
-  if out=$(upgrade_gateway_access false); then ok "chart upgraded with sandbox.modelGatewayAccess=false"
+  # teamReconcileSeconds=0 (KOBE-1166): the upgraded server and scheduler reconcile at start only,
+  # so the team reconcile lock is free for the previous release's pod started below (with three
+  # current reconcilers every 30 s it rarely got it); the next upgrade puts 30 s back.
+  if out=$(upgrade_gateway_access false 0); then ok "chart upgraded with sandbox.modelGatewayAccess=false"
   else fail "chart upgraded with sandbox.modelGatewayAccess=false: $out"; fi
   contains "the reconcile of the upgraded server changed the team policy (gateway withdrawn)" '"policyChanged":[1-9]' \
     "$(wait_for 120 '"policyChanged":[1-9]' changed_summary "$before_pods")"
