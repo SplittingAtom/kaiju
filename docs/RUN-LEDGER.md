@@ -9,6 +9,16 @@ Index only: the coordinator edits this file; each ticket keeps notes in `docs/le
 Parallel-work rules: [parallel-work.md](parallel-work.md); handoff: [agent-prompt.md](agent-prompt.md);
 Hadron via `scripts/hadron.sh`.
 
+- **ask_user shipped (2026-12-30):** agents can ask the member questions as an answer card
+  (spec `docs/specs/ask-user.md`, AU-1..16 decided by Chris): KOBE-1168..1172 merged (#1139, #1141,
+  #1142, #1143, #1145), switched on by #1144 (also raised the hello frame's capability cap 32 -> 64:
+  a real sandbox announces 33 with ask_user, and the server had refused every hello). Also since
+  the gate: KOBE-1154 (#1135), 1156 (#1133), 1157 (#1131), 1162 (#1132), 1163 Pi 1.12 (#1134),
+  1165 (#1136), 1166 policy guard (#1137), 1174 (#1140), 1175 (#1146), 1176 (#1147). gate1 on
+  `local-3c9c9815ec10`: 43 browser specs passed, 4 skipped, incl. agent-questions (live ask).
+  Backlog left: AU-F KOBE-1173 (parked, AU-16), send p95 ~405 ms (wake step), KOBE-1158..1161
+  and 1164 (not started), KOBE-769 (Git hosts), pillow (no patched release), the 1000-cap paging
+  (Pi), the load-test Workspaces and dumps (Chris decides).
 - **Final gate approved (2026-12-29):** KOBE-1079 done. Waves 0–8 plus the gate backlog wave
   (KOBE-1142..1148, 1152, 1153, 1155) merged; gate1 on `local-ca2b2768ffd3` (main `ca2b2768f`).
   Evidence: `docs/gates/2026-12-27-final.md`. Backlog left: KOBE-769 (Git hosts), 1154 (send p95),
