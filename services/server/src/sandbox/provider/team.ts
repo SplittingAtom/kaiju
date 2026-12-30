@@ -177,7 +177,7 @@ export function createTeamOps(
    */
   const applyNamespace = async (namespace: string, team: TeamRef): Promise<void> => {
     try {
-      await kube.apply(namespaceManifest(team, settings));
+      await generation.apply(namespaceManifest(team, settings));
     } catch (err) {
       if (err instanceof KubeApiError && RANCHER_NAMESPACE_WEBHOOK.test(err.message)) {
         throw new SandboxProvisioningError(rancherRefusal(namespace));
@@ -209,14 +209,14 @@ export function createTeamOps(
     // KOBE-1166: nothing is written by a process whose config is not the chart's current one.
     await generation.assertCurrent(namespace);
     await applyNamespace(namespace, team);
-    await kube.apply(serverRoleBindingManifest(namespace, settings));
+    await generation.apply(serverRoleBindingManifest(namespace, settings));
     // The NetworkPolicy goes first: no pod may ever run here without default deny.
     await applyWithRbacRetry(networkPolicyManifest(namespace, settings));
     await applyWithRbacRetry(evalNetworkPolicyManifest(namespace, settings));
     // Scan pods are left out of the namespace-wide policy too (KOBE-341): theirs is in place
     // before any could start, in every team namespace, not only the Registry team's.
     await applyWithRbacRetry(skillScanNetworkPolicyManifest(namespace, settings));
-    await kube.apply(resourceQuotaManifest(namespace, settings));
+    await generation.apply(resourceQuotaManifest(namespace, settings));
     // The scoped quotas split the team quota between members and evals (KOBE-325). Neither may
     // stop member sandboxes: without the eval quota evals stay inside the team quota; without the
     // member quota members are held by the team quota alone (it includes the eval share). Each
@@ -227,8 +227,9 @@ export function createTeamOps(
       memberResourceQuotaManifest(namespace, settings),
     ]) {
       try {
-        await kube.apply(manifest);
+        await generation.apply(manifest);
       } catch (err) {
+        if (err instanceof StaleConfigGenerationError) throw err;
         degraded.push(manifest.metadata.name);
         logger.error(
           { namespace, quota: manifest.metadata.name, err },
@@ -236,8 +237,8 @@ export function createTeamOps(
         );
       }
     }
-    await kube.apply(limitRangeManifest(namespace, settings));
-    await kube.apply(sandboxServiceAccountManifest(namespace, settings));
+    await generation.apply(limitRangeManifest(namespace, settings));
+    await generation.apply(sandboxServiceAccountManifest(namespace, settings));
     for (const name of settings.imagePullSecrets) {
       const source = await kube.get(ref("v1", "Secret", name, settings.releaseNamespace));
       if (!source) {
@@ -245,13 +246,13 @@ export function createTeamOps(
           `Image pull Secret ${settings.releaseNamespace}/${name} does not exist`,
         );
       }
-      await kube.apply(pullSecretManifest(namespace, source, settings));
+      await generation.apply(pullSecretManifest(namespace, source, settings));
     }
     const addresses = await endpointAddresses();
     await generation.apply(sandboxTemplateManifest(namespace, verified, settings, addresses));
-    await kube.apply(warmPoolManifest(namespace, settings));
+    await generation.apply(warmPoolManifest(namespace, settings));
     await generation.apply(evalSandboxTemplateManifest(namespace, verified, settings, addresses));
-    await kube.apply(evalWarmPoolManifest(namespace, settings));
+    await generation.apply(evalWarmPoolManifest(namespace, settings));
     return { namespace, degraded };
   };
 

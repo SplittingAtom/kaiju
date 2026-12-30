@@ -40,8 +40,8 @@ export const ANNOTATION_EVAL_THREAD = LABEL_EVAL_THREAD;
 export const ANNOTATION_EVAL_RUN = `${DOMAIN}/eval-run-id`;
 export const LABEL_MANAGED_BY = "app.kubernetes.io/managed-by";
 /**
- * KOBE-1166: on the team objects an older config must never put back (the NetworkPolicies and
- * SandboxTemplates): the chart's config generation (the Helm revision) that wrote them.
+ * KOBE-1166: on every object the team convergence writes (an older config must never put one
+ * back): the chart's config generation (the Helm revision) that wrote it.
  */
 export const ANNOTATION_CONFIG_GENERATION = `${DOMAIN}/config-generation`;
 

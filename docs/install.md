@@ -2421,15 +2421,18 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
 - **Old pods no longer undo a team policy during a rollout (KOBE-1166).** Each release now
   carries a config generation, its Helm revision, in the server's and the scheduler's sandbox
   config and in a new ConfigMap `<release>-config-generation` (which the server and the scheduler
-  may read, by name only). A team namespace's NetworkPolicies and SandboxTemplates carry
-  the generation that wrote them (annotation `kobe.splittingatom.io/config-generation`). A pod
+  may read, by name only). Every object Kaiju writes in a team namespace (the namespace
+  itself, NetworkPolicies, quotas, RoleBinding, SandboxTemplates, warm pools and the rest) carries
+  the generation that wrote it (annotation `kobe.splittingatom.io/config-generation`). A pod
   whose generation is not the one in that ConfigMap, i.e. a pod of the previous release while an
   upgrade or a `helm rollback` rolls out, writes nothing into team namespaces: before, it could
   put a withdrawn permission (the model gateway, an egress rule) back until the next pass of a new
   pod, up to one interval. Its reconcile logs `generationSkipped` and a warning, and counts
   `kaiju_team_reconcile_generation_skips_total`; a count that keeps rising after the rollout
   means a pod runs a config Helm no longer applies. A rollback and a reinstall work as before:
-  the ConfigMap, not the larger number, decides. During the rollout a member whose Workspace has
+  the ConfigMap, not the larger number, decides. A rollback to a release before this one removes
+  the ConfigMap: until its pods have replaced these, pods of this release write nothing (log line
+  `config generation ConfigMap missing`). During the rollout a member whose Workspace has
   no sandbox namespace yet and lands on an old pod is asked to retry. The first rollout to this
   release converges as usual (the policies are not stamped yet; the previous release's pods
   still reconcile until they are gone), and stamps them. **Every `helm upgrade` now restarts the

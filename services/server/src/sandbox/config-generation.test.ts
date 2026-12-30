@@ -261,11 +261,89 @@ describe("config generation guard (KOBE-1166)", () => {
     await expect(c.processOn(at(1)).ensureTeam(TEAM, verified)).resolves.toBe(NS);
   });
 
-  it("fails the namespace (never writes) when the ConfigMap is missing or malformed", async () => {
+  it("fails the namespace (never writes) when the ConfigMap is malformed", async () => {
     const { kube, processOn } = await convergedAt(1);
     setCurrent(kube, "not-a-number");
     const summary = await processOn(at(1)).reconcileTeams();
     expect(summary).toMatchObject({ converged: 0, failed: 2, generationSkipped: 0 });
+  });
+
+  it("treats a missing ConfigMap (a rollback to a chart without it) as not current: no writes, setup as is", async () => {
+    const { kube, processOn, verified } = await convergedAt(2);
+    await kube.delete({ apiVersion: "v1", kind: "ConfigMap", name: CM, namespace: SETTINGS.releaseNamespace });
+    kube.calls.length = 0;
+    const summary = await processOn(at(2)).reconcileTeams();
+    expect(summary).toMatchObject({ converged: 0, failed: 0, generationSkipped: 2 });
+    await expect(processOn(at(2)).ensureTeam(TEAM, verified)).resolves.toBe(NS);
+    expect(
+      kube.calls.filter((c) => c.verb === "apply" || (c.verb === "create" && c.name !== "kaiju-admission-probe")),
+    ).toEqual([]);
+  });
+
+  it("creates an absent object only if still absent: a newer pod's create in between is never overwritten", async () => {
+    const { kube } = await convergedAt(1);
+    await kube.delete(policyRef());
+    let raced = false;
+    const racing = {
+      ...kube,
+      create: async (o: KubeObject, opts?: { readonly dryRun?: boolean }) => {
+        if (!raced && o.kind === "NetworkPolicy") {
+          raced = true; // Helm flips the ConfigMap and a new pod creates the policy first
+          setCurrent(kube, 2);
+          kube.seed({
+            ...o,
+            metadata: { ...o.metadata, annotations: { [ANNOTATION_CONFIG_GENERATION]: "2" } },
+            spec: { podSelector: {}, policyTypes: ["Ingress", "Egress"] },
+          });
+        }
+        return kube.create(o, opts);
+      },
+    };
+    const guard = createConfigGenerationGuard(racing, at(1));
+    const desired = {
+      apiVersion: "networking.k8s.io/v1",
+      kind: "NetworkPolicy",
+      metadata: { name: names.networkPolicy, namespace: NS },
+      spec: { podSelector: {}, policyTypes: ["Ingress"] },
+    } as KubeObject;
+    await expect(guard.apply(desired)).rejects.toBeInstanceOf(StaleConfigGenerationError);
+    expect(raced).toBe(true);
+    const after = must(kube.peek(policyRef()));
+    expect(stampOf(after)).toBe("2");
+    expect(after.spec).toEqual({ podSelector: {}, policyTypes: ["Ingress", "Egress"] });
+  });
+
+  it("stamps every object it writes in a team namespace, the namespace too", async () => {
+    const { kube } = await convergedAt(7);
+    const written = kube
+      .all()
+      .filter((o) => o.metadata.namespace === NS || (o.kind === "Namespace" && o.metadata.name === NS));
+    expect(written.length).toBeGreaterThan(8);
+    for (const o of written) expect(stampOf(o), `${o.kind} ${o.metadata.name}`).toBe("7");
+  });
+
+  it("guards every kind, not only policies: a newer quota written mid-pass is not put back", async () => {
+    const { kube, processOn } = await convergedAt(1);
+    const quotaRef = { apiVersion: "v1", kind: "ResourceQuota", name: "kaiju-team-quota", namespace: NS };
+    const original = kube.beforeGet;
+    let flipped = false;
+    kube.beforeGet = (ref, fake) => {
+      original?.(ref, fake);
+      if (!flipped && ref.kind === "ResourceQuota" && ref.namespace === NS && ref.name === quotaRef.name) {
+        flipped = true;
+        setCurrent(fake, 2);
+        const q = must(fake.peek(quotaRef));
+        fake.seed({
+          ...q,
+          metadata: { ...q.metadata, annotations: { [ANNOTATION_CONFIG_GENERATION]: "2" } },
+          spec: { hard: { pods: "1" } },
+        });
+      }
+    };
+    const summary = await processOn({ ...at(1), teamQuota: { pods: "99" } }).reconcileTeams();
+    expect(flipped).toBe(true);
+    expect(summary.generationSkipped).toBeGreaterThanOrEqual(1);
+    expect(must(kube.peek(quotaRef)).spec).toEqual({ hard: { pods: "1" } });
   });
 
   it("reads the ConfigMap's generation strictly", () => {

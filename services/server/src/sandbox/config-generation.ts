@@ -1,6 +1,7 @@
 import { ANNOTATION_CONFIG_GENERATION } from "./constants.js";
 import type { SandboxSettings } from "./config.js";
 import { isKubeStatus, type KubeClient, type ObjectRef } from "./kube.js";
+import { logger } from "../logger.js";
 import type { KubeObject } from "./manifests.js";
 
 /**
@@ -14,10 +15,13 @@ import type { KubeObject } from "./manifests.js";
  * in force. Equality with it, not "greater than": a `helm rollback` re-applies an older release's
  * manifests verbatim (an older revision number becomes current again) and a reinstall starts at 1,
  * so only the ConfigMap knows which generation is current. A process whose generation is not the
- * current one writes nothing in the namespace. The guarded objects carry the generation that
- * wrote them: one written by another generation sends the writer back to the ConfigMap before it
- * overwrites, and the write is conditional on the resourceVersion read (409: read again), so a
- * newer pod's write in between is never lost.
+ * current one writes nothing in the namespace. Every object the team convergence writes (the
+ * namespace, RoleBinding, NetworkPolicies, quotas, LimitRange, ServiceAccount, pull Secrets,
+ * SandboxTemplates, warm pools) carries the generation that wrote it: one written by another
+ * generation sends the writer back to the ConfigMap before it overwrites, and the write is
+ * conditional (an apply with the resourceVersion read, a create for an absent object; 409: read
+ * again), so a newer pod's write in between is never lost. A missing ConfigMap (a rollback to a
+ * chart from before it) counts as not current.
  */
 
 /** A process on a config that is not the one in force: the namespace is left as it is. */
@@ -45,7 +49,9 @@ export interface ConfigGenerationGuard {
   assertCurrent(namespace: string): Promise<void>;
   /**
    * Writes `object` stamped with this generation, unless the current generation is another one
-   * (StaleConfigGenerationError). `write` is the apply to use (e.g. with RBAC retries).
+   * (StaleConfigGenerationError): an existing object by an apply conditional on the
+   * resourceVersion read, an absent one by a plain create (409 when someone created it first;
+   * both read again). `write` is the apply to use for existing objects (e.g. with RBAC retries).
    */
   apply(object: KubeObject, write?: (object: KubeObject) => Promise<unknown>): Promise<void>;
 }
@@ -90,6 +96,15 @@ export function createConfigGenerationGuard(
 
   const assertCurrent = async (namespace: string): Promise<void> => {
     const cm = await kube.get(configMapRef);
+    if (!cm) {
+      // A rollback to a chart from before KOBE-1166 deletes it: whatever runs now, it is not this
+      // process's config. Fail closed for writes; sandbox setup still uses what is in place.
+      logger.warn(
+        { namespace, generation: mine, configMap: `${settings.releaseNamespace}/${config.configMap}` },
+        "config generation ConfigMap missing (a rollback to an older chart?): writing nothing into the team namespace",
+      );
+      throw new StaleConfigGenerationError(namespace, mine, undefined);
+    }
     const current = generationOf(cm);
     if (current === undefined) {
       // The chart always renders it: missing or malformed is a broken install, not a rollout.
@@ -105,7 +120,7 @@ export function createConfigGenerationGuard(
     object: KubeObject,
     write: (object: KubeObject) => Promise<unknown> = (o) => kube.apply(o),
   ): Promise<void> => {
-    const namespace = object.metadata.namespace ?? "";
+    const namespace = object.metadata.namespace ?? object.metadata.name;
     for (let attempt = 0; attempt < GUARDED_WRITE_ATTEMPTS; attempt++) {
       const existing = await kube.get(refOf(object));
       // Absent, unstamped (an older chart wrote it) or another generation's: ask the ConfigMap.
@@ -123,10 +138,12 @@ export function createConfigGenerationGuard(
         },
       };
       try {
-        await write(stamped);
+        // Absent: create only if still absent, so a newer pod's create in between is never lost.
+        if (existing) await write(stamped);
+        else await kube.create(stamped);
         return;
       } catch (err) {
-        if (rv && isKubeStatus(err, 409)) continue; // changed since the read: read again
+        if (isKubeStatus(err, 409)) continue; // changed or created since the read: read again
         throw err;
       }
     }
