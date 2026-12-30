@@ -1,8 +1,7 @@
 # ask_user: agent questions as an answer card (KOBE-1167)
 
-Status: **draft, for Chris.** Every open choice is a numbered decision (AU-1..AU-16,
-§12) with options and a recommendation; nothing is decided and nothing is built before approval.
-Requested by Chris 2026-12-30.
+Status: **decided.** Requested by Chris 2026-12-30; decisions AU-1..AU-16 answered by Chris
+2026-12-30 (§12). Build tickets in §13.
 
 ## 1. Problem
 
@@ -66,14 +65,16 @@ Footer: **Send answers** (enabled once every required question has an answer) an
 
 **States** (each shown on the card, also after reload, from the run's events):
 
-- _Waiting_: controls live, time left; how else the member is told is AU-11.
+- _Waiting_: controls live, time left; the thread list shows the run waiting and the browser tab
+  title gets a dot; no notification or email (AU-11).
 - _Answered_: collapses to "You answered" with each question and its answer; no controls.
 - _Skipped_: "You skipped these questions; the agent decided itself."
-- _Timed out_: "No answer within _N_ minutes; the agent went on without it" (and, per AU-3, an
-  **Answer anyway** button that sends the answers as your next message).
+- _Timed out_: "No answer within _N_ minutes; the agent went on without it", with an
+  **Answer anyway** button (AU-3) that sends the answers as your next message).
 - _Run stopped / sandbox lost_: "The run ended before you answered." No controls.
-- _Not shown_: "Kaiju did not show these questions: _reason_" (§6, §9). Composer while waiting:
-  AU-4.
+- _Not shown_: "Kaiju did not show these questions: _reason_" (§6, §9).
+- _Replied_: the member typed a message in the composer instead; the message answers the card
+  ("You replied in the conversation") and the run goes on (AU-4).
 
 **Other views.** Shared and read-only viewers (project, team share) see the card and, once
 answered, the answers, without controls (as `elicitation-card.tsx` `readOnly`). A fork copies the
@@ -111,7 +112,7 @@ Result (`details` structured, `content` the same as compact JSON plus one senten
 { "status": "skipped" }                                    // member chose Skip
 { "status": "timed_out", "waited_s": 1800 }
 { "status": "declined", "reason": "unattended" | "limit" | "secret_question" | "busy" | "disabled" }
-{ "status": "replied", "text": "…" }                       // only if AU-4 (b)
+{ "status": "replied", "text": "…" }                       // member typed instead (AU-4)
 ```
 
 A stopped run gets no result (Pi aborts the call). Guidance lines tell the model what to do:
@@ -162,12 +163,12 @@ transition and `otherPendingCount` logic, the sweep shape and the notification p
 
 ## 6. Unattended runs
 
-Nobody watches scheduled runs, skill evals and agent-builder scenario runs. Options in AU-6.
-Recommended: Kaiju answers at once `declined` / `unattended` (no card, no wait; the row is
+Nobody watches scheduled runs, skill evals and agent-builder scenario runs. Decided (AU-6,
+AU-16): Kaiju answers at once `declined` / `unattended` (no card, no wait; the row is
 recorded as declined), the agent decides itself; a scheduled run lists the questions in its
-**skipped actions** and the end-of-run notification lists "the agent had 2 questions" with their
-prompts. **Auto mode** waives approvals, but its member is usually watching: AU-6 asks whether
-Auto asks (recommended) or declines like elicitation does. A future delegated/sub-agent run counts
+**skipped actions** (and so in the existing end-of-run notification). **Auto mode asks**: it
+waives approvals, but its member is usually watching. Scripted answers for evals are a backlog
+follow-up (AU-F). A future delegated/sub-agent run counts
 as unattended unless it streams into a thread its member is watching.
 
 ## 7. Multiple viewers
@@ -179,7 +180,7 @@ waiting card read-only with "Waiting for _Name_ to answer".
 
 ## 8. Time limit
 
-AU-3. Recommended: a Site setting **Agent question wait** (System settings), 1-60 min, default 30,
+Decided (AU-3): a Site setting **Agent question wait** (System settings), 1-60 min, default 30,
 separate from the connector timeout (10): a member stepping away for a coffee should not lose the
 question, and the approval TTL is already 60. While waiting the sandbox stays awake (the cost of
 a longer limit); waiting counts toward run time limits exactly as an approval wait does today.
@@ -188,8 +189,8 @@ message, formatted as the same structured block), so the member never retypes.
 
 ## 9. Limits, abuse and audit
 
-- One pending question per run (a parallel second call: `declined` / `busy`); max 10 `ask_user`
-  calls per run and 3 in a row without the member answering one (then `declined` / `limit`, the
+- One pending question per run (a parallel second call: `declined` / `busy`); max 25 `ask_user`
+  calls per run and 5 in a row without the member answering one (then `declined` / `limit`, the
   tool guidance says stop asking) (AU-8). Size limits: §4, request at most 16 KiB.
 - A prompt, hint or option that looks like a password/token/key question is refused whole
   (`secret_question`), as EL-3 (AU-9). Text is plain, never markup or links, so a prompt-injected
@@ -224,55 +225,109 @@ the Playwright spec.
 - System settings: the wait setting (admin page).
 - Release note in the first user-visible PR (AU-D), one for the setting if it ships later.
 
-## 12. Decisions (for Chris, one at a time)
+## 12. Decisions (Chris, 2026-12-30)
 
-- **AU-1 Storage.** (a) new team table `agent_questions`; (b) generalise `mcp_elicitations`
-  (nullable `connector_id`, a `source` column, keep answers for one source only). **Rec: (a)**:
-  different retention and delivery rules; the code and card are reused, not the table.
-- **AU-2 Waiting mechanism.** (a) tool polls a durable row (survives reconnects); (b) one
-  long-held request like `run_python` (lost on any wire drop); (c) end the turn and start a new
-  run with the answer. **Rec: (a)**.
-- **AU-3 Time limit.** (a) own Site setting 1-60 min, default 30; (b) reuse the connector setting
-  (default 10); (c) fixed 60 like approvals. Plus: keep **Answer anyway** after timeout? **Rec:
-  (a) + yes**.
-- **AU-4 Member types in the composer while a card waits.** (a) message queued until the card is
-  answered or times out; (b) the message answers the card (`replied` with its text) and the run
-  goes on; (c) composer disabled. **Rec: (b)**.
-- **AU-5 Run status.** (a) reuse `waiting_approval`; (b) new `waiting_input`. **Rec: (a)** (idle,
-  queue, budgets and UI already handle it; the event says what is awaited).
-- **AU-6 Unattended runs.** Schedules/evals: (a) declined at once, listed in skipped actions;
-  (b) notify and wait. Auto mode: (c) asks; (d) declines. **Rec: (a) + (c)**.
-- **AU-7 Shape limits.** (a) 1-4 questions, 2-8 options; (b) 1-4 and 2-4 (Claude Code); (c) up to
-  20 fields like elicitation. **Rec: (a)**.
-- **AU-8 Abuse limits.** (a) 1 pending, 10 per run, 3 unanswered in a row; (b) only the 50-per-run
-  cap of elicitation. **Rec: (a)**.
-- **AU-9 Secret-looking questions.** (a) refused whole; (b) shown with a warning. **Rec: (a)**.
-- **AU-10 Who answers.** (a) run's member only; (b) any member who can write in a shared thread.
-  **Rec: (a)**.
-- **AU-11 Getting the member's attention.** (a) the card and the run's waiting state in the
-  thread list, as for approvals; (b) plus a dot in the browser tab title; (c) plus a notification
-  after 2 minutes. **Rec: (b)**.
-- **AU-12 Which agents get it.** (a) every agent by default (capability announced by the sandbox
-  agent, deny-able); (b) opt-in per agent in the builder. **Rec: (a)**.
-- **AU-13 Audit content.** (a) status and counts only, never prompts or answers; (b) prompts too.
-  **Rec: (a)** (the conversation keeps the content; the audit log outlives it).
-- **AU-14 Focus.** (a) never move focus, announce and offer a shortcut; (b) move focus to the card.
-  **Rec: (a)**.
-- **AU-15 Name.** `ask_user` (as proposed) or `ask_member` (Kaiju's word for people). **Rec:
-  `ask_user`**: models know the name from other agents; the guide says "member".
-- **AU-16 Eval and scenario answers.** (a) always declined; (b) a scenario may script answers
-  (later ticket). **Rec: (a) now, (b) filed as follow-up.**
+- **AU-1 Storage:** new team table `agent_questions`. Different retention and delivery from
+  connector answers; code and card are reused, not the table.
+- **AU-2 Waiting:** the tool polls a stored row. It survives reconnects and replica restarts.
+- **AU-3 Time limit:** own Site setting **Agent question wait**, 1-60 min, default 30; the card
+  keeps **Answer anyway** after a timeout. A member stepping away should not lose the question.
+- **AU-4 Composer while waiting:** a typed message answers the question (`replied`). The member's
+  natural reply is never stuck in a queue.
+- **AU-5 Run status:** reuse `waiting_approval`. Idle, queue and UI already handle it.
+- **AU-6 Unattended runs:** schedules and evals decline at once (listed in skipped actions); Auto
+  mode asks. Nobody can answer a schedule; an Auto member is watching.
+- **AU-7 Shape:** 1-4 questions, 2-8 options each. Enough for real choices, small enough to read.
+- **AU-8 Abuse limits:** 1 pending per run, 25 per run, 5 unanswered in a row (looser than
+  proposed). Long guided sessions must not hit the cap; the in-a-row limit still stops a loop.
+- **AU-9 Secret-looking questions:** refused whole. A prompt-injected agent must not phish keys.
+- **AU-10 Who answers:** only the run's member. As for approvals and elicitations.
+- **AU-11 Attention:** waiting state plus a dot in the tab title; no notification or email. Cheap
+  and enough while the member is in the app.
+- **AU-12 Which agents:** all agents; a deny rule turns it off. No builder step needed.
+- **AU-13 Audit:** status and counts only, never prompts or answers. The audit log outlives the
+  conversation that holds the content.
+- **AU-14 Focus:** announce, never move focus; a shortcut jumps to the card. Typing is not
+  interrupted.
+- **AU-15 Name:** `ask_user`. Models know the name; the guide says "member".
+- **AU-16 Evals:** decline now; scripted answers are a backlog follow-up (AU-F).
 
-## 13. Tickets (small PRs, migration first)
+## 13. Build tickets
 
-| Ticket | Content                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AU-A   | Migration + protocol: `agent_questions` (RLS, probe fixture, tenancy area), tool params/result schemas, `ask.requested`/`ask.resolved` events, answer API schema, registry entry, setting. |
-| AU-B   | Server: create/poll/answer service, sandbox-wire frames, bus hint, run-end cancel, sweep, limits, unattended decline + skipped actions, audit, route, OpenAPI.                             |
-| AU-C   | Sandbox agent: `ask_user` tool + `AskBroker`, capability, poll with retry, validation, real-Pi test (answer, skip, reconnect mid-wait).                                                    |
-| AU-D   | Web: card (reuse elicitation form), all states, read-only/fork views, reload, a11y, Playwright spec; guide pages, For agents page, release note.                                           |
-| AU-E   | Settings page field, attention cues (AU-11), Answer anyway, composer reply (AU-4); guide and release note updates.                                                                         |
+Labels AU-A..AU-F are build tickets (AU-1..AU-16 are decisions). Order: AU-A (migration first)
+→ AU-B → AU-C and AU-D in parallel → AU-E. AU-C's capability is announced only once AU-D has
+merged (or in the same release), so no agent can ask before the card exists.
 
-Order AU-A → AU-B → AU-C → AU-D → AU-E; AU-C and AU-D can run in parallel after AU-B. The tool
-is registered only from AU-C, and AU-C ships behind the capability so no agent sees it before
-the card exists (AU-D merges first or together with AU-C).
+**AU-A. Agent questions: table, protocol and setting** (migration first)
+
+- Scope: `packages/db` migration + `src/tenancy/conversations.ts` (`agent_questions`), probe-suite
+  fixture; `packages/protocol` (tool params and result schemas, `ask.requested`/`ask.resolved`
+  events, answer body and view, kaiju-tools ops `ask.create`/`ask.poll`, sandbox-wire frames,
+  registry entry `ask_user` risk read scope kaiju, setting bounds 1/30/60, limits of §4 and §9).
+- ac-1: table has `team_id NOT NULL`, ENABLE + FORCE RLS, the `kobe.team_id` policy, FKs cascading
+  with run and thread; cross-team probe suite green with a fixture.
+- ac-2: schemas reject every limit violation of §4 (counts, lengths, duplicate ids/values,
+  `allow_other` on text) and accept the §4 examples.
+- ac-3: events and frames have examples in `testing/event-examples.ts`; release-note: none (no
+  member-visible change).
+- Depends on: none.
+
+**AU-B. Agent questions: server service, wire and answer route**
+
+- Scope: `services/server/src/agent-questions/*` (create, poll with 25 s hold and bus hint
+  `ask:<id>`, answer, timeout, sweep), sandbox-wire handlers, run-end cancel, `routes/` answer
+  route + OpenAPI, Site setting read/store with audit, unattended decline + skipped actions,
+  `looksSecret` reuse, audit `agent_question.resolved`, metrics.
+- ac-1: create is idempotent on run and tool call; the run enters `waiting_approval` and returns to
+  `running` on resolution.
+- ac-2: only the run's member answers (others 404); answered/expired/ended 409; misfit answers 400.
+- ac-3: limits AU-8 (1 pending → `busy`, 25 per run and 5 unanswered in a row → `limit`) and
+  AU-9 (`secret_question`) enforced, each with a DB test.
+- ac-4: schedules, skill evals and scenario runs decline at once (`unattended`, skipped action
+  recorded); Auto mode asks.
+- ac-5: Stop and run end cancel a pending question; timeout and the stranded sweep resolve it;
+  audit rows carry status and counts only.
+- ac-6: a typed message while a question waits resolves it `replied` with the text (AU-4).
+- Depends on: AU-A.
+
+**AU-C. ask_user tool in the sandbox agent**
+
+- Scope: `services/sandbox-agent/src/kaiju-tools/ask-user-tool.ts`, `tools/ask-broker.ts`,
+  capability `ask_user`, `agent.ts` wiring (`failAll` on disconnect), real-Pi test.
+- ac-1: tool validates input locally with model-readable errors; prompt guidelines as §4.
+- ac-2: poll retries with backoff across a wire drop until `expires_at` + 60 s; real-Pi test
+  answers after a forced reconnect.
+- ac-3: each result status of §4 reaches the model with its guidance line; Stop aborts the call.
+- ac-4: For agents page `docs/guide/for-agents/asking-the-member.md` (tool, results, limits); its
+  ledger says `release-note: none` (the tool stays off until AU-D, whose note covers it).
+- Depends on: AU-B (capability turned on only with AU-D).
+
+**AU-D. Answer card in the conversation**
+
+- Scope: `apps/web/components/chat/` (question card reusing `elicitation-form.tsx`, extended
+  with option descriptions and Other), tool-call rendering, read-only/shared/fork views, reload
+  from events, the AU-4 composer reply hint, AU-11 tab dot, AU-14 shortcut; guide page
+  `docs/guide/chat/answering-agent-questions.md` + links; release note.
+- ac-1: all states of §3 render, live and after reload; shared viewers see no controls.
+- ac-2: Send stays disabled until required questions are answered; Other enables its box; Skip
+  works; a second tab gets the answered card.
+- ac-3: accessibility of §10 (fieldset/legend, keyboard, live region without focus move, axe clean)
+  in a Playwright spec.
+- ac-4: guide page and release note in the same PR.
+- Depends on: AU-B.
+
+**AU-E. Wait setting and Answer anyway**
+
+- Scope: System settings field **Agent question wait** (1-60, default 30); **Answer anyway** on a
+  timed-out card (sends the answers as the next message, structured); guide and release note.
+- ac-1: setting saved and audited (`site.settings.updated`), bounds enforced in UI and API.
+- ac-2: Answer anyway posts one message with the answers in the §4 shape; the card shows it.
+- ac-3: guide pages (answering page, System settings) updated; release note.
+- Depends on: AU-B, AU-D.
+
+**AU-F. Scripted answers for evals and scenarios** (backlog)
+
+- Scope: agent-builder scenarios and skill evals can give `ask_user` answers per question id.
+- ac-1: a scenario with scripted answers gets them as `answered`; without, `declined`/`unattended`.
+- ac-2: guide (agent builder, evals) and For agents page updated.
+- Depends on: AU-B, AU-C. Not scheduled (AU-16).
