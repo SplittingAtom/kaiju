@@ -45,7 +45,12 @@ export const GUARDED_KINDS: readonly {
     role: "orchestrator",
     byName: true,
   },
-  { kind: "NetworkPolicy", group: "networking.k8s.io", resource: "networkpolicies", role: "manager" },
+  {
+    kind: "NetworkPolicy",
+    group: "networking.k8s.io",
+    resource: "networkpolicies",
+    role: "manager",
+  },
   { kind: "ResourceQuota", group: "", resource: "resourcequotas", role: "manager" },
   { kind: "LimitRange", group: "", resource: "limitranges", role: "manager" },
   { kind: "ServiceAccount", group: "", resource: "serviceaccounts", role: "manager" },

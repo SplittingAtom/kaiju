@@ -338,7 +338,9 @@ describe("config generation guard (KOBE-1166)", () => {
     const { kube } = await convergedAt(7);
     const known = new Set([...GUARDED_KINDS.map((k) => k.kind), ...WRITE_ONLY_KINDS]);
     const kinds = new Set(
-      kube.calls.filter((c) => c.verb === "apply" || c.verb === "create").map((c) => c.kind as string),
+      kube.calls
+        .filter((c) => c.verb === "apply" || c.verb === "create")
+        .map((c) => c.kind as string),
     );
     for (const kind of kinds) expect(known.has(kind), kind).toBe(true);
   });
@@ -348,7 +350,11 @@ describe("config generation guard (KOBE-1166)", () => {
     const guard = createConfigGenerationGuard(kube, at(1));
     kube.failNext("get", "LimitRange", 403, 1, "limitranges is forbidden");
     const err = await guard
-      .apply({ apiVersion: "v1", kind: "LimitRange", metadata: { name: "x", namespace: NS } } as KubeObject)
+      .apply({
+        apiVersion: "v1",
+        kind: "LimitRange",
+        metadata: { name: "x", namespace: NS },
+      } as KubeObject)
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(KubeApiError);
     expect((err as KubeApiError).status).toBe(403);
@@ -369,7 +375,9 @@ describe("config generation guard (KOBE-1166)", () => {
     kube.calls.length = 0;
     await guard.apply(secret);
     expect(kube.calls.filter((c) => c.kind === "Secret").map((c) => c.verb)).toEqual(["apply"]);
-    expect(stampOf(kube.peek({ apiVersion: "v1", kind: "Secret", name: "ghcr-pull", namespace: NS }))).toBe("1");
+    expect(
+      stampOf(kube.peek({ apiVersion: "v1", kind: "Secret", name: "ghcr-pull", namespace: NS })),
+    ).toBe("1");
     setCurrent(kube, 2);
     await expect(guard.apply(secret)).rejects.toBeInstanceOf(StaleConfigGenerationError);
   });
