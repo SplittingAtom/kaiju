@@ -35,7 +35,15 @@ import {
 interface Waiter {
   readonly teamId: string;
   check(): void;
+  /** Shutdown (KOBE-1176): stop waiting now; the command row stays for whoever delivers it. */
+  abandon(outcome: CommandOutcome): void;
 }
+
+/** What a command still waiting at shutdown resolves with (also a send after close). */
+const SHUTTING_DOWN: CommandOutcome = {
+  ok: false,
+  error: { code: "unavailable", message: "the server is shutting down" },
+};
 
 /**
  * The routing API (`SandboxRouter`). Works on every replica: a command is a `sandbox_commands`
@@ -92,8 +100,15 @@ export class CommandRouter implements SandboxRouter {
     for (const w of this.#waiters.values()) w.check();
   }
 
+  /**
+   * No new commands, and every command still waiting here stops waiting now with `unavailable`
+   * (KOBE-1176): a run start waiting for its sandbox would otherwise hold shutdown until its
+   * deadline. The command rows stay as they are, as when a replica dies: whichever replica holds
+   * the sandbox's socket delivers them, and the sweeps expire the rest (a lost start is re-sent).
+   */
   close(): void {
     this.#closed = true;
+    for (const w of [...this.#waiters.values()]) w.abandon(SHUTTING_DOWN);
   }
 
   startRun(
@@ -351,9 +366,7 @@ export class CommandRouter implements SandboxRouter {
     options: SendOptions | undefined,
     frame: Record<string, unknown>,
   ): Promise<CommandOutcome> {
-    if (this.#closed) {
-      return { ok: false, error: { code: "unavailable", message: "the server is shutting down" } };
-    }
+    if (this.#closed) return SHUTTING_DOWN;
     // A run's commands are spans of the run's trace (KOBE-274), linked to whatever caused them.
     const cause = trace.getActiveSpan()?.spanContext();
     const runScoped =
@@ -553,7 +566,9 @@ export class CommandRouter implements SandboxRouter {
       deadline.unref();
       const poll = setInterval(check, this.#tuning.resultPollMs);
       poll.unref();
-      this.#waiters.set(id, { teamId, check });
+      this.#waiters.set(id, { teamId, check, abandon: finish });
+      // Closed while the command was being stored: nobody waits for it here.
+      if (this.#closed) finish(SHUTTING_DOWN);
     });
   }
 }
