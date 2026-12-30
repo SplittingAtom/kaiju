@@ -47,17 +47,35 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   # before the upgrade (its old config and generation), outside any ReplicaSet (no
   # pod-template-hash, so none adopts and deletes it). It reconciles at start and every 30 s.
   STALE_POD=kaiju-scheduler-kobe-1166-stale
+  # Small requests and no spread rules, so it schedules on a full CI node; its own
+  # 30 s interval (the copy keeps the old config, not the interval) retries a busy lock.
   stale_pod_spec() { # scheduler pod JSON on stdin
     jq --arg name "$STALE_POD" '{apiVersion: "v1", kind: "Pod",
       metadata: {name: $name, namespace: .metadata.namespace,
         labels: (.metadata.labels | del(.["pod-template-hash"]))},
-      spec: (.spec | del(.nodeName))}'
+      spec: (.spec | del(.nodeName, .topologySpreadConstraints, .affinity)
+        | .initContainers |= ((. // []) | map(.resources.requests = {cpu: "10m", memory: "64Mi"}))
+        | .containers |= map(.resources.requests = {cpu: "10m", memory: "128Mi"}
+          | .env = ([(.env // [])[] | select(.name != "KAIJU_TEAM_RECONCILE_SECONDS")]
+            + [{name: "KAIJU_TEAM_RECONCILE_SECONDS", value: "30"}])))}'
   }
+  stale_logs() { $KUBECTL -n "$NS" logs "pod/$STALE_POD" -c scheduler 2>/dev/null || true; }
   stale_summary() { # its newest team reconcile summary
-    $KUBECTL -n "$NS" logs "pod/$STALE_POD" --all-containers 2>/dev/null |
-      grep '"msg":"team namespaces reconciled"' | tail -n 1 || true
+    stale_logs | grep '"msg":"team namespaces reconciled"' | tail -n 1 || true
   }
-  old_scheduler=$($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=scheduler -o json | jq '.items[0]')
+  stale_running() { [[ $($KUBECTL -n "$NS" get pod "$STALE_POD" -o jsonpath='{.status.phase}' 2>/dev/null) == Running ]]; }
+  stale_diagnostics() { # on a failure: where the copy is and what it last said
+    echo "---- $STALE_POD: status"
+    $KUBECTL -n "$NS" get pod "$STALE_POD" -o wide 2>&1 || true
+    $KUBECTL -n "$NS" get pod "$STALE_POD" \
+      -o jsonpath='{range .status.initContainerStatuses[*]}{.name}: {.state}{"\n"}{end}{range .status.containerStatuses[*]}{.name}: {.state}{"\n"}{end}' 2>&1 || true
+    $KUBECTL -n "$NS" get events --field-selector "involvedObject.name=$STALE_POD" 2>&1 | tail -n 10 || true
+    echo "---- $STALE_POD: last log lines (all containers)"
+    $KUBECTL -n "$NS" logs "pod/$STALE_POD" --all-containers --tail=30 2>&1 | cut -c1-400 || true
+  }
+  # The scheduler pod of the release before the upgrade (Running, not one being replaced).
+  old_scheduler=$($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=scheduler --field-selector=status.phase=Running -o json |
+    jq '[.items[] | select(.metadata.deletionTimestamp == null)][0]')
 
   mg_url="http://$(svc_ip kaiju-model-gateway)/healthz"
   server_url="http://$(svc_ip kaiju-server):8081/healthz"
@@ -87,11 +105,13 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   contains "the team policy names the upgrade's config generation ($gen_now)" "^${gen_now:-none} [{]" "$(policy_state)"
   policy_before_stale=$(policy_state)
   $KUBECTL delete pod "$STALE_POD" -n "$NS" --ignore-not-found --wait=true >/dev/null 2>&1 || true
-  if stale_pod_spec <<<"$old_scheduler" | $KUBECTL apply -f - >/dev/null; then ok "a pod of the previous release runs past the rollout"
-  else fail "a pod of the previous release runs past the rollout"; fi
-  contains "its team reconcile left the namespaces to the current generation" '"generationSkipped":[1-9]' \
-    "$(wait_for 180 '"generationSkipped":[1-9]' stale_summary)"
-  contains "it changed no team policy" '"policyChanged":0' "$(stale_summary)"
+  if stale_pod_spec <<<"$old_scheduler" | $KUBECTL apply -f - >/dev/null && until_ok 180 stale_running; then
+    ok "a pod of the previous release runs past the rollout"
+  else fail "a pod of the previous release runs past the rollout"; stale_diagnostics; fi
+  stale_seen=$(wait_for 180 '"generationSkipped":[1-9]' stale_summary)
+  contains "its team reconcile left the namespaces to the current generation" '"generationSkipped":[1-9]' "$stale_seen"
+  contains "it changed no team policy" '"policyChanged":0' "$stale_seen"
+  grep -q '"generationSkipped":[1-9]' <<<"$stale_seen" || stale_diagnostics
   policy_after_stale=$(policy_state)
   if [[ -n "$policy_before_stale" && "$policy_after_stale" == "$policy_before_stale" ]]; then
     ok "the team policy is still the one the upgrade wrote (same generation and rules)"
