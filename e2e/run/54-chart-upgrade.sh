@@ -6,6 +6,13 @@ team_ns_uid() { $KUBECTL get namespace "$TEAM_NS" -o jsonpath='{.metadata.uid}' 
 team_quota_uid() { $KUBECTL -n "$TEAM_NS" get resourcequota kaiju-team-quota -o jsonpath='{.metadata.uid}' 2>/dev/null; }
 team_ns_uid_before=$(team_ns_uid)
 team_quota_uid_before=$(team_quota_uid)
+# KOBE-1165: the team reconcile runs in every process with the sandbox config, the scheduler too
+# (one at a time, under the advisory lock): whichever starts first with the new config takes the
+# lock and logs the changed policy. So read the server and the scheduler pods (all containers).
+reconciler_pods() { $KUBECTL -n "$NS" get pods -l 'app.kubernetes.io/component in (server,scheduler)' -o name | sort; }
+reconciler_logs() { # pod [kubectl logs options]
+  $KUBECTL -n "$NS" logs "$@" --all-containers 2>/dev/null || true
+}
 echo "==> chart upgrade reaches an awake sandbox (KOBE-116)"
 if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   # Exit status = reachability, from the real agent container; --noproxy: the pod's HTTP_PROXY
@@ -15,13 +22,12 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   }
   sbx_cannot_reach() { ! sbx_reaches "$1"; }
   sbx_uid() { $KUBECTL -n "$TEAM_NS" get pod "$(sandbox_pod_name)" -o jsonpath='{.metadata.uid}' 2>/dev/null; }
-  server_pods() { $KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=server -o name | sort; }
-  # Newest reconcile summary with changed policy from a server pod that did not exist before the
-  # upgrade (given as $1, a sorted list of pod names): only a pass of the new config counts.
+  # Newest reconcile summary with changed policy from a server or scheduler pod that did not exist
+  # before the upgrade (given as $1, a sorted list of pod names): only a pass of the new config counts.
   changed_summary() {
     local pod
-    for pod in $(server_pods | grep -vxF -f <(printf '%s\n' "$1" | sed 's/^$/-none-/')); do
-      $KUBECTL -n "$NS" logs "$pod" -c server 2>/dev/null || true
+    for pod in $(reconciler_pods | grep -vxF -f <(printf '%s\n' "$1" | sed 's/^$/-none-/')); do
+      reconciler_logs "$pod"
     done | grep '"msg":"team namespaces reconciled"' | grep '"policyChanged":[1-9]' | tail -n 1 || true
   }
   upgrade_gateway_access() { # true|false → sets the flag; prints the helm output
@@ -42,7 +48,7 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   else fail "before: the awake sandbox reaches the model gateway (control)"; fi
 
   # Withdraw the model gateway: the live sandbox must lose it once the reconcile applies the policy.
-  before_pods=$(server_pods)
+  before_pods=$(reconciler_pods)
   if out=$(upgrade_gateway_access false); then ok "chart upgraded with sandbox.modelGatewayAccess=false"
   else fail "chart upgraded with sandbox.modelGatewayAccess=false: $out"; fi
   contains "the reconcile of the upgraded server changed the team policy (gateway withdrawn)" '"policyChanged":[1-9]' \
@@ -53,7 +59,7 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" ]]; then
   else fail "the awake sandbox can no longer reach the model gateway"; fi
 
   # Allow it again: the newly allowed service, reached by the same sandbox pod, no wake, no recreate.
-  before_pods=$(server_pods)
+  before_pods=$(reconciler_pods)
   if out=$(upgrade_gateway_access true); then ok "chart upgraded with sandbox.modelGatewayAccess=true"
   else fail "chart upgraded with sandbox.modelGatewayAccess=true: $out"; fi
   contains "the reconcile of the upgraded server changed the team policy (gateway allowed)" '"policyChanged":[1-9]' \
@@ -91,9 +97,7 @@ dry=$($HELM upgrade kaiju charts/kaiju -n "$NS" --reuse-values --dry-run=server 
 contains "an upgrade with team namespaces under both prefixes fails, naming them" 'both prefixes kaiju-team- and kobe-team-' "$dry"
 reconciled_since_probe() { # reconcile summaries logged after the probe namespace existed
   local since=$(($(date +%s) - probe_at + 1)) pod
-  for pod in $($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=server -o name); do
-    $KUBECTL -n "$NS" logs "$pod" -c server --since="${since}s" 2>/dev/null || true
-  done | grep '"msg":"team namespaces reconciled"' | grep '"skipped":[1-9]' | tail -n 1 || true
+  for pod in $(reconciler_pods); do reconciler_logs "$pod" --since="${since}s"; done | grep '"msg":"team namespaces reconciled"' | grep '"skipped":[1-9]' | tail -n 1 || true
 }
 contains "a team reconcile ran over the other prefix's namespace and skipped it" '"skipped":[1-9]' \
   "$(wait_for 120 '"skipped":[1-9]' reconciled_since_probe)"
