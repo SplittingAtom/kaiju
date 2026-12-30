@@ -359,7 +359,7 @@ describe("ask_user (KOBE-1170, AU-C)", () => {
     expect(env[P.TOOLS_ASK_USER_ENV]).toBeUndefined();
     expect(askUserEnabled({ [P.TOOLS_ASK_USER_ENV]: "true" })).toBe(false);
 
-    // Off until the answer card ships (AU-D turns ASK_USER_ON on).
+    // Announced by default since the answer card shipped (ASK_USER_ON).
     const tools = { toolsExtension: "/opt/kaiju/pi-extensions/kaiju-tools" } as AgentDeps;
     expect(helloCapabilities(tools).includes("ask_user")).toBe(ASK_USER_ON);
     expect(helloCapabilities({ ...tools, askUser: true })).toContain("ask_user");
