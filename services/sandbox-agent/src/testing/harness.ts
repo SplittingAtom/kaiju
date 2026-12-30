@@ -73,6 +73,8 @@ export interface HarnessOptions {
   readonly runtimeDir?: string;
   /** kaiju-tools (KOBE-128): the extension file; absent = no fd 4 and no `artifacts` capability. */
   readonly toolsExtension?: string;
+  /** `ask_user` on for this agent (KOBE-1170; off by default until the answer card ships). */
+  readonly askUser?: boolean;
   /** Skills store (KOBE-82); absent = this sandbox cannot materialize skills. */
   readonly skills?: SkillStore;
   /** The agent's TMPDIR (default: none, so /tmp): where Pi's private HOME/TMPDIR go (KOBE-196). */
@@ -143,6 +145,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     ...(options.mcp === undefined ? {} : { mcp: options.mcp }),
     ...(options.identities === undefined ? {} : { identities: options.identities }),
     ...(options.toolsExtension === undefined ? {} : { toolsExtension: options.toolsExtension }),
+    ...(options.askUser === undefined ? {} : { askUser: options.askUser }),
     ...(options.skills === undefined ? {} : { skills: options.skills }),
     ...(options.exec === undefined ? {} : { exec: options.exec }),
     ...(options.skillEval === undefined ? {} : { skillEval: options.skillEval(workspace) }),

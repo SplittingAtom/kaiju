@@ -142,6 +142,8 @@ export interface PiLaunchInput {
   readonly toolsFileEdits?: boolean | undefined;
   /** The agent announced `notebooks` (KOBE-464): kaiju-tools registers `run_python`. */
   readonly toolsNotebooks?: boolean | undefined;
+  /** The agent announced `ask_user` (KOBE-1170): kaiju-tools registers `ask_user`. */
+  readonly toolsAskUser?: boolean | undefined;
   /**
    * The agent announced the `memory` capability (KOBE-157): the extension then registers `remember`
    * and `recall`. Meaningful only with {@link toolsExtension}.
@@ -248,6 +250,8 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
     env.KAIJU_TOOLS_NOTEBOOKS = "1";
   if (input.toolsExtension !== undefined && input.toolsMemory === true)
     env.KAIJU_TOOLS_MEMORY = "1";
+  if (input.toolsExtension !== undefined && input.toolsAskUser === true)
+    env.KAIJU_TOOLS_ASK_USER = "1";
   // KOBE-776: built-ins Pi is not offered (kaiju-policy removes them from its active tools).
   if (config?.hidden_tools !== undefined && config.hidden_tools.length > 0) {
     env.KAIJU_HIDDEN_TOOLS = config.hidden_tools.join(",");

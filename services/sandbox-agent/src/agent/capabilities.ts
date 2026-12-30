@@ -20,6 +20,7 @@ import {
   CAPABILITY_THREAD_BRANCH_SUMMARY,
   CAPABILITY_THREAD_COMPACT,
   CAPABILITY_SYNC_CONFLICTS,
+  CAPABILITY_ASK_USER,
 } from "@kaiju/protocol";
 import {
   CAPABILITY_GIT,
@@ -37,6 +38,14 @@ import {
 import type { AgentDeps } from "./deps.js";
 
 /**
+ * THE ON SWITCH of `ask_user` (KOBE-1170, AU-C; spec docs/specs/ask-user.md §13). Off: the agent
+ * neither announces the capability nor gives Pi the tool, so no agent can ask before the answer
+ * card exists. AU-D (KOBE-1171, the card) sets it to true; nothing else needs to change.
+ * Tests turn it on per agent with `deps.askUser`.
+ */
+export const ASK_USER_ON = false;
+
+/**
  * Which optional tools and features this agent offers, from its deps alone. Every predicate
  * reduces to two inputs: the kaiju-tools extension (the fd-4 channel) and what workspace sync
  * provides (plus kernels for notebooks).
@@ -52,6 +61,8 @@ export interface Capabilities {
   readonly agentDraftTools: boolean;
   readonly fileEdits: boolean;
   readonly notebookTools: boolean;
+  /** KOBE-1170: `ask_user` (only the tools channel, and {@link ASK_USER_ON}). */
+  readonly askUser: boolean;
   readonly syncConflicts: boolean;
   readonly memory: boolean;
 }
@@ -66,6 +77,7 @@ export function capabilitiesOf(deps: AgentDeps): Capabilities {
     agentDraftTools: deps.toolsExtension !== undefined,
     fileEdits: fileEditsEnabled(deps),
     notebookTools: notebookToolsEnabled(deps),
+    askUser: deps.toolsExtension !== undefined && (deps.askUser ?? ASK_USER_ON),
     syncConflicts: syncConflictsEnabled(deps),
     memory: memoryEnabled(deps),
   };
@@ -133,6 +145,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     // KOBE-1034: the agent draft tools (only the tools channel).
     ...(caps.agentDraftTools ? [CAPABILITY_AGENT_DRAFT_TOOLS] : []),
     ...(caps.fileEdits ? [CAPABILITY_FILE_EDITS] : []),
+    // KOBE-1170: `ask_user` and its `ask.*` frames (off until the answer card ships, ASK_USER_ON).
+    ...(caps.askUser ? [CAPABILITY_ASK_USER] : []),
     // Thread kernels (KOBE-464): the kernel commands, and `run_python` with the tools channel.
     // KOBE-803: run timing and variables snapshots (`notebook.inspect`, `with_timing`/`with_variables`).
     // KOBE-808: the editor's kernel completion (`notebook.inspect` with `op`).

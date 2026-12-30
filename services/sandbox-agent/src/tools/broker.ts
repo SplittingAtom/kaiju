@@ -60,7 +60,7 @@ export class ArtifactBroker {
       thread_id: threadId,
       tool_call_id: request.tool_call_id,
       tool: "tool" in request ? request.tool : undefined,
-      input: request.input,
+      input: "input" in request ? request.input : undefined,
     } as ArtifactPutFrame;
     if (Buffer.byteLength(JSON.stringify(frame)) > MAX_ARTIFACT_PUT_FRAME_BYTES) {
       this.#pending.fail(requestId, "too_large", "the call is too large to send");

@@ -605,6 +605,7 @@ export class ThreadManager {
       toolsAgentDraftTools: this.#options.agentDraftTools,
       toolsFileEdits: this.#options.fileEditTools,
       toolsNotebooks: this.#options.notebookTools,
+      toolsAskUser: this.#options.askUserTools,
       toolsMemory: this.#options.memoryTools,
       ...(this.#options.extensions === undefined ? {} : { extensions: this.#options.extensions }),
       parentEnv: this.#options.parentEnv,

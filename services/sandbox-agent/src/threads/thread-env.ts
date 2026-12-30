@@ -112,6 +112,8 @@ export interface ThreadEnv {
   readonly fileEditTools?: boolean | undefined;
   /** The agent announced `notebooks` (KOBE-464): kaiju-tools registers `run_python`. */
   readonly notebookTools?: boolean | undefined;
+  /** The agent announced `ask_user` (KOBE-1170): kaiju-tools registers `ask_user`. */
+  readonly askUserTools?: boolean | undefined;
   /** The agent announced `memory` (KOBE-157): kaiju-tools registers remember/recall. */
   readonly memoryTools?: boolean | undefined;
   /** Other root-owned extension paths loaded with `-e`, before kaiju-policy. */

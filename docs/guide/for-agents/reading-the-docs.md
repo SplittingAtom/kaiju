@@ -81,4 +81,5 @@ If something on screen contradicts the docs, trust the screen and say the docs m
 
 Read [Working inside a Kaiju sandbox](working-in-a-sandbox.md) first: it says what your tools can
 and cannot do and how to ask the user for access. [Concepts for agents](concepts.md) maps Kaiju's
-words to your tools and paths.
+words to your tools and paths. To ask the member a question and wait for the answer, see
+[Asking the member questions](asking-the-member.md).
