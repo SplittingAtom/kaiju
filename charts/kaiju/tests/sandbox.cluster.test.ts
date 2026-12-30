@@ -350,16 +350,18 @@ describe("sandbox RBAC (least privilege; D11)", () => {
       rules("ClusterRole", role)
         .filter((r) => r.apiGroups.includes(group) && r.resources.includes(resource))
         .flatMap((r) => r.verbs)
+        .filter((v, i, all) => all.indexOf(v) === i)
         .sort();
     const applyOnly = ["create", "patch"];
     const expected: [string, string, string[]][] = [
       ["networking.k8s.io", "networkpolicies", ["create", "get", "patch"]],
       // get: a wake with a missing volume reads the quota (KOBE-733).
       ["", "resourcequotas", ["create", "get", "patch"]],
-      ["", "limitranges", applyOnly],
-      ["", "serviceaccounts", applyOnly],
+      // get: the config generation guard reads before it writes (KOBE-1166); never Secrets.
+      ["", "limitranges", ["create", "get", "patch"]],
+      ["", "serviceaccounts", ["create", "get", "patch"]],
       ["", "secrets", applyOnly],
-      ["extensions.agents.x-k8s.io", "sandboxtemplates", applyOnly],
+      ["extensions.agents.x-k8s.io", "sandboxtemplates", ["create", "get", "patch"]],
       // get, list: the System health warm-pool check (KOBE-928, systemHealth.rbac.teamReads).
       ["extensions.agents.x-k8s.io", "sandboxwarmpools", ["create", "get", "list", "patch"]],
     ];
@@ -369,7 +371,12 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     // Cluster-scoped part: namespaces (list by label, get, apply) and the per-team RoleBinding.
     // delete is in its own role, bound to the server only (KOBE-795 review M2, below).
     expect(verbsFor(orchestrator, "", "namespaces")).toEqual(["create", "get", "list", "patch"]);
-    expect(verbsFor(orchestrator, "rbac.authorization.k8s.io", "rolebindings")).toEqual(applyOnly);
+    // get by name only: the config generation guard (KOBE-1166).
+    expect(verbsFor(orchestrator, "rbac.authorization.k8s.io", "rolebindings")).toEqual([
+      "create",
+      "get",
+      "patch",
+    ]);
   });
 
   it("lets the team-namespace reconcile read back its NetworkPolicies (KOBE-115)", () => {

@@ -1,6 +1,6 @@
 import { ANNOTATION_CONFIG_GENERATION } from "./constants.js";
 import type { SandboxSettings } from "./config.js";
-import { isKubeStatus, type KubeClient, type ObjectRef } from "./kube.js";
+import { KubeApiError, isKubeStatus, type KubeClient, type ObjectRef } from "./kube.js";
 import { logger } from "../logger.js";
 import type { KubeObject } from "./manifests.js";
 
@@ -23,6 +23,52 @@ import type { KubeObject } from "./manifests.js";
  * again), so a newer pod's write in between is never lost. A missing ConfigMap (a rollback to a
  * chart from before it) counts as not current.
  */
+
+/**
+ * The kinds the guard reads before it writes them, and the chart role that must grant `get`
+ * (charts/kaiju/tests/config-generation.test.ts): the orchestrator ClusterRole is bound
+ * cluster-wide, the manager role per team namespace (by the RoleBinding, written before the rest).
+ * `byName`: the grant is limited to the one object (the server's RoleBinding).
+ */
+export const GUARDED_KINDS: readonly {
+  readonly kind: string;
+  readonly group: string;
+  readonly resource: string;
+  readonly role: "orchestrator" | "manager";
+  readonly byName?: true;
+}[] = [
+  { kind: "Namespace", group: "", resource: "namespaces", role: "orchestrator" },
+  {
+    kind: "RoleBinding",
+    group: "rbac.authorization.k8s.io",
+    resource: "rolebindings",
+    role: "orchestrator",
+    byName: true,
+  },
+  { kind: "NetworkPolicy", group: "networking.k8s.io", resource: "networkpolicies", role: "manager" },
+  { kind: "ResourceQuota", group: "", resource: "resourcequotas", role: "manager" },
+  { kind: "LimitRange", group: "", resource: "limitranges", role: "manager" },
+  { kind: "ServiceAccount", group: "", resource: "serviceaccounts", role: "manager" },
+  {
+    kind: "SandboxTemplate",
+    group: "extensions.agents.x-k8s.io",
+    resource: "sandboxtemplates",
+    role: "manager",
+  },
+  {
+    kind: "SandboxWarmPool",
+    group: "extensions.agents.x-k8s.io",
+    resource: "sandboxwarmpools",
+    role: "manager",
+  },
+];
+
+/**
+ * Never read (the server holds no Secret reads in team namespaces, by design): the pull Secret
+ * copies are written after a fresh ConfigMap check instead. Their content is the release
+ * namespace's Secret, not this config, so a late write cannot change what sandboxes may reach.
+ */
+export const WRITE_ONLY_KINDS: readonly string[] = ["Secret"];
 
 /** A process on a config that is not the one in force: the namespace is left as it is. */
 export class StaleConfigGenerationError extends Error {
@@ -120,27 +166,47 @@ export function createConfigGenerationGuard(
     if (current !== mine) throw new StaleConfigGenerationError(namespace, mine, current);
   };
 
+  /** The read before a write; a failure names the object and keeps its status (403 retries). */
+  const readBeforeWrite = async (
+    object: KubeObject,
+    namespace: string,
+  ): Promise<KubeObject | undefined> => {
+    try {
+      return await kube.get(refOf(object));
+    } catch (err) {
+      const what = `${object.kind} ${object.metadata.namespace ? `${namespace}/` : ""}${object.metadata.name}`;
+      const message = `config generation guard could not read ${what} before writing it: ${err instanceof Error ? err.message : String(err)}`;
+      if (err instanceof KubeApiError) throw new KubeApiError(err.status, message);
+      throw new Error(message, { cause: err });
+    }
+  };
+
   const apply = async (
     object: KubeObject,
     write: (object: KubeObject) => Promise<unknown> = (o) => kube.apply(o),
   ): Promise<void> => {
     const namespace = object.metadata.namespace ?? object.metadata.name;
+    const stampedWith = (rv?: string): KubeObject => ({
+      ...object,
+      metadata: {
+        ...object.metadata,
+        annotations: { ...object.metadata.annotations, [ANNOTATION_CONFIG_GENERATION]: stamp },
+        // Server-side apply honours resourceVersion as a precondition (409 when it changed).
+        ...(rv ? { resourceVersion: rv } : {}),
+      },
+    });
+    if (WRITE_ONLY_KINDS.includes(object.kind)) {
+      await assertCurrent(namespace);
+      await write(stampedWith());
+      return;
+    }
     for (let attempt = 0; attempt < GUARDED_WRITE_ATTEMPTS; attempt++) {
-      const existing = await kube.get(refOf(object));
+      const existing = await readBeforeWrite(object, namespace);
       // Absent, unstamped (an older chart wrote it) or another generation's: ask the ConfigMap.
       if (existing?.metadata.annotations?.[ANNOTATION_CONFIG_GENERATION] !== stamp) {
         await assertCurrent(namespace);
       }
-      const rv = existing?.metadata.resourceVersion;
-      const stamped: KubeObject = {
-        ...object,
-        metadata: {
-          ...object.metadata,
-          annotations: { ...object.metadata.annotations, [ANNOTATION_CONFIG_GENERATION]: stamp },
-          // Server-side apply honours resourceVersion as a precondition (409 when it changed).
-          ...(rv ? { resourceVersion: rv } : {}),
-        },
-      };
+      const stamped = stampedWith(existing?.metadata.resourceVersion);
       try {
         // Absent: create only if still absent, so a newer pod's create in between is never lost.
         if (existing) await write(stamped);

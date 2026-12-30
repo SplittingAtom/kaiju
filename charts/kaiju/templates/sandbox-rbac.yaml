@@ -40,6 +40,11 @@ rules:
   - apiGroups: [""]
     resources: ["serviceaccounts", "resourcequotas", "limitranges", "secrets"]
     verbs: ["create", "patch"]
+  # KOBE-1166: the config generation guard reads each object before it writes it (its stamp and
+  # resourceVersion). Not Secrets.
+  - apiGroups: [""]
+    resources: ["serviceaccounts", "limitranges"]
+    verbs: ["get"]
   # get: the team-namespace reconcile (KOBE-115) reads the policies back to tell whether a
   # convergence changed them.
   - apiGroups: ["networking.k8s.io"]
@@ -58,7 +63,7 @@ rules:
     verbs: ["get"]
   - apiGroups: ["extensions.agents.x-k8s.io"]
     resources: ["sandboxtemplates", "sandboxwarmpools"]
-    verbs: ["create", "patch"]
+    verbs: ["get", "create", "patch"]
   # delete: a sandbox found outside the verified isolation runtime is deleted (KOBE-9).
   # list: the skill eval reaper finds orphaned eval claims by label (KOBE-325).
   - apiGroups: ["extensions.agents.x-k8s.io"]
@@ -110,6 +115,12 @@ rules:
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["rolebindings"]
     verbs: ["create", "patch"]
+  # KOBE-1166: the config generation guard reads that RoleBinding before writing it, before the
+  # manager role is bound there: by its name only.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["get"]
+    resourceNames: [{{ printf "%s-server" (include "kaiju.sandboxGeneration" .) | quote }}]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterroles"]
     verbs: ["bind"]

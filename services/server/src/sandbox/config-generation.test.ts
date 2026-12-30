@@ -12,11 +12,14 @@ import type { SandboxSettings } from "./config.js";
 import { sandboxSettingsSchema } from "./config.js";
 import { ANNOTATION_CONFIG_GENERATION, namesOf } from "./constants.js";
 import {
+  GUARDED_KINDS,
   GUARDED_WRITE_ATTEMPTS,
+  WRITE_ONLY_KINDS,
   StaleConfigGenerationError,
   createConfigGenerationGuard,
   generationOf,
 } from "./config-generation.js";
+import { KubeApiError } from "./kube.js";
 import type { KubeObject } from "./manifests.js";
 import { createSandboxProvider } from "./provider.js";
 
@@ -329,6 +332,46 @@ describe("config generation guard (KOBE-1166)", () => {
       );
     expect(written.length).toBeGreaterThan(8);
     for (const o of written) expect(stampOf(o), `${o.kind} ${o.metadata.name}`).toBe("7");
+  });
+
+  it("writes only kinds whose RBAC the chart grants for the guard (read-before-write or write-only)", async () => {
+    const { kube } = await convergedAt(7);
+    const known = new Set([...GUARDED_KINDS.map((k) => k.kind), ...WRITE_ONLY_KINDS]);
+    const kinds = new Set(
+      kube.calls.filter((c) => c.verb === "apply" || c.verb === "create").map((c) => c.kind as string),
+    );
+    for (const kind of kinds) expect(known.has(kind), kind).toBe(true);
+  });
+
+  it("names the object when its read before the write fails, and keeps the status (403 retry)", async () => {
+    const { kube } = await convergedAt(1);
+    const guard = createConfigGenerationGuard(kube, at(1));
+    kube.failNext("get", "LimitRange", 403, 1, "limitranges is forbidden");
+    const err = await guard
+      .apply({ apiVersion: "v1", kind: "LimitRange", metadata: { name: "x", namespace: NS } } as KubeObject)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(KubeApiError);
+    expect((err as KubeApiError).status).toBe(403);
+    expect((err as Error).message).toMatch(
+      /config generation guard could not read LimitRange kaiju-team-finance\/x before writing it: limitranges is forbidden/,
+    );
+  });
+
+  it("never reads a Secret: it checks the generation right before writing the pull Secret copy", async () => {
+    const { kube } = await convergedAt(1);
+    const guard = createConfigGenerationGuard(kube, at(1));
+    const secret = {
+      apiVersion: "v1",
+      kind: "Secret",
+      metadata: { name: "ghcr-pull", namespace: NS },
+      type: "kubernetes.io/dockerconfigjson",
+    } as KubeObject;
+    kube.calls.length = 0;
+    await guard.apply(secret);
+    expect(kube.calls.filter((c) => c.kind === "Secret").map((c) => c.verb)).toEqual(["apply"]);
+    expect(stampOf(kube.peek({ apiVersion: "v1", kind: "Secret", name: "ghcr-pull", namespace: NS }))).toBe("1");
+    setCurrent(kube, 2);
+    await expect(guard.apply(secret)).rejects.toBeInstanceOf(StaleConfigGenerationError);
   });
 
   it("guards every kind, not only policies: a newer quota written mid-pass is not put back", async () => {
