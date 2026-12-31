@@ -19,6 +19,7 @@ const SETTING_LABELS: Readonly<Record<string, string>> = {
   connectors: "Connectors",
   approvalMode: "Approval mode",
   approval_mode: "Approval mode",
+  codemode: "Codemode",
   memory: "Memory",
 };
 

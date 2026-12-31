@@ -1551,6 +1551,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "pgStatStatements": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "KOBE-1083: load pg_stat_statements; changing it restarts every Postgres instance",
+              "properties": { "enabled": { "type": "boolean" } }
+            },
             "parameters": {
               "type": ["object", "null"],
               "additionalProperties": { "type": ["string", "null"] }

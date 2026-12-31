@@ -5,6 +5,7 @@ import {
   agentConnectors,
   explicitToolNames,
   isDangerousMode,
+  agentCodemode,
   agentSkills,
   agentWarnings,
   parseAgentFile,
@@ -82,6 +83,17 @@ describe("parseAgentFile: the spec §6.3 example", () => {
     ]);
   });
 
+  it("reads codemode as on only when it says true (KOBE-1076)", () => {
+    const of = (yaml: string) => agentCodemode(parsed(file(`name: A${yaml}`)).frontmatter);
+    expect(of("")).toBe(false);
+    expect(of("\ncodemode: false")).toBe(false);
+    expect(of("\ncodemode: true")).toBe(true);
+    for (const bad of ["yes please", "on", "1", "only"])
+      expect(issuesOf(file(`name: A\ncodemode: ${bad}`))).toEqual([
+        expect.stringMatching(/^frontmatter\.codemode: /),
+      ]);
+  });
+
   it("accepts every approval mode (D29) and the icon forms", () => {
     for (const mode of ["ask-on-write", "ask-all", "auto"]) {
       expect(parsed(file(`name: A\napproval_mode: ${mode}`)).frontmatter.approval_mode).toBe(mode);
@@ -105,6 +117,7 @@ describe("round trip (import → export → import is stable)", () => {
     ),
     "exclusive skills": file("name: A\nskills: { exclusive: [docx, pdf] }"),
     "exclusive shorthand": file("name: A\nskills: exclusive"),
+    codemode: file("name: A\napproval_mode: auto\ncodemode: true"),
     "every team connector": file("name: A\nconnectors: all"),
     "a body containing frontmatter-like delimiters": file("name: A", "Start\n---\nnot: yaml\n---"),
     unicode: file("name: Ünïcödé 助手\nicon: 🧑‍💻", "Réponds en français. 日本語も。"),

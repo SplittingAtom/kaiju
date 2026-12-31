@@ -22,7 +22,7 @@ function changeLines(change: HeldChange): string[] {
   const c = change.classification;
   if (!c) return [change.removed ? "Clears the setting." : "Changes the setting."];
   const field = change.field;
-  if (field === "approval_mode" || field === "memory") {
+  if (field === "approval_mode" || field === "codemode" || field === "memory") {
     const from = c.removed[0];
     const to = c.added[0];
     return [`From ${from ?? "the default"} to ${to ?? "the default"}.`];

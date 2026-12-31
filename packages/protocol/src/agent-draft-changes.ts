@@ -25,7 +25,7 @@ export type AgentDraftChangeEventType = (typeof AGENT_DRAFT_CHANGE_EVENT_TYPES)[
 export const AGENT_DRAFT_CHANGE_NAME_MAX = 200;
 /** A revision's one-line summary (the database's cap). */
 export const AGENT_DRAFT_SUMMARY_MAX = 200;
-/** Draft fields a revision may name (`@kaiju/agent-file` `AGENT_DRAFT_FIELDS` has 13). */
+/** Draft fields a revision may name (`@kaiju/agent-file` `AGENT_DRAFT_FIELDS` has 14). */
 const FIELDS_MAX = 32;
 
 export const agentDraftRevisionAuthorSchema = z.strictObject({

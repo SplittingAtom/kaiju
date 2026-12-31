@@ -121,6 +121,16 @@ export async function prepareBody(
         "Model fallbacks are not accepted through the model gateway; the run's model is fixed.",
       );
     }
+    // KOBE-1178: the sandbox model routes answer with text. Bifrost serves an Imagen model on the
+    // Gemini route as image generation whatever the body says (its name match, in any case).
+    if (scanned.imageOutput || /imagen/i.test(route.pathModel ?? "")) {
+      return refuse(
+        400,
+        "image_output_not_supported",
+        "Image output is not supported through the model gateway: it accepts text output only. " +
+          "Images as input are accepted.",
+      );
+    }
     // KOBE-260: the thinking level the server decided, in the model's control's form.
     const policy = model === undefined ? undefined : resolution.thinking.get(model);
     if (policy !== undefined) {

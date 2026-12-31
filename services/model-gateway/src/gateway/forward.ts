@@ -46,9 +46,19 @@ export type Outcome = {
   /** Tokens this attempt used (zero for an error answer); undefined when nothing came back. */
   readonly usage: UsageReading | undefined;
   readonly ttfbMs: number | undefined;
+  /** When this attempt was sent upstream (`performance.now()`). */
+  readonly sentAt: number;
+  /** Its answer's first body byte (KOBE-1084); undefined when none came. */
+  readonly firstByte: FirstByte | undefined;
 };
 
-type Settled = Omit<Outcome, "bytesOut" | "usage" | "ttfbMs">;
+export interface FirstByte {
+  /** Since the upstream request was sent. */
+  readonly ms: number;
+  readonly kind: "stream" | "full";
+}
+
+type Settled = Omit<Outcome, "bytesOut" | "usage" | "ttfbMs" | "sentAt" | "firstByte">;
 
 export interface ForwardCall {
   readonly kind: RouteKind;
@@ -77,6 +87,8 @@ interface Attempt {
   reply: Buffer[] | undefined;
   replyBytes: number;
   ttfbMs: number | undefined;
+  readonly sentAt: number;
+  firstByte: FirstByte | undefined;
   errorAnswer: boolean;
   requestSent: boolean;
   readonly done: (o: Settled) => void;
@@ -105,6 +117,8 @@ export function forward(
       reply: undefined,
       replyBytes: 0,
       ttfbMs: undefined,
+      sentAt: performance.now(),
+      firstByte: undefined,
       errorAnswer: false,
       requestSent: false,
       done: (o) => {
@@ -126,7 +140,8 @@ export function forward(
               : attempt.requestSent
                 ? unanswered(body.length, call.outputAllowance)
                 : undefined;
-        resolve({ ...o, bytesOut: attempt.bytesOut, usage, ttfbMs: attempt.ttfbMs });
+        const { bytesOut, ttfbMs, sentAt, firstByte } = attempt;
+        resolve({ ...o, bytesOut, usage, ttfbMs, sentAt, firstByte });
       },
     };
     const { done } = attempt;
@@ -200,6 +215,14 @@ function transcriptionUsage(
 function relayResponse(attempt: Attempt, up: IncomingMessage): void {
   const { res, call, done } = attempt;
   attempt.ttfbMs = Date.now() - call.started;
+  // The body's first byte, not the headers: a stream's headers may come before the model's first
+  // token. Every branch below reads the body, so this listener starts nothing by itself.
+  up.once("data", () => {
+    attempt.firstByte = {
+      ms: performance.now() - attempt.sentAt,
+      kind: /^text\/event-stream\b/i.test(up.headers["content-type"] ?? "") ? "stream" : "full",
+    };
+  });
   const upStatus = up.statusCode ?? 502;
   attempt.errorAnswer = upStatus >= 400;
   const small = upStatus >= 400 && Number(up.headers["content-length"] ?? 0) <= 65_536;

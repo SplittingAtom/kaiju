@@ -1,6 +1,7 @@
 import type { ThinkingLevel } from "@kaiju/protocol";
 import { contentAttributes, idAttributes, type Context, type RequestSpan } from "@kaiju/telemetry";
 import type { CallContext } from "../seams.js";
+import type { FirstByte } from "./forward.js";
 import { recordModelCall } from "./metrics.js";
 import type { UsageReading } from "../usage/meter.js";
 import type { GatewayOptions } from "./options.js";
@@ -11,11 +12,16 @@ import type { GatewayOptions } from "./options.js";
  */
 export interface RequestState {
   readonly started: number;
+  /** When the request arrived (`performance.now()`), and its route's template (KOBE-1084). */
+  readonly arrivedAt: number;
+  readonly route: string;
   readonly limitKey: string;
   bytesIn: number;
   promptBody: Buffer | undefined;
   usage: UsageReading | undefined;
   ttfbMs: number | undefined;
+  overheadMs: number | undefined;
+  firstByte: FirstByte | undefined;
   releaseGate: ((written: boolean) => void) | undefined;
   bytesOut: number;
   bytesHeld: number;
@@ -27,14 +33,17 @@ export interface RequestState {
   thinkingLevel: ThinkingLevel | undefined;
 }
 
-export function newRequestState(started: number, limitKey: string): RequestState {
+export function newRequestState(
+  init: Pick<RequestState, "started" | "arrivedAt" | "route" | "limitKey">,
+): RequestState {
   return {
-    started,
-    limitKey,
+    ...init,
     bytesIn: 0,
     promptBody: undefined,
     usage: undefined,
     ttfbMs: undefined,
+    overheadMs: undefined,
+    firstByte: undefined,
     releaseGate: undefined,
     bytesOut: 0,
     bytesHeld: 0,
@@ -114,6 +123,9 @@ export function finishRequest(
       aborted: state.aborted,
       usage,
       durationMs: Date.now() - state.started,
+      route: state.route,
+      overheadMs: state.overheadMs,
+      firstByte: state.firstByte,
     });
     options.sink.record({
       ...call,

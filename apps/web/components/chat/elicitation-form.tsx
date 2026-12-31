@@ -198,6 +198,43 @@ function MultiSelect({ field, id, value, disabled, onChange }: FieldProps) {
   );
 }
 
+/** The longest single-choice list shown as radio buttons; a longer one is a dropdown (KOBE-1052). */
+export const RADIO_OPTIONS_MAX = 5;
+
+/** The form's value for an unanswered single choice; `formContent` leaves it out. */
+const NO_ANSWER = "";
+
+/**
+ * Whether a single choice is short enough for radio buttons. A list with an empty option value
+ * stays a dropdown: that value already means "no answer" in the form.
+ */
+function asRadios(field: ElicitationField): boolean {
+  const options = field.options ?? [];
+  return (
+    field.kind === "select" &&
+    options.length > 0 &&
+    options.length <= RADIO_OPTIONS_MAX &&
+    options.every((o) => o.value !== NO_ANSWER)
+  );
+}
+
+/** A short single choice; an optional one ends with "No answer", as a radio cannot be unpicked. */
+function SingleChoice({ field, id, value, disabled, onChange }: FieldProps) {
+  const options = field.options ?? [];
+  return (
+    <ChoiceGroup
+      id={id}
+      legend={<LabelText field={field} />}
+      help={field.description === undefined ? undefined : visible(field.description)}
+      type="radio"
+      options={field.required ? options : [...options, { value: NO_ANSWER, label: "No answer" }]}
+      picked={[typeof value === "string" ? value : NO_ANSWER]}
+      disabled={disabled}
+      onPick={(values) => onChange(values[0] ?? NO_ANSWER)}
+    />
+  );
+}
+
 function Control({ field, id, value, disabled, onChange }: FieldProps) {
   const describedBy = field.description === undefined ? undefined : `${id}-help`;
   const common = {
@@ -273,6 +310,7 @@ export function ElicitationForm({
           onChange: (v) => onChange(field.name, v),
         };
         if (field.kind === "multiselect") return <MultiSelect key={field.name} {...props} />;
+        if (asRadios(field)) return <SingleChoice key={field.name} {...props} />;
         return (
           <div key={field.name} className={styles.field}>
             <label htmlFor={id}>

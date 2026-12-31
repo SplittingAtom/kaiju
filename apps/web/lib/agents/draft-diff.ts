@@ -56,6 +56,8 @@ function textOf(state: AgentDraftState | null, field: string): string {
   if (field === "prompt") return state.prompt;
   if (field === "memory") return state.memory ?? "";
   const value = state.frontmatter[field];
+  // The only switch in the agent file: codemode (KOBE-1076), off unless true.
+  if (field === "codemode") return value === true ? "on" : "off";
   return typeof value === "string" ? value : "";
 }
 

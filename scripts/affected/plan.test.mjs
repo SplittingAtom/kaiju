@@ -336,6 +336,26 @@ test("ci.yml: full suite in the merge queue and on main; db jobs and web shards 
   ]) {
     assert.ok(staticJob.includes(step), `static lost ${step}`);
   }
+  // KOBE-1088: static also lints and tests the chart on Helm 4, after every step that needs Helm 3
+  assert.ok(
+    staticJob.indexOf("Install Helm 4") > staticJob.indexOf("pnpm license:check"),
+    "Helm 4 comes last in static",
+  );
+  assert.match(staticJob, /sha256sum -c -/);
+  assert.match(staticJob, /helm version --short \| grep -q '\^v4\\\.'/);
+  assert.match(
+    staticJob,
+    /Chart lint and render tests on Helm 4[\s\S]*@kaiju\/chart lint && pnpm --filter @kaiju\/chart test/,
+  );
+  // a sharded job's matrix covers every N of its --shard=N/total
+  for (const [name, total] of [
+    ["unit-web", 2],
+    ["db-server", 3],
+  ]) {
+    const shards = Array.from({ length: total }, (_, i) => i + 1).join(", ");
+    assert.ok(job(name).includes(`shard: [${shards}]`), `${name} matrix`);
+    assert.ok(job(name).includes(`--shard="\${SHARD}/${total}"`), `${name} --shard`);
+  }
   // unit always runs and always tests @kaiju/db (the plan's test list includes it)
   assert.doesNotMatch(job("unit"), /^\s{4}if:/m);
   assert.match(job("unit"), /needs\.plan\.outputs\.test/);
@@ -348,4 +368,6 @@ test("ci.yml: full suite in the merge queue and on main; db jobs and web shards 
     assert.match(job(name), /if: \$\{\{ always\(\) \}\}/, name);
     assert.match(job(name), /PLAN: \$\{\{ needs\.plan\.result \}\}/, name);
   }
+  assert.match(job("checks"), /needs: \[plan, static, unit, unit-web\]/);
+  assert.match(job("db"), /needs: \[plan, db-core, db-server\]/);
 });

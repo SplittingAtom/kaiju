@@ -31,10 +31,20 @@ export type BodyModel =
        * the shim's per-model checks (KOBE-260 review S5), so sandbox calls with it are refused.
        */
       readonly fallbacks: boolean;
+      /**
+       * The request asks for image output (KOBE-1178); the gateway accepts text output only. Read
+       * from the fields Bifrost v2.9.2 forwards: an image generation tool in `tools`, in a tool
+       * namespace, in the `tools` of a Responses input item or in `tool_choice`; `modalities` with
+       * an image; `response_format` of an image; Gemini's `responseModalities`, `imageConfig` and
+       * `responseFormat.image`. Keys and values count in any letter case, and any occurrence of a
+       * repeated key counts. Message text, tool names, descriptions, schemas and arguments never do.
+       */
+      readonly imageOutput: boolean;
     }
   | { readonly ok: false; readonly reason: "not_json_object" | "duplicate_model" | "bad_model" };
 
-const WS = new Set([0x20, 0x09, 0x0a, 0x0d]);
+const isWs = (c: number | undefined): boolean =>
+  c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
 const QUOTE = 0x22;
 const BACKSLASH = 0x5c;
 const MAX_MODEL = 200;
@@ -49,6 +59,15 @@ export const MAX_CHOICES = 16;
 const CONFIG_KEYS = new Set(["generationconfig", "generation_config"]);
 const NESTED_MAX_KEYS = new Set(["maxoutputtokens", "max_output_tokens"]);
 const CHOICE_KEYS = new Set(["candidatecount", "candidate_count"]);
+const MODALITY_KEYS = new Set(["responsemodalities", "response_modalities"]);
+const IMAGE_CONFIG_KEYS = new Set(["imageconfig", "image_config"]);
+const FORMAT_KEYS = new Set(["responseformat", "response_format"]);
+/** A tool type of a provider's image generation, dated or vendor-prefixed forms included. */
+const IMAGE_TOOL = /image_?gen/;
+/** The keys read in a tool and in an input item: a plain key of another length is not decoded. */
+const TOOL_KEY_LENGTHS: readonly number[] = ["type".length, "tools".length];
+/** Tools nest once today (a namespace's); deeper than this is refused as malformed. */
+const MAX_TOOL_DEPTH = 16;
 
 class Malformed extends Error {}
 
@@ -56,7 +75,7 @@ export function topLevelModel(body: Buffer): BodyModel {
   let i = 0;
   const n = body.length;
   const ws = () => {
-    while (i < n && WS.has(body[i] as number)) i++;
+    while (i < n && isWs(body[i])) i++;
   };
   const expect = (ch: number) => {
     if (body[i] !== ch) throw new Malformed();
@@ -104,7 +123,10 @@ export function topLevelModel(body: Buffer): BodyModel {
       throw new Malformed();
     }
     const start = i;
-    while (i < n && !WS.has(body[i] as number) && body[i] !== 0x2c && body[i] !== 0x7d) i++;
+    for (; i < n; i++) {
+      const d = body[i];
+      if (d === 0x2c || d === 0x7d || d === 0x5d || isWs(d)) break;
+    }
     if (i === start) throw new Malformed();
   };
   const decode = (start: number, end: number): string =>
@@ -116,9 +138,20 @@ export function topLevelModel(body: Buffer): BodyModel {
    */
   const isModelKey = (start: number, end: number): boolean =>
     end - start <= MAX_MODEL_KEY_RAW && decode(start, end).toUpperCase().toLowerCase() === "model";
-  /** A key's name in lower case (Go's case-insensitive match), or "" when too long to matter. */
-  const keyName = (start: number, end: number): string =>
-    end - start <= MAX_FACT_KEY_RAW ? decode(start, end).toUpperCase().toLowerCase() : "";
+  /**
+   * A key's name in lower case (Go's case-insensitive match), or "" when too long to matter or,
+   * for a key without escapes, of none of the given `lengths`.
+   */
+  const keyName = (start: number, end: number, lengths?: readonly number[]): string => {
+    if (end - start > MAX_FACT_KEY_RAW) return "";
+    for (let k = start; k < end; k++) {
+      const c = body[k] as number;
+      if (c === BACKSLASH || c >= 0x80) return decode(start, end).toUpperCase().toLowerCase();
+    }
+    // Plain ASCII, as nearly every key is: no JSON decoding (input items have many keys).
+    if (lengths !== undefined && !lengths.includes(end - start)) return "";
+    return body.toString("latin1", start, end).toLowerCase();
+  };
   /** A value's raw text (any JSON value; strings keep their quotes). */
   const raw = (): string => {
     const vs = i;
@@ -138,13 +171,16 @@ export function topLevelModel(body: Buffer): BodyModel {
     const n = whole(text);
     if (n !== null) choices = Math.max(choices, Math.min(n, MAX_CHOICES));
   };
-  /** Gemini's generation config: only its output cap and candidate count matter. */
-  const generationConfig = () => {
+  /**
+   * Walks an object's members; `member` must consume the value it is called on. A value of
+   * another type is skipped.
+   */
+  const members = (member: (name: string) => void, lengths?: readonly number[]) => {
     if (body[i] !== 0x7b) {
       value();
       return;
     }
-    expect(0x7b);
+    i++;
     ws();
     if (body[i] === 0x7d) {
       i++;
@@ -153,13 +189,10 @@ export function topLevelModel(body: Buffer): BodyModel {
     for (;;) {
       ws();
       const [ks, ke] = string();
-      const name = keyName(ks, ke);
       ws();
       expect(0x3a);
       ws();
-      if (NESTED_MAX_KEYS.has(name)) noteMax(raw());
-      else if (CHOICE_KEYS.has(name)) noteChoices(raw());
-      else value();
+      member(keyName(ks, ke, lengths));
       ws();
       if (body[i] === 0x2c) {
         i++;
@@ -169,6 +202,79 @@ export function topLevelModel(body: Buffer): BodyModel {
       return;
     }
   };
+  /** Walks an array's elements like {@link members}; a value of another type is one element. */
+  const elements = (element: () => void) => {
+    if (body[i] !== 0x5b) {
+      element();
+      return;
+    }
+    i++;
+    ws();
+    if (body[i] === 0x5d) {
+      i++;
+      return;
+    }
+    for (;;) {
+      ws();
+      element();
+      ws();
+      if (body[i] === 0x2c) {
+        i++;
+        continue;
+      }
+      expect(0x5d);
+      return;
+    }
+  };
+  let imageOutput = false;
+  /** Whether the value is a string that `matches` in lower case. */
+  const text = (matches: (value: string) => boolean): boolean => {
+    if (body[i] !== QUOTE) {
+      value();
+      return false;
+    }
+    const [vs, ve] = string();
+    return matches(decode(vs, ve).toLowerCase());
+  };
+  /** A tool, or a tool choice (whose `tools` are the allowed ones). */
+  const tool = (depth: number) => {
+    if (depth > MAX_TOOL_DEPTH) throw new Malformed();
+    members((name) => {
+      if (name === "type") imageOutput = text((t) => IMAGE_TOOL.test(t)) || imageOutput;
+      else if (name === "tools") elements(() => tool(depth + 1));
+      else value();
+    }, TOOL_KEY_LENGTHS);
+  };
+  /** A Responses input item: some types declare tools; its content is never read. */
+  const inputItem = () =>
+    members((name) => {
+      if (name === "tools") elements(() => tool(1));
+      else value();
+    }, TOOL_KEY_LENGTHS);
+  const modalities = () =>
+    elements(() => {
+      imageOutput = text((m) => m.includes("image")) || imageOutput;
+    });
+  /** Image settings: any value but `null` asks for an image. */
+  const imageSettings = () => {
+    if (raw() !== "null") imageOutput = true;
+  };
+  const responseFormat = () =>
+    members((name) => {
+      if (name === "image") imageSettings();
+      else if (name === "type") imageOutput = text((t) => t === "image") || imageOutput;
+      else value();
+    });
+  /** Gemini's generation config: its output cap, candidate count and output kind matter. */
+  const generationConfig = () =>
+    members((name) => {
+      if (NESTED_MAX_KEYS.has(name)) noteMax(raw());
+      else if (CHOICE_KEYS.has(name)) noteChoices(raw());
+      else if (MODALITY_KEYS.has(name)) modalities();
+      else if (IMAGE_CONFIG_KEYS.has(name)) imageSettings();
+      else if (FORMAT_KEYS.has(name)) responseFormat();
+      else value();
+    });
 
   try {
     ws();
@@ -216,6 +322,16 @@ export function topLevelModel(body: Buffer): BodyModel {
           value();
         } else if (CONFIG_KEYS.has(name)) {
           generationConfig();
+        } else if (name === "tools") {
+          elements(() => tool(1));
+        } else if (name === "tool_choice") {
+          tool(1);
+        } else if (name === "input") {
+          elements(inputItem);
+        } else if (name === "modalities") {
+          modalities();
+        } else if (name === "response_format") {
+          responseFormat();
         } else {
           value();
         }
@@ -230,7 +346,16 @@ export function topLevelModel(body: Buffer): BodyModel {
     }
     ws();
     if (i !== n) throw new Malformed();
-    return { ok: true, model, stream, background, maxOutputTokens: maxOutput, choices, fallbacks };
+    return {
+      ok: true,
+      model,
+      stream,
+      background,
+      maxOutputTokens: maxOutput,
+      choices,
+      fallbacks,
+      imageOutput,
+    };
   } catch (err) {
     if (err instanceof Malformed || err instanceof SyntaxError) {
       return { ok: false, reason: "not_json_object" };
@@ -247,10 +372,10 @@ export function topLevelModel(body: Buffer): BodyModel {
  */
 export function withStreamUsage(body: Buffer): Buffer {
   let end = body.length - 1;
-  while (end >= 0 && WS.has(body[end] as number)) end--;
+  while (end >= 0 && isWs(body[end])) end--;
   if (body[end] !== 0x7d) return body;
   let start = end - 1;
-  while (start >= 0 && WS.has(body[start] as number)) start--;
+  while (start >= 0 && isWs(body[start])) start--;
   const empty = body[start] === 0x7b;
   return Buffer.concat([
     body.subarray(0, end),

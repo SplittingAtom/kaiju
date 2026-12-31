@@ -54,6 +54,7 @@ export const AGENT_DRAFT_FIELD_NAMES = [
   "tools.allow",
   "tools.deny",
   "approval_mode",
+  "codemode",
   "starters",
   "prompt",
   "memory",
@@ -64,6 +65,7 @@ export const AGENT_DRAFT_WIDENING_FIELDS = [
   "tools.deny",
   "connectors",
   "approval_mode",
+  "codemode",
   "memory",
 ] as const;
 
@@ -202,7 +204,7 @@ const heldChecks = (
   return [
     check(`${name}_kind`, sql`${t.kind} IN (${list(AGENT_DRAFT_HELD_KINDS)})`),
     check(`${name}_field`, sql`${t.field} IN (${list(AGENT_DRAFT_FIELD_NAMES)})`),
-    // A widening is one of the five settings, from an agent's run, with the classifier's answer.
+    // A widening is one of the widening settings, from an agent's run, with the classifier's answer.
     check(
       `${name}_widening`,
       sql`(${widening}) = (${t.runId} IS NOT NULL) AND (${widening}) = (${t.classification} IS NOT NULL) AND (NOT (${widening}) OR ${t.field} IN (${list(AGENT_DRAFT_WIDENING_FIELDS)}))`,
