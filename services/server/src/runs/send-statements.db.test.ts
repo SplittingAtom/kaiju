@@ -26,10 +26,11 @@ afterAll(async () => {
 /**
  * Statement counts of a send that starts a run (after a warm-up send on the same server), a new
  * pool session's own SETs left out. Before KOBE-1154: 67 and 77; before KOBE-1090 (one statement
- * fewer in each of the send's two withTeam() transactions): 46 and 54.
+ * fewer in each of the send's two withTeam() transactions): 46 and 54; before
+ * KOBE-1177 (the same in its withUser() transaction): 44 and 52.
  */
-const PLAIN_SEND_STATEMENTS = 44;
-const AGENT_SEND_STATEMENTS = 52;
+const PLAIN_SEND_STATEMENTS = 43;
+const AGENT_SEND_STATEMENTS = 51;
 
 /** The send's own statements: a pool that opens a session meanwhile adds its SETs. */
 const own = (sent: readonly SentStatement[]) => sent.filter((s) => !/^SET /i.test(s.text));
