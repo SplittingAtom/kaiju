@@ -958,7 +958,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | why-is-node-running | 3.2.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/why-is-node-running@3.2.1/LICENSE) |
 | word-wrap | 1.2.5 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/word-wrap@1.2.5/LICENSE) |
 | wrappy | 1.0.2 | ISC | linked, bundled | server | [license](https://unpkg.com/wrappy@1.0.2/LICENSE) |
-| ws | 8.23.1 | MIT | linked, bundled | sandbox, server | [license](https://unpkg.com/ws@8.23.1/LICENSE) |
+| ws | 8.23.4 | MIT | linked, bundled | sandbox, server | [license](https://unpkg.com/ws@8.23.4/LICENSE) |
 | xml-name-validator | 5.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/xml-name-validator@5.0.0/LICENSE.txt) |
 | xmlchars | 2.2.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/xmlchars@2.2.0/LICENSE) |
 | xtend | 4.0.2 | MIT | linked, bundled | egress-proxy, model-gateway, server | [license](https://unpkg.com/xtend@4.0.2/LICENSE) |
@@ -978,7 +978,7 @@ Documented exceptions (`tools/license-check/license-exceptions.json`):
 
 What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-sandbox`): the Python data stack (`images/sandbox/requirements.txt`), Pi and its dependencies (`images/sandbox/pi/package-lock.json`), kaiju-sandbox-agent's production dependencies and the npm CLI. The committed report is `images/sandbox/third-party-licenses.json`; CI `sandbox-image` compares it with the built image and runs the policy check on it.
 
-333 packages, 333 of them shipped in an image.
+332 packages, 332 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -1308,8 +1308,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | which | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/which/v/7.0.0) |
 | wrapt | 2.5.2 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/wrapt/2.5.2/) |
 | write-file-atomic | 8.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/write-file-atomic/v/8.0.0) |
-| ws | 8.23.1 | MIT | bundled (npm package) | sandbox: kaiju-sandbox-agent | [license](https://www.npmjs.com/package/ws/v/8.23.1) |
-| ws | 8.23.4 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ws/v/8.23.4) |
+| ws | 8.23.4 | MIT | bundled (npm package) | sandbox: kaiju-sandbox-agent, Pi (/opt/pi) | [license](https://www.npmjs.com/package/ws/v/8.23.4) |
 | xlsxwriter | 3.3.7 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/xlsxwriter/3.3.7/) |
 | yallist | 4.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/4.0.0) |
 | yallist | 5.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/5.0.0) |
