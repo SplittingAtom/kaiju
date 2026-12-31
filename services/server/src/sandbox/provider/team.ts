@@ -42,7 +42,7 @@ import {
   TeamQuotaDegradedError,
   rancherRefusal,
 } from "./errors.js";
-import { ref } from "./kube-objects.js";
+import { field, ref } from "./kube-objects.js";
 import type { ProviderContext } from "./context.js";
 import type { SandboxProvider } from "./types.js";
 
@@ -64,7 +64,7 @@ const RBAC_RETRIES = 6;
 
 export function createTeamOps(
   ctx: ProviderContext,
-): Pick<SandboxProvider, "ensureTeam" | "reconcileTeams"> {
+): Pick<SandboxProvider, "ensureTeam" | "reconcileTeams" | "stopSpares"> {
   const { kube, isolation, settings, sleep, now, endpointAddresses, activeTeams } = ctx;
   const names = namesOf(settings);
   /** KOBE-1166: a process on a config older (or other) than the chart's current one writes nothing. */
@@ -315,5 +315,24 @@ export function createTeamOps(
     });
   };
 
-  return { ensureTeam, reconcileTeams };
+  const stopSpares = async (team: TeamRef): Promise<number> => {
+    assertTeamRef(team);
+    // A Workspace whose deletion is cancelled is converged on its next use, not after the cache.
+    for (const key of ensured.keys()) if (key.startsWith(`${team.id}/`)) ensured.delete(key);
+    const namespace = teamNamespaceName(team, settings);
+    const existing = await kube.get(ref("v1", "Namespace", namespace));
+    if (existing?.metadata.labels?.[LABEL_TEAM_ID] !== team.id) return 0;
+    const pool = ref(
+      "extensions.agents.x-k8s.io/v1beta1",
+      "SandboxWarmPool",
+      names.warmPool,
+      namespace,
+    );
+    const replicas = field(await kube.get(pool), "spec", "replicas");
+    if (typeof replicas !== "number" || replicas === 0) return 0;
+    await kube.patch(pool, { spec: { replicas: 0 } });
+    return replicas;
+  };
+
+  return { ensureTeam, reconcileTeams, stopSpares };
 }

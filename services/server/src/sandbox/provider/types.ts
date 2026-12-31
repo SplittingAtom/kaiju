@@ -164,6 +164,14 @@ export interface EvalSandboxInfo {
 export interface SandboxProvider {
   /** Creates or converges the team's namespace and everything in it; returns the namespace. */
   ensureTeam(team: TeamRef, isolation: VerifiedIsolation): Promise<string>;
+  /**
+   * Stops the team's idle pre-started sandboxes (KOBE-1164): its warm pool goes to 0, so
+   * agent-sandbox deletes the spares and their empty volumes; members' sandboxes are not touched.
+   * For a Workspace pending deletion, which starts nothing and is no longer converged. Returns how
+   * many spares the pool was set to keep; 0 when there was nothing to stop. The next `ensureTeam`
+   * sets the pool back.
+   */
+  stopSpares(team: TeamRef): Promise<number>;
   /** The (user, team) sandbox, created from the warm pool if it does not exist yet. */
   ensureSandbox(team: TeamRef, userId: string): Promise<SandboxHandle>;
   /**

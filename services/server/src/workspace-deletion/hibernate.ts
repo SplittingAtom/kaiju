@@ -1,5 +1,6 @@
-import { sql, withTeam, type KaijuDb } from "@kaiju/db";
+import { eq, sql, teams, teamStateOf, withTeam, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
+import type { SandboxProvider } from "../sandbox/provider.js";
 import type { SandboxLifecycle } from "../sandbox-lifecycle/index.js";
 
 /**
@@ -10,7 +11,16 @@ import type { SandboxLifecycle } from "../sandbox-lifecycle/index.js";
  * (no sandboxes configured) nothing is running and nothing is hibernated.
  */
 export interface TeamHibernator {
-  set(lifecycle: Pick<SandboxLifecycle, "hibernate">): void;
+  set(
+    lifecycle: Pick<SandboxLifecycle, "hibernate">,
+    provider?: Pick<SandboxProvider, "stopSpares">,
+  ): void;
+  /**
+   * Stops the team's idle pre-started sandboxes (KOBE-1164): nothing can use them while the
+   * Workspace is pending deletion, and their image is no longer kept current. Only while it is
+   * still pending (its row share-locked, so a cancel waits); they come back on next use.
+   */
+  stopSpares(teamId: string): Promise<number>;
   /**
    * Hibernates the team's running sandboxes now (`force`: skips the idle wait, never the busy
    * checks). `left` counts the ones still running: busy (a cancelled run's abort in flight) or
@@ -21,9 +31,23 @@ export interface TeamHibernator {
 
 export function createTeamHibernator(db: KaijuDb, log: Pick<Logger, "warn">): TeamHibernator {
   let lifecycle: Pick<SandboxLifecycle, "hibernate"> | undefined;
+  let provider: Pick<SandboxProvider, "stopSpares"> | undefined;
   return {
-    set(next) {
+    set(next, nextProvider) {
       lifecycle = next;
+      provider = nextProvider;
+    },
+    async stopSpares(teamId) {
+      const spares = provider;
+      if (!spares) return 0;
+      return withTeam(db, teamId, async (tx) => {
+        if ((await teamStateOf(tx, teamId, { lock: true })) !== "pending_deletion") return 0;
+        const [team] = await tx
+          .select({ id: teams.id, slug: teams.slug })
+          .from(teams)
+          .where(eq(teams.id, teamId));
+        return team ? spares.stopSpares(team) : 0;
+      });
     },
     async hibernateTeam(teamId) {
       const running = await withTeam(db, teamId, async (tx) => {

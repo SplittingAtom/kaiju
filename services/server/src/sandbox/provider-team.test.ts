@@ -340,3 +340,34 @@ describe("admission self-check (fail closed)", () => {
     await expect(provider.ensureSandbox(TEAM, USER)).resolves.toMatchObject({ state: "running" });
   });
 });
+
+describe("stopSpares (KOBE-1164)", () => {
+  const replicas = (kube: ReturnType<typeof setup>["kube"]) =>
+    (objectAt(kube, "SandboxWarmPool", "kaiju-sandbox", NS)?.spec as { replicas?: number })
+      .replicas;
+
+  it("sets the members' pool to 0 once, keeps the sandboxes, and the next use sets it back", async () => {
+    const { kube, provider } = setup();
+    await provider.ensureSandbox(TEAM, USER);
+    const kept = SETTINGS.warmPool.replicasPerTeam;
+    expect(replicas(kube)).toBe(kept);
+
+    expect(await provider.stopSpares(TEAM)).toBe(kept);
+    expect(replicas(kube)).toBe(0);
+    expect(kube.all("SandboxClaim")).toHaveLength(1);
+    kube.calls.length = 0;
+    expect(await provider.stopSpares(TEAM)).toBe(0);
+    expect(kube.calls.some((c) => c.verb === "patch")).toBe(false);
+
+    await provider.ensureSandbox(TEAM, USER);
+    expect(replicas(kube)).toBe(kept);
+  });
+
+  it("changes nothing without a namespace, or in one labelled for another team", async () => {
+    const { kube, provider } = setup();
+    expect(await provider.stopSpares(TEAM)).toBe(0);
+    await provider.ensureSandbox(TEAM, USER);
+    expect(await provider.stopSpares({ id: OTHER_TEAM.id, slug: TEAM.slug })).toBe(0);
+    expect(replicas(kube)).toBe(SETTINGS.warmPool.replicasPerTeam);
+  });
+});
