@@ -17,6 +17,7 @@
 import { useContext } from "react";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import type { RunNotice, ToolActivity } from "../../lib/chat/live";
+import { isNestedCall } from "../../lib/chat/nested-calls";
 import { ApprovalCard } from "./approval-card";
 import { ApprovalBatchBar, waitingApprovals } from "./approval-batch";
 import { OpenArtifactButton } from "./canvas-panel";
@@ -55,6 +56,7 @@ export function ApprovalSlot({ tool }: { readonly tool: ToolActivity }) {
         resolved={tool.approvalResolved}
         api={api}
         readOnly={readOnly}
+        inScript={isNestedCall(tool)}
       />
     </>
   );

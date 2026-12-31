@@ -60,6 +60,11 @@ export interface AgentDeps {
    */
   readonly toolsExtension?: string | undefined;
   /**
+   * kaiju-codemode (KOBE-1076): the root-owned extension file, as checked at startup. Present: the
+   * agent announces `codemode` and loads it for the runs whose agent has it on.
+   */
+  readonly codemodeExtension?: string | undefined;
+  /**
    * The tool executor (KOBE-167): the root-owned kaiju-exec extension file and where the executor
    * program lives. Present: every Pi's built-in tools run in an executor under its partner uid.
    */

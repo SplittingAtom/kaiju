@@ -18,7 +18,14 @@ import { logger } from "../logger.js";
 import { threadKey, type BlobStore } from "../retention/blobs.js";
 import { createThread, findThread, type ThreadError, type Viewer } from "./repository.js";
 import { holdFolder } from "./folders.js";
-import { loadAdminResultGate, redactEntryPayload } from "./admin-redaction.js";
+import {
+  loadAdminResultGate,
+  mayHoldStore,
+  redactEntryPayload,
+  type AdminResultGate,
+} from "./admin-redaction.js";
+import { MAX_OUTPUT_BLOB_BYTES } from "./entry-output.js";
+import { readOffloadedJson } from "./offloaded-body.js";
 import { copyLabels } from "./branches.js";
 import {
   forkedAppResultKey,
@@ -30,6 +37,8 @@ import type { ThreadSummary } from "./schemas.js";
 
 /** Entry rows per INSERT (8 columns each: far below Postgres' 65,535 bind parameters). */
 const INSERT_CHUNK = 1_000;
+/** Longest read of one offloaded body, request and body (as the output route's). */
+const BODY_READ_MS = 15_000;
 
 /** Forks per user per window (`POST /v1/threads/:id/fork`): each one copies rows and objects. */
 export const FORK_RATE: RateLimitRule = { windowMs: 10 * 60_000, max: 30 };
@@ -43,6 +52,8 @@ type Row = {
   payload: Record<string, unknown>;
   blobRef: string | null;
   createdAt: Date;
+  /** A script stored values earlier on the branch (KOBE-1076, `admin-redaction.ts`). */
+  afterStore?: boolean;
 };
 
 interface Plan {
@@ -51,6 +62,8 @@ interface Plan {
   readonly newId: string;
   readonly title: string | null | undefined;
   readonly path: readonly Row[];
+  /** What a reader's copy keeps hidden; undefined for the owner. */
+  readonly gate: AdminResultGate | undefined;
   /** MCP Apps results of the copied entries (KOBE-438). */
   readonly apps: readonly AppCopy[];
 }
@@ -78,7 +91,9 @@ export function forkedBlobKey(prefix: string, teamId: string, threadId: string, 
  * transaction: plan (read) -> copy blobs -> store rows in one transaction. A source under legal
  * hold is read like any other; the copies belong to the new thread and follow its retention. If
  * the rows can't be stored the copies are deleted again. Without object storage, or when a body
- * is not in the source's tree, the fork is refused `entry_offloaded`.
+ * is not in the source's tree, the fork is refused `entry_offloaded`. A reader's fork reads each
+ * offloaded body first: one with a result hidden from the reader is stored redacted, inline, and
+ * one that can't be read refuses the fork (KOBE-1076).
  *
  * The fork records its provenance (CE16): `forked_from_thread_id` = the source and
  * `forked_at_entry_id` = the last copied entry, set at INSERT only (KOBE-215). Pi's own `fork` verb
@@ -137,6 +152,7 @@ async function forkWithBodies(
 ): Promise<ForkResult> {
   const copies = new Map<string, string>();
   const appCopies = new Map<string, string>();
+  const path: Row[] = [];
   try {
     for (const a of plan.apps) {
       if (a.storage !== "blob" || a.blobRef === null) continue;
@@ -146,11 +162,20 @@ async function forkWithBodies(
       appCopies.set(a.newId, to);
     }
     for (const e of plan.path) {
-      if (e.blobRef === null) continue;
-      if (!threadKey(blobs.prefix, plan.teamId, id, e.blobRef)) {
+      if (e.blobRef === null) {
+        path.push(e);
+        continue;
+      }
+      const checked = threadKey(blobs.prefix, plan.teamId, id, e.blobRef)
+        ? await offloadedForReader(blobs, plan, id, e, e.blobRef)
+        : undefined;
+      if (checked === undefined) {
         await removeCopies(blobs, copies);
+        await removeCopies(blobs, appCopies);
         return { ok: false, error: "entry_offloaded" };
       }
+      path.push(checked);
+      if (checked.blobRef === null) continue;
       const to = forkedBlobKey(blobs.prefix, plan.teamId, plan.newId, e.entryId);
       await blobs.objects.copy(e.blobRef, to);
       copies.set(e.entryId, to);
@@ -164,7 +189,9 @@ async function forkWithBodies(
     throw err;
   }
   try {
-    const stored = await run((tx, viewer) => storeFork(tx, viewer, plan, copies, appCopies));
+    const stored = await run((tx, viewer) =>
+      storeFork(tx, viewer, { ...plan, path }, copies, appCopies),
+    );
     if (!stored.ok) {
       await removeCopies(blobs, copies);
       await removeCopies(blobs, appCopies);
@@ -176,6 +203,31 @@ async function forkWithBodies(
     if (isForeignKeyViolation(err, FORK_LINK_FK)) return { ok: false, error: "thread_not_found" };
     throw err;
   }
+}
+
+/**
+ * An offloaded entry as it is copied: unchanged for the owner. For a reader its body is read, as
+ * the row can't say whether it holds a hidden result: a hidden one becomes a redacted inline row
+ * (no body is copied). Undefined when the body can't be read (fail closed).
+ */
+async function offloadedForReader(
+  blobs: BlobStore,
+  plan: Plan,
+  threadId: string,
+  row: Row,
+  key: string,
+): Promise<Row | undefined> {
+  if (plan.gate === undefined) return row;
+  const read = await readOffloadedJson(
+    blobs,
+    { teamId: plan.teamId, threadId, entryId: row.entryId, reader: "fork" },
+    key,
+    MAX_OUTPUT_BLOB_BYTES,
+    AbortSignal.timeout(BODY_READ_MS),
+  );
+  if (!read.ok) return undefined;
+  const payload = redactEntryPayload(read.body, plan.gate, row.afterStore === true);
+  return payload === undefined ? row : { ...row, payload, blobRef: null };
 }
 
 async function removeCopies(blobs: BlobStore, copies: ReadonlyMap<string, string>): Promise<void> {
@@ -228,9 +280,12 @@ async function planFork(
   if (path.length === 0) return { ok: false, error: "nothing_to_fork" };
   // KOBE-623 (KA6): a reader's copy keeps Kaiju admin results hidden as they were to the reader.
   const gate = await loadAdminResultGate(tx, viewer, source.ownerUserId);
+  let afterStore = false;
   const copied = path.map((row) => {
-    const payload = redactEntryPayload(row.payload, gate);
-    return payload === undefined ? row : { ...row, payload };
+    const payload = redactEntryPayload(row.payload, gate, afterStore);
+    const out = { ...row, afterStore, ...(payload === undefined ? {} : { payload }) };
+    if (mayHoldStore(row)) afterStore = true;
+    return out;
   });
   return {
     ok: true,
@@ -240,6 +295,7 @@ async function planFork(
       newId: randomUUID(),
       title: options.title,
       path: copied,
+      gate,
       apps: await planAppCopies(tx, viewer.teamId, id, path, options.quotaDefaultBytes),
     },
   };

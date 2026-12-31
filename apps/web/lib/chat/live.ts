@@ -226,6 +226,8 @@ function appendDelta(run: LiveRun, event: KaijuEvent<"text.delta" | "reasoning.d
 
 function addToolCall(run: LiveRun, payload: Payload<"tool.call">): LiveRun {
   const withCall = withTool(run, payload.tool_call_id, (t) => ({ ...t, call: payload }));
+  // KOBE-1076: a script's call shows under the script's card (`nested-calls.ts`), not as a step.
+  if (payload.parent_tool_call_id !== undefined) return withCall;
   const messageId = payload.message_id ?? `tool:${payload.tool_call_id}`;
   if (withCall.bound[messageId]) return withCall;
   return upsertMessage(withCall, messageId, (parts) =>

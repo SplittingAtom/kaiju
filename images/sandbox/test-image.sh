@@ -198,6 +198,11 @@ check "kaiju-exec extension (KOBE-167): root-owned, read-only, .js only" '^0:0 5
 check "agent accepts the baked kaiju-exec file" '^ok$' run node --input-type=module -e \
   'import { checkExtensionFile as c } from "/opt/kaiju/sandbox-agent/dist/policy/extension-file.js"; await c("/opt/kaiju/pi-extensions/kaiju-exec/index.js", "kaiju-exec"); console.log("ok")'
 check "the image turns kaiju-exec on (KAIJU_EXEC_EXTENSION names the baked file)" '^/opt/kaiju/pi-extensions/kaiju-exec/index.js$' run sh -c 'echo $KAIJU_EXEC_EXTENSION'
+check "kaiju-codemode extension (KOBE-1076): root-owned, read-only, .js only" '^0:0 555 0:0 555 ok$' run sh -c \
+  'd=/opt/kaiju/pi-extensions/kaiju-codemode; echo "$(stat -c "%u:%g %a" ${d%/*}) $(stat -c "%u:%g %a" $d) $(for f in $d/*; do case "$f" in *.js) [ "$(stat -c "%u:%g %a" "$f")" = "0:0 444" ] || echo "bad $f";; *) echo "extra $f";; esac; done; [ -f $d/index.js ] && echo ok)"'
+check "agent accepts the baked kaiju-codemode file" '^ok$' run node --input-type=module -e \
+  'import { checkExtensionFile as c } from "/opt/kaiju/sandbox-agent/dist/policy/extension-file.js"; await c("/opt/kaiju/pi-extensions/kaiju-codemode/index.js", "kaiju-codemode"); console.log("ok")'
+check "the image turns kaiju-codemode on (KAIJU_CODEMODE_EXTENSION names the baked file)" '^/opt/kaiju/pi-extensions/kaiju-codemode/index.js$' run sh -c 'echo $KAIJU_CODEMODE_EXTENSION'
 # kaiju-tools (KOBE-128) as the agent starts it: fd 3 the policy socket, fd 4 the kaiju-tools socket.
 # A scripted model (pi-ai faux provider, in /tmp) calls create_artifact; this script plays kaiju-policy
 # (allows) and the agent's end of fd 4 (answers artifact.put), and the tool result must carry the

@@ -69,6 +69,13 @@ describe("five sections (AB-11)", () => {
     expect(
       within(capabilities).getByRole("checkbox", { name: /Use only the listed skills/ }),
     ).toBeTruthy();
+    // KOBE-1076: off until someone turns it on.
+    const codemode = within(capabilities).getByRole<HTMLInputElement>("checkbox", {
+      name: /^Codemode/,
+    });
+    expect(codemode.checked).toBe(false);
+    await userEvent.click(codemode);
+    expect(codemode.checked).toBe(true);
     // Create stays reachable from every section.
     expect(screen.getByRole("button", { name: "Create agent" })).toBeTruthy();
   });

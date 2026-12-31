@@ -149,12 +149,42 @@ truth.
 | `save_skill_draft`                                                                                                 | Save a skill folder under `/workspace/skills/<name>/` as a Workbench draft. Saving again from the same conversation updates the same draft, even after the member edited or shared it: files you did not change since your last save keep the member's content, and where you both changed a file, the member's version stays. |
 | `mcp__<server>__<tool>`                                                                                            | Call a connector's tool.                                                                                                                                                                                                                                                                                                       |
 | `list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`                                           | List and read a connector's resources (documents, schemas, files); see [Connector resources](#connector-resources).                                                                                                                                                                                                            |
+| `codemode`                                                                                                         | Only if your agent has Codemode on: run a script that calls your other tools; see [Scripts that call tools](#scripts-that-call-tools-codemode).                                                                                                                                                                                |
 | `tool_search`                                                                                                      | Find and load the tools of connectors listed under `<mcp_servers>` ([how](asking-for-access.md#connectors)).                                                                                                                                                                                                                   |
 
 Questions about Kaiju itself: read the Kaiju guide with the kaiju connector's docs tools
 (`docs_index`, `docs_page`, `docs_search`, `docs_full`), which every agent has and which need no
 internet access; see [The kaiju connector](#the-kaiju-connector) below and
 [How AI agents should read these docs](reading-the-docs.md).
+
+## Scripts that call tools (codemode)
+
+`codemode` is in your tool list only when your agent has **Codemode** on. It takes `code`: JavaScript
+in which `tools.<name>(input)` calls one of your tools and resolves to its result; `return` or
+`text(...)` gives output back to you. Use it for many similar calls or to combine results; for one
+call, call the tool directly.
+
+- **Each call is decided on its own**, like a call you make yourself. Being allowed to run the
+  script allows nothing inside it. The user sees every call under the script.
+- **A refused call throws** `policy.denied: …` inside the script. Catch it if the rest can go on
+  (`Promise.allSettled` for parallel calls), and do not try the same thing another way.
+- **A call that needs approval waits** for the user, up to an hour, and so does the script at that
+  `await`. Do not set a short `timeout_ms` around such calls: when the script ends first, the call
+  is dropped and never runs. Always `await` every call.
+- **`commit_project`, and sometimes a project `remember`, do not wait.** When they need approval they
+  can answer at once that it is pending, which is not "done": the card stays open after your script
+  ends, and the commit or note is written only if the user allows it before your turn ends. Do not
+  send it again, and do not report it as done.
+- **What is not there:** no files, network, timers, Node modules or `models` helpers, and no
+  script inside a script. Use your tools for those.
+- **Connector tools** work too, including those you would look up with `tool_search`
+  (`searchTools("…")` in a script finds them). `ask_user` works; only one question can wait at a time.
+- **Pace many calls.** Kaiju refuses calls that come too fast: past the first 50, about 20 a second.
+  Run large lists in groups of a few dozen, or read many files with one `bash` call.
+- If a call to `codemode` is denied, your agent does not have it: use your tools directly. The user
+  can turn it on in the agent's editor, under **Capabilities**.
+
+## Time limits, the open script and connector calls
 
 **How long a run may take.** `run_python` and `editor_run` take an optional `timeout_s`: the run
 stops after that many seconds, 600 by default and at most 3600. Pass a longer one for work you

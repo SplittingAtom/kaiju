@@ -44,6 +44,14 @@ describe("sandbox-agent loadConfig", () => {
     expect(() => loadConfig({ ...env, KAIJU_EXEC_EXTENSION: "relative.js" })).toThrow();
   });
 
+  it("takes the kaiju-codemode extension (KOBE-1076), absolute, unset = none", () => {
+    const env = { ...base, KAIJU_SERVER_URL: "wss://kaiju" };
+    const file = "/opt/kaiju/pi-extensions/kaiju-codemode/index.js";
+    expect(loadConfig(env).codemodeExtension).toBeUndefined();
+    expect(loadConfig({ ...env, KAIJU_CODEMODE_EXTENSION: file }).codemodeExtension).toBe(file);
+    expect(() => loadConfig({ ...env, KAIJU_CODEMODE_EXTENSION: "relative.js" })).toThrow();
+  });
+
   it("switches the tool executor with KAIJU_TOOL_EXECUTOR: on unless told otherwise, off in Kaiju's pods unless asked", () => {
     const env = { ...base, KAIJU_SERVER_URL: "wss://kaiju" };
     expect(loadConfig(env).toolExecutor).toBe(true);

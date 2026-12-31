@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   APPROVAL_MODES,
+  CODEMODE_TOOL,
   SERVER_CALL_LIMITS,
   type ApprovalMode,
   type DryRunAgentDraftInput,
@@ -8,7 +9,7 @@ import {
   type PolicyInput,
   type ToolRegistry,
 } from "@kaiju/protocol";
-import { agentConnectors } from "@kaiju/agent-file";
+import { agentCodemode, agentConnectors } from "@kaiju/agent-file";
 import { and, connectors, eq, isNull, teamConnectors, withTeam } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordAudit } from "../../../audit/record.js";
@@ -69,7 +70,11 @@ async function candidateTools(
     readPublishFloor(tx, location.scope === "team" ? "team" : "site"),
   );
   const manifest = computeToolManifest(agent.frontmatter, floor, new Date());
-  const builtins = manifest.tools.map((t) => ({ name: t.name, description: "" }));
+  // KOBE-1076: codemode is an agent's setting, off by default; the manifest lists built-ins only.
+  const codemode = agentCodemode(agent.frontmatter);
+  const builtins = manifest.tools
+    .filter((t) => codemode || t.name !== CODEMODE_TOOL)
+    .map((t) => ({ name: t.name, description: "" }));
   const wanted = agentConnectors(agent.frontmatter);
   const rows = await withTeam(ctx.db, ctx.teamId, (tx) =>
     tx
@@ -87,6 +92,7 @@ async function candidateTools(
       description: String(t.description ?? "").slice(0, TOOL_DESCRIPTION_CHARS),
     }));
   const excluded = new Map(manifest.excluded.map((e) => [e.name, EXCLUDED_WHY[e.reason] ?? ""]));
+  if (!codemode) excluded.set(CODEMODE_TOOL, "Refused: Codemode is off for this agent.");
   return { candidates: [...builtins, ...mcp].slice(0, TOOLS_LISTED_MAX), excluded };
 }
 

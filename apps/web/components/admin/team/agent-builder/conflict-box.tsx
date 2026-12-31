@@ -13,6 +13,7 @@ const LABELS: Readonly<Record<ConflictField, string>> = {
   icon: "Icon",
   model: "Model",
   approvalMode: "Approval mode",
+  codemode: "Codemode",
   skills: "Skills",
   skillsExclusive: "Use only the listed skills",
   connectors: "Connectors",

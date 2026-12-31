@@ -396,3 +396,34 @@ describe("context sections (KOBE-470)", () => {
     );
   });
 });
+
+describe("a script's calls (KOBE-1076)", () => {
+  const script = (nestedCalls?: unknown) =>
+    sectionsOf([
+      {
+        role: "toolResult",
+        toolCallId: "c1",
+        toolName: "codemode",
+        content: [{ type: "text", text: "done" }],
+        isError: false,
+        nestedCalls,
+      },
+    ])[0];
+
+  it("are named on the script's result, whose text stays what the model got", () => {
+    const call = (name: string) => ({ id: "c1/1", name, status: "ok" });
+    expect(script({ calls: [call("read"), call("bash"), call("bash")], complete: true })).toEqual({
+      kind: "tool_result",
+      label: "codemode: 3 calls (read, bash ×2)",
+      text: "done",
+    });
+    expect(script({ calls: [call("read")] })?.label).toBe("codemode: 1 call (read)");
+    const many = script({ calls: Array.from({ length: 9 }, (_, i) => call(`t${i}`)) });
+    expect(many?.label).toBe("codemode: 9 calls (t0, t1, t2, t3, t4, t5, …)");
+  });
+
+  it("no calls, or a record that can't be read, adds nothing", () => {
+    for (const nested of [undefined, { calls: [] }, { calls: "x" }, "x", { calls: [null] }])
+      expect(script(nested)?.label).toBe("codemode");
+  });
+});

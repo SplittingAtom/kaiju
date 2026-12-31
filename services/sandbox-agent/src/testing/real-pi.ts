@@ -60,6 +60,12 @@ export const REAL_EXEC_EXTENSION =
     process.env.CI === undefined ? "src/kaiju-exec/index.ts" : "dist/kaiju-exec/index.js",
   );
 
+/** kaiju-codemode (KOBE-1076), same rule as kaiju-policy. */
+export const REAL_CODEMODE_EXTENSION = path.join(
+  PACKAGE,
+  process.env.CI === undefined ? "src/kaiju-codemode/index.ts" : "dist/kaiju-codemode/index.js",
+);
+
 /**
  * The executor program, as `node` runs it: only the compiled file exists (`pnpm build`; CI builds
  * before testing). Tests that start executors are skipped without it.

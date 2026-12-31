@@ -126,6 +126,35 @@ describe("large tool outputs (KOBE-208)", () => {
     expect((await as(x.reader).get(url)).status).toBe(404);
   });
 
+  it("hides an offloaded script's output from readers, no other tool's (KOBE-1076)", async () => {
+    const x = await world();
+    // The row says nothing of an offloaded result, not even which calls the script made.
+    const script = toolResult("script", "secret rows");
+    script.message.toolName = "codemode";
+    for (const [id, body] of [
+      ["script", script],
+      ["plain", toolResult("plain", "plain rows")],
+    ] as const) {
+      objects.objects.set(`${tree(x)}${id}`, Buffer.from(JSON.stringify(body)));
+      await addEntry(x, id, {}, `${tree(x)}${id}`);
+    }
+    await as(x.author).post(`/v1/threads/${x.threadId}/share`, { visibility: "project" });
+    const hidden = await as(x.reader).get(output(x, "script"));
+    expect(hidden.json).toEqual({
+      entry_id: "script",
+      tool_call_id: "call-script",
+      tool_name: "codemode",
+      is_error: false,
+      text: "Admin result hidden",
+      truncated: false,
+      admin_result_hidden: true,
+    });
+    expect((await as(x.reader).get(output(x, "plain"))).json).toMatchObject({ text: "plain rows" });
+    expect((await as(x.author).get(output(x, "script"))).json).toMatchObject({
+      text: "secret rows",
+    });
+  });
+
   it("never reads another thread's or team's entry by its id", async () => {
     const x = await world();
     const sibling = await as(x.author).post("/v1/threads", { title: "B" });

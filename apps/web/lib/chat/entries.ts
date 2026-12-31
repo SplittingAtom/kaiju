@@ -10,6 +10,7 @@
  * summary (KOBE-178), a `custom_message` with `customType` {@link SKIPPED_SUMMARY_TYPE}.
  */
 import { isEntryType } from "@kaiju/protocol";
+import { parseNestedCalls, type StoredNestedCall } from "./nested-calls";
 import type { ThreadEntry } from "./types";
 
 /** `customType` of the server-written skipped-actions summary of a scheduled run (KOBE-178). */
@@ -49,6 +50,8 @@ export type ParsedEntry =
       readonly isError: boolean;
       /** Small raster images the result carried (KOBE-1123: a resource read's thumbnail). */
       readonly images?: readonly ResultImage[];
+      /** The calls a script made (KOBE-1076), as Pi recorded them on its result. */
+      readonly nested?: readonly StoredNestedCall[];
     }
   /**
    * A scheduled run's skipped-actions summary. Pi does not know it: it is never a branch point,
@@ -287,6 +290,7 @@ export function parseEntry(entry: ThreadEntry): ParsedEntry {
       const toolCallId = str(message.toolCallId);
       if (toolCallId === undefined) return { kind: "other", type: "toolResult" };
       const images = resultImages(message.content);
+      const nested = parseNestedCalls(message.nestedCalls);
       return {
         kind: "toolResult",
         toolCallId,
@@ -294,6 +298,7 @@ export function parseEntry(entry: ThreadEntry): ParsedEntry {
         text: contentText(message.content),
         isError: message.isError === true,
         ...(images.length > 0 ? { images } : {}),
+        ...(nested.length > 0 ? { nested } : {}),
       };
     }
     default:

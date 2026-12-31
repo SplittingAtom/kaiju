@@ -1,0 +1,5 @@
+title: Agents can write scripts that call their tools
+summary: Turn on Codemode in an agent's Capabilities to let it make many tool calls in one step. Each call is still allowed, asked about or denied on its own, and shows under the script. Off by default.
+guide: agents/agents.md#codemode
+audience: member
+icon: zap

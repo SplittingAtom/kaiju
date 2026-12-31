@@ -30,6 +30,7 @@ const FULL = {
   mcp: {},
   models: {},
   askUser: true,
+  codemodeExtension: "/opt/kaiju/pi-extensions/kaiju-codemode/index.js",
 } as unknown as AgentDeps;
 
 function hello(deps: AgentDeps): unknown {
@@ -49,6 +50,7 @@ describe("hello capabilities (KOBE-1171)", () => {
     const caps = helloCapabilities(FULL);
     expect(caps).toContain("ask_user");
     expect(caps).toContain("skill_eval");
+    expect(caps).toContain("codemode");
     expect(new Set(caps).size).toBe(caps.length);
     const parsed = helloFrameSchema.safeParse(hello(FULL));
     expect(parsed.error?.issues ?? []).toEqual([]);
@@ -60,5 +62,10 @@ describe("hello capabilities (KOBE-1171)", () => {
     expect(caps.includes("ask_user")).toBe(ASK_USER_ON);
     const parsed = helloFrameSchema.safeParse(hello(deps as AgentDeps));
     expect(parsed.error?.issues ?? []).toEqual([]);
+  });
+
+  it("announces codemode only with the kaiju-codemode extension (KOBE-1076)", () => {
+    const { codemodeExtension: _codemode, ...deps } = FULL;
+    expect(helloCapabilities(deps as AgentDeps)).not.toContain("codemode");
   });
 });

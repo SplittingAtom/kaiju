@@ -5,6 +5,7 @@ import { fileEditProposeSpec } from "../file-edit-propose.js";
 import { editorReadSpec } from "../editor-read.js";
 import { fileOpenSpec } from "../file-open.js";
 import type { InFlight, ToolFrameSpecs } from "../gated-frame.js";
+import type { NestedChecks } from "../nested-checks.js";
 import { notebookRunSpec } from "../notebook-run.js";
 import { projectCommitSpec } from "../project-commit.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
@@ -35,6 +36,8 @@ export interface ToolFrameDeps {
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
   readonly recalled: RecalledItems;
+  /** The calls made inside scripts: a question of an ended script is not asked (KOBE-1076). */
+  readonly nested: Pick<NestedChecks, "askEnded">;
   /** Projects with an agent commit waiting for approval on this connection. */
   readonly pendingCommits: Set<string>;
   /** Aborts pending approvals (memory, commits) when the connection ends. */
@@ -58,6 +61,7 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
     ...(ctx.questions ? { waiters: ctx.questions } : {}),
     signal: d.signal,
     inFlight: d.inFlight.asks,
+    nested: d.nested,
     log: port.log,
     send: (out) => port.send(out),
   };

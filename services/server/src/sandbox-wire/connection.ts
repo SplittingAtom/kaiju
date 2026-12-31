@@ -56,6 +56,8 @@ import { admitPiVersion } from "./pi-version.js";
 import { LeaseBook } from "./leases.js";
 import type { ConnectionRegistry, RegisteredConnection } from "./registry.js";
 import type { RunIngest } from "./ingest.js";
+import { NestedChecks, type EndedAsk } from "./nested-checks.js";
+import { cancelQuestionOfCall } from "../agent-questions/service.js";
 import { RunChecks } from "./run-checks.js";
 import { countCloseRefusal, countFrameRefusal } from "./refusals.js";
 import { runLatency, type RunLatency } from "./run-latency-spans.js";
@@ -101,6 +103,7 @@ export class SandboxConnection implements RegisteredConnection {
   readonly #conflictRate = new ConflictRate();
   readonly #uiSeen = new Set<string>();
   readonly #policyPending = new Map<string, AbortController>();
+  readonly #nestedChecks = new NestedChecks();
   readonly #policyAnswered = new Set<string>();
   /** Artifact tool calls this connection's policy checks allowed (D-3 of KOBE-55). */
   readonly #allowedArtifacts = new AllowedArtifactCalls();
@@ -238,6 +241,7 @@ export class SandboxConnection implements RegisteredConnection {
       },
       allowed: this.#allowedArtifacts,
       recalled: this.#recalled,
+      nested: this.#nestedChecks,
       pendingCommits: this.#pendingCommits,
       signal: this.#memoryAbort.signal,
       hasCapability: (name) => this.hasCapability(name),
@@ -601,7 +605,19 @@ export class SandboxConnection implements RegisteredConnection {
       this.send({ v: 1, type: "ack", run_id: frame.run_id, seq: frame.seq });
       return;
     }
+    // KOBE-1076: a script that ended settles the calls still waiting inside it.
+    for (const ask of this.#nestedChecks.observe(frame)) this.#cancelNestedAsk(ask);
     this.#leases.runs.get(frame.run_id)?.ingest.push(frame, bytes);
+  }
+
+  /**
+   * The script that asked has ended: nobody waits for the answer. A question still being written is
+   * not there yet; its `ask.create` cancels it (`ask-user.ts`). The sweep is the backstop.
+   */
+  #cancelNestedAsk(ask: EndedAsk): void {
+    cancelQuestionOfCall(this.#ctx.db, { ...this.target, ...ask }).catch((err: unknown) =>
+      this.log.warn({ err, run_id: ask.runId }, "could not cancel the question of an ended script"),
+    );
   }
 
   /** What `frames/policy.ts` gets for `policy.check` frames. */
@@ -612,6 +628,7 @@ export class SandboxConnection implements RegisteredConnection {
       sandboxId: this.sandboxId,
       connectionId: this.id,
       pending: this.#policyPending,
+      nested: this.#nestedChecks,
       answered: this.#policyAnswered,
       allowed: this.#allowedArtifacts,
       traces: this.#traces,

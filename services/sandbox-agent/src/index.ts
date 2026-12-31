@@ -54,6 +54,11 @@ async function main(): Promise<void> {
     ...(loaded.toolsExtension === undefined
       ? {}
       : { toolsExtension: await checkExtensionFile(loaded.toolsExtension, "kaiju-tools") }),
+    ...(loaded.codemodeExtension === undefined
+      ? {}
+      : {
+          codemodeExtension: await checkExtensionFile(loaded.codemodeExtension, "kaiju-codemode"),
+        }),
   };
   const home = process.env.HOME ?? "/home/kaiju";
   // KOBE-71: private by default; what Pi identities must reach (workspace files, session files,
@@ -196,6 +201,7 @@ async function main(): Promise<void> {
     toolEnvScript: egress?.envScript ?? (await toolEnvScript(checked)),
     mcp,
     toolsExtension: checked.toolsExtension,
+    codemodeExtension: checked.codemodeExtension,
     exec,
     kernels,
     onExit: (code) => process.exit(code),

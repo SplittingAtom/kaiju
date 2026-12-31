@@ -191,6 +191,33 @@ describe("buildPiLaunch kaiju-exec (KOBE-167)", () => {
   });
 });
 
+describe("buildPiLaunch kaiju-codemode (KOBE-1076)", () => {
+  const CODEMODE = "/opt/kaiju/pi-extensions/kaiju-codemode/index.js";
+  const extensionsOf = (args: readonly string[]) =>
+    args.flatMap((a, i) => (a === "--extension" ? [args[i + 1]] : []));
+  const input = { ...base, parentEnv, execExtension: EXEC, codemodeExtension: CODEMODE };
+
+  it("loads it only when the run's config turns codemode on, right before kaiju-policy, once", () => {
+    const on = buildPiLaunch({ ...input, extensions: [CODEMODE], config: { codemode: true } });
+    expect(extensionsOf(on.args)).toEqual([EXEC, CODEMODE, POLICY]);
+    const off = buildPiLaunch({ ...input, extensions: [CODEMODE], config: {} });
+    expect(extensionsOf(off.args)).toEqual([EXEC, POLICY]);
+  });
+
+  it("changes the key only when on: a run without it keeps its Pi", () => {
+    const { codemodeExtension: _none, ...without } = input;
+    const off = buildPiLaunch({ ...input, config: {} }).key;
+    expect(off).toBe(buildPiLaunch({ ...without, config: {} }).key);
+    expect(buildPiLaunch({ ...input, config: { codemode: true } }).key).not.toBe(off);
+  });
+
+  it("does nothing in an image without the extension", () => {
+    const { codemodeExtension: _none, ...without } = input;
+    const launch = buildPiLaunch({ ...without, config: { codemode: true } });
+    expect(extensionsOf(launch.args)).toEqual([EXEC, POLICY]);
+  });
+});
+
 describe("buildPiLaunch", () => {
   it("runs Pi in RPC mode on the thread's session file, locked down", () => {
     const launch = buildPiLaunch({ ...base, parentEnv });

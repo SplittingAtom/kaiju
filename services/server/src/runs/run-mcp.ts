@@ -270,10 +270,10 @@ function allowedByAgent(piName: string, globs: AgentToolGlobs | undefined): bool
 export const TOOL_SEARCH = "tool_search";
 
 /**
- * Whether the agent is offered `tool_search`, by the built-in rule (KOBE-776): its allow list
+ * Whether the agent is offered a built-in (`tool_search`, `codemode`), by the built-in rule (KOBE-776): its allow list
  * limits built-ins only when it names one, and a deny glob removes it.
  */
-function offersBuiltin(name: string, globs: AgentToolGlobs | undefined): boolean {
+export function offersBuiltin(name: string, globs: AgentToolGlobs | undefined): boolean {
   if (globs?.deny?.some((g) => matchGlob(g, name))) return false;
   return !hiddenBuiltins(globs?.allow).includes(name);
 }

@@ -24,6 +24,8 @@ The panel has three columns:
   "System prompt · rules · 1.2k tokens", in the order the model saw them. The system prompt
   names the model the call was sent to ("System prompt · Model"); after you switch models in a
   conversation, a "Model (updated)" section shows where the model was told its new name.
+  A script's result names the calls it made ("codemode: 3 calls (read, bash ×2)"); what those calls
+  returned went to the script, not to the model, so it is not in the panel.
   **Search the context** marks matches; Enter and Shift+Enter step through them.
 - **The gauge**, in the middle: the model's context window as a bar running the panel's full
   height, between the text and the right column. The kinds the call used are stacked from the top

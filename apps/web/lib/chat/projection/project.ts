@@ -43,7 +43,12 @@ export function projectThread(
   for (const entry of treeEntries) {
     const p = parsed.get(entry.entryId);
     if (p?.kind === "toolResult") {
-      results.set(p.toolCallId, { text: p.text, isError: p.isError, images: p.images });
+      results.set(p.toolCallId, {
+        text: p.text,
+        isError: p.isError,
+        images: p.images,
+        nested: p.nested,
+      });
       resultEntries.set(p.toolCallId, entry);
     }
   }

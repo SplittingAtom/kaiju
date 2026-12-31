@@ -5,6 +5,7 @@ import type { SentFile } from "../attachments";
 import type { ParsedEntry, ResultImage } from "../entries";
 import type { EntryMarker } from "../markers";
 import type { LiveRun } from "../live";
+import type { StoredNestedCall } from "../nested-calls";
 import type { ThreadEntry } from "../types";
 
 export type KaijuMessageMeta =
@@ -106,11 +107,14 @@ export interface ToolResultInfo {
   readonly isError: boolean;
   /** Small images the result carried (KOBE-1123), set on the part as {@link ToolPartArtifact}. */
   readonly images?: readonly ResultImage[] | undefined;
+  /** The calls a script made (KOBE-1076), set on the part as {@link ToolPartArtifact}. */
+  readonly nested?: readonly StoredNestedCall[] | undefined;
 }
 
 /** The UI-only `artifact` of a tool-call part: what the card draws besides the text. */
 export interface ToolPartArtifact {
   readonly images: readonly ResultImage[];
+  readonly nested?: readonly StoredNestedCall[] | undefined;
 }
 
 export interface Node {

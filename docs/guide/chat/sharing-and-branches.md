@@ -27,7 +27,9 @@ to them (see [The Threads panel](threads-panel.md)).
 
 If the agent used Kaiju's admin tools in the thread, readers see that the tool ran and its summary,
 but its result reads "Admin result hidden" unless they hold the same permission, in their forks
-too. The agent's own answers are not hidden, so check what they say before sharing. See
+too. With [Codemode](../agents/agents.md#codemode), the result of a script that called such a tool is
+hidden the same way, and so is every script's result after a script in that branch stored values
+for later ones, whatever they are. The agent's own answers are not hidden, so check what they say before sharing. See
 [Admin from a conversation](../admin/admin-from-a-conversation.md).
 
 ## Fork a thread

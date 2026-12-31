@@ -12,6 +12,7 @@ import {
 import type { KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import {
+  cancelQuestionOfCall,
   createQuestion,
   pollQuestion,
   questionPending,
@@ -20,6 +21,7 @@ import {
 } from "../agent-questions/service.js";
 import { QuestionWaiters } from "../agent-questions/waiters.js";
 import type { GateRefusal, InFlight, ToolFrameSpec } from "./gated-frame.js";
+import type { NestedChecks } from "./nested-checks.js";
 import type { SandboxTarget } from "./types.js";
 
 /**
@@ -27,7 +29,8 @@ import type { SandboxTarget } from "./types.js";
  * connection, behind hello capability `ask_user`.
  *
  * - `ask.create` passes the gate with the policy check's allowance (`check`: idempotent on run and
- *   tool call) and records the question (`agent-questions/service.ts`).
+ *   tool call) and records the question (`agent-questions/service.ts`). One asked by a script that
+ *   has ended (KOBE-1076) is refused, or cancelled when the script ended while it was written.
  * - `ask.poll` passes with `stored`: the question row its create stored must be this run's, this
  *   tool call's, this thread's and this member's (checked in {@link pollQuestion}), so a poll
  *   after a reconnect, which drops the connection's allowances, still finds its question (AU-2).
@@ -48,6 +51,8 @@ export interface AskUserConnection {
   /** Ends held polls when the connection closes (nothing is sent then). */
   readonly signal: AbortSignal;
   readonly inFlight: InFlight;
+  /** Whether the script that made this `ask_user` call has ended (`nested-checks.ts`). */
+  readonly nested: Pick<NestedChecks, "askEnded">;
   readonly log: Pick<Logger, "error" | "warn">;
   /** How long a poll is held (tests shorten it). */
   readonly holdMs?: number;
@@ -114,6 +119,25 @@ const callerOf = (c: AskUserConnection, frame: AskCreateFrame | AskPollFrame): Q
   ...(c.target.evalThreadId === undefined ? {} : { evalSandbox: true }),
 });
 
+const SCRIPT_ENDED = failed(
+  "not_allowed",
+  "The script that asked has ended, so nobody waits for the answer.",
+);
+
+/**
+ * Records the question unless its script ended. The script's end cancels the question it finds
+ * (`connection.ts`); the check after the write covers an end that came before the row was there.
+ */
+async function createUnlessEnded(c: AskUserConnection, frame: AskCreateFrame): Promise<Out> {
+  const ended = () => c.nested.askEnded(frame.run_id, frame.tool_call_id);
+  if (ended()) return SCRIPT_ENDED;
+  const caller = callerOf(c, frame);
+  const answer = await createQuestion({ db: c.db }, caller, frame.input);
+  if (answer.kind !== "waiting" || !ended()) return outOf(answer);
+  await cancelQuestionOfCall(c.db, caller);
+  return SCRIPT_ENDED;
+}
+
 /** The gate's spec for `ask.create`. */
 export function askCreateSpec(c: AskUserConnection): ToolFrameSpec<AskCreateFrame, "check"> {
   const answer = (frame: AskCreateFrame, out: Out) =>
@@ -133,8 +157,7 @@ export function askCreateSpec(c: AskUserConnection): ToolFrameSpec<AskCreateFram
       answer(frame, refusalOut(refusal));
     },
     act(frame) {
-      return createQuestion({ db: c.db }, callerOf(c, frame), frame.input)
-        .then(outOf)
+      return createUnlessEnded(c, frame)
         .catch((err: unknown) => {
           c.log.error({ err, run_id: frame.run_id }, "ask.create failed");
           return failed("storage_failed", "The question could not be recorded. Try again.");

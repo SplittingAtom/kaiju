@@ -92,6 +92,19 @@ export function toolOutputOf(payload: unknown): ToolOutput | undefined {
   };
 }
 
+/** The calls a script's stored result names (KOBE-1076), or undefined; for the reader's gate. */
+export async function nestedCallsOfEntry(
+  tx: KaijuTx,
+  teamId: string,
+  threadId: string,
+  entryId: string,
+): Promise<unknown> {
+  const res = await tx.execute<{ nested: unknown }>(sql`
+    SELECT e.payload -> 'message' -> 'nestedCalls' AS nested FROM thread_entries e
+     WHERE e.team_id = ${teamId} AND e.thread_id = ${threadId} AND e.entry_id = ${entryId}`);
+  return res.rows[0]?.nested ?? undefined;
+}
+
 type Row = {
   blob_ref: string | null;
   role: string | null;

@@ -2,7 +2,7 @@
  * What the steering panel shows (CE10, KOBE-206), derived from the thread state and its event
  * stream only. Pure: the panel component renders it, tests walk it.
  */
-import type { LiveRun } from "./live";
+import type { LiveRun, ToolActivity } from "./live";
 import { activeRun, currentRunId, type ThreadState } from "./thread-state";
 import type { PendingMessage } from "./types";
 
@@ -88,8 +88,13 @@ function awaitsAnswer(live: LiveRun | undefined): boolean {
 
 /** The latest tool call without a result (calls arrive in order; object keys keep it). */
 function runningTool(live: LiveRun | undefined): string | undefined {
+  // KOBE-1076: a call its script left behind never gets a result of its own.
+  const left = (t: ToolActivity) => {
+    const parent = t.call?.parent_tool_call_id;
+    return parent !== undefined && live?.tools[parent]?.result !== undefined;
+  };
   const open = Object.values(live?.tools ?? {}).filter(
-    (t) => t.call !== undefined && t.result === undefined && t.denied === undefined,
+    (t) => t.call !== undefined && t.result === undefined && t.denied === undefined && !left(t),
   );
   return open.at(-1)?.call?.tool;
 }

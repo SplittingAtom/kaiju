@@ -2,7 +2,7 @@ import { explicitToolNames } from "@kaiju/agent-file";
 import { sql, type KaijuTx, type TeamRole } from "@kaiju/db";
 import { toolManifestSchema, withCurrentNames } from "../agents/manifest.js";
 import type { SiteRole } from "../authz/permissions.js";
-import { MEMORY_TOOLS } from "@kaiju/protocol";
+import { CODEMODE_TOOL, MEMORY_TOOLS } from "@kaiju/protocol";
 import { readRunMemoryPlan } from "../agents/run-memory.js";
 import { mayUseDangerousMode } from "./dangerous-mode.js";
 
@@ -27,6 +27,9 @@ import { mayUseDangerousMode } from "./dangerous-mode.js";
  *   version's) also denies the memory tools (`remember`, `recall`), the server's own line behind
  *   the sandbox, which lists them only when `run.start.memory` came.
  *
+ * - KOBE-1076: `codemode` is denied unless the run's version (or draft) has it on, so a run without
+ *   an agent never has it, whatever its sandbox loaded. Calls inside a script are decided like any.
+ *
  * An unreadable version throws (the call is then denied).
  */
 export interface RunAgentTools {
@@ -35,7 +38,12 @@ export interface RunAgentTools {
   readonly dangerousTools: readonly string[];
 }
 
-const NONE: RunAgentTools = { toolsAllow: [], toolsDeny: [], dangerousTools: [] };
+/** No agent: nothing narrowed, but codemode is an agent's setting (KOBE-1076). */
+const NONE: RunAgentTools = { toolsAllow: [], toolsDeny: [CODEMODE_TOOL], dangerousTools: [] };
+
+/** The deny entries with codemode's switch: only an explicit `true` in the agent file is on. */
+const withCodemode = (deny: readonly string[], on: unknown): readonly string[] =>
+  on === true ? deny : [...deny, CODEMODE_TOOL];
 
 interface RunAgentRow extends Record<string, unknown> {
   readonly agent_scope: "team" | "personal" | "gallery" | null;
@@ -43,6 +51,12 @@ interface RunAgentRow extends Record<string, unknown> {
   readonly agent_version: number | null;
   readonly trigger: string;
   readonly skill_eval: boolean;
+}
+
+interface VersionRow extends Record<string, unknown> {
+  readonly tool_manifest: unknown;
+  readonly published_by: string | null;
+  readonly codemode: unknown;
 }
 
 export async function loadRunAgentTools(
@@ -72,12 +86,12 @@ async function agentTools(
   }
   const version =
     row.agent_scope === "team"
-      ? await tx.execute<{ tool_manifest: unknown; published_by: string | null }>(sql`
-          SELECT tool_manifest, published_by FROM team_agent_versions
+      ? await tx.execute<VersionRow>(sql`
+          SELECT tool_manifest, published_by, frontmatter->'codemode' AS codemode FROM team_agent_versions
            WHERE team_id = ${run.teamId} AND agent_id = ${row.agent_id}
              AND version = ${row.agent_version}`)
-      : await tx.execute<{ tool_manifest: unknown; published_by: string | null }>(sql`
-          SELECT tool_manifest, published_by FROM site_agent_versions
+      : await tx.execute<VersionRow>(sql`
+          SELECT tool_manifest, published_by, frontmatter->'codemode' AS codemode FROM site_agent_versions
            WHERE agent_id = ${row.agent_id} AND version = ${row.agent_version}`);
   const found = version.rows[0];
   const parsed = toolManifestSchema.safeParse(withCurrentNames(found?.tool_manifest));
@@ -91,9 +105,15 @@ async function agentTools(
     (await stillAdmin(tx, run.teamId, found.published_by));
   return {
     toolsAllow: manifest.tools_allow,
-    toolsDeny: manifest.tools_deny,
+    toolsDeny: withCodemode(manifest.tools_deny, found.codemode),
     dangerousTools: dangerous ? explicitToolNames(manifest.tools_allow) : [],
   };
+}
+
+interface DraftRow extends Record<string, unknown> {
+  readonly allow: unknown;
+  readonly deny: unknown;
+  readonly codemode: unknown;
 }
 
 /**
@@ -109,11 +129,13 @@ async function draftTools(
 ): Promise<Pick<RunAgentTools, "toolsAllow" | "toolsDeny">> {
   const res =
     scope === "team"
-      ? await tx.execute<{ allow: unknown; deny: unknown }>(sql`
-          SELECT frontmatter->'tools'->'allow' AS allow, frontmatter->'tools'->'deny' AS deny
+      ? await tx.execute<DraftRow>(sql`
+          SELECT frontmatter->'tools'->'allow' AS allow, frontmatter->'tools'->'deny' AS deny,
+                 frontmatter->'codemode' AS codemode
             FROM team_agents WHERE team_id = ${teamId} AND id = ${agentId}`)
-      : await tx.execute<{ allow: unknown; deny: unknown }>(sql`
-          SELECT frontmatter->'tools'->'allow' AS allow, frontmatter->'tools'->'deny' AS deny
+      : await tx.execute<DraftRow>(sql`
+          SELECT frontmatter->'tools'->'allow' AS allow, frontmatter->'tools'->'deny' AS deny,
+                 frontmatter->'codemode' AS codemode
             FROM site_agents WHERE id = ${agentId}`);
   const row = res.rows[0];
   // As the published path: an unreadable agent throws, and the call is denied.
@@ -129,7 +151,7 @@ async function draftTools(
   }
   const strings = (v: unknown) =>
     Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
-  return { toolsAllow: strings(allow), toolsDeny: strings(row.deny) };
+  return { toolsAllow: strings(allow), toolsDeny: withCodemode(strings(row.deny), row.codemode) };
 }
 
 /** The publisher is active and a site admin or an admin of this team, now (AC1). */

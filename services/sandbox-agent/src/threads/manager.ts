@@ -597,6 +597,7 @@ export class ThreadManager {
       modelsExtension: this.#options.models?.extension,
       policyExtension: this.#options.policyExtension,
       toolsExtension: this.#options.toolsExtension,
+      codemodeExtension: this.#options.codemodeExtension,
       execExtension: this.#options.exec === undefined ? undefined : this.#options.execExtension,
       toolsFiles: this.#options.shareFiles,
       toolsProjects: this.#options.projectTools,

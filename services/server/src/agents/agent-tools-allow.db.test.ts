@@ -100,46 +100,52 @@ async function pin(
   return id;
 }
 
+interface Wired extends Base {
+  readonly sb: FakeSandbox;
+}
+
+async function wired(): Promise<Wired> {
+  const w = await base();
+  const sandboxId = randomUUID();
+  const token = auth.issue({ sandboxId, teamId: w.team, userId: w.owner.id });
+  const sb = await FakeSandbox.connect(must(listeners[0], "listener").url, token);
+  if (!isFake(sb)) throw new Error(`upgrade refused: ${sb.status}`);
+  sandboxes.push(sb);
+  sb.hello(sandboxId);
+  await sb.ready();
+  const started = await fx
+    .replica(0)
+    .deps.sandboxWire.router.startRun(
+      { teamId: w.team, userId: w.owner.id },
+      { runId: w.runId, threadId: w.threadId, message: "hello" },
+    );
+  expect(started).toEqual({ ok: true });
+  return { ...w, sb };
+}
+
+let nextRequest = 0;
+async function check(
+  w: Wired,
+  tool: string,
+  input: Record<string, unknown>,
+  parentToolCallId?: string,
+) {
+  const requestId = `r${(nextRequest += 1)}`;
+  w.sb.send({
+    v: 1,
+    type: "policy.check",
+    request_id: requestId,
+    run_id: w.runId,
+    thread_id: w.threadId,
+    tool_call_id: `call-${requestId}`,
+    ...(parentToolCallId === undefined ? {} : { parent_tool_call_id: parentToolCallId }),
+    tool,
+    input,
+  });
+  return w.sb.until(() => w.sb.frames("policy.result").find((f) => f.request_id === requestId));
+}
+
 describe("the sandbox's policy.check", () => {
-  interface Wired extends Base {
-    readonly sb: FakeSandbox;
-  }
-
-  async function wired(): Promise<Wired> {
-    const w = await base();
-    const sandboxId = randomUUID();
-    const token = auth.issue({ sandboxId, teamId: w.team, userId: w.owner.id });
-    const sb = await FakeSandbox.connect(must(listeners[0], "listener").url, token);
-    if (!isFake(sb)) throw new Error(`upgrade refused: ${sb.status}`);
-    sandboxes.push(sb);
-    sb.hello(sandboxId);
-    await sb.ready();
-    const started = await fx
-      .replica(0)
-      .deps.sandboxWire.router.startRun(
-        { teamId: w.team, userId: w.owner.id },
-        { runId: w.runId, threadId: w.threadId, message: "hello" },
-      );
-    expect(started).toEqual({ ok: true });
-    return { ...w, sb };
-  }
-
-  let nextRequest = 0;
-  async function check(w: Wired, tool: string, input: Record<string, unknown>) {
-    const requestId = `r${(nextRequest += 1)}`;
-    w.sb.send({
-      v: 1,
-      type: "policy.check",
-      request_id: requestId,
-      run_id: w.runId,
-      thread_id: w.threadId,
-      tool_call_id: `call-${requestId}`,
-      tool,
-      input,
-    });
-    return w.sb.until(() => w.sb.frames("policy.result").find((f) => f.request_id === requestId));
-  }
-
   async function deniedEvents(w: Wired): Promise<string[]> {
     const { rows } = await fx.admin.query<{ code: string }>(
       `SELECT payload->'reasons'->0->>'code' AS code FROM run_events
@@ -203,6 +209,51 @@ describe("the sandbox's policy.check", () => {
     const w = await wired();
     await pin(w, "team", { tools: { deny: ["write"] } });
     expect((await check(w, "ls", {})).decision).toBe("allow");
+  });
+});
+
+describe("codemode, off unless the run's agent has it on (KOBE-1076)", () => {
+  const script = { code: "return 1" };
+  const denied = { decision: "deny", reasons: [{ code: "agent_tool_deny" }] };
+
+  it("is refused to a run without an agent and to one whose agent does not turn it on", async () => {
+    const none = await wired();
+    expect(await check(none, "codemode", script)).toMatchObject(denied);
+    const off = await wired();
+    await pin(off, "team", {});
+    expect(await check(off, "codemode", script)).toMatchObject(denied);
+    // Naming it in the allow list is not the switch.
+    const listed = await wired();
+    await pin(listed, "team", { tools: { allow: ["codemode", "read"] } });
+    expect(await check(listed, "codemode", script)).toMatchObject(denied);
+    expect((await check(listed, "read", { path: "a.txt" })).decision).toBe("allow");
+  });
+
+  it("is allowed to a team agent, a personal agent and a draft's test chat that turn it on", async () => {
+    for (const [scope, options] of [
+      ["team", {}],
+      ["personal", {}],
+      ["team", { draft: true }],
+    ] as const) {
+      const w = await wired();
+      await pin(w, scope, { codemode: true }, options);
+      expect((await check(w, "codemode", script)).decision).toBe("allow");
+    }
+  });
+
+  it("the agent's deny rules and globs hold for codemode itself and for calls inside a script", async () => {
+    const w = await wired();
+    await pin(w, "team", { codemode: true, tools: { deny: ["write", "l*"] } });
+    expect((await check(w, "codemode", script)).decision).toBe("allow");
+    expect(await check(w, "ls", {}, "cm1")).toMatchObject(denied);
+    expect(await check(w, "write", { path: "a", content: "x" }, "cm1")).toMatchObject(denied);
+    expect((await check(w, "read", { path: "a.txt" }, "cm1")).decision).toBe("allow");
+    const self = await wired();
+    await pin(self, "team", { codemode: true, tools: { deny: ["codemode"] } });
+    expect(await check(self, "codemode", script)).toMatchObject(denied);
+    const narrowed = await wired();
+    await pin(narrowed, "team", { codemode: true, tools: { allow: ["read"] } });
+    expect(await check(narrowed, "codemode", script)).toMatchObject(denied);
   });
 });
 

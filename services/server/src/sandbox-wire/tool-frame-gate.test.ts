@@ -543,6 +543,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
       },
       allowed: new AllowedArtifactCalls(),
       recalled: new RecalledItems(),
+      nested: { askEnded: () => false },
       pendingCommits: new Set(),
       signal: new AbortController().signal,
       notebookExecute: () => hang(),
