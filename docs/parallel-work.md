@@ -55,9 +55,9 @@ everything, so nothing reaches `main` less checked.
   It prints the plan and why; `node scripts/affected/plan.mjs` shows it without running anything.
 - **`pnpm verify:full`** (coordinator, gate tickets, and before a combined PR): the old full
   chain over every package.
-- **CI on a push**: `static` (format, build, typecheck, lint, licences, guards) runs in full; unit
-  tests follow the same plan, the web's in three shards only when the web is affected; the `db`
-  jobs only when a package with Postgres suites is affected. The required checks `checks` and
+- **CI on a push**: `static` (format, build, typecheck, lint, licences, guards, the chart on
+  Helm 4) runs in full; unit tests follow the same plan, the web's in two shards only when the web
+  is affected; the `db` jobs only when a package with Postgres suites is affected. The required checks `checks` and
   `db` still report, passing when the plan skipped a job. **Merge queue and `main`**: always the
   full suite.
 - **The k3d end-to-end suite and its image builds run in the merge queue** (and on `main`,

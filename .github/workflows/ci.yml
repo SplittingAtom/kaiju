@@ -75,9 +75,15 @@ jobs:
   # side by side; the thin `checks` job below keeps the required check name. Every job restores
   # Turbo's local cache from main (setup-kaiju), so packages unchanged since main replay their
   # build output instead of rebuilding.
+  # KOBE-1088: `static` also runs the chart on Helm 4 (its own job until then), at the end: it has
+  # the build those tests need and finishes before `unit` does. Folding `static` into `unit`, or
+  # `db-core` into the db-server shards, was measured and rejected (docs/ledger/KOBE-1088.md).
   static:
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
+    env:
+      HELM4_VERSION: v4.3.1
+      HELM4_SHA256: 0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,7 +115,8 @@ jobs:
       - name: The ledger index generator (KOBE-1051)
         run: node --test scripts/ledger-index.test.mjs
       - run: pnpm format:check
-      - run: pnpm build
+      - id: build
+        run: pnpm build
       # KOBE-1080: each route's gzipped first-load JS from that build against the recorded
       # baseline; a route more than 5 % over fails (the message says how to record intended growth).
       - name: First-load JS budget per route (KOBE-1080)
@@ -130,6 +137,27 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm license:check
+      # KOBE-1066: the chart on Helm 4 as well as Helm 3 (the steps above and `unit` use Helm 3.22).
+      # Same lint script and render tests (they run the binary in HELM_BIN), on the build above. Helm 4
+      # is pinned by version and sha256, as published beside it. Last, because it puts Helm 4 on PATH
+      # for every later step; it runs after a failed check too, so one run reports both.
+      - name: Install Helm 4 (pinned, checksum verified)
+        id: helm4
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dir="${RUNNER_TEMP}/helm4"
+          mkdir -p "${dir}"
+          curl -fsSL "https://get.helm.sh/helm-${HELM4_VERSION}-linux-amd64.tar.gz" -o "${dir}/helm.tgz"
+          echo "${HELM4_SHA256}  ${dir}/helm.tgz" | sha256sum -c -
+          tar -xzf "${dir}/helm.tgz" -C "${dir}"
+          echo "${dir}/linux-amd64" >> "${GITHUB_PATH}"
+          echo "HELM_BIN=${dir}/linux-amd64/helm" >> "${GITHUB_ENV}"
+      - name: Helm version is 4
+        if: ${{ !cancelled() && steps.helm4.outcome == 'success' }}
+        run: helm version --short | grep -q '^v4\.'
+      - name: Chart lint and render tests on Helm 4
+        if: ${{ !cancelled() && steps.helm4.outcome == 'success' }}
+        run: pnpm --filter @kaiju/chart lint && pnpm --filter @kaiju/chart test
 
   # KOBE-1114: unused files, exports and dependencies (knip 5.x, config in knip.jsonc). No build and
   # no database needed. Not in `checks`' needs: it reports (a warning annotation) until
@@ -155,39 +183,6 @@ jobs:
               exit "${status}"
             fi
           fi
-
-  # KOBE-1066: the chart on Helm 4 as well as Helm 3 (the jobs above use Helm 3.22). Same lint
-  # script and render tests (they run the binary in HELM_BIN); only the chart's dependants are
-  # built, from Turbo's cache. Helm 4 is pinned by version and sha256, as published beside it.
-  chart-helm4:
-    needs: plan
-    runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    env:
-      HELM4_VERSION: v4.3.1
-      HELM4_SHA256: 0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-kaiju
-        with:
-          turbo-cache: restore
-      - name: Install Helm 4 (pinned, checksum verified)
-        run: |
-          dir="${RUNNER_TEMP}/helm4"
-          mkdir -p "${dir}"
-          curl -fsSL "https://get.helm.sh/helm-${HELM4_VERSION}-linux-amd64.tar.gz" -o "${dir}/helm.tgz"
-          echo "${HELM4_SHA256}  ${dir}/helm.tgz" | sha256sum -c -
-          tar -xzf "${dir}/helm.tgz" -C "${dir}"
-          echo "${dir}/linux-amd64" >> "${GITHUB_PATH}"
-          echo "HELM_BIN=${dir}/linux-amd64/helm" >> "${GITHUB_ENV}"
-      - name: Helm version is 4
-        run: helm version --short | grep -q '^v4\.'
-      - name: Build what the chart tests render (Turbo cache)
-        run: pnpm --filter @kaiju/chart^... build
-      - name: Chart lint and render tests on Helm 4
-        run: pnpm --filter @kaiju/chart lint && pnpm --filter @kaiju/chart test
 
   unit:
     needs: plan
@@ -258,8 +253,9 @@ jobs:
 
   # KOBE-927: apps/web's unit tests were the longest task (~11.5 min of unit's ~15, measured
   # 2026-12-06), so they run split by file across shards, only when the plan affects the web.
+  # KOBE-1088: two shards, not three; three finished in 3-6 min, well before `unit`.
   unit-web:
-    name: unit-web (${{ matrix.shard }}/3)
+    name: unit-web (${{ matrix.shard }}/2)
     needs: plan
     if: ${{ needs.plan.outputs.web == 'true' }}
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
@@ -267,7 +263,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,15 +273,15 @@ jobs:
           turbo-cache: restore
       # The web's test task depends on its dependencies' builds only (turbo.json `^build`).
       - run: pnpm exec turbo run build --filter=@kaiju/web^...
-      - name: Web unit tests, shard ${{ matrix.shard }} of 3
+      - name: Web unit tests, shard ${{ matrix.shard }} of 2
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @kaiju/web exec vitest run --shard="${SHARD}/3" --maxWorkers=3
+        run: pnpm --filter @kaiju/web exec vitest run --shard="${SHARD}/2" --maxWorkers=3
 
   # The required check (the main ruleset names `checks`): passes only when the plan, static, unit
   # and every web shard passed; the web shards may be skipped only when the plan left the web out.
   checks:
-    needs: [plan, static, unit, unit-web, chart-helm4]
+    needs: [plan, static, unit, unit-web]
     # always(): a skipped required check counts as passed, so this job must run (and fail)
     # even when one of them was cancelled or skipped.
     if: ${{ always() }}
@@ -299,10 +295,9 @@ jobs:
           UNIT: ${{ needs.unit.result }}
           WEB: ${{ needs.unit-web.result }}
           WEB_PLANNED: ${{ needs.plan.outputs.web }}
-          HELM4: ${{ needs.chart-helm4.result }}
         run: |
-          echo "plan: ${PLAN}, static: ${STATIC}, unit: ${UNIT}, unit-web: ${WEB} (planned: ${WEB_PLANNED}), chart-helm4: ${HELM4}"
-          [ "${PLAN}" = success ] && [ "${STATIC}" = success ] && [ "${UNIT}" = success ] && [ "${HELM4}" = success ] || exit 1
+          echo "plan: ${PLAN}, static: ${STATIC}, unit: ${UNIT}, unit-web: ${WEB} (planned: ${WEB_PLANNED})"
+          [ "${PLAN}" = success ] && [ "${STATIC}" = success ] && [ "${UNIT}" = success ] || exit 1
           if [ "${WEB_PLANNED}" = true ]; then [ "${WEB}" = success ]; else [ "${WEB}" = skipped ]; fi
 
   # Migrations from scratch + RLS catalog check + cross-team probe suite (spec D5): in the merge
