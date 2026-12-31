@@ -61,6 +61,12 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   {{- $parameters := dict -}}
+  {{- /* CloudNativePG manages this extension from its settings alone (KOBE-1083): any pg_stat_statements.* key adds the library and runs CREATE EXTENSION. Utility statements stay out: their text keeps literals, passwords included. */}}
+  {{- if ($c.pgStatStatements | default dict).enabled }}
+  {{- $_ := set $parameters "pg_stat_statements.max" "5000" }}
+  {{- $_ := set $parameters "pg_stat_statements.track" "top" }}
+  {{- $_ := set $parameters "pg_stat_statements.track_utility" "off" }}
+  {{- end }}
   {{- range $k, $v := (.Values.postgres.cnpg.parameters | default dict) }}
   {{- if not (kindIs "invalid" $v) }}{{ $_ := set $parameters $k $v }}{{ end }}
   {{- end }}

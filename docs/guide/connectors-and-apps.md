@@ -231,7 +231,8 @@ tool's final result.
 [Answering the agent's questions](chat/answering-agent-questions.md).)
 
 - **A form.** The card shows the connector's name, its message as the connector wrote it, and the
-  fields it asks for (required ones are marked). **Accept** sends your answers, **Decline** says no,
+  fields it asks for (required ones are marked). A single choice with up to five options shows
+  radio buttons (an optional one also has **No answer**); a longer list is a dropdown. **Accept** sends your answers, **Decline** says no,
   and **Cancel** dismisses the question; the connector decides what to do with a decline or
   cancel, usually ending the call. A question with no fields is a plain confirmation.
 - **A page to open.** The card shows the page's full domain and **Open in a new tab**. Kaiju never

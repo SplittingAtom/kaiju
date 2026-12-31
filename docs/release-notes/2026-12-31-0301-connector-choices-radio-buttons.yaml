@@ -1,0 +1,5 @@
+title: Short choices from connectors are radio buttons
+summary: When a connector asks you to pick one of up to five options, the card now shows them all as radio buttons instead of a dropdown. Longer lists stay a dropdown.
+guide: connectors-and-apps.md#when-a-connector-asks-you-for-input
+audience: member
+icon: plug

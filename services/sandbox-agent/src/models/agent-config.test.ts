@@ -18,6 +18,22 @@ describe("guarded Pi config (KOBE-169)", () => {
     await expect(writeFile(path.join(agent, "models.json"), "{}")).rejects.toThrow(/EACCES/);
   });
 
+  it("writes an empty model catalog and turns prompt-cache warming off (KOBE-1077)", async () => {
+    const agent = await fresh();
+    await writeGuardedConfig(agent, false);
+    const written = (name: string) => readFile(path.join(agent, name), "utf8");
+    expect(await written("models.json")).toBe('{"providers":{}}\n');
+    expect(await written("settings.json")).toBe('{"cacheWarming":"off"}\n');
+  });
+
+  it("reports a settings.json without the warming setting, as Kaiju wrote it before", async () => {
+    const agent = await fresh();
+    await writeGuardedConfig(agent, false);
+    await rm(path.join(agent, "settings.json"));
+    await writeFile(path.join(agent, "settings.json"), "{}\n");
+    expect(await tamperedConfig(agent)).toEqual(["agent/settings.json"]);
+  });
+
   it("reports changed, replaced, linked and missing files", async () => {
     const agent = await fresh();
     await writeGuardedConfig(agent, false);

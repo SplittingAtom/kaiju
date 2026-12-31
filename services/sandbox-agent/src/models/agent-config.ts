@@ -8,7 +8,9 @@ import path from "node:path";
  * `baseUrl` redirects the next `set_model`, and with it the session and run tokens) and
  * `settings.json`. Pi 1.0.0 never writes either under Kaiju's launch flags (it writes only
  * `auth.json`, `models-store.json` and their locks, see PI_OWN_FILES), so the agent writes both
- * itself, near-empty, read-only, before Pi starts:
+ * itself, near-empty, read-only, before Pi starts. `settings.json` holds one setting, prompt-cache
+ * warming off (KOBE-1077): Pi 1.12.0 defaults to `"idle"`, whose billed refreshes Kaiju does not
+ * want, and without this only the metadata missing from `kaijuModel()` would prevent them.
  *
  * - Under a Pi identity (KOBE-71) the files belong to the agent and `agent/` is sticky, so a tool
  *   (Pi's uid) can neither open them for writing nor rename or delete them to put its own in their
@@ -19,7 +21,7 @@ import path from "node:path";
  */
 export const GUARDED_CONFIG: Readonly<Record<string, string>> = {
   "models.json": '{"providers":{}}\n',
-  "settings.json": "{}\n",
+  "settings.json": '{"cacheWarming":"off"}\n',
 };
 
 /** Write the guarded files (mode 0440 under an identity so its group reads them, else 0400). */

@@ -156,6 +156,8 @@ Counters only appear once they have counted something.
 | `kaiju_model_errors_total`                        | counter   | provider, model, reason                                                                         | model gateway                    | same, when the outcome is not `ok` (reason = outcome)                                                                                                                                                                                                                                      |
 | `kaiju_model_tokens_total`                        | counter   | provider, model, direction (`in` \| `out`), [team]                                              | model gateway                    | a call reports or is estimated usage                                                                                                                                                                                                                                                       |
 | `kaiju_model_call_duration_seconds`               | histogram | provider, model                                                                                 | model gateway                    | a model call ends                                                                                                                                                                                                                                                                          |
+| `kaiju_model_gateway_overhead_seconds`            | histogram | route                                                                                           | model gateway                    | a forwarded model call ends (KOBE-1084): the gateway's own time, from the request's arrival to its first request to Bifrost                                                                                                                                                                |
+| `kaiju_model_first_byte_seconds`                  | histogram | provider, model, kind (`stream` \| `full`)                                                      | model gateway                    | same, when the answer had a body: from the request to Bifrost to the first byte of its answer's body                                                                                                                                                                                       |
 | `kaiju_model_call_tokens`                         | histogram | direction                                                                                       | model gateway                    | tokens per call                                                                                                                                                                                                                                                                            |
 | `kaiju_egress_requests_total`                     | counter   | outcome (`allowed` \| `denied` \| `failed`), reason                                             | egress proxy                     | a CONNECT or proxied request ends (reason: the audit's closed enum, `none` when allowed)                                                                                                                                                                                                   |
 | `kaiju_mcp_calls_total`                           | counter   | connector, outcome                                                                              | mcp-proxy                        | a `tools/call` ends (`ok`, `refused`, `denied`, `upstream_failed`, ...)                                                                                                                                                                                                                    |
@@ -209,6 +211,18 @@ above, and other names a browser sends (`FID`, Next's render timings) get no his
 pages report nothing. Buckets have edges on the budgets (INP 200 ms, TTFB 800 ms, FCP 1.8 s, LCP
 2.5 s).
 
+`kaiju_model_gateway_overhead_seconds` covers everything the gateway does before it forwards a call:
+session token, limits, the member's key and enabled models, run attribution, reading the request
+body (so a slow upload counts), the budget reservation. Bifrost's time is not in it, nor is
+relaying the answer. A call the gateway refuses itself has no sample; one repeated because Bifrost
+had forgotten the key has one, up to the first attempt. Buckets 0.5 ms to 10 s.
+`kaiju_model_first_byte_seconds` starts where the overhead ends (at the last attempt, when the
+call was repeated), so it is Bifrost plus the provider; `kind` is `stream` for a server-sent event
+stream. It is timed to the body, not the headers, which a stream may send before the first token.
+A call Bifrost answers with an error is timed under `model="unlisted"`, like the other
+`kaiju_model_*` metrics; one it never answers (unreachable, timed out, the caller hung up first)
+has overhead and no first byte. Buckets 10 ms to 5 min.
+
 "gw" is the model gateway. `kaiju_model_*` label the model only once Bifrost accepted the call (so
 the id is in the site catalog and the member's virtual key); a refused call carries
 `model="unlisted"`, `provider="unknown"`. The provider is the catalog id's `provider/` prefix.
@@ -224,6 +238,10 @@ duration histograms use 5 ms to 10 min);
 tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d]))`;
 field INP p75 per page
 `histogram_quantile(0.75, sum by (le, route) (rate(kaiju_web_vital_seconds_bucket{metric="INP"}[1d])))`;
+gateway overhead p95
+`histogram_quantile(0.95, sum by (le) (rate(kaiju_model_gateway_overhead_seconds_bucket[1h])))`;
+time to first byte p95 per model, streams
+`histogram_quantile(0.95, sum by (le, model) (rate(kaiju_model_first_byte_seconds_bucket{kind="stream"}[1h])))`;
 send time per step
 `sum by (step) (rate(kaiju_send_step_duration_seconds_sum[1h])) / sum by (step) (rate(kaiju_send_step_duration_seconds_count[1h]))`.
 

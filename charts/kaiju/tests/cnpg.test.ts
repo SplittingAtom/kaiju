@@ -117,3 +117,46 @@ postgres:
     expect(() => cluster("postgres:\n  cnpg:\n    plugins: {name: x}\n")).toThrow(/plugins/);
   });
 });
+
+describe("pg_stat_statements on the bundled Cluster (KOBE-1083)", () => {
+  const ON = "postgres:\n  cnpg:\n    pgStatStatements:\n      enabled: true\n";
+  const statementKeys = (parameters: Record<string, string>) =>
+    Object.keys(parameters).filter((k) => k.startsWith("pg_stat_statements."));
+
+  it("is off by default: any pg_stat_statements.* setting would load it and restart Postgres", () => {
+    const spec = cluster()?.spec;
+    expect(statementKeys(spec.postgresql.parameters)).toEqual([]);
+    expect(spec.postgresql.shared_preload_libraries).toBeUndefined();
+  });
+
+  it("adds only its settings; CloudNativePG loads the library and creates the extension", () => {
+    const off = cluster()?.spec;
+    const on = cluster(ON)?.spec;
+    expect(on.postgresql.parameters).toEqual({
+      ...off.postgresql.parameters,
+      "pg_stat_statements.max": "5000",
+      "pg_stat_statements.track": "top",
+      // Utility statements are stored with their literals (ALTER ROLE ... PASSWORD).
+      "pg_stat_statements.track_utility": "off",
+    });
+    expect({ ...on, postgresql: undefined }).toEqual({ ...off, postgresql: undefined });
+    expect(on.postgresql.shared_preload_libraries).toBeUndefined();
+  });
+
+  it("lets postgres.cnpg.parameters override a setting", () => {
+    const parameters = cluster(
+      `${ON}    parameters:\n      pg_stat_statements.max: "10000"\n      pg_stat_statements.track: null\n`,
+    )?.spec.postgresql.parameters;
+    expect(parameters["pg_stat_statements.max"]).toBe("10000");
+    expect(parameters["pg_stat_statements.track"]).toBe("top");
+    expect(parameters["pg_stat_statements.track_utility"]).toBe("off");
+  });
+
+  it("refuses a value that is not a boolean, and unknown keys", () => {
+    const set = (yaml: string) => () =>
+      cluster(`postgres:\n  cnpg:\n    pgStatStatements: ${yaml}\n`);
+    expect(set('{ enabled: "true" }')).toThrow(/pgStatStatements/);
+    expect(set("{ enable: true }")).toThrow(/pgStatStatements/);
+    expect(set("true")).toThrow(/pgStatStatements/);
+  });
+});

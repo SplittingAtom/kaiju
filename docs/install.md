@@ -1707,6 +1707,12 @@ and is critical at 25 % (just under the 60-session level where sends took ten ti
 Without it, query the kubelet's `container_cpu_cfs_throttled_periods_total` for the instance pods'
 `postgres` container yourself.
 
+**Which statements cost the most.** `postgres.cnpg.pgStatStatements.enabled: true` loads
+`pg_stat_statements` on the bundled cluster (KOBE-1083). It is off by default because **switching it
+on or off is a rolling restart of Postgres** (a switchover first when `instances` is above 1; an
+outage of the restart's length with one instance). What it sets, who can read it and the queries to
+run: [perf/pg-stat-statements.md](perf/pg-stat-statements.md).
+
 **Storage.** Postgres holds conversations, run events (compacted after their retention period),
 memory, usage and the audit log; file contents are in S3. A busy test install grew about 80 KB per
 run; 10 members at 30 runs a day each come to roughly 0.5-1 GB a month. Size the volume with

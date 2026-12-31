@@ -28,6 +28,14 @@ const CLS_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.5, 1, 2];
 const STEP_SECONDS = [
   0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 1, 2.5, 5,
 ];
+/** The model gateway's own time per call (KOBE-1084): about 1 ms when healthy (KOBE-525). */
+const GATEWAY_OVERHEAD_SECONDS = [
+  0.0005, 0.001, 0.0015, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+];
+/** Time to a model's first byte (KOBE-1084): embeddings in milliseconds, reasoning in minutes. */
+const FIRST_BYTE_SECONDS = [
+  0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 30, 60, 120, 300,
+];
 
 export const kaijuMetrics = {
   // ---- every service --------------------------------------------------------------------------
@@ -268,6 +276,18 @@ export const kaijuMetrics = {
     help: "Model call duration through the gateway, by provider and catalog model id.",
     labels: ["provider", "model"],
     buckets: SECONDS_BUCKETS,
+  }),
+  modelGatewayOverhead: metrics.histogram({
+    name: "kaiju_model_gateway_overhead_seconds",
+    help: "The gateway's own time before a model call's first upstream request, by route template.",
+    labels: ["route"],
+    buckets: GATEWAY_OVERHEAD_SECONDS,
+  }),
+  modelFirstByte: metrics.histogram({
+    name: "kaiju_model_first_byte_seconds",
+    help: "Time from the upstream request to the first byte of its answer's body, by provider, catalog model id and kind (stream | full).",
+    labels: ["provider", "model", "kind"],
+    buckets: FIRST_BYTE_SECONDS,
   }),
   modelCallTokens: metrics.histogram({
     name: "kaiju_model_call_tokens",
