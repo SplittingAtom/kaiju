@@ -547,6 +547,7 @@ describe.runIf(HELPER !== undefined)("Pi identities with the real helper (KOBE-7
     }
     expect((await stat(dir)).mode & 0o7777).toBe(0o3770);
     expect(await readFile(`${dir}/models.json`, "utf8")).toBe('{"providers":{}}\n');
+    expect(await readFile(`${dir}/settings.json`, "utf8")).toBe('{"cacheWarming":"off"}\n');
   });
 
   it("keeps the tripwire: a Pi's own tools planting config into its runtime dir fail the next run", async () => {
