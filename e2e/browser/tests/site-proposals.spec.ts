@@ -1,6 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { Chat, expect, test } from "./support/chat.js";
-import { SHELL_TIMEOUT_MS } from "./support/constants.js";
+import { ALL_NOTES_SEEN, SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { panelOf } from "./support/panel.js";
 import { pinTeam } from "./support/team.js";
 import { uniqueWords } from "./support/unique.js";
@@ -62,6 +62,22 @@ async function signInSecond(
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
     timeout: SHELL_TIMEOUT_MS,
   });
+  // KOBE-1000: the setup marks the notes seen for the first member only.
+  const seen = await page.evaluate(
+    async (lastSeen) =>
+      (
+        await fetch("/v1/me/preferences", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            last_seen_release_member: lastSeen,
+            last_seen_release_admin: lastSeen,
+          }),
+        })
+      ).status,
+    ALL_NOTES_SEEN,
+  );
+  expect(seen).toBe(200);
   await page.goto("/");
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
