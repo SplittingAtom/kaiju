@@ -1,0 +1,5 @@
+title: Clear errors for model requests a sandbox cannot make
+summary: In model calls from a sandbox, an agent's code uses its own tools and sends images and files inline. Provider tools such as web search, files by web address, stored prompts and audio output get a clear error.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: message

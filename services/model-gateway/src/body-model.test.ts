@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_CHOICES, topLevelModel, withStreamUsage } from "./body-model.js";
 
 const scan = (v: unknown) =>
-  topLevelModel(Buffer.from(typeof v === "string" ? v : JSON.stringify(v)));
+  topLevelModel(Buffer.from(typeof v === "string" ? v : JSON.stringify(v)), "chat");
 
 describe("topLevelModel", () => {
   it("reads the top-level model, wherever it is among the keys", () => {
@@ -82,7 +82,7 @@ describe("topLevelModel", () => {
 });
 
 describe("streaming requests (KOBE-43)", () => {
-  const scan = (text: string) => topLevelModel(Buffer.from(text));
+  const scan = (text: string) => topLevelModel(Buffer.from(text), "chat");
 
   it("reads the last top-level stream key in any case, literal true only", () => {
     expect(scan('{"model":"m","stream":true}')).toMatchObject({
@@ -102,7 +102,7 @@ describe("streaming requests (KOBE-43)", () => {
     );
     const text = out.toString();
     expect(text.endsWith(',"stream_options":{"include_usage":true}}')).toBe(true);
-    expect(topLevelModel(out)).toMatchObject({ ok: true, model: "m", stream: true });
+    expect(topLevelModel(out, "chat")).toMatchObject({ ok: true, model: "m", stream: true });
     expect(withStreamUsage(Buffer.from("{ }")).toString()).toBe(
       '{ "stream_options":{"include_usage":true}}',
     );
@@ -110,7 +110,7 @@ describe("streaming requests (KOBE-43)", () => {
 });
 
 describe("request facts for charging (KOBE-43 review)", () => {
-  const facts = (v: unknown) => topLevelModel(Buffer.from(JSON.stringify(v)));
+  const facts = (v: unknown) => topLevelModel(Buffer.from(JSON.stringify(v)), "chat");
 
   it("reads the requested output cap from any SDK's key, the largest winning", () => {
     expect(facts({ model: "m", max_tokens: 100 })).toMatchObject({ maxOutputTokens: 100 });
@@ -128,7 +128,10 @@ describe("request facts for charging (KOBE-43 review)", () => {
 
   it("reads a cap it cannot parse plainly as unbounded (no dodging the charge)", () => {
     for (const raw of ['"9"', "1e5", "65536.0", "-1", "true", "{}"]) {
-      expect(topLevelModel(Buffer.from(`{"model":"m","max_tokens":${raw}}`)), raw).toMatchObject({
+      expect(
+        topLevelModel(Buffer.from(`{"model":"m","max_tokens":${raw}}`), "chat"),
+        raw,
+      ).toMatchObject({
         maxOutputTokens: Number.POSITIVE_INFINITY,
       });
     }

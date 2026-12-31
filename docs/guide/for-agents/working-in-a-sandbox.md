@@ -78,9 +78,25 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   removed, that file holds only part of the output: do not use it as the full result.
 
 - **Model calls are text only.** Calls to the team's models from the sandbox answer with text (and
-  tool calls). Images as input are fine; a request that asks for image output (an image generation
-  tool, an image modality or image settings) gets `400 image_output_not_supported`. Do not retry
-  it: draw charts and diagrams with code or an artifact, or tell the user Kaiju cannot do it.
+  tool calls). A request that asks for image output (an image generation tool, an image modality or
+  image settings) gets `400 image_output_not_supported`. Do not retry it: draw charts and diagrams
+  with code or an artifact, or tell the user Kaiju cannot do it. Audio output gets
+  `400 audio_output_not_supported`, and inline audio in a Gemini request
+  `400 audio_input_not_supported`.
+
+- **Send images and files inline.** Images and files as input are fine when their content is in the
+  request: a `data:` URL, a base64 source or Gemini `inlineData`. One given by web address gets
+  `400 remote_input_not_supported`: fetch it into the sandbox first if you can reach it, then send
+  its bytes. Send the whole conversation too: a stored prompt, conversation, item or previous
+  response gets `400 stored_reference_not_supported`.
+
+- **Model calls use your own tools only.** If code you write calls a model with tools, declare
+  function or custom tools that your code runs. Tools the model's provider would run (web search or
+  fetch, file search, code execution, computer use, MCP servers) get
+  `400 provider_tools_not_supported`. Do not retry: use your own tools and connectors for that work,
+  and pass the results to the model as text. Two more things are refused: Gemini cached content
+  (`cached_content_not_supported`) and a message that changes the reasoning effort
+  (`reasoning_update_not_supported`).
 
 - **File paths.** Give `read`, `write`, `edit`, `ls`, `grep` and `find` a plain path, absolute or
   relative to `/workspace`: the server refuses a path that starts with `~`, `@` or `file:` or holds

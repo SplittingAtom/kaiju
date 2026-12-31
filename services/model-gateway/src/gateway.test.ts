@@ -110,6 +110,8 @@ describe("routing", () => {
         "x-forwarded-for": "1.2.3.4",
         "openai-beta": "assistants=v2",
         "x-stainless-lang": "js",
+        "x-goog-api-client": "gl-node/24",
+        "user-agent": "claude-cli/2.1.0 (external, cli)",
       },
     });
     expect(r.status).toBe(200);
@@ -122,11 +124,13 @@ describe("routing", () => {
       "x-bf-direct-key",
       "x-bf-eh-authorization",
       "x-forwarded-for",
+      "openai-beta",
+      "x-stainless-lang",
+      "x-goog-api-client",
     ]) {
       expect(hit?.headers[h], h).toBeUndefined();
     }
-    expect(hit?.headers["openai-beta"]).toBe("assistants=v2");
-    expect(hit?.headers["x-stainless-lang"]).toBe("js");
+    expect(hit?.headers["user-agent"]).toBe("kaiju-model-gateway");
     expect(records[0]).toMatchObject({
       teamId: team,
       userId: user,
@@ -154,12 +158,13 @@ describe("routing", () => {
       headers: {
         "x-api-key": token(),
         "anthropic-version": "2023-06-01",
-        "anthropic-beta": "prompt-caching-2024-07-31",
+        "anthropic-beta": "interleaved-thinking-2025-05-14,mcp-client-2025-11-20",
       },
     });
     expect(anthropic.status).toBe(200);
     expect(hits[0]?.headers["x-api-key"]).toBeUndefined();
-    expect(hits[0]?.headers["anthropic-beta"]).toBe("prompt-caching-2024-07-31");
+    expect(hits[0]?.headers["anthropic-version"]).toBe("2023-06-01");
+    expect(hits[0]?.headers["anthropic-beta"]).toBeUndefined();
     const gem = await call(
       `/genai/v1beta/models/gemini/gemini-2.5-pro:streamGenerateContent?alt=sse&key=${token()}`,
       { body: { contents: [] } },

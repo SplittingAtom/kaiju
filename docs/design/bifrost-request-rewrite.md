@@ -81,9 +81,9 @@ bodies (after key sorting) in every gateway case.**
 `max_tokens`, `system`/message `cache_control` blocks and `budget_tokens` always arrive unchanged.
 Bifrost drops `thinking.display` only for models before Opus 4.7 (its own model table:
 `AnthropicThinking.Display` is "Opus 4.7+"); those models return summarized thinking by default, so
-nothing is lost. A `claude-cli`/`claude-code` user agent (which a sandbox could send; the gateway
-forwards `user-agent`) switches Bifrost to raw passthrough for Claude models: the gateway's bytes
-went upstream verbatim, key order included, which is if anything closer to what the gateway wrote.
+nothing is lost. A `claude-cli`/`claude-code`/`claude-vscode` user agent switches Bifrost to raw
+passthrough for Claude models; the gateway sends its own user agent (section 3, "Request headers"),
+so its requests never take that path.
 
 ### OpenAI Chat Completions (`/v1/chat/completions`)
 
@@ -167,11 +167,70 @@ fields read are the ones Bifrost v2.9.2 forwards or acts on, measured with `tool
 | the model in a Gemini path                                               | its name contains `imagen` (Bifrost's own rule for that route) |
 
 Camel and snake case, any letter case and escaped spellings count, and every occurrence of a
-repeated key is read, whichever one a decoder would keep. Message content, tool names, descriptions,
+repeated key is read, whichever one a decoder would keep. Message text, tool names, descriptions,
 schemas and arguments are never read. Provider extras (`extra_body`, `extra_params`, unknown
 top-level fields) are not read: Bifrost drops them without its passthrough header, which the gateway
 never forwards. A `countTokens` envelope (`generateContentRequest`) is not read either: it generates
 nothing. Check the table again on a Bifrost bump.
+
+**The client's own tools only (KOBE-1179).** A sandbox request may declare only tools its client
+runs. Tool types are an **allow list** per API, so a type the gateway does not know is refused, with
+400 `provider_tools_not_supported`. The same scan does it, and an accepted body stays byte for byte.
+
+| API              | Accepted in `tools`                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Chat Completions | `function`, `custom`                                                                                                              |
+| Responses        | `function`, `custom`, `namespace` (each tool in it judged the same way), `tool_search` with `execution: "client"`                 |
+| Messages         | a tool without a `type`, `custom`, and Anthropic's dated schemas for tools the client runs: `bash_*`, `text_editor_*`, `memory_*` |
+| Gemini           | `functionDeclarations`; any other member that is not `null` is refused                                                            |
+| all              | `allowed_callers`, when present, lists only `direct`                                                                              |
+
+Types are compared as sent. A tool counts wherever a request can declare or choose one: `tools`, a
+namespace, `tools` of a message or input item (`additional_tools`, `tool_search_output`), a tool
+defined in a content block (`tool_addition`, a compaction block's `tool_changes`), `tool_choice` and
+its allowed tools. The other request features the gateway does not accept:
+
+| Field                                                                                                                                                              | Error                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| top-level `web_search_options`, `mcp_servers`, `container`, `plugins`, `gemini_native_tools`, `search_parameters`, `enable_search`, unless `null`, `false` or `[]` | `provider_tools_not_supported`   |
+| `cachedContent` (its content and tools are not in the request)                                                                                                     | `cached_content_not_supported`   |
+| `modalities` or `responseModalities` with anything but text (images: the table above), `audio`, `speechConfig`, an audio response format                           | `audio_output_not_supported`     |
+| an inline `audio/*` part of a Gemini request (Bifrost serves such a request as a transcription)                                                                    | `audio_input_not_supported`      |
+| a Responses `configuration_update` item, or `output_config` on a message or input item                                                                             | `reasoning_update_not_supported` |
+
+**Input is in the request.** Whoever reads an image or file by address has to fetch it, so media
+must be inline. What counts is what the value is (an allow list), not how an address might start:
+anything but the inline forms gets 400 `remote_input_not_supported`. Only a value's first bytes are
+looked at, never the whole of an image.
+
+| Where                                                                                                          | Accepted                                            |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `image_url`, `file_url`, `audio_url`, `video_url` or `url` of a content block (a string, or an object's `url`) | a `data:` URL (lower case, no leading space)        |
+| `file_data`, `input_audio.data`                                                                                | base64 or a `data:` URL                             |
+| a Messages `source`                                                                                            | `base64`, `text`, `content` (judged inside), `file` |
+| Gemini `inlineData`                                                                                            | accepted; `fileData.fileUri` always counts          |
+
+Read in messages, input items, `system` and `systemInstruction`, and in what they nest: tool results,
+`output` and `outputs` of an item, a source's `content`, `functionResponse.parts`. A provider's file
+id is accepted: it names a file already in the provider account, and no sandbox route uploads or
+lists files. Bifrost v2.9.2 fetches a Chat Completions `file_url` itself for OpenAI and Azure (public
+addresses only) and otherwise passes addresses on for the provider to fetch.
+
+Content stored at the provider gets 400 `stored_reference_not_supported`, since the gateway cannot
+see what it holds: Responses `prompt`, `previous_response_id` and `conversation` unless `null`, and an
+input item that only names a stored one (`item_reference`, or neither a type nor a role).
+
+**Request headers.** The gateway forwards `content-type`, `accept` and `anthropic-version`, and sets
+its own `user-agent` (`kaiju-model-gateway`) on sandbox and server calls alike. Bifrost picks some
+behaviour by user agent (Claude Code, Claude Desktop, Codex, Cursor, OpenCode, Gemini CLI, Qwen Code),
+and the gateway's matches none. `anthropic-beta`, `openai-beta`, `x-goog-api-client` and
+`x-stainless-*` are not forwarded: outside the raw passthrough above, Bifrost sends providers none of
+them and adds the beta values a request's body needs.
+
+Pi 1.12.0's adapters send images inline, no stored references, and only accepted tool forms on every API, tools added or loaded
+mid-conversation included; `client-tools.test.ts` holds their shapes. Pi sends the two reasoning
+items only for a model whose settings turn `supportsMidConvoEffort` on, which `kaiju-models` never
+does. Check these tables, and Pi's shapes, on a Bifrost or Pi bump.
 
 ## 4. Upgrade to v2.5.1 (ac-4)
 

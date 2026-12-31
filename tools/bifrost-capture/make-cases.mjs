@@ -61,7 +61,16 @@ const pi = {
 function throughGateway(path, body, control, level) {
   const route = classify("POST", path);
   const buf = Buffer.from(JSON.stringify(body));
-  const scanned = topLevelModel(buf);
+  const scanned = topLevelModel(
+    buf,
+    route.kind === "gemini"
+      ? "gemini"
+      : route.kind === "anthropic"
+        ? "messages"
+        : path === "/v1/responses"
+          ? "responses"
+          : "chat",
+  );
   if (!scanned.ok) throw new Error(`gateway refuses ${path}: ${scanned.reason}`);
   let out = buf;
   if (control !== undefined) {

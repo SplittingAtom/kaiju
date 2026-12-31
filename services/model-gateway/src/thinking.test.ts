@@ -385,10 +385,10 @@ describe("the Anthropic budget leaves room for the answer (S3)", () => {
 describe("fallbacks are seen in any case (S5)", () => {
   it("the scanner reports them", () => {
     for (const key of ["fallbacks", "Fallbacks", "FALLBACKS"]) {
-      const scanned = topLevelModel(body({ model: "m", [key]: ["openai/x"] }));
+      const scanned = topLevelModel(body({ model: "m", [key]: ["openai/x"] }), "chat");
       expect(scanned.ok && scanned.fallbacks, key).toBe(true);
     }
-    const plain = topLevelModel(body({ model: "m", messages: [{ fallbacks: 1 }] }));
+    const plain = topLevelModel(body({ model: "m", messages: [{ fallbacks: 1 }] }), "chat");
     expect(plain.ok && plain.fallbacks).toBe(false);
   });
 });

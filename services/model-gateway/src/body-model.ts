@@ -40,8 +40,40 @@ export type BodyModel =
        * repeated key counts. Message text, tool names, descriptions, schemas and arguments never do.
        */
       readonly imageOutput: boolean;
+      /**
+       * The request asks for something other than the client's own tools (KOBE-1179): a tool whose
+       * type is not on its API's allow list ({@link CLIENT_TOOLS}; for Gemini a tool member other
+       * than `functionDeclarations`), wherever a request can declare or choose a tool, or a
+       * top-level field that turns a provider's tool on ({@link PROVIDER_TOOL_FIELDS}).
+       */
+      readonly providerTools: boolean;
+      /** Audio (or any output kind but text and images) asked for as output (KOBE-1179). */
+      readonly audioOutput: boolean;
+      /** Inline audio in Gemini `contents`, which Bifrost serves as a transcription (KOBE-1179). */
+      readonly audioInput: boolean;
+      /**
+       * A message or input item that sets a reasoning effort of its own (KOBE-1179): Responses'
+       * `configuration_update`, or `output_config` on a message.
+       */
+      readonly reasoningUpdate: boolean;
+      /** Gemini's `cachedContent`: content and tools the request itself does not show. */
+      readonly cachedContent: boolean;
+      /**
+       * An image, file, audio or video given by address instead of inline (KOBE-1179): whoever reads
+       * the request would have to fetch it. Judged by what inline data looks like (a `data:` URL or
+       * base64), so any other value counts. A provider's file id is not an address.
+       */
+      readonly remoteInput: boolean;
+      /**
+       * Content the provider stored earlier (KOBE-1179): Responses' `prompt`, `conversation`,
+       * `previous_response_id`, or an input item that only names a stored one.
+       */
+      readonly storedReference: boolean;
     }
   | { readonly ok: false; readonly reason: "not_json_object" | "duplicate_model" | "bad_model" };
+
+/** The API whose tool shapes a body is read by. */
+export type BodyApi = "chat" | "responses" | "messages" | "gemini";
 
 const isWs = (c: number | undefined): boolean =>
   c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
@@ -64,14 +96,76 @@ const IMAGE_CONFIG_KEYS = new Set(["imageconfig", "image_config"]);
 const FORMAT_KEYS = new Set(["responseformat", "response_format"]);
 /** A tool type of a provider's image generation, dated or vendor-prefixed forms included. */
 const IMAGE_TOOL = /image_?gen/;
-/** The keys read in a tool and in an input item: a plain key of another length is not decoded. */
-const TOOL_KEY_LENGTHS: readonly number[] = ["type".length, "tools".length];
-/** Tools nest once today (a namespace's); deeper than this is refused as malformed. */
+/**
+ * The tool types a request may declare: the ones the client runs itself (KOBE-1179). Compared as
+ * sent, since providers read them so. Any other type is refused, a new one included.
+ *
+ * - `namespace` groups tools, each judged on its own; `tool_search` counts only with
+ *   `execution: "client"` (checked where it is read).
+ * - Messages tools without a type are the client's; `bash_*`, `text_editor_*` and `memory_*` are
+ *   Anthropic's schemas for tools the client runs.
+ * - Gemini tools have no type: only `functionDeclarations` is accepted.
+ */
+const CLIENT_TOOLS: Readonly<Record<Exclude<BodyApi, "gemini">, RegExp>> = {
+  chat: /^(?:function|custom)$/,
+  responses: /^(?:function|custom|namespace|tool_search)$/,
+  messages: /^(?:custom|(?:bash|text_editor|memory)_[0-9]{8})$/,
+};
+const GEMINI_FUNCTIONS = new Set(["functiondeclarations", "function_declarations"]);
+/** What a tool choice may name: a mode, or one of the client's tools. */
+const TOOL_CHOICES = /^(?:auto|any|none|required|tool|function|custom|allowed_tools)$/;
+/** Top-level fields that turn on a tool the provider runs, without an entry in `tools`. */
+const PROVIDER_TOOL_FIELDS = new Set([
+  "web_search_options",
+  "mcp_servers",
+  "container",
+  "plugins",
+  "gemini_native_tools",
+  "search_parameters",
+  "enable_search",
+]);
+const CACHED_CONTENT_KEYS = new Set(["cachedcontent", "cached_content"]);
+const SPEECH_KEYS = new Set(["speechconfig", "speech_config"]);
+const INLINE_DATA_KEYS = new Set(["inlinedata", "inline_data"]);
+const FILE_DATA_KEYS = new Set(["filedata", "file_data"]);
+const FILE_URI_KEYS = new Set(["fileuri", "file_uri"]);
+const FUNCTION_RESPONSE_KEYS = new Set(["functionresponse", "function_response"]);
+const SYSTEM_INSTRUCTION_KEYS = new Set(["systeminstruction", "system_instruction"]);
+const STORED_KEYS = new Set(["prompt", "conversation", "previous_response_id"]);
+/** Block members that hold an address or a `data:` URL, as a string or as an object's `url`. */
+const URL_KEYS = new Set(["url", "image_url", "file_url", "audio_url", "video_url"]);
+/** The kinds of a Messages source whose data is in the request; a `url` one is judged by its url. */
+const INLINE_SOURCES = new Set(["base64", "text", "content", "content_block", "file", "url"]);
+const MIME_KEYS = new Set(["mimetype", "mime_type"]);
+/** Values that leave a field off. */
+const UNSET = /^(?:null|false|\[\s*\])$/;
+
+const keyLengths = (...names: readonly string[]): readonly number[] => [
+  ...new Set(names.map((name) => name.length)),
+];
+/** The keys read in each place: a plain key of another length is not decoded. */
+const TOOL_KEY_LENGTHS = keyLengths("type", "tools", "execution", "allowed_callers");
+const CHOICE_KEY_LENGTHS = keyLengths("type", "tools", "allowed_tools");
+const BLOCK_KEY_LENGTHS = keyLengths(
+  ...["type", "role", "tool", "tools", "tool_changes", "content", "output", "outputs"],
+  ...["output_config", "source", "file", "file_data", "input_audio", ...URL_KEYS],
+);
+const PART_KEY_LENGTHS = keyLengths(
+  ...INLINE_DATA_KEYS,
+  ...FILE_DATA_KEYS,
+  ...FUNCTION_RESPONSE_KEYS,
+);
+/** Members that hold content blocks: a tool result's, an output's, a file part's. */
+const BLOCK_LISTS = new Set(["content", "output", "outputs", "tool_changes", "file"]);
+const DATA_URL = Buffer.from("data:");
+/** How much of a base64 value is looked at: an address shows itself in its first characters. */
+const BASE64_PREFIX = 64;
+/** Tools and content nest a few levels today; deeper than this is refused as malformed. */
 const MAX_TOOL_DEPTH = 16;
 
 class Malformed extends Error {}
 
-export function topLevelModel(body: Buffer): BodyModel {
+export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
   let i = 0;
   const n = body.length;
   const ws = () => {
@@ -236,34 +330,238 @@ export function topLevelModel(body: Buffer): BodyModel {
     const [vs, ve] = string();
     return matches(decode(vs, ve).toLowerCase());
   };
-  /** A tool, or a tool choice (whose `tools` are the allowed ones). */
-  const tool = (depth: number) => {
+  let providerTools = false;
+  let audioOutput = false;
+  let audioInput = false;
+  let reasoningUpdate = false;
+  let cachedContent = false;
+  let remoteInput = false;
+  let storedReference = false;
+  const isNull = (): boolean => raw() === "null";
+  const nested = (depth: number) => {
     if (depth > MAX_TOOL_DEPTH) throw new Malformed();
-    members((name) => {
-      if (name === "type") imageOutput = text((t) => IMAGE_TOOL.test(t)) || imageOutput;
-      else if (name === "tools") elements(() => tool(depth + 1));
-      else value();
-    }, TOOL_KEY_LENGTHS);
   };
-  /** A Responses input item: some types declare tools; its content is never read. */
-  const inputItem = () =>
+  /** A list of tools (or one tool); `null` declares none. */
+  const toolList = (depth: number) => {
+    if (body[i] === 0x5b || body[i] === 0x7b) elements(() => tool(depth));
+    else if (!isNull()) providerTools = true;
+  };
+  /** One declared tool, judged by its API's shape: anything not known as the client's counts. */
+  const tool = (depth: number) => {
+    nested(depth);
+    if (body[i] !== 0x7b) {
+      value();
+      providerTools = true;
+      return;
+    }
+    if (api === "gemini") {
+      members((name) => {
+        if (GEMINI_FUNCTIONS.has(name)) value();
+        else if (!isNull()) providerTools = true;
+      });
+      return;
+    }
+    let typed = false;
+    let search = false;
+    let clientRun = false;
+    let otherRun = false;
     members((name) => {
-      if (name === "tools") elements(() => tool(1));
-      else value();
+      if (name === "type") {
+        if (body[i] !== QUOTE) {
+          if (!isNull()) providerTools = true;
+          return;
+        }
+        const [vs, ve] = string();
+        const type = decode(vs, ve);
+        typed = true;
+        search ||= type === "tool_search";
+        imageOutput ||= IMAGE_TOOL.test(type.toLowerCase());
+        providerTools ||= !CLIENT_TOOLS[api].test(type);
+      } else if (name === "tools") {
+        toolList(depth + 1);
+      } else if (name === "execution") {
+        if (text((t) => t === "client")) clientRun = true;
+        else otherRun = true;
+      } else if (name === "allowed_callers") {
+        // Who may call the tool: only the model itself, never code the provider runs.
+        elements(() => {
+          const vs = i;
+          if (!text((t) => t === "direct") && body[vs] !== 0x6e) providerTools = true;
+        });
+      } else {
+        value();
+      }
     }, TOOL_KEY_LENGTHS);
+    if ((!typed && api !== "messages") || (search && (!clientRun || otherRun))) {
+      providerTools = true;
+    }
+  };
+  /** A tool choice: a mode or a tool by name, or a list of the declared tools it allows. */
+  const toolChoice = () =>
+    members((name) => {
+      if (name === "type") {
+        text((t) => {
+          imageOutput ||= IMAGE_TOOL.test(t);
+          providerTools ||= !TOOL_CHOICES.test(t);
+          return true;
+        });
+      } else if (name === "tools") {
+        toolList(1);
+      } else if (name === "allowed_tools") {
+        members((inner) => {
+          if (inner === "tools") toolList(1);
+          else value();
+        }, CHOICE_KEY_LENGTHS);
+      } else {
+        value();
+      }
+    }, CHOICE_KEY_LENGTHS);
+  /** Whether the string at `i` is empty or a `data:` URL, by its first bytes only. */
+  const isDataUrl = (): boolean =>
+    body[i + 1] === QUOTE || body.subarray(i + 1, i + 1 + DATA_URL.length).equals(DATA_URL);
+  /** A member that takes an address: only a `data:` URL is inline. */
+  const url = () => {
+    if (body[i] === QUOTE) {
+      if (!isDataUrl()) remoteInput = true;
+      string();
+    } else if (body[i] === 0x7b) {
+      members((name) => {
+        if (name === "url" && body[i] !== 0x7b) {
+          url();
+        } else {
+          value();
+          if (name === "url") remoteInput = true;
+        }
+      });
+    } else if (!isNull()) {
+      remoteInput = true;
+    }
+  };
+  /** A member that takes bytes: base64 (judged by its first characters) or a `data:` URL. */
+  const base64 = () => {
+    if (body[i] !== QUOTE) {
+      if (!isNull()) remoteInput = true;
+      return;
+    }
+    const inline = isDataUrl();
+    const [vs, ve] = string();
+    if (inline) return;
+    const prefix = body.toString("latin1", vs, Math.min(ve, vs + BASE64_PREFIX));
+    if (!/^(?:[A-Za-z0-9+/=_-]|\\[/nr]|\\$)*$/.test(prefix)) remoteInput = true;
+  };
+  /** A Messages source: `url` counts whatever the type says, and a `content` one holds blocks. */
+  const source = (depth: number) =>
+    members((name) => {
+      if (name === "url") url();
+      else if (name === "content") blocks(depth + 1);
+      else if (name === "type") {
+        const unset = body[i] === 0x6e;
+        if (!text((t) => INLINE_SOURCES.has(t)) && !unset) remoteInput = true;
+      } else value();
+    });
+  /**
+   * A message, a Responses input item or a content block: the tools it declares, the effort it sets
+   * and the media it holds. Text, tool input and arguments are skipped.
+   */
+  const block = (depth: number, input: boolean) => {
+    const isObject = body[i] === 0x7b;
+    // As Go reads repeated keys: the last one counts, and null or "" is unset.
+    let typed = false;
+    let hasRole = false;
+    const isSet = () => body[i] === QUOTE && body[i + 1] !== QUOTE;
+    members((name) => {
+      if (name === "type") {
+        typed = isSet();
+        text((t) => {
+          reasoningUpdate ||= t === "configuration_update";
+          storedReference ||= t === "item_reference";
+          return true;
+        });
+      } else if (name === "role") {
+        hasRole = isSet();
+        value();
+      } else if (name === "tools") toolList(1);
+      else if (name === "output_config") reasoningUpdate = !isNull() || reasoningUpdate;
+      else if (name === "tool") {
+        members((inner) => {
+          if (inner === "definition") toolList(1);
+          else value();
+        });
+      } else if (URL_KEYS.has(name)) url();
+      else if (name === "file_data") base64();
+      else if (name === "input_audio") {
+        members((inner) => {
+          if (inner === "data") base64();
+          else value();
+        });
+      } else if (name === "source") source(depth);
+      else if (BLOCK_LISTS.has(name)) blocks(depth + 1);
+      else value();
+    }, BLOCK_KEY_LENGTHS);
+    // An input item without a type or a role is read as the id of a stored one.
+    if (input && isObject && !typed && !hasRole) storedReference = true;
+  };
+  const blocks = (depth: number) => {
+    nested(depth);
+    elements(() => block(depth, false));
+  };
+  /** Gemini parts: inline data by its media type; a file by its URI is never inline. */
+  const parts = (depth: number) => {
+    nested(depth);
+    elements(() =>
+      members((name) => {
+        if (INLINE_DATA_KEYS.has(name)) {
+          members((k) => {
+            if (MIME_KEYS.has(k)) audioInput = text((m) => /^\s*audio\//.test(m)) || audioInput;
+            else value();
+          });
+        } else if (FILE_DATA_KEYS.has(name)) {
+          members((k) => {
+            if (FILE_URI_KEYS.has(k)) remoteInput = !isNull() || remoteInput;
+            else value();
+          });
+        } else if (FUNCTION_RESPONSE_KEYS.has(name)) {
+          members((k) => {
+            if (k === "parts") parts(depth + 1);
+            else value();
+          });
+        } else {
+          value();
+        }
+      }, PART_KEY_LENGTHS),
+    );
+  };
+  const geminiContent = () =>
+    members((name) => {
+      if (name === "parts") parts(1);
+      else value();
+    });
   const modalities = () =>
     elements(() => {
-      imageOutput = text((m) => m.includes("image")) || imageOutput;
+      if (body[i] !== QUOTE) {
+        if (!isNull()) audioOutput = true;
+        return;
+      }
+      const [vs, ve] = string();
+      const kind = decode(vs, ve).toLowerCase();
+      if (kind.includes("image")) imageOutput = true;
+      else if (kind !== "text") audioOutput = true;
     });
   /** Image settings: any value but `null` asks for an image. */
   const imageSettings = () => {
-    if (raw() !== "null") imageOutput = true;
+    if (!isNull()) imageOutput = true;
   };
   const responseFormat = () =>
     members((name) => {
       if (name === "image") imageSettings();
-      else if (name === "type") imageOutput = text((t) => t === "image") || imageOutput;
-      else value();
+      else if (name === "audio") audioOutput = !isNull() || audioOutput;
+      else if (name === "type") {
+        text((t) => {
+          imageOutput ||= t === "image";
+          audioOutput ||= t === "audio";
+          return true;
+        });
+      } else value();
     });
   /** Gemini's generation config: its output cap, candidate count and output kind matter. */
   const generationConfig = () =>
@@ -273,6 +571,7 @@ export function topLevelModel(body: Buffer): BodyModel {
       else if (MODALITY_KEYS.has(name)) modalities();
       else if (IMAGE_CONFIG_KEYS.has(name)) imageSettings();
       else if (FORMAT_KEYS.has(name)) responseFormat();
+      else if (SPEECH_KEYS.has(name)) audioOutput = !isNull() || audioOutput;
       else value();
     });
 
@@ -323,11 +622,25 @@ export function topLevelModel(body: Buffer): BodyModel {
         } else if (CONFIG_KEYS.has(name)) {
           generationConfig();
         } else if (name === "tools") {
-          elements(() => tool(1));
+          toolList(1);
         } else if (name === "tool_choice") {
-          tool(1);
-        } else if (name === "input") {
-          elements(inputItem);
+          toolChoice();
+        } else if (name === "input" || name === "messages") {
+          elements(() => block(1, name === "input"));
+        } else if (name === "system") {
+          blocks(1);
+        } else if (name === "contents") {
+          elements(geminiContent);
+        } else if (SYSTEM_INSTRUCTION_KEYS.has(name)) {
+          elements(geminiContent);
+        } else if (STORED_KEYS.has(name)) {
+          storedReference = !isNull() || storedReference;
+        } else if (PROVIDER_TOOL_FIELDS.has(name)) {
+          providerTools = !UNSET.test(raw()) || providerTools;
+        } else if (CACHED_CONTENT_KEYS.has(name)) {
+          cachedContent = !isNull() || cachedContent;
+        } else if (name === "audio") {
+          audioOutput = !isNull() || audioOutput;
         } else if (name === "modalities") {
           modalities();
         } else if (name === "response_format") {
@@ -355,6 +668,13 @@ export function topLevelModel(body: Buffer): BodyModel {
       choices,
       fallbacks,
       imageOutput,
+      providerTools,
+      audioOutput,
+      audioInput,
+      reasoningUpdate,
+      cachedContent,
+      remoteInput,
+      storedReference,
     };
   } catch (err) {
     if (err instanceof Malformed || err instanceof SyntaxError) {
