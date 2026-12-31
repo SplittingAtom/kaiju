@@ -251,7 +251,15 @@ Pinned by `kaiju-exec/pi-spawn-sites.test.ts` (it fails when an upgrade adds, mo
 | `utils/clipboard-command.js`, `utils/open-browser.js`, `modes/interactive/*`, `rpc-client.js`                 | clipboard tools, `xdg-open`, `$EDITOR`, `gh`, `trash` | Interactive mode / OAuth / client library only; not constructed in `--mode rpc`.                                                                                                                         |
 | `utils/tools-manager.js`, `utils/paths.js`                                                                    | `rg --version`, downloads, `xattr`                    | Called by the replaced grep/find, interactive start-up and the package manager only.                                                                                                                     |
 | Bundled provider SDKs (AWS `credential_process`, Google external-account executables, Anthropic helper shell) | credential helpers                                    | Only when a Bedrock/Vertex/Anthropic-SDK model is selected; Kaiju's model is the `kaiju` provider, `set_model` is not allowed over the wire (KOBE-169) and `run.start` names a gateway model.            |
-| Built-in `codemode` extension (model-written JS in a worker inside Pi)                                        | -                                                     | Not loaded: built-ins load only as explicit `builtin:<name>` paths and the agent passes none but (later) `builtin:mcp`. Enabling it would put model code in Pi's process; do not.                        |
+| Built-in `codemode` extension (model-written JS in a worker inside Pi)                                        | -                                                     | Off unless an agent turns it on (KOBE-1076). Then model-written code runs inside Pi's process; accepted by Chris on 2026-12-30 as an opt-in, see below.                                                  |
 
-The residual in-Pi site is therefore the `!command` resolver, and it is only as steerable as the
+**Codemode (KOBE-1076).** This document first said not to enable it. Chris accepted it on 2026-12-30 as
+an opt-in per agent, off by default. The script runs in QuickJS (WebAssembly) in a worker of Pi's
+process, without Node, files or network, and the server decides each tool call it makes. An escape from
+that VM would reach what the partner uid keeps from tools: Pi's tokens and its policy and tool
+channels. gVisor, mcp-proxy's own decisions and signed connector approvals would still hold. Leave it off
+for agents that are denied `bash`, and where this separation is relied on. Running the VM under the
+tool uid would remove the exception.
+
+Apart from codemode, the residual in-Pi site is the `!command` resolver, and it is only as steerable as the
 files in `agent/`, which is what the partner uid takes away from tools.

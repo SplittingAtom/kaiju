@@ -1,4 +1,5 @@
 import {
+  CAPABILITY_CODEMODE,
   CAPABILITY_GIT,
   CAPABILITY_MCP,
   CAPABILITY_MCP_DEFERRED,
@@ -13,6 +14,7 @@ import {
   CAPABILITY_PROJECTS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
   CAPABILITY_SYNC_CONFLICTS,
+  type AgentDraftChangeNote,
 } from "@kaiju/protocol";
 import { loadRunGitContext } from "../../git/sandbox-git.js";
 import { runGitRepo } from "../../git/working-copy.js";
@@ -109,7 +111,9 @@ export async function prepareRunStart(
     }
   }
   if (!evalSandbox && host.hasCapability(CAPABILITY_AGENT_DRAFT_TOOLS)) {
-    const notes = await runAgentDraftChanges(env, row.threadId);
+    const notes = (await runAgentDraftChanges(env, row.threadId)).map((n) =>
+      host.hasCapability(CAPABILITY_CODEMODE) ? n : withoutCodemodeField(n),
+    );
     if (notes.length > 0) {
       out = { ...out, agent_draft_changes: notes } as ServerToSandboxFrame;
       for (const n of notes)
@@ -137,7 +141,24 @@ export async function prepareRunStart(
     // KOBE-1121: an older agent's strict schema refuses the resource flags; it gets no resources.
     out = withoutResources(out as RunStartFrame) as ServerToSandboxFrame;
   }
+  // KOBE-1076: an agent that can't load codemode is not told of it (the policy check still denies
+  // `codemode` to a run whose agent has it off).
+  if (!host.hasCapability(CAPABILITY_CODEMODE)) {
+    out = withoutCodemode(out as RunStartFrame) as ServerToSandboxFrame;
+  }
   return out;
+}
+
+/** The start without `config.codemode`, for agents before KOBE-1076. */
+export function withoutCodemode(frame: RunStartFrame): RunStartFrame {
+  if (frame.config?.codemode === undefined) return frame;
+  const { codemode: _codemode, ...config } = frame.config;
+  return { ...frame, config };
+}
+
+/** A draft note without the field name an older agent's strict schema refuses (KOBE-1076). */
+export function withoutCodemodeField(note: AgentDraftChangeNote): AgentDraftChangeNote {
+  return { ...note, fields: note.fields.filter((f) => f !== "codemode") };
 }
 
 /** The start with every connector `direct` (no `tool_exposure`), for agents before KOBE-1067. */

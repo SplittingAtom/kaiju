@@ -9,6 +9,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { liveNestedCalls } from "../../lib/chat/nested-calls";
 import type { ToolActivity } from "../../lib/chat/live";
 import { Disclosure } from "./detail";
 import { useKaijuExtras } from "./kaiju-runtime";
@@ -58,7 +59,8 @@ function mustShow(activity: Partial<ToolActivity>): boolean {
 export function withAppAnswerPass(Card: (props: ToolCallMessagePartProps) => ReactNode) {
   return function ToolCallInPass(props: ToolCallMessagePartProps) {
     const pass = useContext(PassContext);
-    const activity = useKaijuExtras()?.state.live?.tools[props.toolCallId] ?? NO_ACTIVITY;
+    const tools = useKaijuExtras()?.state.live?.tools;
+    const activity = tools?.[props.toolCallId] ?? NO_ACTIVITY;
     const card = <Card {...props} />;
     const marker = <ApprovalMarkerRow toolCallId={props.toolCallId} />;
     if (pass.mode === "all") {
@@ -69,7 +71,12 @@ export function withAppAnswerPass(Card: (props: ToolCallMessagePartProps) => Rea
         </>
       );
     }
-    const kept = pass.apps.has(props.toolCallId) || mustShow(activity);
+    // KOBE-1076: a script's card carries the cards and apps of the calls it made.
+    const kept =
+      pass.apps.has(props.toolCallId) ||
+      mustShow(activity) ||
+      [...pass.apps].some((id) => id.startsWith(`${props.toolCallId}/`)) ||
+      liveNestedCalls(tools, props.toolCallId).some(([, nested]) => mustShow(nested));
     if (pass.mode === "rest") return kept ? null : card;
     return (
       <>

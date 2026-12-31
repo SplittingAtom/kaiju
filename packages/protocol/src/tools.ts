@@ -61,6 +61,12 @@ export interface BuiltinTool {
 }
 
 /**
+ * Pi's codemode (KOBE-1076): a script that calls tools. An agent has it only with `codemode: true`
+ * in its file; the server denies it to every other run and decides each call inside a script.
+ */
+export const CODEMODE_TOOL = "codemode";
+
+/**
  * Built-in risk table. Pi names VERIFIED in `@earendil-works/pi-coding-agent@1.0.0`
  * (dist/core/tools, docs/mcp.md, docs/codemode.md). kaiju-tools names from spec D13; their risk is
  * SPECULATIVE until KOBE-55/56 (D24: personal `remember` needs no approval — that is an engine
@@ -99,7 +105,7 @@ export const BUILTIN_TOOLS: Readonly<Record<string, BuiltinTool>> = {
     open_world: true,
     primary_arg: "/command",
   },
-  codemode: {
+  [CODEMODE_TOOL]: {
     source: "pi",
     scope: "sandbox",
     risk: "read",

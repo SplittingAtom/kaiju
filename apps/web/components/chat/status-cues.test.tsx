@@ -227,6 +227,7 @@ describe("tool steps (ac-4)", () => {
       done: "done",
       waiting: "attention",
       running: "running",
+      unfinished: "done",
     });
   });
 });

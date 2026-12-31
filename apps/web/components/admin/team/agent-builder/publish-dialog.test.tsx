@@ -47,6 +47,7 @@ const PLAN = {
     widened: true,
     settings: {
       approval_mode: { direction: "widened", added: ["auto"], removed: ["ask-on-write"] },
+      codemode: { direction: "widened", added: ["on"], removed: ["off"] },
       memory: { direction: "unchanged", added: [], removed: [] },
     },
     fields: ["prompt"],
@@ -138,6 +139,7 @@ describe("Publish… (KOBE-1033)", () => {
     );
     expect(text).toContain("What changed since v2");
     expect(text).toContain("Approval mode widened: + auto, − ask-on-write");
+    expect(text).toContain("Codemode widened: + on, − off");
     expect(text).toContain("Model: smart → fast");
     expect(text).not.toContain("Memory");
     expect(text).toMatch(/Required because it widens what the agent can do and it reaches a team/);

@@ -47,6 +47,14 @@ describe("agent builder form model", () => {
     expect(toFrontmatter(fromFrontmatter(stored))).toEqual(stored);
   });
 
+  it("writes codemode only when it is on (KOBE-1076)", () => {
+    expect(toFrontmatter(form({}))).not.toHaveProperty("codemode");
+    expect(toFrontmatter(form({ codemode: true }))).toEqual({ name: "Triage", codemode: true });
+    expect(fromFrontmatter({ name: "T", codemode: true }).codemode).toBe(true);
+    expect(fromFrontmatter({ name: "T", codemode: false }).codemode).toBe(false);
+    expect(fromFrontmatter({ name: "T" }).codemode).toBe(false);
+  });
+
   it("writes and reads `connectors: all` (every team connector, KOBE-254)", () => {
     expect(toFrontmatter(form({ connectorsAll: true, connectors: "ignored" }))).toEqual({
       name: "Triage",

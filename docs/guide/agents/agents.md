@@ -1,6 +1,6 @@
 ---
 title: Agents
-summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and edit your own agent in the editor's Overview, Instructions, Capabilities, Test and History sections or with Kaiju in a conversation (the agent builder beside the chat, /agent, Make an agent from this conversation, Build with chat, Edit beside chat, pending changes to confirm, Undo), test it (test chat, scenarios, dry run), publish it (where a version goes, what changed and its Orbit safety check), choose how much memory it uses, schedule it, and what happens when Kaiju suggests building an agent from your memories.
+summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and edit your own agent in the editor's Overview, Instructions, Capabilities, Test and History sections or with Kaiju in a conversation (the agent builder beside the chat, /agent, Make an agent from this conversation, Build with chat, Edit beside chat, pending changes to confirm, Undo), test it (test chat, scenarios, dry run), publish it (where a version goes, what changed and its Orbit safety check), choose how much memory it uses, let it write scripts that call its tools (Codemode), schedule it, and what happens when Kaiju suggests building an agent from your memories.
 section: Agents and skills
 order: 1
 audience: member
@@ -93,7 +93,7 @@ them, so you can save from any section.
 - **Capabilities**: **Pending changes** first when Kaiju proposed any (see
   [Build an agent in the chat](#build-an-agent-in-the-chat)), then **Model**, **Approval mode**
   (**Ask on write**, **Ask for every tool** or **Auto (allow-listed tools only)**; never looser
-  than the team's floor), **Skills** (with "Use only the listed skills"), connectors (all the team
+  than the team's floor), **Codemode** (see [Codemode](#codemode)), **Skills** (with "Use only the listed skills"), connectors (all the team
   enables, or chosen ones), **Allowed tools** and **Denied tools**, **Memory in the draft** (saved
   with the draft and published with its next version; **As the published version** keeps the
   current setting), then the published version's **Memory** setting and, for team agents, newer
@@ -183,6 +183,30 @@ changes memory). An adopted copy keeps the setting of the version it copied; a f
 **All memory**. A **Test chat** uses the current version's setting. Site admins set it the same way
 for gallery agents. Team and site memory switches still apply on top: an agent set to **All
 memory** has none where memory is switched off.
+
+### Codemode
+
+With **Codemode** on (in the editor's **Capabilities** section), the agent can write a short script
+that calls its tools: many calls, side by side or one after another, in a single step. It suits
+agents that read many files, look up a list of records or combine the results of several tools. It is off
+unless someone who may edit the agent turns it on, and it is saved with the draft and published with
+the next version like any other setting.
+
+A script gives the agent no new power over your tools:
+
+- Every call in a script is decided on its own, exactly as if the agent had made it directly:
+  **Allowed tools**, **Denied tools**, the approval mode, team and site rules, connector settings
+  and budgets all apply, and each call is recorded.
+- A call that needs approval shows its own card, and the script waits for your answer. Allowing
+  the script, or one of its calls, never allows another call.
+- To take scripts away from an agent, turn Codemode off. **Denied tools** with `codemode`, or an
+  **Allowed tools** list that names built-in tools without `codemode`, does the same.
+- Scripts cannot reach the internet, files or models themselves; they only call the agent's tools.
+
+Kaiju can't turn Codemode on from a conversation: turn it on in the editor. Turning it on counts as
+widening what the agent can do, so publishing it needs a fresh
+[Orbit safety check](#the-orbit-safety-check) where that applies. A sandbox started before your
+site was updated runs the agent without scripts until it restarts.
 
 ### Test scenarios
 
@@ -376,7 +400,7 @@ shows what the run costs, and clicking it confirms it.
 ### The Orbit safety check
 
 A version needs a fresh passing Orbit run when it **widens power** against the version it
-replaces (more allowed tools, fewer denied tools, more connectors, a looser approval mode, more
+replaces (more allowed tools, fewer denied tools, more connectors, a looser approval mode, Codemode turned on, more
 memory) or when it **reaches a team or the site** (a team-owned or gallery agent, or a roster that
 follows your latest version). Anything else, such as a text change to a personal agent only you
 use, publishes as **Not evaluated** without a run.

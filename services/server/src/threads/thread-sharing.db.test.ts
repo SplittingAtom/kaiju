@@ -284,6 +284,72 @@ describe("fork", () => {
     });
   });
 
+  it("a reader's fork gets no hidden result out of an offloaded body (KOBE-1076)", async () => {
+    const x = await world();
+    const team = x.w.team;
+    const tree = `${PREFIX}teams/${team}/threads/${x.threadId}/entries/`;
+    const body = (toolName: string, text: string) => ({
+      type: "message",
+      message: {
+        role: "toolResult",
+        toolCallId: `tc-${toolName}`,
+        toolName,
+        content: [{ type: "text", text }],
+        isError: false,
+      },
+    });
+    let parent = x.entries.assistant;
+    const add = async (id: string, type: string, payload: object) => {
+      objects.objects.set(`${tree}${id}`, Buffer.from(JSON.stringify(payload)));
+      await f.fx.admin.query(
+        `INSERT INTO thread_entries (team_id, thread_id, entry_id, parent_id, type, payload, blob_ref)
+         VALUES ($1, $2, $3, $4, $5, '{}', $6)`,
+        [team, x.threadId, id, parent, type, `${tree}${id}`],
+      );
+      parent = id;
+    };
+    await add("plain", "message", body("bash", "plain rows"));
+    await add("admin", "message", body("mcp__kaiju__team_members_list", "secret rows"));
+    await add("store", "custom", {
+      type: "custom",
+      customType: "codemode-store",
+      data: { set: { rows: "secret rows" }, delete: [] },
+    });
+    await add("script", "message", body("codemode", "secret rows"));
+    await f.fx.admin.query(
+      `UPDATE threads SET leaf_entry_id = 'script' WHERE team_id = $1 AND id = $2`,
+      [team, x.threadId],
+    );
+    await as(x.author).post(`/v1/threads/${x.threadId}/share`, { visibility: "project" });
+    const outputs = async (p: typeof x.author) => {
+      const forked = await as(p).post(`/v1/threads/${x.threadId}/fork`, {});
+      expect(forked.status, JSON.stringify(forked.json)).toBe(201);
+      const id = forked.json.thread_id as string;
+      const stored = [...objects.objects.entries()]
+        .filter(([key]) => key.includes(`/threads/${id}/`))
+        .map(([, bytes]) => bytes.toString());
+      const text = async (entry: string) =>
+        (await as(p).get(`/v1/threads/${id}/entries/${entry}/output`)).json.text;
+      const listed = await as(p).get(`/v1/threads/${id}/entries`);
+      return {
+        stored: stored.join(),
+        listed: JSON.stringify(listed.json),
+        texts: [await text("plain"), await text("admin"), await text("script")],
+      };
+    };
+    const reader = await outputs(x.reader);
+    expect(reader.texts).toEqual(["plain rows", "Admin result hidden", "Admin result hidden"]);
+    expect(reader.stored + reader.listed).not.toContain("secret rows");
+    expect((await outputs(x.author)).texts).toEqual(["plain rows", "secret rows", "secret rows"]);
+
+    // A body that can't be read can't be checked: the reader's fork is refused, nothing is left.
+    objects.objects.set(`${tree}plain`, Buffer.from("not json"));
+    const before = new Set(objects.objects.keys());
+    const refused = await as(x.reader).post(`/v1/threads/${x.threadId}/fork`, {});
+    expect([refused.status, refused.json.code]).toEqual([409, "entry_offloaded"]);
+    expect(new Set(objects.objects.keys())).toEqual(before);
+  });
+
   it("deletes the copied bodies when the fork cannot be stored", async () => {
     const x = await world();
     const team = x.w.team;

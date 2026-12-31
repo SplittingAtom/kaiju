@@ -6,7 +6,8 @@ import {
   type Omission,
   type SkillRef,
 } from "../resolver/resolve.js";
-import { agentSkills } from "@kaiju/agent-file";
+import { agentCodemode, agentSkills } from "@kaiju/agent-file";
+import { CODEMODE_TOOL } from "@kaiju/protocol";
 import { bundleRefsWithGaps } from "../skills/materialize.js";
 import { runSkillRefs } from "../skills/detect.js";
 import {
@@ -23,6 +24,7 @@ import {
   loadTeamConnectorRows,
   loadUserGrantFacts,
   loadUsableSiteKeys,
+  offersBuiltin,
 } from "./run-mcp.js";
 import { loadRunResourceFacts } from "./run-mcp-resources.js";
 import type { AgentResolution, AgentResolutionInput, RunAgentResolver } from "./seams.js";
@@ -347,7 +349,11 @@ export const PINNED_AGENTS: RunAgentResolver = {
     // KOBE-776: Pi is not offered the built-ins the agent's allow list leaves out (when it names
     // a built-in at all): the server would refuse them (policy/agent-allow.ts).
     const hidden = hiddenBuiltins(frontmatter.tools?.allow);
+    // KOBE-1076: Pi loads codemode only for an agent that has it on and whose tool lists keep it.
+    // The policy check denies it to every other run on its own (`loadRunAgentTools`).
+    const codemode = agentCodemode(frontmatter) && offersBuiltin(CODEMODE_TOOL, frontmatter.tools);
     const config = {
+      ...(codemode ? { codemode: true as const } : {}),
       ...(hidden.length > 0 ? { hidden_tools: hidden } : {}),
       ...(pinned.version.definition.prompt.trim() === ""
         ? {}

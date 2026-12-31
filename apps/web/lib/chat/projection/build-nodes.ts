@@ -158,8 +158,13 @@ function toolCallPart(
     args: args as never,
     argsText: JSON.stringify(args),
     ...(result ? { result: result.text, isError: result.isError } : {}),
-    ...(result?.images && result.images.length > 0
-      ? { artifact: { images: result.images } satisfies ToolPartArtifact }
+    ...((result?.images?.length ?? 0) > 0 || (result?.nested?.length ?? 0) > 0
+      ? {
+          artifact: {
+            images: result?.images ?? [],
+            ...(result?.nested ? { nested: result.nested } : {}),
+          } satisfies ToolPartArtifact,
+        }
       : {}),
     ...(time ? { timing: time } : {}),
   };

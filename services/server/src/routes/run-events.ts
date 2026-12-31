@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { decideStreamOpen, epilogueOpen, resolveResumeCursor } from "@kaiju/protocol";
+import {
+  decideStreamOpen,
+  epilogueOpen,
+  resolveResumeCursor,
+  type KaijuEvent,
+} from "@kaiju/protocol";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import { teamRoleAllows } from "../authz/permissions.js";
 import type { ServerDeps } from "../deps.js";
@@ -8,7 +13,13 @@ import { createRunEventStream, type StreamSource } from "../event-stream/stream.
 import { withTeam } from "@kaiju/db";
 import { viewerProjectIds } from "../threads/references.js";
 import { canWatchThread } from "../event-stream/visibility.js";
-import { loadAdminResultGate, redactEvent } from "../threads/admin-redaction.js";
+import {
+  committedEntries,
+  loadAdminResultGate,
+  redactEvent,
+  scriptsAfterStore,
+  type AdminResultGate,
+} from "../threads/admin-redaction.js";
 import { SSE_HEADERS, nodeResponseDestroyer } from "../http/sse.js";
 
 const uuid = z.uuid();
@@ -115,12 +126,21 @@ export function runEventsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
             loadAdminResultGate(tx, { teamId: team.id, userId: user.id }, run.ownerUserId),
           );
     let gate = await loadGate();
+    /** A page as this reader may see it; its entries were stored with its events (one commit). */
+    const redacted = async (events: readonly KaijuEvent[], current: AdminResultGate) => {
+      const entries = committedEntries(events);
+      const afterStore =
+        entries.length === 0
+          ? new Set<string>()
+          : await withTeam(deps.database.db, team.id, (tx) =>
+              scriptsAfterStore(tx, team.id, run.threadId, entries),
+            );
+      return events.map((e) => redactEvent(e, current, afterStore));
+    };
     const source: StreamSource = {
       read: async (after) => {
         const page = await reader.readPage(team.id, runId, after);
-        return gate === undefined
-          ? page
-          : { ...page, events: page.events.map((e) => redactEvent(e, gate)) };
+        return gate === undefined ? page : { ...page, events: await redacted(page.events, gate) };
       },
       async revalidate() {
         const access = await reader.access({ teamId: team.id, runId, userId: user.id, sessionId });

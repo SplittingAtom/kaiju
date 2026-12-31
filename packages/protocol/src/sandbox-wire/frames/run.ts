@@ -100,6 +100,12 @@ export const piThreadConfigSchema = z.object({
     .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
     .max(128)
     .optional(),
+  /**
+   * The run's agent has codemode on (KOBE-1076): Pi loads the `codemode` tool, without its model
+   * helpers. Absent = off. The server denies `codemode` to every other run whatever Pi loaded, and
+   * decides each call a script makes. Sent only to agents announcing `CAPABILITY_CODEMODE`.
+   */
+  codemode: z.literal(true).optional(),
 });
 export type PiThreadConfig = z.infer<typeof piThreadConfigSchema>;
 

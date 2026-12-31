@@ -218,6 +218,13 @@ account first in **Profile → My connectors**.
   while the call waits for approval; when it is done, how long the tool ran, without the approval
   wait. A conversation you open again later times each card from the agent's own record, which
   includes any approval wait. Older conversations show their durations in tenths too.
+- When an agent runs a script ([Codemode](../agents/agents.md#codemode)), the script's card lists the
+  calls it made under it, each with its own card, input, status and any approval. With more than
+  five calls, only those that asked, were refused or left something for you show; **Show all _N_
+  calls** opens the rest. **Did not finish** marks a call the script ended without. A conversation
+  you open again later keeps the calls, their inputs and how each ended, not what each one returned
+  (that went to the script; its own output is on its card). People you share the conversation with
+  see the same calls.
 - When an agent reads a connector's resources (documents, schemas, files the connector publishes),
   the card says what it did instead of the tool's name: **Read** _name_ from _connector_,
   **Listed resources** of _connector_ or **Listed resource templates** of _connector_. Open the card to see the resource's URI, and its type, size

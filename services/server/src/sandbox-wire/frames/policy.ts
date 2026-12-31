@@ -6,6 +6,7 @@ import type { WireContext } from "../context.js";
 import type { RunCheck } from "../gated-frame.js";
 import { decidePolicyCheck, denyFrame } from "../policy-check.js";
 import type { TraceIntake } from "../trace-intake.js";
+import type { NestedChecks } from "../nested-checks.js";
 import type { SandboxTarget } from "../types.js";
 
 /** What a `policy.check` needs from its connection (KOBE-706: moved out of connection.ts). */
@@ -16,6 +17,8 @@ export interface PolicyCheckPort {
   readonly connectionId: string;
   /** Decisions in flight, by `run_id:request_id`. */
   readonly pending: Map<string, AbortController>;
+  /** The calls made inside scripts: settled when their script ends (KOBE-1076). */
+  readonly nested: NestedChecks;
   /** Answered request keys (a replay must not ask twice). */
   readonly answered: Set<string>;
   readonly allowed: Pick<AllowedArtifactCalls, "record">;
@@ -55,7 +58,13 @@ export function onPolicyCheck(c: PolicyCheckPort, frame: PolicyCheckFrame): void
   const key = `${frame.run_id}:${frame.request_id}`;
   // One answer per request id, also after it was answered (a replay must not ask twice).
   if (c.pending.has(key) || c.answered.has(key)) return;
+  if (c.nested.parentEnded(frame)) {
+    remember(c.answered, key, POLICY_ANSWERED_MAX);
+    c.send(denyFrame(frame, [], "The script that made this call has ended, so it was denied."));
+    return;
+  }
   const abort = new AbortController();
+  c.nested.started(frame, abort);
   c.pending.set(key, abort);
   c.ctx.metrics.policyChecks += 1;
   let deferred = false;
@@ -87,6 +96,7 @@ export function onPolicyCheck(c: PolicyCheckPort, frame: PolicyCheckFrame): void
     .then((decided) => durably(c, frame, decided))
     .then(({ result, used }) => {
       c.pending.delete(key);
+      c.nested.answered(frame);
       remember(c.answered, key, POLICY_ANSWERED_MAX);
       // Tool spans get their name from this decision, never from the sandbox (KOBE-274): a denied
       // call's name is model text unless it names a built-in.

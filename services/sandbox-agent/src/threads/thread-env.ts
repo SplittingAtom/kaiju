@@ -95,6 +95,8 @@ export interface ThreadEnv {
   readonly policyExtension: string;
   /** The kaiju-tools extension (root-owned file, KOBE-128); absent: no tools, no fd 4. */
   readonly toolsExtension?: string | undefined;
+  /** The kaiju-codemode extension (root-owned file, KOBE-1076); absent: no run gets codemode. */
+  readonly codemodeExtension?: string | undefined;
   /** The agent announced the `files` capability: the extension registers `share_file` (KOBE-149). */
   readonly shareFiles?: boolean | undefined;
   /** The agent announced `projects` (KOBE-162): kaiju-tools registers `commit_project`. */

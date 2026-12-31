@@ -126,6 +126,7 @@ export class Agent {
       mcp: deps.mcp,
       policyExtension: config.policyExtension,
       toolsExtension: deps.toolsExtension,
+      codemodeExtension: deps.codemodeExtension,
       exec: deps.exec?.wiring,
       piPrivateRoot: deps.parentEnv.TMPDIR ?? "/tmp",
       execExtension: deps.exec?.extension,

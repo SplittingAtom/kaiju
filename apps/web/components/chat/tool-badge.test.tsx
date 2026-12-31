@@ -90,6 +90,7 @@ describe("gold tool badges (KOBE-374 ac-1)", () => {
       done: "done",
       waiting: "attention",
       running: "running",
+      unfinished: "done",
     });
 
     // The skill's Read step keeps its label (KOBE-297), on the same chip, with the skill name.

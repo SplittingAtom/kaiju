@@ -642,6 +642,23 @@ describe("effective connectors from grants (KOBE-111)", () => {
     expect(hidden).toContain("write");
     expect(hidden).not.toContain("read");
   });
+
+  it("KOBE-1076: the run's config has codemode only for an agent that turns it on and keeps it in its lists", async () => {
+    const w = await f.world();
+    await catalog(w.team, w.owner.id, [["fast", true]]);
+    const codemodeOf = async (frontmatter: Record<string, unknown>) => {
+      const r = await resolveFor(w.team, w.owner.id, await pinnedThread(w, frontmatter));
+      expect(r.ok).toBe(true);
+      return r.ok ? r.config?.codemode : "failed";
+    };
+    expect(await codemodeOf({})).toBeUndefined();
+    expect(await codemodeOf({ codemode: false })).toBeUndefined();
+    expect(await codemodeOf({ codemode: true })).toBe(true);
+    expect(await codemodeOf({ codemode: true, tools: { deny: ["code*"] } })).toBeUndefined();
+    expect(await codemodeOf({ codemode: true, tools: { allow: ["read"] } })).toBeUndefined();
+    expect(await codemodeOf({ codemode: true, tools: { allow: ["read", "codemode"] } })).toBe(true);
+  });
+
   it("KOBE-112 ac-1: every change shows in the next resolve of the same thread (nothing is cached)", async () => {
     const w = await f.world();
     await catalog(w.team, w.owner.id, [["fast", true]]);

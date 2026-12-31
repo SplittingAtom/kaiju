@@ -32,6 +32,13 @@ export const CAPABILITY_MCP_DEFERRED = "mcp_deferred";
  */
 export const CAPABILITY_MCP_RESOURCES = "mcp_resources";
 
+/**
+ * KOBE-1076: the agent loads Pi's codemode (scripts that call tools, each call decided by the
+ * server) for a run whose `config.codemode` is true. The server sends that flag, and the
+ * `codemode` name in draft change notes, only to agents announcing this.
+ */
+export const CAPABILITY_CODEMODE = "codemode";
+
 export const RUN_MCP_SERVERS_MAX = 64;
 export const RUN_MCP_TOOLS_MAX = 256;
 

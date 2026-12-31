@@ -16,6 +16,8 @@ export interface FormState {
   readonly model: string;
   /** `dangerous` (AC1) is offered to site and team admins only; the server enforces it. */
   readonly approvalMode: "" | AgentApprovalMode;
+  /** The agent may write scripts that call its tools (KOBE-1076); off unless turned on. */
+  readonly codemode: boolean;
   readonly skills: string;
   readonly skillsExclusive: boolean;
   readonly connectors: string;
@@ -33,6 +35,7 @@ export const EMPTY_FORM: FormState = {
   icon: "",
   model: "",
   approvalMode: "",
+  codemode: false,
   skills: "",
   skillsExclusive: false,
   connectors: "",
@@ -69,6 +72,7 @@ const SECTION_OF: Readonly<Record<Exclude<FieldKey, "form">, EditorSection>> = {
   starters: "instructions",
   model: "capabilities",
   approvalMode: "capabilities",
+  codemode: "capabilities",
   skills: "capabilities",
   skillsExclusive: "capabilities",
   connectors: "capabilities",
@@ -136,6 +140,7 @@ export function toFrontmatter(form: FormState): Record<string, unknown> {
     };
   }
   if (form.approvalMode !== "") out.approval_mode = form.approvalMode;
+  if (form.codemode) out.codemode = true;
   const starters = splitLines(form.starters);
   if (starters.length > 0) out.starters = starters;
   return out;
@@ -157,6 +162,7 @@ export function fromFrontmatter(frontmatter: Record<string, unknown>): FormState
     icon: str(frontmatter.icon),
     model: str(frontmatter.model),
     approvalMode: AGENT_APPROVAL_MODES.find((m) => m === mode) ?? "",
+    codemode: frontmatter.codemode === true,
     skills: joinLines(exclusive ?? skills),
     skillsExclusive: exclusive !== undefined,
     connectors: joinLines(frontmatter.connectors),
@@ -176,6 +182,7 @@ const PATH_FIELDS: Readonly<Record<string, FieldKey>> = {
   skills: "skills",
   connectors: "connectors",
   approval_mode: "approvalMode",
+  codemode: "codemode",
   starters: "starters",
   "tools.allow": "toolsAllow",
   "tools.deny": "toolsDeny",

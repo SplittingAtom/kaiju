@@ -35,14 +35,19 @@ const EXPIRED_TEXT: Record<Exclude<Resolved["cause"], "user">, string> = {
   run_failed: "The run failed before you answered. The tool did not run.",
 };
 
+/** KOBE-1076: a call inside a script ends with the script, or with the run it is in. */
+const SCRIPT_ENDED_TEXT =
+  "The script that made this call, or its run, ended before you answered. The tool did not run.";
+
 /** Why the request ended, for the receipt's details (the stream's `approval.resolved`). */
-export function resolvedText(resolved: Resolved): string {
+export function resolvedText(resolved: Resolved, inScript = false): string {
   if (resolved.decision === "allowed") {
     return resolved.remembered
       ? "Approved and remembered. You can revoke it in My approvals."
       : "Approved.";
   }
   if (resolved.decision === "denied") return "Denied. The tool did not run.";
+  if (inScript && resolved.cause === "run_interrupted") return SCRIPT_ENDED_TEXT;
   return EXPIRED_TEXT[resolved.cause === "user" ? "run_interrupted" : resolved.cause];
 }
 
@@ -133,6 +138,7 @@ export function ApprovalCard({
   api,
   now = () => Date.now(),
   readOnly = false,
+  inScript = false,
 }: {
   readonly requested: Requested;
   readonly resolved: Resolved | undefined;
@@ -142,6 +148,8 @@ export function ApprovalCard({
   readonly now?: () => number;
   /** The viewer reads a thread shared with them: the run's user decides, not them. */
   readonly readOnly?: boolean;
+  /** A script made the call (KOBE-1076): the card says the decision is for this call only. */
+  readonly inScript?: boolean;
 }) {
   const ids = useId();
   const [busy, setBusy] = useState(false);
@@ -187,7 +195,7 @@ export function ApprovalCard({
           ? "denied"
           : "expired";
     const reason = resolved
-      ? resolvedText(resolved)
+      ? resolvedText(resolved, inScript)
       : sent === "allow"
         ? "Approved. Waiting for the tool to run…"
         : sent === "deny"
@@ -298,6 +306,12 @@ export function ApprovalCard({
         </>
       }
     >
+      {inScript && (
+        <p className={styles.hint}>
+          A script the agent wrote makes this call and waits for your answer. Your decision is for
+          this call only: the script&apos;s other calls are decided on their own.
+        </p>
+      )}
       {admin !== undefined && <AdminChange admin={admin} input={input} />}
       {requested.git !== undefined && <GitChange git={requested.git} />}
       <ExactInput tool={requested.tool} input={input} state={inputState} onRetry={retry} />

@@ -20,6 +20,7 @@ import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import {
   AgentQuestionError,
   answerQuestion,
+  cancelQuestionOfCall,
   createQuestion,
   pollQuestion,
   replyInThreadInTx,
@@ -487,6 +488,7 @@ describe("the held poll (AU-2)", () => {
       waiters,
       signal: new AbortController().signal,
       inFlight: { count: 0 },
+      nested: { askEnded: () => false },
       log: { error: () => undefined, warn: () => undefined },
       holdMs: 20_000,
       send: (f) => {
@@ -553,5 +555,29 @@ describe("the wait setting (AU-3)", () => {
       { setting: "agent_question_wait_minutes", value: 5, previous: 30 },
     ]);
     await store(30);
+  });
+});
+
+describe("a question asked by a script that ended (KOBE-1076)", () => {
+  it("is cancelled for that call only, once; the run goes on and a late answer is refused", async () => {
+    const w = await world();
+    const c = caller(w, "cm1/1");
+    const id = idOf(await createQuestion(deps.db(), c, input()));
+    await cancelQuestionOfCall(kaiju.db, caller(w, "cm1/2"));
+    await cancelQuestionOfCall(kaiju.db, { ...c, userId: w.other });
+    expect(await runStatus(w)).toBe("waiting_approval");
+    await cancelQuestionOfCall(kaiju.db, c);
+    await cancelQuestionOfCall(kaiju.db, c);
+    expect(await runStatus(w)).toBe("running");
+    expect((await events(w)).filter((e) => e.type === "ask.resolved")).toHaveLength(1);
+    expect((await audits(w)).map((a) => a.target)).toEqual([
+      expect.objectContaining({ status: "cancelled" }),
+    ]);
+    await rejects(
+      answerQuestion(deps.db(), { teamId: w.team, userId: w.user }, id, {
+        action: "answer",
+        answers: { region: { choice: "eu" } },
+      }),
+    );
   });
 });

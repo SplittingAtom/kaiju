@@ -80,7 +80,10 @@ export async function threadOf(teamId: string, runId: string): Promise<string> {
 }
 
 /** A team, its owner, a running run started on the owner's (fake) sandbox on replica 0. */
-export async function world(members: readonly Person[] = []): Promise<World> {
+export async function world(
+  members: readonly Person[] = [],
+  capabilities?: readonly string[],
+): Promise<World> {
   const owner = await fx.person(`a${randomBytes(2).toString("hex")}`);
   const team = await fx.team(`ap-${randomBytes(3).toString("hex")}`, owner, members);
   const runId = await fx.run(team, owner);
@@ -90,7 +93,7 @@ export async function world(members: readonly Person[] = []): Promise<World> {
   const sb = await FakeSandbox.connect(must(listeners[0], "listener").url, token);
   if (!isFake(sb)) throw new Error(`upgrade refused: ${sb.status}`);
   sandboxes.push(sb);
-  sb.hello(sandboxId);
+  sb.hello(sandboxId, [], undefined, capabilities);
   await sb.ready();
   const started = await fx
     .replica(1)
@@ -103,7 +106,13 @@ export async function world(members: readonly Person[] = []): Promise<World> {
 }
 
 export let nextRequest = 0;
-export function check(w: World, tool: string, input: Record<string, unknown>, toolCallId?: string) {
+export function check(
+  w: World,
+  tool: string,
+  input: Record<string, unknown>,
+  toolCallId?: string,
+  parentToolCallId?: string,
+) {
   const requestId = `r${(nextRequest += 1)}`;
   w.sb.send({
     v: 1,
@@ -112,6 +121,7 @@ export function check(w: World, tool: string, input: Record<string, unknown>, to
     run_id: w.runId,
     thread_id: w.threadId,
     tool_call_id: toolCallId ?? `call-${requestId}`,
+    ...(parentToolCallId === undefined ? {} : { parent_tool_call_id: parentToolCallId }),
     tool,
     input,
   });

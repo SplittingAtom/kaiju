@@ -23,6 +23,7 @@ import {
   CAPABILITY_ASK_USER,
 } from "@kaiju/protocol";
 import {
+  CAPABILITY_CODEMODE,
   CAPABILITY_GIT,
   CAPABILITY_MCP,
   CAPABILITY_MCP_DEFERRED,
@@ -147,6 +148,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     ...(caps.fileEdits ? [CAPABILITY_FILE_EDITS] : []),
     // KOBE-1170: `ask_user` and its `ask.*` frames (on with ASK_USER_ON).
     ...(caps.askUser ? [CAPABILITY_ASK_USER] : []),
+    // KOBE-1076: `config.codemode` loads Pi's codemode, without its model helpers.
+    ...(deps.codemodeExtension === undefined ? [] : [CAPABILITY_CODEMODE]),
     // Thread kernels (KOBE-464): the kernel commands, and `run_python` with the tools channel.
     // KOBE-803: run timing and variables snapshots (`notebook.inspect`, `with_timing`/`with_variables`).
     // KOBE-808: the editor's kernel completion (`notebook.inspect` with `op`).

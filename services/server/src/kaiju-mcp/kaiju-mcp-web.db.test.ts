@@ -378,6 +378,157 @@ describe("shared threads hide Kaiju admin results (KA6)", () => {
     expect(JSON.stringify(rows)).toContain("# Kaiju docs");
   });
 
+  it("hides a script's result when the script called an admin tool (KOBE-1076)", async () => {
+    const w = await h.world();
+    const s = await sharedThread(w);
+    const script = (id: string, name: string, text: string) =>
+      h.fx.admin.query(
+        `INSERT INTO thread_entries (team_id, thread_id, entry_id, parent_id, type, payload)
+         VALUES ($1, $2, $3, 'e2', 'message', $4)`,
+        [
+          w.team,
+          s.threadId,
+          id,
+          JSON.stringify({
+            type: "message",
+            id,
+            message: {
+              role: "toolResult",
+              toolCallId: `tc-${id}`,
+              toolName: "codemode",
+              content: [{ type: "text", text }],
+              nestedCalls: { calls: [{ id: `tc-${id}/1`, name, status: "ok" }], complete: true },
+              isError: false,
+            },
+          }),
+        ],
+      );
+    await script("s1", h.pi("team_members_list"), SECRET);
+    await script("s2", "bash", "plain output");
+    const text = async (p: Person, id: string) =>
+      (await p.browser.get(`/v1/threads/${s.threadId}/entries/${id}/output`)).json.text;
+    expect(await text(w.member, "s1")).toBe(KAIJU_ADMIN_RESULT_HIDDEN);
+    expect(await text(w.member, "s2")).toBe("plain output");
+    expect(await text(w.admin, "s1")).toBe(SECRET);
+    const read = await w.member.browser.get(`/v1/threads/${s.threadId}/entries`);
+    expect(JSON.stringify(read.json)).not.toContain("ana@example.test");
+  });
+
+  /**
+   * Script A stores an admin tool's rows (`store()`), script B returns them (`load()`) and calls
+   * nothing, so B's own record names no hidden tool. `x1` is a script on another branch.
+   */
+  async function storedRows(w: KaijuWorld) {
+    const s = await sharedThread(w);
+    const add = (id: string, parent: string, type: string, payload: object) =>
+      h.fx.admin.query(
+        `INSERT INTO thread_entries (team_id, thread_id, entry_id, parent_id, type, payload)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [w.team, s.threadId, id, parent, type, JSON.stringify({ type, id, ...payload })],
+      );
+    const script = (id: string, text: string, tool?: string) => ({
+      message: {
+        role: "toolResult",
+        toolCallId: `tc-${id}`,
+        toolName: "codemode",
+        content: [{ type: "text", text }],
+        ...(tool === undefined
+          ? {}
+          : { nestedCalls: { calls: [{ id: `tc-${id}/1`, name: tool }], complete: true } }),
+        isError: false,
+      },
+    });
+    await add("p1", "e2", "message", script("p1", "before any store"));
+    await add("st", "p1", "custom", {
+      customType: "codemode-store",
+      data: { set: { rows: SECRET }, delete: [] },
+    });
+    await add("a1", "st", "message", script("a1", "stored", h.pi("team_members_list")));
+    await add("b1", "a1", "message", script("b1", SECRET));
+    await add("x1", "e2", "message", script("x1", "another branch"));
+    await h.fx.admin.query(`UPDATE threads SET leaf_entry_id = 'b1' WHERE id = $1`, [s.threadId]);
+    return { ...s, script };
+  }
+
+  it("hides what a later script loads from a store, on that branch only (KOBE-1076)", async () => {
+    const w = await h.world();
+    const s = await storedRows(w);
+    for (const path of [`/v1/threads/${s.threadId}`, `/v1/threads/${s.threadId}/entries`]) {
+      const read = await w.member.browser.get(path);
+      expect(JSON.stringify(read.json), path).not.toContain("ana@example.test");
+      expect(entry(read.json, "b1")).toMatchObject({ admin_result_hidden: true });
+      expect(JSON.stringify(entry(read.json, "p1"))).toContain("before any store");
+      expect(JSON.stringify(entry(read.json, "x1"))).toContain("another branch");
+    }
+    const text = async (p: Person, id: string) =>
+      (await p.browser.get(`/v1/threads/${s.threadId}/entries/${id}/output`)).json.text;
+    expect(await text(w.member, "b1")).toBe(KAIJU_ADMIN_RESULT_HIDDEN);
+    expect(await text(w.member, "p1")).toBe("before any store");
+    expect(await text(w.member, "x1")).toBe("another branch");
+    expect(await text(w.admin, "b1")).toBe(SECRET);
+    // A page that starts after the store still knows of it.
+    const store = await h.fx.admin.query<{ seq: number }>(
+      `SELECT seq FROM thread_entries WHERE thread_id = $1 AND entry_id = 'a1'`,
+      [s.threadId],
+    );
+    const late = await w.member.browser.get(
+      `/v1/threads/${s.threadId}/entries?after=${store.rows[0]?.seq}`,
+    );
+    expect(entry(late.json, "a1")).toBeUndefined();
+    expect(entry(late.json, "b1")).toMatchObject({ admin_result_hidden: true });
+  });
+
+  it("keeps a loaded value hidden in a reader's fork, not in the owner's (KOBE-1076)", async () => {
+    const w = await h.world();
+    const s = await storedRows(w);
+    const copied = async (p: Person) => {
+      const fork = await p.browser.post(`/v1/threads/${s.threadId}/fork`, {});
+      expect(fork.status, JSON.stringify(fork.json)).toBe(201);
+      const { rows } = await h.fx.admin.query<{ entry_id: string; payload: unknown }>(
+        `SELECT entry_id, payload FROM thread_entries WHERE team_id = $1 AND thread_id = $2`,
+        [w.team, fork.json.thread_id],
+      );
+      expect(rows.map((r) => r.entry_id).sort()).toEqual(["a1", "b1", "e1", "e2", "p1", "st"]);
+      return JSON.stringify(rows);
+    };
+    const reader = await copied(w.member);
+    expect(reader).not.toContain("ana@example.test");
+    expect(reader).toContain("before any store");
+    expect(await copied(w.admin)).toContain("ana@example.test");
+  });
+
+  it("hides a loaded value in a reader's event stream, live and replayed (KOBE-1076)", async () => {
+    const w = await h.world();
+    const s = await storedRows(w);
+    const committed = (id: string, parent: string, text: string) => ({
+      type: "entry.committed" as const,
+      payload: {
+        entry_id: id,
+        parent_id: parent,
+        entry_type: "message",
+        payload: { type: "message", id, ...s.script(id, text) },
+      },
+    });
+    const live = await h.fx.stream(0, w.member, s.runId);
+    await withTeam(h.fx.db, w.team, (tx) =>
+      appendRunEventsInTx(tx, w.team, s.runId, [
+        committed("x1", "e2", "another branch"),
+        committed("b1", "a1", SECRET),
+        // Not stored in the thread, so nothing says what came before it (fail closed).
+        committed("zz", "b1", SECRET),
+      ]),
+    );
+    await h.fx.complete(w.team, s.runId);
+    const replay = await h.fx.stream(0, w.member, s.runId);
+    for (const seen of [await live.rest(), await replay.rest()].map((e) => JSON.stringify(e))) {
+      expect(seen).toContain('"entry_id":"b1"');
+      expect(seen).not.toContain("ana@example.test");
+      expect(seen).toContain("another branch");
+    }
+    const owner = await h.fx.stream(0, w.admin, s.runId);
+    expect(JSON.stringify(await owner.rest())).toContain("ana@example.test");
+  });
+
   it("hides tool.result previews in a reader's event stream", async () => {
     const w = await h.world();
     const s = await sharedThread(w);

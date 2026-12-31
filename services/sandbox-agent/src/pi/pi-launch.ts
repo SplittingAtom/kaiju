@@ -111,6 +111,11 @@ export interface PiLaunchInput {
    */
   readonly execExtension?: string | undefined;
   /**
+   * kaiju-codemode (KOBE-1076): a root-owned, read-only file that registers Pi's `codemode` without
+   * its model helpers. Loaded only when the run's config has `codemode: true`.
+   */
+  readonly codemodeExtension?: string | undefined;
+  /**
    * The agent announced the `files` capability (KOBE-149): the extension then registers
    * `share_file`. Meaningful only with {@link toolsExtension}.
    */
@@ -178,6 +183,8 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
     input.modelsExtension === undefined ? undefined : path.resolve(input.modelsExtension);
   const tools = input.toolsExtension === undefined ? undefined : path.resolve(input.toolsExtension);
   const exec = input.execExtension === undefined ? undefined : path.resolve(input.execExtension);
+  const codemode =
+    input.codemodeExtension === undefined ? undefined : path.resolve(input.codemodeExtension);
   const mcp = input.mcp !== undefined && input.mcp.servers.length > 0 ? input.mcp : undefined;
   if (mcp !== undefined) args.push("--extension", "builtin:mcp");
   // KOBE-1067: deferred connectors are found with Pi's `tool_search` (not loaded otherwise, as
@@ -194,16 +201,16 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
     const resolved = extension.startsWith("builtin:") ? undefined : path.resolve(extension);
     if (extension === "builtin:mcp" && mcp !== undefined) continue;
     if (extension === TOOL_SEARCH_EXTENSION && toolSearch) continue;
-    if (
-      resolved !== undefined &&
-      (resolved === policy || resolved === models || resolved === tools || resolved === exec)
-    )
+    if (resolved !== undefined && [policy, models, tools, exec, codemode].includes(resolved))
       continue;
     args.push("--extension", extension);
   }
   if (input.modelsExtension !== undefined) args.push("--extension", input.modelsExtension);
   if (input.toolsExtension !== undefined) args.push("--extension", input.toolsExtension);
   if (input.execExtension !== undefined) args.push("--extension", input.execExtension);
+  // KOBE-1076: only for an agent with codemode on; part of the key through the arguments.
+  if (input.config?.codemode === true && input.codemodeExtension !== undefined)
+    args.push("--extension", input.codemodeExtension);
   args.push("--extension", input.policyExtension);
   for (const dir of input.skillDirs ?? []) args.push("--skill", path.resolve(dir));
   const config = input.config;

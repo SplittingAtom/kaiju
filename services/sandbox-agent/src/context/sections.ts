@@ -138,6 +138,27 @@ function assistantSections(message: Rec): RawSection[] {
   });
 }
 
+/** Tools a script's section names at most (KOBE-1076). */
+const NESTED_NAMED = 6;
+
+/**
+ * The calls a script made (Pi's `nestedCalls`), for its result's label: "codemode: 3 calls (read,
+ * bash ×2)". Their results went to the script, not to the model, so they are no sections.
+ */
+function nestedLabel(nested: unknown): string {
+  const calls = isRecord(nested) && Array.isArray(nested.calls) ? nested.calls : [];
+  const counts = new Map<string, number>();
+  for (const call of calls) {
+    const name = isRecord(call) ? str(call.name) : "";
+    if (name !== "") counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  if (counts.size === 0) return "";
+  const names = [...counts].map(([name, n]) => (n === 1 ? name : `${name} ×${n}`));
+  const more = names.length > NESTED_NAMED ? ", …" : "";
+  const total = calls.length === 1 ? "1 call" : `${calls.length} calls`;
+  return `: ${total} (${names.slice(0, NESTED_NAMED).join(", ")}${more})`;
+}
+
 function messageSections(message: unknown, index: number, parts?: KaijuPromptParts): RawSection[] {
   if (!isRecord(message)) return [];
   switch (message.role) {
@@ -150,7 +171,8 @@ function messageSections(message: unknown, index: number, parts?: KaijuPromptPar
     case "toolResult": {
       const { text, images } = contentOf(message.content);
       const name = str(message.toolName) || "tool";
-      const label = message.isError === true ? `${name} (error)` : name;
+      const label =
+        (message.isError === true ? `${name} (error)` : name) + nestedLabel(message.nestedCalls);
       return [{ kind: "tool_result", label, text, ...(images > 0 ? { images } : {}) }];
     }
     // Session messages Pi converts before the call (`convertToLlm`).

@@ -126,6 +126,11 @@ ENV KAIJU_TOOLS_EXTENSION=/opt/kaiju/pi-extensions/kaiju-tools/index.js
 # the chart's sandbox.toolExecutor.enabled) switches the routing on or off per install.
 COPY --from=agent /out/dist/kaiju-exec/*.js /opt/kaiju/pi-extensions/kaiju-exec/
 ENV KAIJU_EXEC_EXTENSION=/opt/kaiju/pi-extensions/kaiju-exec/index.js
+# kaiju-codemode (KOBE-1076): Pi's codemode without its model helpers, loaded only for agents that
+# have it on. Loaded before kaiju-policy; root-owned and read-only like it; Pi's own package and its
+# own files only. The env var names it (and the agent then announces the `codemode` capability).
+COPY --from=agent /out/dist/kaiju-codemode/*.js /opt/kaiju/pi-extensions/kaiju-codemode/
+ENV KAIJU_CODEMODE_EXTENSION=/opt/kaiju/pi-extensions/kaiju-codemode/index.js
 # Egress for Pi's tools (KOBE-39): the BASH_ENV script that turns the agent's rotating egress
 # token file into HTTPS_PROXY for each bash tool call. Root-owned and read-only: it runs in every
 # tool's shell, so sandbox code must not be able to change it.
@@ -179,8 +184,8 @@ RUN groupadd --gid 1000 kaiju \
  && chown -R 0:0 /opt/kaiju/kernel && chmod 0444 /opt/kaiju/kernel/kaiju-kernel-bridge.py \
  && chmod 0555 /opt/kaiju/kernel \
  && chown -R 0:0 /opt/kaiju/pi-extensions \
- && chmod 0444 /opt/kaiju/pi-extensions/kaiju-policy/*.js /opt/kaiju/pi-extensions/kaiju-models/*.js /opt/kaiju/pi-extensions/kaiju-tools/*.js /opt/kaiju/pi-extensions/kaiju-exec/*.js \
- && chmod 0555 /opt/kaiju/pi-extensions /opt/kaiju/pi-extensions/kaiju-policy /opt/kaiju/pi-extensions/kaiju-models /opt/kaiju/pi-extensions/kaiju-tools /opt/kaiju/pi-extensions/kaiju-exec \
+ && chmod 0444 /opt/kaiju/pi-extensions/kaiju-policy/*.js /opt/kaiju/pi-extensions/kaiju-models/*.js /opt/kaiju/pi-extensions/kaiju-tools/*.js /opt/kaiju/pi-extensions/kaiju-exec/*.js /opt/kaiju/pi-extensions/kaiju-codemode/*.js \
+ && chmod 0555 /opt/kaiju/pi-extensions /opt/kaiju/pi-extensions/kaiju-policy /opt/kaiju/pi-extensions/kaiju-models /opt/kaiju/pi-extensions/kaiju-tools /opt/kaiju/pi-extensions/kaiju-exec /opt/kaiju/pi-extensions/kaiju-codemode \
  && chown kaiju:kaiju /workspace \
  && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
  && chown 0:1001 /opt/kaiju/bin/kaiju-runas && chmod 0750 /opt/kaiju/bin/kaiju-runas \

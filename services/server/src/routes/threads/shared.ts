@@ -5,7 +5,11 @@ import { BRANCH_LABEL_ERROR_HTTP_STATUS } from "@kaiju/protocol";
 import type { TeamVariables } from "../../authz/middleware.js";
 import type { ServerDeps } from "../../deps.js";
 import { param } from "../../http/request.js";
-import { loadAdminResultGate, redactEntry } from "../../threads/admin-redaction.js";
+import {
+  loadAdminResultGate,
+  redactEntry,
+  scriptsAfterStore,
+} from "../../threads/admin-redaction.js";
 import type { LabelError } from "../../threads/branches.js";
 import {
   decodeActivityCursor,
@@ -129,9 +133,9 @@ export async function readableEntries(
 ) {
   const page = await listEntries(tx, viewer, threadId, query.after, query.limit);
   const gate = await loadAdminResultGate(tx, viewer, ownerUserId);
-  return gate === undefined
-    ? page
-    : { ...page, entries: page.entries.map((e) => redactEntry(e, gate)) };
+  if (gate === undefined) return page;
+  const afterStore = await scriptsAfterStore(tx, viewer.teamId, threadId, page.entries);
+  return { ...page, entries: page.entries.map((e) => redactEntry(e, gate, afterStore)) };
 }
 
 /** The thread id path parameter, normalized to lowercase; undefined when it is not a uuid. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { AGENT_APPROVAL_MODES, DANGEROUS_APPROVAL_MODE } from "@kaiju/agent-file";
 import {
   splitLines,
@@ -32,7 +33,7 @@ export function useMayChooseDangerous(): boolean {
 
 /**
  * The editor's Capabilities section (KOBE-1031, spec AB-11; the fields of KOBE-476's Behaviour
- * tab but the starters): model, approval mode (Dangerous for admins only), the Skills picker and
+ * tab but the starters): model, approval mode (Dangerous for admins only), Codemode (KOBE-1076), the Skills picker and
  * its switch, and the Connectors with their Allowed / Denied tools. Errors come from the
  * agent-file schema, as before. The page adds what is not a draft field below (memory, skill
  * versions).
@@ -52,6 +53,7 @@ export function CapabilitiesFields({
     onChange({ ...form, [key]: value });
   const mayDangerous = useMayChooseDangerous();
   const { grid, wide } = useFieldGrid();
+  const codemodeHint = useId();
   const dangerous = form.approvalMode === DANGEROUS_APPROVAL_MODE;
   // A stored Dangerous mode stays visible to a non-admin (so opening never changes it).
   const modes = AGENT_APPROVAL_MODES.filter(
@@ -94,6 +96,19 @@ export function CapabilitiesFields({
           </p>
         </Notice>
       )}
+      <div className={wide}>
+        <Checkbox
+          checked={form.codemode}
+          aria-describedby={codemodeHint}
+          disabled={readOnly}
+          onChange={(e) => set("codemode", e.target.checked)}
+          label="Codemode: let the agent write scripts that call its tools"
+        />
+        <p id={codemodeHint} className="text-muted-foreground m-0 mt-1 ps-6 text-sm">
+          One script can make many tool calls, which saves the agent steps. Each call is still
+          allowed, asked about or denied on its own, exactly as without a script. Off by default.
+        </p>
+      </div>
       <div className={wide}>
         <SkillsField form={form} errors={errors} readOnly={readOnly} onChange={onChange} />
       </div>

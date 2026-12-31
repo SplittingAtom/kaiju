@@ -174,6 +174,11 @@ A thread that used admin tools can still be shared. Teammates see that an admin 
 summary, but its result reads "Admin result hidden" unless they hold the same permission now. The
 same applies to their forks of the thread. The owner always sees everything.
 
+The result of a script ([Codemode](../agents/agents.md#codemode)) is hidden when the script called an
+admin tool the reader lacks the permission for. Scripts can also store values for later scripts, so
+once one on a branch has, readers see "Admin result hidden" on every script result after it there,
+even when no admin tool was involved.
+
 The redaction covers tool results only. The agent's own answers, and the summaries Kaiju writes
 when it compacts a long thread or a branch, may restate what a tool returned; those are not
 hidden and are copied into a reader's fork. Before you share a thread where the agent read

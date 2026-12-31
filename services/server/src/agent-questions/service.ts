@@ -274,6 +274,21 @@ export async function pollQuestion(
   });
 }
 
+/**
+ * KOBE-1076: the script that made this `ask_user` call has ended, so nothing waits for the answer:
+ * its pending question is cancelled and the run goes on. No question, or one already resolved, is
+ * left alone.
+ */
+export async function cancelQuestionOfCall(db: KaijuDb, caller: QuestionCaller): Promise<void> {
+  await withAppendTx(db, caller.teamId, async (tx) => {
+    const locked = await lockCallerRun(tx, caller);
+    if (!locked) return;
+    const row = await lockQuestionOfCall(tx, caller.teamId, locked.run.id, caller.toolCallId);
+    if (row?.status !== "pending" || row.userId !== caller.userId) return;
+    await resolveQuestionInTx(tx, locked.thread, locked.run, row, { status: "cancelled" });
+  });
+}
+
 /** Whether a question still waits for its answer (a held poll's cheap re-check). */
 export async function questionPending(
   db: KaijuDb,

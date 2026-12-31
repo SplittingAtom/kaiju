@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { APPROVAL_TTL_MS, canonicalJson, type PolicyInput } from "@kaiju/protocol";
 import { metrics } from "@kaiju/telemetry";
@@ -132,6 +133,227 @@ describe("expiry and run ends", () => {
     expect(await runStatus(w.team, w.runId)).toBe("running");
     // KOBE-854 review LOW-1: an approval lost with its connection counts as expired.
     await expect.poll(() => metrics.value("kaiju_approvals_expired_total")).toBe(expired + 1);
+  });
+});
+
+describe("calls made inside a script (KOBE-1076)", () => {
+  let piSeq = 0;
+  /** Pi's end event of a call, as the sandbox sends it; a script's is all a waiting call gets. */
+  const end = (w: World, toolCallId: string) =>
+    w.sb.send({
+      v: 1,
+      type: "pi.event",
+      run_id: w.runId,
+      thread_id: w.threadId,
+      seq: (piSeq += 1),
+      event: {
+        type: "tool_execution_end",
+        toolCallId,
+        toolName: "codemode",
+        result: { content: [{ type: "text", text: "Script failed" }] },
+        isError: true,
+      },
+    } as never);
+
+  it("each has its own decision and approval; approving one leaves the others waiting", async () => {
+    const w = await world();
+    await askRule(w, "bash");
+    const input = { command: "true" };
+    const one = check(w, "bash", input, "cm1/1", "cm1");
+    const two = check(w, "bash", input, "cm1/2", "cm1");
+    const [p1, p2] = [await one.pending(), await two.pending()];
+    expect(p1.approval_id).not.toBe(p2.approval_id);
+    expect((await decide(w.owner, p1.approval_id, { decision: "allow" })).status).toBe(200);
+    expect((await one.result()).decision).toBe("allow");
+    expect((await approvalRow(p2.approval_id)).status).toBe("pending");
+    expect(await runStatus(w.team, w.runId)).toBe("waiting_approval");
+    expect((await decide(w.owner, p2.approval_id, { decision: "deny" })).status).toBe(200);
+    expect((await two.result()).decision).toBe("deny");
+    expect(await runStatus(w.team, w.runId)).toBe("running");
+  });
+
+  it("a script that ends while a call waits expires its approval; the run goes on, not failed", async () => {
+    piSeq = 0;
+    const w = await world();
+    await askRule(w, "bash");
+    const nested = check(w, "bash", { command: "true" }, "cm1/1", "cm1");
+    const other = check(w, "bash", { command: "ls" }, "call-other");
+    const [pending, untouched] = [await nested.pending(), await other.pending()];
+    end(w, "cm1");
+    expect((await nested.result()).decision).toBe("deny");
+    expect(await approvalRow(pending.approval_id)).toMatchObject({
+      status: "expired",
+      cause: "run_interrupted",
+    });
+    expect((await decide(w.owner, pending.approval_id, { decision: "allow" })).status).toBe(409);
+    // A call outside the script keeps waiting.
+    expect((await approvalRow(untouched.approval_id)).status).toBe("pending");
+    await decide(w.owner, untouched.approval_id, { decision: "allow" });
+    expect((await other.result()).decision).toBe("allow");
+    expect(await runStatus(w.team, w.runId)).toBe("running");
+  });
+
+  it("a script that ends while its question waits cancels the question; the run goes on", async () => {
+    piSeq = 0;
+    const w = await world([], ["ask_user"]);
+    const input = {
+      questions: [
+        {
+          id: "region",
+          prompt: "Which region?",
+          kind: "single",
+          options: [
+            { value: "eu", label: "EU" },
+            { value: "us", label: "US" },
+          ],
+        },
+      ],
+    };
+    expect((await check(w, "ask_user", input, "cm1/1", "cm1").result()).decision).toBe("allow");
+    w.sb.send({
+      v: 1,
+      type: "ask.create",
+      request_id: "ask1",
+      run_id: w.runId,
+      thread_id: w.threadId,
+      tool_call_id: "cm1/1",
+      tool: "ask_user",
+      input,
+    } as never);
+    await expect.poll(() => runStatus(w.team, w.runId)).toBe("waiting_approval");
+    end(w, "cm1");
+    await expect.poll(() => runStatus(w.team, w.runId)).toBe("running");
+    const { rows } = await fx.admin.query<{ status: string }>(
+      `SELECT status FROM agent_questions WHERE run_id = $1`,
+      [w.runId],
+    );
+    expect(rows).toEqual([{ status: "cancelled" }]);
+  });
+
+  const REGION = {
+    questions: [
+      {
+        id: "region",
+        prompt: "Which region?",
+        kind: "single",
+        options: [
+          { value: "eu", label: "EU" },
+          { value: "us", label: "US" },
+        ],
+      },
+    ],
+  };
+  const askCreate = (w: World) =>
+    w.sb.send({
+      v: 1,
+      type: "ask.create",
+      request_id: "ask1",
+      run_id: w.runId,
+      thread_id: w.threadId,
+      tool_call_id: "cm1/1",
+      tool: "ask_user",
+      input: REGION,
+    } as never);
+  const questions = async (w: World) =>
+    (
+      await fx.admin.query<{ status: string }>(
+        `SELECT status FROM agent_questions WHERE run_id = $1`,
+        [w.runId],
+      )
+    ).rows.map((r) => r.status);
+  const askAnswered = (w: World) =>
+    w.sb.until(() => w.sb.frames("ask.create_result").find((f) => f.request_id === "ask1"));
+
+  it("a script that ends while its question is still being written leaves no question open", async () => {
+    piSeq = 0;
+    const w = await world([], ["ask_user"]);
+    expect((await check(w, "ask_user", REGION, "cm1/1", "cm1").result()).decision).toBe("allow");
+    // Hold the create at its first read (the wait setting), so the script's end is handled first
+    // and finds no question to cancel.
+    const hold = new pg.Client({ connectionString: fx.database.adminUrl });
+    await hold.connect();
+    try {
+      await hold.query("BEGIN");
+      await hold.query(`LOCK TABLE site_settings IN ACCESS EXCLUSIVE MODE`);
+      askCreate(w);
+      await expect
+        .poll(async () => {
+          const { rows } = await fx.admin.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM pg_locks
+              WHERE relation = 'site_settings'::regclass AND NOT granted`,
+          );
+          return rows[0]?.n;
+        })
+        .toBeGreaterThan(0);
+      end(w, "cm1");
+      // The end was taken in: a later check of the script is refused.
+      const late = await check(w, "bash", { command: "true" }, "cm1/2", "cm1").result();
+      expect(late.decision).toBe("deny");
+      // eslint-disable-next-line kaiju/no-test-sleep -- the end's own cancel finds no row and leaves no trace to wait for
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await questions(w)).toEqual([]);
+    } finally {
+      await hold.query("COMMIT");
+      await hold.end();
+    }
+    expect(await askAnswered(w)).toMatchObject({ ok: false });
+    expect(await questions(w)).toEqual(["cancelled"]);
+    await expect.poll(() => runStatus(w.team, w.runId)).toBe("running");
+  });
+
+  it("a question sent after its script ended is refused; no card opens", async () => {
+    piSeq = 0;
+    const w = await world([], ["ask_user"]);
+    expect((await check(w, "ask_user", REGION, "cm1/1", "cm1").result()).decision).toBe("allow");
+    end(w, "cm1");
+    askCreate(w);
+    expect(await askAnswered(w)).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+    expect(await questions(w)).toEqual([]);
+    expect(await runStatus(w.team, w.runId)).toBe("running");
+  });
+
+  it("a script that ends just as its approval is allowed: one outcome, nothing left open", async () => {
+    for (const order of ["allow first", "end first", "together"] as const) {
+      piSeq = 0;
+      const w = await world();
+      await askRule(w, "bash");
+      const nested = check(w, "bash", { command: "true" }, "cm1/1", "cm1");
+      const { approval_id: id } = await nested.pending();
+      if (order === "end first") end(w, "cm1");
+      const deciding = decide(w.owner, id, { decision: "allow" });
+      if (order === "allow first") await deciding;
+      if (order !== "end first") end(w, "cm1");
+      const decided = await deciding;
+      const result = await nested.result();
+      const row = await approvalRow(id);
+      if (order === "allow first") expect(decided.status).toBe(200);
+      expect([200, 409], order).toContain(decided.status);
+      // The sandbox hears allow only for an approval that stands; else the approval is void.
+      expect(row.status, order).toBe(result.decision === "allow" ? "allowed" : "expired");
+      if (decided.status === 409) expect(result.decision).toBe("deny");
+      await expect.poll(() => runStatus(w.team, w.runId), { message: order }).toBe("running");
+      expect((await decide(w.owner, id, { decision: "allow" })).status, order).toBe(409);
+      const resolved = (await events(w.team, w.runId)).filter(
+        (e) => e.type === "approval.resolved",
+      );
+      expect(resolved.length, order).toBeGreaterThan(0);
+      // Nothing more can be asked or allowed under the ended script.
+      const late = await check(w, "bash", { command: "true" }, "cm1/2", "cm1").result();
+      expect(late.decision, order).toBe("deny");
+    }
+  });
+
+  it("a check that arrives after its script ended is refused without asking anyone", async () => {
+    piSeq = 0;
+    const w = await world();
+    await askRule(w, "bash");
+    end(w, "cm1");
+    const late = await check(w, "bash", { command: "true" }, "cm1/2", "cm1").result();
+    expect(late.decision === "deny" && late.message).toMatch(
+      /script that made this call has ended/,
+    );
+    const { rows } = await fx.admin.query(`SELECT 1 FROM approvals WHERE run_id = $1`, [w.runId]);
+    expect(rows).toHaveLength(0);
   });
 });
 

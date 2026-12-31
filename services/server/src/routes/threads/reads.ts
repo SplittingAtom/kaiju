@@ -3,10 +3,18 @@ import { type TeamVariables } from "../../authz/middleware.js";
 import { pinnedVersionIsDangerous } from "../../policy/dangerous-mode.js";
 import { pinnedAgentName, pinnedVersionDisplay } from "../../agents/version-icon.js";
 import { agentStatusOf, findPinnableAgent, latestPinnedVersion } from "../../agents/versions.js";
-import { KAIJU_ADMIN_RESULT_HIDDEN } from "@kaiju/protocol";
+import { CODEMODE_TOOL, KAIJU_ADMIN_RESULT_HIDDEN } from "@kaiju/protocol";
 import { readLineage } from "../../threads/lineage.js";
-import { findToolOutput, readOffloadedOutput } from "../../threads/entry-output.js";
-import { loadAdminResultGate } from "../../threads/admin-redaction.js";
+import {
+  findToolOutput,
+  nestedCallsOfEntry,
+  readOffloadedOutput,
+} from "../../threads/entry-output.js";
+import {
+  entriesAfterStore,
+  hidesToolResult,
+  loadAdminResultGate,
+} from "../../threads/admin-redaction.js";
 import { findThread, summarizeOne } from "../../threads/repository.js";
 import { entriesQuerySchema, entryIdSchema } from "../../threads/schemas.js";
 import { threadCard } from "../../threads/card.js";
@@ -118,14 +126,33 @@ export function threadReadRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariable
     c.header("X-Content-Type-Options", "nosniff");
     const looked = await asViewer(c, async (tx, viewer) => {
       const thread = await findThread(tx, viewer, id);
-      if (!thread) return { found: { kind: "thread_not_found" as const }, gate: undefined };
-      return {
-        found: await findToolOutput(tx, viewer.teamId, id, entryId.data),
-        // KOBE-623 (KA6): a reader without the tool's permission gets no Kaiju admin output.
-        gate: await loadAdminResultGate(tx, viewer, thread.thread.ownerUserId),
-      };
+      if (!thread)
+        return {
+          found: { kind: "thread_not_found" as const },
+          gate: undefined,
+          nested: undefined,
+          afterStore: false,
+        };
+      const found = await findToolOutput(tx, viewer.teamId, id, entryId.data);
+      // KOBE-623 (KA6): a reader without the tool's permission gets no Kaiju admin output.
+      const gate = await loadAdminResultGate(tx, viewer, thread.thread.ownerUserId);
+      // KOBE-1076: nor through a script that called one. An offloaded result's calls are not in
+      // the row, so such a script is hidden from readers (`"offloaded"` names no calls).
+      const nested =
+        gate === undefined
+          ? undefined
+          : found.kind === "offloaded"
+            ? "offloaded"
+            : await nestedCallsOfEntry(tx, viewer.teamId, id, entryId.data);
+      // Nor through a script that loaded what an earlier one stored.
+      const afterStore =
+        gate !== undefined &&
+        found.kind === "inline" &&
+        found.output.tool_name === CODEMODE_TOOL &&
+        (await entriesAfterStore(tx, viewer.teamId, id, [entryId.data])).size > 0;
+      return { found, gate, nested, afterStore };
     });
-    const { found, gate } = looked;
+    const { found, gate, nested, afterStore } = looked;
     if (found.kind === "thread_not_found") return fail(c, "thread_not_found");
     if (found.kind === "missing") return fail(c, "entry_not_found");
     if (found.kind === "not_a_tool_output") return fail(c, "not_a_tool_output");
@@ -137,7 +164,8 @@ export function threadReadRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariable
     if (output === "not_a_tool_output") return fail(c, "not_a_tool_output");
     if (output === "busy" || output === "timed_out") return fail(c, "output_busy");
     if (typeof output === "string") return fail(c, "entry_unavailable");
-    if (gate?.hides(output.tool_name)) {
+    const calls = nested === "offloaded" && output.tool_name !== CODEMODE_TOOL ? undefined : nested;
+    if (gate && hidesToolResult(gate, output.tool_name, calls, afterStore)) {
       return c.json({
         entry_id: entryId.data,
         ...output,

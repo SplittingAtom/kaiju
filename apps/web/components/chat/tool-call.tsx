@@ -3,7 +3,14 @@
 import { SideLine, type SideOpen } from "../apps/app-side-line";
 import { ToolCardApp } from "../apps/tool-card-app";
 import { useAuiState, type ToolCallMessagePartProps } from "@assistant-ui/react";
-import { BanIcon, CheckIcon, CircleAlertIcon, ClockIcon, LoaderIcon } from "lucide-react";
+import {
+  BanIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  CircleSlashIcon,
+  ClockIcon,
+  LoaderIcon,
+} from "lucide-react";
 import { REMEMBER_SCOPE_LABELS } from "@kaiju/protocol";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { noteUnknownInput } from "../../lib/build/build-watcher";
@@ -36,9 +43,17 @@ import {
 } from "./agent-run-cards";
 import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
+import { ApprovalMarkerRow } from "./markers";
+import { Button } from "../ui/button";
+import {
+  nestedCallRows,
+  nestedCallStandsOut,
+  type NestedCallRow,
+} from "../../lib/chat/nested-calls";
 import { EDIT_SKILL_DRAFT_TOOL, SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
 import {
   ASK_USER_TOOL,
+  CODEMODE_TOOL,
   OPEN_FILE_TOOL,
   PROPOSE_FILE_EDIT_TOOL,
   SHOW_MEMORY_ITEM_TOOL,
@@ -62,6 +77,13 @@ import {
 
 const NO_ACTIVITY: ToolActivity = { egressBlocked: [], artifacts: [], files: [] };
 
+/** The card's input: a script (KOBE-1076) as the code it is, anything else as JSON. */
+function shownInput(toolName: string, argsText: string | undefined, args: unknown): string {
+  const code = (args as { readonly code?: unknown } | undefined)?.code;
+  if (toolName === CODEMODE_TOOL && typeof code === "string") return code;
+  return pretty(argsText, args);
+}
+
 function pretty(argsText: string | undefined, args: unknown): string {
   try {
     return JSON.stringify(argsText ? JSON.parse(argsText) : args, null, 2);
@@ -75,17 +97,22 @@ function resultText(result: unknown): string {
   return typeof result === "string" ? result : JSON.stringify(result, null, 2);
 }
 
-export type Outcome = "denied" | "error" | "done" | "waiting" | "running";
+export type Outcome = "denied" | "error" | "done" | "waiting" | "running" | "unfinished";
 
 function outcomeOf(activity: ToolActivity, props: ToolCallMessagePartProps): Outcome {
   if (activity.denied) return "denied";
   const isError = props.isError ?? activity.result?.is_error ?? false;
   if (isError) return "error";
   if (props.result !== undefined || activity.result) return "done";
-  if (activity.approvalRequested && !activity.approvalResolved) return "waiting";
-  if (waitsForInput(activity) || waitsForAnswer(activity)) return "waiting";
-  return "running";
+  return needsMember(activity) ? "waiting" : "running";
 }
+
+const waitsForApproval = (activity: ToolActivity) =>
+  activity.approvalRequested !== undefined && activity.approvalResolved === undefined;
+
+/** The call waits for the member: an approval, a connector's input request or a question. */
+const needsMember = (activity: ToolActivity) =>
+  waitsForApproval(activity) || waitsForInput(activity) || waitsForAnswer(activity);
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
   denied: "Denied by policy",
@@ -93,6 +120,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
   done: "Done",
   waiting: "Waiting for approval",
   running: "Running…",
+  unfinished: "Did not finish",
 };
 
 /**
@@ -121,6 +149,7 @@ const OUTCOME_ICON: Record<Outcome, ComponentType<{ className?: string }>> = {
   done: CheckIcon,
   waiting: ClockIcon,
   running: LoaderIcon,
+  unfinished: CircleSlashIcon,
 };
 
 /**
@@ -134,6 +163,7 @@ export const OUTCOME_TONE: Record<Outcome, StatusTone> = {
   done: "done",
   waiting: "attention",
   running: "running",
+  unfinished: "done",
 };
 
 /**
@@ -430,9 +460,15 @@ function endedAt(live: LiveRun | undefined): number | undefined {
  * list trimmed is read in full then, KOBE-208). Approval, artifact and file slots are filled by
  * KOBE-37/55/54 (`slots.tsx`) and stay outside the collapsed part.
  */
-export function ToolCallCard(props: ToolCallMessagePartProps) {
+export function ToolCallCard(
+  props: ToolCallMessagePartProps & {
+    /** A script made this call and ended first (KOBE-1076): it shows no more as running. */
+    readonly unfinished?: boolean;
+  },
+) {
   const extras = useKaijuExtras();
-  const activity = extras?.state.live?.tools[props.toolCallId] ?? NO_ACTIVITY;
+  const live = extras?.state.live;
+  const activity = live?.tools[props.toolCallId] ?? NO_ACTIVITY;
   const { open, setOpen } = useDisclosure();
   // Its MCP app open in the side column: the card is one line that brings it forward (KOBE-976).
   const [side, setSide] = useState<SideOpen | null>(null);
@@ -445,7 +481,27 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
     return meta?.kind === "assistant" && meta.live;
   });
   const { output: full, retry } = useFullOutput(fullEntry, open);
-  const outcome = outcomeOf(activity, props);
+  const own = outcomeOf(activity, props);
+  const nested = nestedCallRows(
+    props.toolCallId,
+    live?.tools,
+    (props.artifact as Partial<ToolPartArtifact> | undefined)?.nested ?? [],
+    (own !== "running" && own !== "waiting") || live?.terminal !== undefined,
+  );
+  // A script waits when one of its calls does: the card says for what.
+  const waitingCall =
+    own === "running"
+      ? nested
+          .map((row) => live?.tools[row.toolCallId] ?? NO_ACTIVITY)
+          .find((a) => a.result === undefined && !a.denied && needsMember(a))
+      : undefined;
+  const outcome: Outcome =
+    props.unfinished === true && (own === "running" || own === "waiting")
+      ? "unfinished"
+      : waitingCall !== undefined
+        ? "waiting"
+        : own;
+  const waits = waitingCall ?? activity;
   const timing = props.timing;
   // KOBE-487: a tool newer than this build renders as this generic card; check for a new build.
   useEffect(() => {
@@ -469,10 +525,8 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
       label={outcomeLabel(
         outcome,
         activity.denied,
-        activity.approvalRequested === undefined || activity.approvalResolved !== undefined
-          ? waitsForInput(activity)
-          : false,
-        waitsForAnswer(activity),
+        waitsForApproval(waits) ? false : waitsForInput(waits),
+        waitsForAnswer(waits),
       )}
       took={took}
     />
@@ -497,7 +551,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         }
       >
         <ToolCardBody
-          input={pretty(props.argsText, props.args)}
+          input={shownInput(props.toolName, props.argsText, props.args)}
           result={resultText(props.result) || (activity.result?.preview ?? "")}
           error={outcome === "error"}
           truncated={props.result === undefined && activity.result?.truncated === true}
@@ -531,6 +585,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         failed={outcome === "error" || outcome === "denied"}
         running={outcome === "running"}
       />
+      <NestedCalls rows={nested} live={live} />
       {props.toolName.startsWith("mcp__") && (
         <div className="px-4 empty:hidden">
           <ToolCardTask toolCallId={props.toolCallId} liveTask={activity.task?.task} />
@@ -544,5 +599,77 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         />
       )}
     </section>
+  );
+}
+
+/** A script with at most this many calls lists them all. */
+const NESTED_SHOWN = 5;
+
+/**
+ * The calls a script made (KOBE-1076), under its card in order, each its own tool card with its
+ * approval, files and outcome. A long list shows the calls that need the member or left something
+ * behind; the rest open on demand.
+ */
+function NestedCalls({
+  rows,
+  live,
+}: {
+  readonly rows: readonly NestedCallRow[];
+  readonly live: LiveRun | undefined;
+}) {
+  const [all, setAll] = useState(false);
+  if (rows.length === 0) return null;
+  const long = rows.length > NESTED_SHOWN;
+  const shown =
+    !long || all ? rows : rows.filter((r) => nestedCallStandsOut(live?.tools[r.toolCallId]));
+  return (
+    <div
+      role="group"
+      aria-label="Calls this script made"
+      data-kaiju-nested-calls={rows.length}
+      className="border-border ms-4 me-2 mb-2 border-s ps-2"
+    >
+      {long && (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          aria-expanded={all}
+          onClick={() => setAll((open) => !open)}
+        >
+          {all ? "Show fewer calls" : `Show all ${rows.length} calls`}
+        </Button>
+      )}
+      {shown.map((row) => (
+        <NestedCall key={row.toolCallId} row={row} />
+      ))}
+    </div>
+  );
+}
+
+const noop = () => undefined;
+
+function NestedCall({ row }: { readonly row: NestedCallRow }) {
+  return (
+    <>
+      <ToolCallCard
+        type="tool-call"
+        toolCallId={row.toolCallId}
+        toolName={row.toolName}
+        args={row.args as ToolCallMessagePartProps["args"]}
+        argsText={row.argsNote ?? JSON.stringify(row.args)}
+        result={row.result}
+        isError={row.isError}
+        {...(row.durationMs === undefined
+          ? {}
+          : { timing: { startedAt: 0, completedAt: row.durationMs } })}
+        status={{ type: "complete" }}
+        addResult={noop}
+        resume={noop}
+        respondToApproval={() => Promise.resolve()}
+        unfinished={row.unfinished}
+      />
+      <ApprovalMarkerRow toolCallId={row.toolCallId} />
+    </>
   );
 }

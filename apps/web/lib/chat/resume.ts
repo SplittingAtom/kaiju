@@ -33,11 +33,21 @@ export function browserResumeStore(): ResumeStore | undefined {
   }
 }
 
+/** A script's call keeps an input this small (KOBE-1076: no entry holds it until the script ends). */
+const MAX_NESTED_INPUT = 1_000;
+
+function keptInput(call: NonNullable<ToolActivity["call"]>): typeof call.input {
+  return call.parent_tool_call_id !== undefined &&
+    JSON.stringify(call.input).length <= MAX_NESTED_INPUT
+    ? call.input
+    : {};
+}
+
 /** Tool activity without what the entries already hold (inputs) and with short previews. */
 function trimTool(tool: ToolActivity): ToolActivity {
   return {
     ...tool,
-    ...(tool.call ? { call: { ...tool.call, input: {} } } : {}),
+    ...(tool.call ? { call: { ...tool.call, input: keptInput(tool.call) } } : {}),
     ...(tool.result
       ? { result: { ...tool.result, preview: tool.result.preview.slice(0, MAX_PREVIEW) } }
       : {}),

@@ -105,6 +105,26 @@ confirmation, a short form or a page to open). That card works like an approval 
 waits for you and only you can answer. See
 [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input).
 
+### Approvals inside a script
+
+An agent with [Codemode](../agents/agents.md#codemode) can write a script that calls several tools.
+A call in it that needs approval shows its card under the script's tool card, and the script waits
+for you. Your decision is for that call only: the script's other calls are decided on their own,
+and each may show its own card. If you deny it, the script is told so and may go on without it.
+When the script ends before you answer (it had a time limit, or stopped at another call's error), the
+card turns to **Expired**, the tool does not run, and the conversation goes on.
+
+Two actions can answer the script before you do, as they answer the agent outside a script:
+
+- a **project commit** (`commit_project`) that needs your approval;
+- **saving project memory** (`remember`) when a rule already lets the agent use the tool: a project
+  note still needs your approval.
+
+The script is told that the approval is pending and goes on without waiting, so the card can stay
+open after the script has ended. If you allow it, the commit is made or the note is saved then. If you
+deny it, stop the run, or the agent finishes its turn first, nothing is written. Unanswered for an
+hour, it expires and the run stops, like any approval.
+
 ## Admin changes
 
 When the agent changes a Kaiju setting for you through the built-in Kaiju connector (for example a

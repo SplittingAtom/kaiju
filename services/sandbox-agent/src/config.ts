@@ -98,6 +98,11 @@ const configSchema = z.object({
    */
   KAIJU_EXEC_EXTENSION: z.string().startsWith("/").optional(),
   /**
+   * kaiju-codemode (KOBE-1076): root-owned, read-only, loaded only for runs whose agent has codemode
+   * on. Optional: unset, the agent announces no `codemode` and no run gets it (the image sets it).
+   */
+  KAIJU_CODEMODE_EXTENSION: z.string().startsWith("/").optional(),
+  /**
    * KOBE-167 rollout switch (the chart's `sandbox.toolExecutor.enabled`, via the server's pod
    * spec): "true"/"1" routes every Pi's built-in tools to an executor under the partner uid of its
    * Pi identity (needs KAIJU_EXEC_EXTENSION); "false"/"0" leaves them in Pi. Unset: on outside
@@ -169,6 +174,8 @@ export interface Config {
   readonly toolsExtension?: string;
   /** kaiju-exec (KOBE-167); undefined = Pi runs its own tools. */
   readonly execExtension?: string;
+  /** kaiju-codemode (KOBE-1076); undefined = no run gets codemode. */
+  readonly codemodeExtension?: string;
   /** KOBE-167: route the tools to the partner-uid executor (needs `execExtension`). */
   readonly toolExecutor: boolean;
   /** KOBE-71: the Pi identity helper; undefined = Pi runs as the agent's uid. */
@@ -235,6 +242,9 @@ export function loadConfig(
     noProxy: c.NO_PROXY,
     policyExtension: c.KAIJU_POLICY_EXTENSION,
     ...(c.KAIJU_TOOLS_EXTENSION === undefined ? {} : { toolsExtension: c.KAIJU_TOOLS_EXTENSION }),
+    ...(c.KAIJU_CODEMODE_EXTENSION === undefined
+      ? {}
+      : { codemodeExtension: c.KAIJU_CODEMODE_EXTENSION }),
     ...(c.KAIJU_EXEC_EXTENSION === undefined ? {} : { execExtension: c.KAIJU_EXEC_EXTENSION }),
     toolExecutor:
       c.KAIJU_TOOL_EXECUTOR === undefined

@@ -546,7 +546,7 @@ describe("dry run (ac: one model call, nothing executed)", () => {
     const out = await call("dana", r, "dry_run_agent_draft", {
       agent_id: made.agent_id,
       request: "Tidy my notes",
-      tools: ["write", "bash"],
+      tools: ["write", "bash", "codemode"],
     });
     expect(out.ok, JSON.stringify(out)).toBe(true);
     const result = (out as Extract<Out, { ok: true }>).result as Ok;
@@ -555,12 +555,12 @@ describe("dry run (ac: one model call, nothing executed)", () => {
     const byTool = Object.fromEntries(
       result.calls.map((c: { tool: string; outcome: string }) => [c.tool, c.outcome]),
     );
-    expect(byTool).toMatchObject({ read: "allowed", bash: "refused" });
+    expect(byTool).toMatchObject({ read: "allowed", bash: "refused", codemode: "refused" });
     expect(byTool.write).toBeDefined();
     const runsAfter = await admin.query(`SELECT count(*)::int AS n FROM runs`);
     expect(runsAfter.rows[0]).toEqual(runsBefore.rows[0]);
     const [line] = await audits("agent.dry_run", made.agent_id);
-    expect(line?.target).toMatchObject({ allowed: ["read"], refused: ["bash"] });
+    expect(line?.target).toMatchObject({ allowed: ["read"], refused: ["bash", "codemode"] });
     expect(JSON.stringify(line?.target)).not.toContain("Tidy my notes");
     await endRun(r);
   });
