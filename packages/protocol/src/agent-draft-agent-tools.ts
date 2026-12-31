@@ -380,6 +380,7 @@ export const AGENT_DRAFT_NOTE_FIELDS = [
   "tools.allow",
   "tools.deny",
   "approval_mode",
+  "codemode",
   "starters",
   "prompt",
   "memory",

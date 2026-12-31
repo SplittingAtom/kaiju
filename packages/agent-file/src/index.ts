@@ -11,6 +11,7 @@ export {
   agentFrontmatterSchema,
   agentScenarioSchema,
   kaijuMetadataSchema,
+  agentCodemode,
   agentSkills,
   agentWarnings,
   agentApprovalModeSchema,

@@ -66,6 +66,7 @@ export const FRONTMATTER_KEYS = [
   "connectors",
   "tools",
   "approval_mode",
+  "codemode",
   "starters",
 ] as const;
 
@@ -198,6 +199,11 @@ export const agentFrontmatterSchema = z
     connectors: connectorsSchema.optional(),
     tools: toolsSchema.optional(),
     approval_mode: agentApprovalModeSchema.optional(),
+    /**
+     * Codemode (KOBE-1076): the agent may write scripts that call its tools. Off unless `true`. It
+     * adds no tool and skips no prompt: the server decides the script and each call in it.
+     */
+    codemode: z.boolean().optional(),
     starters: uniqueList(text(AGENT_FILE_LIMITS.starter), AGENT_FILE_LIMITS.starters).optional(),
   })
   .strict()
@@ -281,6 +287,11 @@ export function agentConnectors(frontmatter: AgentFrontmatter): {
 /** Whether the agent asks for Dangerous mode (AC1); whether it applies is the server's call. */
 export function isDangerousMode(frontmatter: Pick<AgentFrontmatter, "approval_mode">): boolean {
   return frontmatter.approval_mode === DANGEROUS_APPROVAL_MODE;
+}
+
+/** Whether the agent has codemode on (KOBE-1076): only an explicit `true`. */
+export function agentCodemode(frontmatter: Pick<AgentFrontmatter, "codemode">): boolean {
+  return frontmatter.codemode === true;
 }
 
 /** A glob that matches every tool name (only `*` wildcards). */

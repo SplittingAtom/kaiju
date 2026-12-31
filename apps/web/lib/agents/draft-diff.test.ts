@@ -22,6 +22,19 @@ describe("draftDiff (KOBE-1031, spec 5.2)", () => {
     ]);
   });
 
+  it("shows codemode as off and on (KOBE-1076)", () => {
+    const [diff] = draftDiff(state({ name: "T" }), state({ name: "T", codemode: true }), [
+      "codemode",
+    ]);
+    expect(diff).toMatchObject({
+      label: "Codemode",
+      rows: [
+        { kind: "removed", text: "off" },
+        { kind: "added", text: "on" },
+      ],
+    });
+  });
+
   it("lists added and removed entries of list fields", () => {
     const before = state({ name: "T", tools: { allow: ["read", "mcp__jira__search"] } });
     const after = state({
