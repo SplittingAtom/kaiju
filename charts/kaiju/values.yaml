@@ -949,6 +949,13 @@ postgres:
       log_min_duration_statement: "1000"
       log_lock_waits: "on"
       track_io_timing: "on"
+    # Exact per-statement statistics (KOBE-1083, docs/perf/pg-stat-statements.md), off by default.
+    # Switching it on OR off is a rolling restart of every Postgres instance: CloudNativePG loads
+    # (or removes) the library and creates (or drops) the extension by itself. Adds the
+    # pg_stat_statements.max, .track and .track_utility settings; the same keys in `parameters`
+    # above win (any pg_stat_statements.* key there loads the library too, even with this off).
+    pgStatStatements:
+      enabled: false
     # CPU and memory of each instance's pod (spec.resources). Memory requests equal the limit, so
     # shared_buffers is never squeezed out by node pressure; raise both with shared_buffers. The
     # chart refuses a shared_buffers above 40 % of this memory (an OOM loop otherwise); the memory

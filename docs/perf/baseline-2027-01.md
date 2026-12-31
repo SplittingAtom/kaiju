@@ -268,5 +268,8 @@ work.
 3. On the primary: `pg-table-stats.sql`, `pg-activity-sample.sql`, and a 2-minute
    `pg_stat_database.xact_commit` delta; the slow log is the Postgres container's log
    (`duration:` lines).
+   With `postgres.cnpg.pgStatStatements.enabled` (KOBE-1083) also
+   [`pg-stat-statements.sql`](pg-stat-statements.sql), for exact numbers instead of samples
+   ([how](pg-stat-statements.md)).
 4. Prometheus (from inside the cluster): the queries in the Method table, `[7d]` windows.
 5. `gh run list --workflow ci.yml --created <from>..<to> --limit 1500 --json …`.
