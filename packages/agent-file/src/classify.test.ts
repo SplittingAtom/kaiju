@@ -12,7 +12,7 @@ const U: AgentChangeUniverse = {
   defaultApprovalMode: "ask-on-write",
 };
 
-type Powers = Pick<AgentFrontmatter, "tools" | "connectors" | "approval_mode">;
+type Powers = Pick<AgentFrontmatter, "tools" | "connectors" | "approval_mode" | "codemode">;
 const state = (frontmatter: Powers = {}, memory: AgentPowerState["memory"] = "all") => ({
   frontmatter,
   memory,
@@ -218,8 +218,22 @@ describe("classifyAgentChange: memory (row 5)", () => {
   });
 });
 
+describe("classifyAgentChange: codemode (KOBE-1076)", () => {
+  it("widens when turned on, narrows when turned off; false is the same as absent", () => {
+    const code = (codemode?: boolean) => state(codemode === undefined ? {} : { codemode });
+    expect(classify(code(), code(true)).settings.codemode).toMatchObject({
+      direction: "widened",
+      added: ["on"],
+      removed: ["off"],
+    });
+    expect(classify(code(true), code(false)).settings.codemode.direction).toBe("narrowed");
+    expect(classify(code(), code(false)).settings.codemode.direction).toBe("unchanged");
+    expect(classify(BLANK_AGENT_POWERS("ask-on-write"), code(true)).widened).toBe(true);
+  });
+});
+
 describe("classifyAgentChange: the rest (row 6) and the baseline", () => {
-  it("never widens on anything but the five settings", () => {
+  it("never widens on anything but the widening settings", () => {
     const r = classify(state({}), state({}));
     expect(r.widened).toBe(false);
     expect(Object.values(r.settings).every((s) => s.direction === "unchanged")).toBe(true);

@@ -5,6 +5,7 @@ import {
   type ApprovalMode,
 } from "@kaiju/protocol";
 import {
+  agentCodemode,
   agentConnectors,
   explicitToolNames,
   isDangerousMode,
@@ -33,6 +34,7 @@ export const WIDENING_SETTINGS = [
   "tools.deny",
   "connectors",
   "approval_mode",
+  "codemode",
   "memory",
 ] as const;
 export type WideningSetting = (typeof WIDENING_SETTINGS)[number];
@@ -58,7 +60,10 @@ export interface AgentChangeClassification {
 
 /** The part of an agent the classifier reads. */
 export interface AgentPowerState {
-  readonly frontmatter: Pick<AgentFrontmatter, "tools" | "connectors" | "approval_mode">;
+  readonly frontmatter: Pick<
+    AgentFrontmatter,
+    "tools" | "connectors" | "approval_mode" | "codemode"
+  >;
   /** The memory setting (null: as the version in force, which the caller resolves). */
   readonly memory: AgentMemorySetting;
 }
@@ -217,6 +222,9 @@ function byLevel<T extends string>(b: T, a: T, rank: Readonly<Record<T, number>>
   return { direction: rank[a] > rank[b] ? "widened" : "narrowed", added: [a], removed: [b] };
 }
 
+/** Off to on widens: model-written scripts run beside the agent's own calls (KOBE-1076). */
+const CODEMODE_LEVEL = { off: 0, on: 1 } as const;
+
 /** Classifies the change from `before` to `after`, setting by setting (5.5). */
 export function classifyAgentChange(
   before: AgentPowerState,
@@ -230,6 +238,11 @@ export function classifyAgentChange(
     "tools.deny": classifyDeny(before, after),
     connectors: classifyConnectors(before, after),
     approval_mode: byLevel(mode(before), mode(after), APPROVAL_LOOSENESS),
+    codemode: byLevel(
+      agentCodemode(before.frontmatter) ? "on" : "off",
+      agentCodemode(after.frontmatter) ? "on" : "off",
+      CODEMODE_LEVEL,
+    ),
     memory: byLevel(before.memory, after.memory, MEMORY_AMOUNT),
   };
   return {
