@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ElicitationAnswer, KaijuEventPayload } from "@kaiju/protocol";
+import type { ElicitationAnswer, ElicitationField, KaijuEventPayload } from "@kaiju/protocol";
 import type { ChatApi } from "../../lib/chat/api";
 import type { ToolElicitation } from "../../lib/chat/live";
 import { must } from "../../lib/testing/must";
 import { ElicitationCard } from "./elicitation-card";
+import { RADIO_OPTIONS_MAX } from "./elicitation-form";
 
 /**
  * The connector input request card (KOBE-986): the form from the connector's fields, the answer
@@ -123,7 +124,9 @@ describe("ElicitationCard: form", () => {
       must(document.getElementById(must(summary.getAttribute("aria-describedby")))).textContent,
     ).toBe("One line");
     expect(screen.getByLabelText(/^note$/)).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: /Project \(required\)/ })).toBeTruthy();
+    const project = screen.getByRole("group", { name: /Project \(required\)/ });
+    expect(within(project).getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("group", { name: "Labels" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Bug" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Urgent" })).toBeTruthy();
@@ -137,7 +140,7 @@ describe("ElicitationCard: form", () => {
     const user = userEvent.setup();
     render(<ElicitationCard item={item(requested())} api={api} />);
     await user.type(screen.getByLabelText(/Summary/), "Rotate keys");
-    await user.selectOptions(screen.getByRole("combobox", { name: /Project/ }), "DEV");
+    await user.click(screen.getByRole("radio", { name: "Development" }));
     await user.click(screen.getByRole("checkbox", { name: "UI" }));
     await user.click(screen.getByRole("checkbox", { name: "Urgent" }));
     await user.type(screen.getByRole("spinbutton", { name: "Points" }), "3");
@@ -215,6 +218,81 @@ describe("ElicitationCard: form", () => {
     render(<ElicitationCard item={item(requested())} api={fakeApi()} runEnded />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText(/The run ended/)).toBeTruthy();
+  });
+});
+
+describe("ElicitationCard: single choice (KOBE-1052)", () => {
+  function choice(count: number, overrides: Partial<ElicitationField> = {}): ElicitationField {
+    const options = Array.from({ length: count }, (_, i) => ({
+      value: `v${i + 1}`,
+      label: `Option ${i + 1}`,
+    }));
+    return { name: "size", kind: "select", title: "Size", required: false, options, ...overrides };
+  }
+  function show(field: ElicitationField) {
+    const api = fakeApi();
+    render(<ElicitationCard item={item(requested({ fields: [field] }))} api={api} />);
+    return api;
+  }
+  const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+  const accept = () => userEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  it("up to the limit is radio buttons, with the help text linked", async () => {
+    show(choice(RADIO_OPTIONS_MAX, { required: true, description: "Pick a size" }));
+    const group = screen.getByRole("group", { name: "Size (required)" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(RADIO_OPTIONS_MAX);
+    expect(within(group).queryByRole("radio", { checked: true })).toBeNull();
+    expect(
+      must(document.getElementById(must(group.getAttribute("aria-describedby")))).textContent,
+    ).toBe("Pick a size");
+    await noAxeViolations();
+  });
+
+  it("a longer list stays a dropdown and sends its value", async () => {
+    const api = show(choice(RADIO_OPTIONS_MAX + 1));
+    expect(screen.queryByRole("radio")).toBeNull();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Size" }), "v6");
+    await accept();
+    expect(api.answerElicitation).toHaveBeenCalledWith(ID, {
+      action: "accept",
+      content: { size: "v6" },
+    });
+    await noAxeViolations();
+  });
+
+  it("a list with an empty option value stays a dropdown", () => {
+    show(choice(0, { options: [{ value: "", label: "None" }] }));
+    expect(screen.getByRole("combobox", { name: "Size" })).toBeTruthy();
+  });
+
+  it("preselects the default and sends it", async () => {
+    const api = show(choice(3, { default: "v2" }));
+    expect(radio("Option 2").checked).toBe(true);
+    await accept();
+    expect(api.answerElicitation).toHaveBeenCalledWith(ID, {
+      action: "accept",
+      content: { size: "v2" },
+    });
+  });
+
+  it("an optional choice can be cleared and is then left out", async () => {
+    const api = show(choice(3));
+    expect(radio("No answer").checked).toBe(true);
+    await userEvent.click(radio("Option 1"));
+    expect(radio("Option 1").checked).toBe(true);
+    await userEvent.click(radio("No answer"));
+    expect(radio("Option 1").checked).toBe(false);
+    await accept();
+    expect(api.answerElicitation).toHaveBeenCalledWith(ID, { action: "accept", content: {} });
+    await noAxeViolations();
+  });
+
+  it("a required choice has no way to skip and refuses an empty Accept", async () => {
+    const api = show(choice(3, { required: true }));
+    expect(screen.queryByRole("radio", { name: "No answer" })).toBeNull();
+    await accept();
+    expect(screen.getByRole("alert").textContent).toBe("Size: required.");
+    expect(api.answerElicitation).not.toHaveBeenCalled();
   });
 });
 
