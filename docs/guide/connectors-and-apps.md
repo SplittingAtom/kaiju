@@ -409,8 +409,8 @@ checks every call they make like any other tool call.
   Workspace Rail.
   Older conversations may still show cards that say "You opened _app_ from _connector_".
 - **Where it opens.** A site admin decides whether an app opens in the conversation, in the
-  canvas or in the Workspace Rail as a picker. Each picker app gets its own section there, below
-  **Memory**, in the order the admin placed them, with its connector's icon (or a generic app
+  canvas or in the Workspace Rail as a picker. Each picker app gets its own section there, between
+  **My Files** and **Agent Notes**, in the order the admin placed them, with its connector's icon (or a generic app
   icon): open the section (or use **Mod+Shift+X**,
   **Browse apps** or **Open** _app_ in the command palette) and the app loads; close it and the
   app unloads. Its header has **Reload** and, once the app has opened, **Open full**, which opens

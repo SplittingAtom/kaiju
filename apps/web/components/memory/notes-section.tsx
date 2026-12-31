@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Files panel's **Memory** section (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1,
+ * The Workspace Rail's **Agent Notes** section (KOBE-1053, spec docs/specs/memory-notes-view.md MN-1,
  * MN-2), below My files: **My notes** (the member's own notes in this Workspace) and, in a
  * project conversation, **Project notes (<project>)** of that project only, each with folders from
  * the note paths. Read-only here: a note opens as a `note` tab in the canvas (a sheet on
@@ -83,10 +83,10 @@ export function NotesSection({
   headed = true,
   onAvailable,
 }: {
-  /** False in the Workspace Rail's Memory section, whose header names it (KOBE-1129). */
+  /** False in the Workspace Rail's Agent Notes section, whose header names it (KOBE-1129). */
   readonly headed?: boolean | undefined;
   /**
-   * Whether there is a Memory section to show (KOBE-1129, WR-1): false once both scopes answered
+   * Whether there is an Agent Notes section to show (KOBE-1129, WR-1): false once both scopes answered
    * and neither is on (memory switched off), true once one is; undefined while loading.
    */
   readonly onAvailable?: ((available: boolean | undefined) => void) | undefined;
@@ -168,7 +168,7 @@ export function NotesSection({
       <div className="flex h-6.5 items-center gap-1 ps-0.5 text-xs font-medium">
         <BrainIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
         <h4 id="kaiju-files-memory" className="m-0 min-w-0 truncate text-xs font-medium">
-          Memory
+          Agent Notes
         </h4>
       </div>
       {content}

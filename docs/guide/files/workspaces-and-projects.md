@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace) and a project are, the Workspace Rail's Memory section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace) and a project are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -9,11 +9,11 @@ audience: member
 Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
 together. The Workspace Rail shows them in its sections: **Projects** (the Workspace's projects)
-and **My Files** (yours); below them come **Memory** and a section for each picker app a site
-admin placed in the Workspace Rail. Open several at once and drag the line between them; see
+and **My Files** (yours); below them come a section for each picker app a site
+admin placed in the Workspace Rail and, last, **Agent Notes**. Open several at once and drag the line between them; see
 [The Workspace Rail](../getting-started/layout.md#sections).
 
-The **Memory** section holds **My notes** and, in a project conversation,
+The **Agent Notes** section holds **My notes** and, in a project conversation,
 **Project notes** of that project. These are the agent's memory notes, not files: they open
 beside the chat in the file editor and save to memory (read-only for a project's readers). See
 [See your notes](../memory.md#see-your-notes).

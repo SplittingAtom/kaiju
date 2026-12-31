@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the Workspace Rail (its Projects, My Files, Memory and app sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
+summary: What the top bar, the Workspace Rail (its Projects, My Files, app and Agent Notes sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
 section: Getting started
 order: 2
 audience: member
@@ -69,13 +69,14 @@ or close it:
   **New folder** opens a name field above your files and creates the folder in the folder you are
   in (Enter or **Create** creates it, Escape or **Cancel** closes the field); it is not offered in
   `uploads/` or in a project you have not checked out.
-- **Memory**: your notes and, in a project conversation, the project's notes (see
-  [Memory](../memory.md)). Hidden when memory is switched off for you.
 - One section for each picker app a site admin placed in the Workspace Rail, in the order they
   placed them, each with its app's own icon (the connector's icon; a generic app icon when it
   has none or Kaiju cannot use it), with **Reload** and, once the app has opened, **Open full** (it opens in the
   canvas). An app runs only while its section is open: closing the section unloads it. An app
   that needs your own key shows **Add your key** under the sections instead.
+- **Agent Notes**, always the last section: the notes agents keep for you and, in a project
+  conversation, the project's notes (see [See your notes](../memory.md#see-your-notes)). Hidden
+  when memory is switched off for you.
 
 You can open several sections at once. Open sections share the Workspace Rail's height and each
 scrolls on its own; drag the line between two open sections (or focus it and use the Up and Down
@@ -101,8 +102,8 @@ hidden. See [Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
 **Collapse the Workspace Rail** leaves a strip of icons: **Expand the Workspace Rail**, your
 Workspace's initials (its name and your role on hover; a menu of your Workspaces when you have
 several), **New conversation**, **Show threads**, for team admins **Team console**, then one icon
-per section (**Show Projects**, **Show My Files**, **Show Memory** and one per app, with the app's
-icon). Each section
+per section (**Show Projects**, **Show My Files**, one per app, with the app's icon, and
+**Show Agent Notes**). Each section
 icon expands the Workspace Rail with that section open and focused.
 
 ## The conversation column

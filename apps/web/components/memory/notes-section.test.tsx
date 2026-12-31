@@ -63,7 +63,7 @@ describe("NotesSection", () => {
     render(<NotesSection teamId={TEAM} api={api} activeProjectId={null} onOpenNote={onOpen} />);
     const mine = await screen.findByRole("group", { name: "My notes" });
     expect(api.list).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("heading", { name: "Memory" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Agent Notes" })).toBeTruthy();
     const topics = within(mine).getByRole("button", { name: "topics" });
     expect(topics.getAttribute("aria-expanded")).toBe("false");
     expect(within(mine).queryByRole("button", { name: /2026-12-markets/ })).toBeNull();
