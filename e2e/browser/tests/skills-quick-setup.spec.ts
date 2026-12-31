@@ -83,13 +83,30 @@ test("QuickSetup: copy a Catalog skill into a Workspace, then remove it again", 
   for (const t of ordered) {
     const cols = await columns(page, t.id);
     const have = new Set(cols.team.map((x) => x.name));
-    const found = cols.catalog.find(
+    const lacking = cols.catalog.filter(
       (x) =>
         x.ref.kind === "catalog" &&
         x.verdict === "pass" &&
         (x.state === "active" || x.state === null) &&
         !have.has(x.name),
     );
+    // One the server would place: it refuses versions saved before the package format ("legacy").
+    let found: Tile | undefined;
+    for (const x of lacking) {
+      const preview = await pageApi<{ changes?: { refusal?: unknown }[] }>(
+        page,
+        "POST",
+        `${API}/preview`,
+        {
+          teamId: t.id,
+          changes: [{ id: "c1", op: "add", ref: x.ref, to: "team", access: "default_on" }],
+        },
+      );
+      if (preview.status === 200 && !preview.json.changes?.[0]?.refusal) {
+        found = x;
+        break;
+      }
+    }
     if (found) {
       team = t;
       skill = found;

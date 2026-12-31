@@ -9,6 +9,10 @@ Index only: the coordinator edits this file; each ticket keeps notes in `docs/le
 Parallel-work rules: [parallel-work.md](parallel-work.md); handoff: [agent-prompt.md](agent-prompt.md);
 Hadron via `scripts/hadron.sh`.
 
+- **Gate 2026-12-31 approved:** KOBE-1052, 1076..1078, 1083, 1084, 1088, 1090 and
+  1178..1180 merged; gate1 on `local-4feba68b6e1f`. Evidence: `docs/gates/2026-12-31.md`. Next, in
+  this order (Chris): KOBE-1181, 1182, 1177, 1164, 1183. KOBE-1158..1161 (event triggers) on hold.
+  New in the backlog: KOBE-1184 (gateway time per call).
 - **ask_user shipped (2026-12-30):** agents can ask the member questions as an answer card
   (spec `docs/specs/ask-user.md`, AU-1..16 decided by Chris): KOBE-1168..1172 merged (#1139, #1141,
   #1142, #1143, #1145), switched on by #1144 (also raised the hello frame's capability cap 32 -> 64:

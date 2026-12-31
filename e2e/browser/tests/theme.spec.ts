@@ -51,6 +51,10 @@ async function checkPopups(chat: Chat, page: Page, theme: Theme): Promise<Paint>
   // A tooltip (the toggle's own).
   await page.mouse.move(0, 400);
   await themeToggle(page).hover();
+  // A real pointer keeps moving: Radix ignores the one move that arrives while another tooltip closes.
+  const box = await themeToggle(page).boundingBox();
+  if (box)
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 2, { steps: 4 });
   // The toggle's own: the bell's tooltip (it kept focus after closing its panel) may still be fading.
   const tooltip = page
     .locator('[data-slot="tooltip-content"]')
