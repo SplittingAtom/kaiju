@@ -81,6 +81,7 @@ export function createModelGateway(options: GatewayOptions): Server {
   const gateway: Gateway = { options, upstream };
 
   const server = createServer((req, res) => {
+    const arrivedAt = performance.now();
     // Old header names (`x-kobe-run-id`, `x-kobe-run-token`, `x-kobe-server-call`) from sandboxes
     // and servers built before the rename count as the new ones for one release (KOBE-749; removed
     // in KOBE-754), so every check below reads only the new names.
@@ -91,7 +92,7 @@ export function createModelGateway(options: GatewayOptions): Server {
     void withDbWriteTracking(async () => {
       try {
         await traceNodeRequest("model_gateway.request", req, res, (span) =>
-          handle(gateway, req, res, span),
+          handle(gateway, req, res, span, arrivedAt),
         );
       } catch (err: unknown) {
         logger.error({ err }, "model gateway request failed");
@@ -118,6 +119,7 @@ async function handle(
   req: IncomingMessage,
   res: ServerResponse,
   span: RequestSpan,
+  arrivedAt: number,
 ): Promise<void> {
   const { options } = gateway;
   const { logger } = options;
@@ -181,7 +183,12 @@ async function handle(
     sendError(res, kind, 429, "too_many_concurrent_calls", "Too many concurrent model calls.", 1);
     return;
   }
-  const state = newRequestState(Date.now(), limitKey);
+  const state = newRequestState({
+    started: Date.now(),
+    arrivedAt,
+    route: routeTemplate(route),
+    limitKey,
+  });
   const request: InferenceRequest = {
     req,
     res,
@@ -421,7 +428,12 @@ async function forwardWithRetry(
     state.aborted = outcome.aborted;
     state.usage = outcome.usage;
     state.ttfbMs = outcome.ttfbMs;
-    if (outcome.kind !== "key_unknown") return;
+    // Only up to the first attempt: a retry's wait for Bifrost is not the gateway's own time.
+    state.overheadMs ??= outcome.sentAt - state.arrivedAt;
+    if (outcome.kind !== "key_unknown") {
+      state.firstByte = outcome.firstByte;
+      return;
+    }
     options.onBifrostForgotKey();
     const fresh = await options.principals.resolve(
       identity.teamId,

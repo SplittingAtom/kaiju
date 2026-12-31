@@ -75,6 +75,20 @@ describe("helpers", () => {
     for (const le of ["12.5", "15", "20", "25"]) expect(les).toContain(le);
   });
 
+  it("resolves gateway overhead around 1 ms and first bytes around a second (KOBE-1084)", async () => {
+    kaijuMetrics.modelGatewayOverhead.observe({ route: "/v1/chat/completions" }, 0.001);
+    kaijuMetrics.modelFirstByte.observe({ provider: "p", model: "p/m", kind: "stream" }, 1.2);
+    const text = await metrics.text();
+    const les = (name: string) =>
+      [...text.matchAll(new RegExp(`${name}_bucket\\{[^}]*le="([^"]+)"`, "g"))].map((m) => m[1]);
+    for (const le of ["0.0005", "0.001", "0.0025", "0.005"]) {
+      expect(les("kaiju_model_gateway_overhead_seconds")).toContain(le);
+    }
+    for (const le of ["0.75", "1", "1.5", "2"]) {
+      expect(les("kaiju_model_first_byte_seconds")).toContain(le);
+    }
+  });
+
   it("timeJob counts a pass by outcome and records its duration", async () => {
     await timeJob("t-job", () => Promise.resolve(1));
     await expect(timeJob("t-job", () => Promise.reject(new Error("x")))).rejects.toThrow("x");
