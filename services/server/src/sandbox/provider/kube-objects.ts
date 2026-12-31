@@ -25,8 +25,6 @@ export const SANDBOX = (namespace: string, name: string) =>
 export const POD = (namespace: string, name: string) => ref("v1", "Pod", name, namespace);
 export const PVC = (namespace: string, name: string) =>
   ref("v1", "PersistentVolumeClaim", name, namespace);
-export const WORKSPACE_PVC =
-  /^workspace-u-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Reads a nested field from an untyped Kubernetes object. */
 export function field(obj: unknown, ...path: string[]): unknown {

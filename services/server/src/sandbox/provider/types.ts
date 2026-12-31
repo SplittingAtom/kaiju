@@ -208,8 +208,11 @@ export interface SandboxProvider {
     userId: string,
     options: { readonly retainVolume: boolean },
   ): Promise<DestroyResult>;
-  /** Deletes a retained workspace volume (`workspace-u-<user>`) of the team; missing is fine. */
-  deleteVolume(team: TeamRef, pvcName: string): Promise<void>;
+  /**
+   * Deletes a retained workspace volume of (team, user); missing is fine. Throws, deleting nothing,
+   * when the volume does not provably belong to them (`volume-ownership.ts`, KOBE-1182).
+   */
+  deleteVolume(team: TeamRef, userId: string, pvcName: string): Promise<void>;
   /**
    * KOBE-739: whether the (team, user) workspace volume is lost or its node down (`volume-loss.ts`),
    * found by its claim's Sandbox name, or by the claim's name when the claim is gone. Read-only;

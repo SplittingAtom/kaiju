@@ -1,0 +1,5 @@
+title: Storage of members who left is always freed
+summary: When a member leaves, the storage of their sandbox is kept for 30 days and then deleted. That now also works for sandboxes that started from the warm pool, and so does Rebuild sandbox after a server is lost.
+guide: files/storage-limits.md
+audience: admin
+icon: folder

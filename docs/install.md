@@ -318,6 +318,15 @@ rebuild is not offered (`rebuild_unavailable`) and a lost node loses those works
 delete the PVC by hand (`kubectl -n kaiju-team-<slug> delete pvc workspace-u-<user-id>`) so the
 member gets an empty one.
 
+**Volume names.** A sandbox taken from the warm pool keeps the spare's name, so a member's volume can
+also be called `workspace-kaiju-sandbox-<x>`. The claim says which one it is:
+`kubectl -n kaiju-team-<slug> get sandboxclaim u-<user-id> -o jsonpath='{.status.sandbox.name}'`; the
+volume is `workspace-` plus that name. When a member leaves, Kaiju writes their Workspace and user id
+on the volume it keeps, and later deletes only a volume that carries them or has the member's own
+`workspace-u-<user-id>` name. A pool volume kept by an earlier release has no such mark: the
+offboarding sweep logs `does not provably belong to this member` for it. Check whose it is, then
+delete it by hand; the next sweep finishes the rest.
+
 **What counts as lost.** Only hard evidence from the Kubernetes API, read with
 `sandbox.volumeLoss.detection` on (default): the claim is `Lost`, or its PersistentVolume is
 missing or `Failed` (lost at once); or the volume is pinned to one node (a `kubernetes.io/hostname`

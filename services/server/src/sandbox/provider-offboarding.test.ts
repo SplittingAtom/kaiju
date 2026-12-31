@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createFakeKube, simulateAgentSandbox, type FakeKube } from "../testing/fake-kube.js";
+import {
+  createFakeKube,
+  simulateAgentSandbox,
+  type ControllerOptions,
+  type FakeKube,
+} from "../testing/fake-kube.js";
 import { SETTINGS, TEAM, USER, gateFor, seedCluster } from "../testing/sandbox-fixtures.js";
+import { ANNOTATION_TEAM_ID, ANNOTATION_USER_ID } from "./constants.js";
 import { createSandboxProvider, workspacePvcName } from "./provider.js";
 
 /** Offboarding (KOBE-28, D12): destroy the sandbox at once, keep its volume until deleted. */
@@ -13,10 +19,10 @@ const PVC = (name: string) => ({
   namespace: NS,
 });
 
-function setup() {
+function setup(options: ControllerOptions = {}) {
   const kube = createFakeKube();
   seedCluster(kube);
-  simulateAgentSandbox(kube, {});
+  simulateAgentSandbox(kube, options);
   const provider = createSandboxProvider({
     kube,
     isolation: gateFor(kube),
@@ -211,19 +217,114 @@ describe("destroySandbox: a claim replaced while it runs (KOBE-739, review g72-4
 });
 
 describe("deleteVolume", () => {
+  const OTHER = "0b0f5a52-6f0e-4c39-9a55-0d6a3c1f7e21";
+  const POOL = "kaiju-sandbox-wkxb9";
+
   it("deletes a retained volume and tolerates a missing one", async () => {
     const { kube, provider } = setup();
     const handle = await provider.ensureSandbox(TEAM, USER);
     const pvc = seedVolume(kube, handle.sandboxName);
     await provider.destroySandbox(TEAM, USER, { retainVolume: true });
 
-    await provider.deleteVolume(TEAM, pvc);
+    await provider.deleteVolume(TEAM, USER, pvc);
     expect(kube.peek(PVC(pvc))).toBeUndefined();
-    await expect(provider.deleteVolume(TEAM, pvc)).resolves.toBeUndefined();
+    await expect(provider.deleteVolume(TEAM, USER, pvc)).resolves.toBeUndefined();
   });
 
-  it("refuses names that are not a workspace volume", async () => {
-    const { provider } = setup();
-    await expect(provider.deleteVolume(TEAM, "data-postgres-0")).rejects.toThrow(/workspace/);
+  it("deletes the retained volume of a sandbox from the warm pool (KOBE-1182)", async () => {
+    const { kube, provider } = setup({ poolSandboxName: POOL });
+    await provider.ensureSandbox(TEAM, USER);
+    const pvc = seedVolume(kube, POOL);
+    const kept = await provider.destroySandbox(TEAM, USER, { retainVolume: true });
+    expect(kept.pvc).toBe(`workspace-${POOL}`);
+    expect(kube.peek(PVC(pvc))?.metadata.ownerReferences).toBeUndefined();
+
+    // Kept for this member of this Workspace only.
+    await expect(provider.deleteVolume(TEAM, OTHER, pvc)).rejects.toThrow(/not.*belong/);
+    expect(kube.peek(PVC(pvc))).toBeDefined();
+    await provider.deleteVolume(TEAM, USER, pvc);
+    expect(kube.peek(PVC(pvc))).toBeUndefined();
+  });
+
+  it("marks a pool volume that is not kept, so it can be deleted by name too (KOBE-1182)", async () => {
+    const { kube, provider } = setup({ poolSandboxName: POOL });
+    await provider.ensureSandbox(TEAM, USER);
+    const pvc = seedVolume(kube, POOL);
+    let marked: Record<string, string> | undefined;
+    const simulate = kube.afterWrite;
+    kube.afterWrite = (o, fake) => {
+      if (o.kind === "PersistentVolumeClaim") marked = o.metadata.annotations;
+      simulate?.(o, fake);
+    };
+    await provider.destroySandbox(TEAM, USER, { retainVolume: false });
+    expect(marked).toEqual({ [ANNOTATION_TEAM_ID]: TEAM.id, [ANNOTATION_USER_ID]: USER });
+    await expect(provider.deleteVolume(TEAM, USER, pvc)).resolves.toBeUndefined();
+  });
+
+  it("counts a volume that is already gone as deleted, whatever its name (KOBE-1182)", async () => {
+    const { kube, provider } = setup();
+    await expect(provider.deleteVolume(TEAM, USER, `workspace-${POOL}`)).resolves.toBeUndefined();
+    expect(kube.calls.some((c) => c.verb === "delete")).toBe(false);
+  });
+
+  it.each([
+    ["a volume with no workspace name", "data-postgres-0", undefined],
+    ["an unmarked pool volume", `workspace-${POOL}`, undefined],
+    ["another member's own volume", `workspace-u-${OTHER}`, undefined],
+    ["a volume marked for another member", `workspace-${POOL}`, [TEAM.id, OTHER]],
+    ["a volume marked for another Workspace", `workspace-${POOL}`, [OTHER, USER]],
+    ["a volume marked with the member only", `workspace-${POOL}`, [undefined, USER]],
+    ["the member's own name marked for someone else", `workspace-u-${USER}`, [TEAM.id, OTHER]],
+  ] as const)("refuses %s (KOBE-1182)", async (_what, name, mark) => {
+    const { kube, provider } = setup();
+    kube.seed({
+      ...PVC(name),
+      metadata: {
+        name,
+        namespace: NS,
+        ...(mark
+          ? {
+              annotations: {
+                ...(mark[0] ? { [ANNOTATION_TEAM_ID]: mark[0] } : {}),
+                [ANNOTATION_USER_ID]: mark[1],
+              },
+            }
+          : {}),
+      },
+    });
+    await expect(provider.deleteVolume(TEAM, USER, name)).rejects.toThrow(/not.*belong/);
+    expect(kube.peek(PVC(name))).toBeDefined();
+    expect(kube.calls.some((c) => c.verb === "delete")).toBe(false);
+  });
+
+  it("never deletes a volume that replaced the checked one (KOBE-1182)", async () => {
+    const { kube, provider } = setup();
+    const handle = await provider.ensureSandbox(TEAM, USER);
+    const pvc = seedVolume(kube, handle.sandboxName);
+    kube.failNext("delete", "PersistentVolumeClaim", 409, 1, "Precondition failed: UID");
+    await expect(provider.deleteVolume(TEAM, USER, pvc)).rejects.toThrow(/replaced/);
+    expect(kube.peek(PVC(pvc))).toBeDefined();
+  });
+
+  it("does not mark a volume whose sandbox belongs to another claim (KOBE-1182)", async () => {
+    const { kube, provider } = setup({ poolSandboxName: POOL });
+    await provider.ensureSandbox(TEAM, USER);
+    const pvc = seedVolume(kube, POOL);
+    const sandbox = kube.all("Sandbox")[0];
+    if (!sandbox) throw new Error("no sandbox");
+    kube.seed({
+      ...sandbox,
+      metadata: {
+        ...sandbox.metadata,
+        ownerReferences: (sandbox.metadata.ownerReferences ?? []).map((o) => ({
+          ...o,
+          uid: crypto.randomUUID(),
+        })),
+      },
+    });
+    await provider.destroySandbox(TEAM, USER, { retainVolume: true });
+    // Kept (nothing is lost), but never deleted on this member's behalf.
+    expect(kube.peek(PVC(pvc))?.metadata.annotations?.[ANNOTATION_USER_ID]).toBeUndefined();
+    await expect(provider.deleteVolume(TEAM, USER, pvc)).rejects.toThrow(/not.*belong/);
   });
 });

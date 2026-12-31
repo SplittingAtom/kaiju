@@ -339,6 +339,8 @@ export interface ControllerOptions {
   readonly noPods?: boolean;
   /** Suspending leaves the pod terminating until `fake.finishTermination()` (grace period). */
   readonly slowPodTermination?: boolean;
+  /** The name of the Sandbox a claim gets, as when it adopts a warm-pool one (KOBE-1182). */
+  readonly poolSandboxName?: string;
   /** A deleted pod of a Running Sandbox is replaced at once, like the real controller (KOBE-636). */
   readonly replaceDeletedPods?: boolean;
 }
@@ -365,7 +367,7 @@ export function simulateAgentSandbox(fake: FakeKube, options: ControllerOptions 
       apiVersion: "agents.x-k8s.io/v1beta1",
       kind: "Sandbox",
       metadata: {
-        name: claim.metadata.name,
+        name: options.poolSandboxName ?? claim.metadata.name,
         namespace: ns,
         ownerReferences: [
           {
