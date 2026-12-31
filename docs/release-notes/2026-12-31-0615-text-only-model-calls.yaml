@@ -1,0 +1,5 @@
+title: Clear error for image output in sandbox model calls
+summary: Models an agent calls from its sandbox answer with text, and can still read images. A request for image output now gets a clear error that says so.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: message

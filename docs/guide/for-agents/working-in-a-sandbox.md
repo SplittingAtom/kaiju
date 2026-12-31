@@ -77,6 +77,11 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   fewer results) instead of retrying. If the note also names an incomplete copy that could not be
   removed, that file holds only part of the output: do not use it as the full result.
 
+- **Model calls are text only.** Calls to the team's models from the sandbox answer with text (and
+  tool calls). Images as input are fine; a request that asks for image output (an image generation
+  tool, an image modality or image settings) gets `400 image_output_not_supported`. Do not retry
+  it: draw charts and diagrams with code or an artifact, or tell the user Kaiju cannot do it.
+
 - **File paths.** Give `read`, `write`, `edit`, `ls`, `grep` and `find` a plain path, absolute or
   relative to `/workspace`: the server refuses a path that starts with `~`, `@` or `file:` or holds
   special spaces (non-breaking, narrow or ideographic), because it cannot check where it leads; use
