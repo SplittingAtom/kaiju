@@ -1,0 +1,5 @@
+title: Model calls from a sandbox use the provider's standard service
+summary: Code an agent runs in its sandbox can no longer ask a model provider for another service tier, a faster mode or a set region. Such a request gets a clear error; calls without those settings work as before.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: message

@@ -69,6 +69,12 @@ export type BodyModel =
        * `previous_response_id`, or an input item that only names a stored one.
        */
       readonly storedReference: boolean;
+      /**
+       * A tier, speed or region other than the provider's standard one (KOBE-1181): Kaiju's prices
+       * are the standard tier's. Any value not in {@link STANDARD_SERVICE} counts, and any
+       * occurrence of a repeated key counts.
+       */
+      readonly otherTier: boolean;
     }
   | { readonly ok: false; readonly reason: "not_json_object" | "duplicate_model" | "bad_model" };
 
@@ -137,6 +143,19 @@ const URL_KEYS = new Set(["url", "image_url", "file_url", "audio_url", "video_ur
 /** The kinds of a Messages source whose data is in the request; a `url` one is judged by its url. */
 const INLINE_SOURCES = new Set(["base64", "text", "content", "content_block", "file", "url"]);
 const MIME_KEYS = new Set(["mimetype", "mime_type"]);
+/**
+ * Top-level fields that choose how a provider serves (and prices) a call, by lower-case name, with
+ * the values that mean its standard service. A new value is refused until it is decided on here.
+ */
+const TIERS = new Set(["auto", "default", "standard", "standard_only"]);
+const GEOS = new Set(["global"]);
+const STANDARD_SERVICE: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["service_tier", TIERS],
+  ["servicetier", TIERS],
+  ["speed", new Set(["standard"])],
+  ["inference_geo", GEOS],
+  ["inferencegeo", GEOS],
+]);
 /** Values that leave a field off. */
 const UNSET = /^(?:null|false|\[\s*\])$/;
 
@@ -337,7 +356,13 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
   let cachedContent = false;
   let remoteInput = false;
   let storedReference = false;
+  let otherTier = false;
   const isNull = (): boolean => raw() === "null";
+  /** A service field: unset, or one of its `standard` values. */
+  const serviceField = (standard: ReadonlySet<string>) => {
+    if (body[i] !== QUOTE) otherTier = !isNull() || otherTier;
+    else if (!text((t) => standard.has(t))) otherTier = true;
+  };
   const nested = (depth: number) => {
     if (depth > MAX_TOOL_DEPTH) throw new Malformed();
   };
@@ -592,6 +617,7 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
         const [ks, ke] = string();
         const isModel = isModelKey(ks, ke);
         const name = isModel ? "model" : keyName(ks, ke);
+        const standard = STANDARD_SERVICE.get(name);
         ws();
         expect(0x3a);
         ws();
@@ -606,6 +632,8 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
           model = decode(vs, ve);
           if (model.length === 0 || model.length > MAX_MODEL)
             return { ok: false, reason: "bad_model" };
+        } else if (standard !== undefined) {
+          serviceField(standard);
         } else if (name === "stream" || name === "background") {
           const vs = i;
           value();
@@ -675,6 +703,7 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
       cachedContent,
       remoteInput,
       storedReference,
+      otherTier,
     };
   } catch (err) {
     if (err instanceof Malformed || err instanceof SyntaxError) {
