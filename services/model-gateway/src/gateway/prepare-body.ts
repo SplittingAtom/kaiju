@@ -5,7 +5,7 @@ import {
   type ServerCallClaims,
   type ThinkingLevel,
 } from "@kaiju/protocol";
-import { topLevelModel, withStreamUsage } from "../body-model.js";
+import { topLevelModel, withStreamUsage, type BodyApi, type BodyModel } from "../body-model.js";
 import type { Resolution } from "../principals.js";
 import type { Route } from "../routes.js";
 import { checkServerCallBody } from "../server-call.js";
@@ -39,6 +39,78 @@ const refuse = (status: number, code: string, message: string): PreparedBody => 
   code,
   message,
 });
+
+/** The API a sandbox POST route speaks (its count-only form included). */
+const bodyApi = (route: Route): BodyApi =>
+  route.kind === "gemini"
+    ? "gemini"
+    : route.kind === "anthropic"
+      ? "messages"
+      : route.path === "/v1/responses"
+        ? "responses"
+        : "chat";
+
+/**
+ * KOBE-1179: a sandbox request may use only the client's own tools, asks for text, holds its
+ * whole input, and leaves the reasoning effort to the gateway (docs/design/bifrost-request-rewrite.md section 3).
+ */
+function unsupportedFeature(scanned: Extract<BodyModel, { ok: true }>): PreparedBody | undefined {
+  if (scanned.providerTools) {
+    return refuse(
+      400,
+      "provider_tools_not_supported",
+      "The model gateway accepts only tools the client runs itself (function and custom tools), " +
+        "not tools the model's provider runs, such as web search, code execution or MCP servers.",
+    );
+  }
+  if (scanned.cachedContent) {
+    return refuse(
+      400,
+      "cached_content_not_supported",
+      "Cached content is not supported through the model gateway: send the content and tools in " +
+        "the request.",
+    );
+  }
+  if (scanned.storedReference) {
+    return refuse(
+      400,
+      "stored_reference_not_supported",
+      "Stored prompts, conversations, responses and items are not supported through the model " +
+        "gateway: send the whole conversation in the request.",
+    );
+  }
+  if (scanned.remoteInput) {
+    return refuse(
+      400,
+      "remote_input_not_supported",
+      "Images and files by URL are not supported through the model gateway: send the content " +
+        "inline (a data: URL or base64).",
+    );
+  }
+  if (scanned.audioOutput) {
+    return refuse(
+      400,
+      "audio_output_not_supported",
+      "Audio output is not supported through the model gateway: it accepts text output only.",
+    );
+  }
+  if (scanned.audioInput) {
+    return refuse(
+      400,
+      "audio_input_not_supported",
+      "Inline audio is not supported on the Gemini route of the model gateway.",
+    );
+  }
+  if (scanned.reasoningUpdate) {
+    return refuse(
+      400,
+      "reasoning_update_not_supported",
+      "A message or input item cannot change the reasoning effort; the model gateway sets it for " +
+        "the whole request.",
+    );
+  }
+  return undefined;
+}
 
 /**
  * The body's model and output allowance, checked against the call's contract: a server call's
@@ -89,7 +161,7 @@ export async function prepareBody(
     model = current;
     outputAllowance = chargedOutput(checked.maxOutputTokens, 1, embeddings);
   } else if (req.method === "POST") {
-    const scanned = topLevelModel(body);
+    const scanned = topLevelModel(body, bodyApi(route));
     if (!scanned.ok) {
       return refuse(
         400,
@@ -131,6 +203,8 @@ export async function prepareBody(
           "Images as input are accepted.",
       );
     }
+    const unsupported = unsupportedFeature(scanned);
+    if (unsupported !== undefined) return unsupported;
     // KOBE-260: the thinking level the server decided, in the model's control's form.
     const policy = model === undefined ? undefined : resolution.thinking.get(model);
     if (policy !== undefined) {

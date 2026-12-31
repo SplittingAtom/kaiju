@@ -81,6 +81,9 @@ Which control a model needs is the admin's choice (Site → Models), never guess
   caller's `budget_tokens` would survive. Bifrost v2.2.5's source knows `thinking.type` adaptive,
   `display` and `output_config.effort` (`core/providers/anthropic/types.go`); the forms are not run
   against a Bifrost image in CI (the unit test decodes with Go semantics instead).
+- **One effort per request (KOBE-1179).** A message or input item that carries its own effort
+  (Responses' `configuration_update`, `output_config` on a message) is refused with 400
+  `reasoning_update_not_supported`, for every model: the level is set for the whole request.
 - `max_tokens` in any letter case collapses to one key with the value Go would read (the last),
   so the budget below and the provider see the same limit (re-review R1).
 - Anthropic budget without room (re-review R3): a model that can turn thinking off gets

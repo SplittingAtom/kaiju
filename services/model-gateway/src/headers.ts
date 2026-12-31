@@ -1,20 +1,19 @@
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http";
 
 /**
- * Request headers forwarded to Bifrost: an allowlist. Notably never a credential, a cookie, or any
+ * Request headers forwarded to Bifrost: an allowlist. Notably never a credential, a cookie, any
  * `x-bf-*` header (Bifrost's own controls: virtual key, direct provider keys, extra upstream
- * headers, raw request/response echo, logging switches).
+ * headers, raw request/response echo, logging switches), or a header that picks a provider's or
+ * Bifrost's behaviour (`anthropic-beta`, `openai-beta`, SDK telemetry): Bifrost asks each provider
+ * for the features a request's body needs.
  */
-const FORWARD = new Set([
-  "content-type",
-  "accept",
-  "user-agent",
-  "anthropic-version",
-  "anthropic-beta",
-  "openai-beta",
-  "x-goog-api-client",
-]);
-const FORWARD_PREFIX = "x-stainless-"; // SDK telemetry (runtime, version, retry count)
+const FORWARD = new Set(["content-type", "accept", "anthropic-version"]);
+/**
+ * The one `user-agent` Bifrost sees, for sandbox and server calls alike (KOBE-1179): it treats some
+ * clients' requests differently by this header, and the client must not choose that. It never
+ * passes it on to a provider.
+ */
+export const GATEWAY_USER_AGENT = "kaiju-model-gateway";
 
 export function forwardRequestHeaders(
   incoming: IncomingHttpHeaders,
@@ -24,8 +23,9 @@ export function forwardRequestHeaders(
   const out: OutgoingHttpHeaders = {};
   for (const [name, value] of Object.entries(incoming)) {
     if (value === undefined) continue;
-    if (FORWARD.has(name) || name.startsWith(FORWARD_PREFIX)) out[name] = value;
+    if (FORWARD.has(name)) out[name] = value;
   }
+  out["user-agent"] = GATEWAY_USER_AGENT;
   out["x-bf-vk"] = virtualKey;
   out["content-length"] = String(contentLength);
   return out;

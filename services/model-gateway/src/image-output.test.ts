@@ -298,7 +298,7 @@ describe("image output on the sandbox model routes (KOBE-1178)", () => {
 });
 
 describe("the image output scan", () => {
-  const scan = (text: string) => topLevelModel(Buffer.from(text));
+  const scan = (text: string) => topLevelModel(Buffer.from(text), "responses");
 
   it("reads keys as Bifrost's decoder folds them", () => {
     // The long s folds to `s` in Go's case-insensitive key match.
@@ -312,8 +312,8 @@ describe("the image output scan", () => {
 
   it("keeps the other request facts of a body with tools, input and a config", () => {
     const body = {
-      tools: [FUNCTION, "x", 1, null],
-      input: [1, "a", { tools: null }],
+      tools: [FUNCTION],
+      input: [1, "a", { role: "user", tools: null }],
       generationConfig: { candidateCount: 2, maxOutputTokens: 7 },
       stream: true,
       model: "m",
@@ -327,6 +327,13 @@ describe("the image output scan", () => {
       choices: 2,
       fallbacks: false,
       imageOutput: false,
+      providerTools: false,
+      audioOutput: false,
+      audioInput: false,
+      reasoningUpdate: false,
+      cachedContent: false,
+      remoteInput: false,
+      storedReference: false,
     });
   });
 
