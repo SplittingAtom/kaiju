@@ -3033,20 +3033,11 @@
     {
       "name": "ws",
       "versions": [
-        "8.23.1"
-      ],
-      "ecosystem": "npm",
-      "locations": [
-        "/opt/kaiju/sandbox-agent"
-      ]
-    },
-    {
-      "name": "ws",
-      "versions": [
         "8.23.4"
       ],
       "ecosystem": "npm",
       "locations": [
+        "/opt/kaiju/sandbox-agent",
         "/opt/pi"
       ]
     },
