@@ -137,7 +137,7 @@ Responses to Chat Completions and drops the summary there, as before.
 | `body-model.ts` `withStreamUsage` (gateway.ts:628) | streaming `/v1/chat/completions`: splices `,"stream_options":{"include_usage":true}` before the closing `}`                                                                                                                                           | **append**                                                                                                              |
 | `server-call.ts` `checkServerCallBody`             | validates the server's body (zod shape, model, output cap, `reasoning_effort` only for reasoning models); forwards it unchanged                                                                                                                       | none (read only); the server builds the body with `JSON.stringify` (`services/server/src/models/gateway-client.ts:289`) |
 | Output limits (KOBE-259)                           | the gateway writes no limit: Pi sends the catalog limit as `max_tokens`/`max_completion_tokens`/`max_output_tokens`; `topLevelModel` reads it to size the reservation; `applyThinking` caps the budget against it                                     | none (read only)                                                                                                        |
-| `body-model.ts` `topLevelModel`                    | structural scan for `model`, `stream`, `background`, output caps, `n`, `fallbacks`                                                                                                                                                                    | none (read only)                                                                                                        |
+| `body-model.ts` `topLevelModel`                    | structural scan for `model`, `stream`, `background`, output caps, `n`, `fallbacks`, image output (below)                                                                                                                                              | none (read only)                                                                                                        |
 | Usage metering (`usage/`)                          | reads responses only                                                                                                                                                                                                                                  | none                                                                                                                    |
 | Forward / retry (gateway.ts:674)                   | sends `forwardBody` as is, same bytes on the one retry                                                                                                                                                                                                | none                                                                                                                    |
 
@@ -151,6 +151,27 @@ reached a first-wins reader verbatim (no such path today: Bifrost re-serialises 
 passthrough exists only for Anthropic Messages). The tidy fix, if the coordinator wants one: set
 `stream_options.include_usage` on the parsed object when `applyThinking` has already parsed the
 body, and keep the splice only for unparsed bodies (avoids a second `JSON.parse` of up to 8 MiB).
+
+**Text output only (KOBE-1178).** The gateway accepts text output on every sandbox model route:
+a request for image output is refused with 400 `image_output_not_supported` before Bifrost, by the
+same scan, so the body is still forwarded byte for byte otherwise. Image **input** passes. The
+fields read are the ones Bifrost v2.9.2 forwards or acts on, measured with `tools/bifrost-capture`:
+
+| Field                                                                    | Refused when                                                   |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `tools`, a namespace tool's `tools`, `tools` of a Responses `input` item | a tool's `type` is an image generation tool (prefixed, dated)  |
+| `tool_choice` and its `tools`                                            | the same                                                       |
+| `modalities`; `responseModalities` in Gemini's generation config         | an entry names an image                                        |
+| `response_format`; `responseFormat` in Gemini's generation config        | its `type` is `image`, or it has a non-null `image`            |
+| `imageConfig` in Gemini's generation config                              | present and not `null`                                         |
+| the model in a Gemini path                                               | its name contains `imagen` (Bifrost's own rule for that route) |
+
+Camel and snake case, any letter case and escaped spellings count, and every occurrence of a
+repeated key is read, whichever one a decoder would keep. Message content, tool names, descriptions,
+schemas and arguments are never read. Provider extras (`extra_body`, `extra_params`, unknown
+top-level fields) are not read: Bifrost drops them without its passthrough header, which the gateway
+never forwards. A `countTokens` envelope (`generateContentRequest`) is not read either: it generates
+nothing. Check the table again on a Bifrost bump.
 
 ## 4. Upgrade to v2.5.1 (ac-4)
 
