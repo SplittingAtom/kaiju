@@ -104,7 +104,16 @@ export function untrustedLinesBlock(
   return [beginMarker(nonce), oneLine(label), ...lines.map(oneLine), endMarker(nonce)].join("\n");
 }
 
-const MARKER_LINE = /<(?: <){2,}\s*(?:BEGIN|END)\s+(?:UNTRUSTED\s+MEMORY|SHARED\s+FOLDERS)/i;
+/** Shown as nothing or as a blank, and kept by `sanitizeUntrusted`: fillers, joiners, selectors. */
+const BLANK = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+export const withoutBlanks = (value: string): string => value.replace(BLANK, "");
+
+/** As a reader sees it. Folding can produce a blank, so they go before and after it. */
+const visible = (text: string): string =>
+  sanitizeUntrusted(withoutBlanks(sanitizeUntrusted(withoutBlanks(text))));
+
+// Between the words also nothing: a blank that stood for the space is gone.
+const MARKER_LINE = /<(?: <){2,}\s*(?:BEGIN|END)\s*(?:UNTRUSTED\s*MEMORY|SHARED\s*FOLDERS)/i;
 
 /**
  * Text kept verbatim (a viewed file, a tool result) with every line that holds a memory marker, a
@@ -113,11 +122,11 @@ const MARKER_LINE = /<(?: <){2,}\s*(?:BEGIN|END)\s+(?:UNTRUSTED\s+MEMORY|SHARED\
  * into a file) must never reproduce a working fence. Other lines stay byte for byte.
  */
 export function neutralizeMemoryMarkers(text: string): string {
-  if (!/UNTRUSTED|SHARED/i.test(sanitizeUntrusted(text))) return text;
+  if (!/UNTRUSTED|SHARED/i.test(visible(text))) return text;
   return text
     .split("\n")
     .map((line) => {
-      const clean = sanitizeUntrusted(line);
+      const clean = visible(line);
       return MARKER_LINE.test(clean) ? clean.replace(/\n/g, " ") : line;
     })
     .join("\n");

@@ -433,6 +433,8 @@ export class Thread {
     agentDraftChanges?: readonly AgentDraftChangeNote[],
     /** KOBE-1208 (AT5): the conversation's shared folders. */
     folders?: readonly RunFolderContext[],
+    /** KOBE-1208: project and shared folder files could not be updated before this run. */
+    sharedFilesStale?: boolean,
   ): Promise<void> {
     this.#liveConflicts = [];
     // Per-thread fence nonce (KOBE-383): the memory blocks stay byte-stable across runs.
@@ -447,6 +449,7 @@ export class Thread {
       draftChanges,
       agentDraftChanges,
       folders,
+      sharedFilesStale,
     );
     // KOBE-662: what kaiju-tools will put before this run's message, kept for later messages.
     const note =

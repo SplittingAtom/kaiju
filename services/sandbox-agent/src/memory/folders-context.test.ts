@@ -1,14 +1,15 @@
 import type { RunFolderContext } from "@kaiju/protocol";
 import { describe, expect, it } from "vitest";
 import { splitForcedPrompt } from "../context/system-prompt.js";
-import { memoryRunFileContent } from "./context.js";
 import {
   FOLDER_DESCRIPTIONS_CAP_BYTES,
   FOLDERS_HEADER,
   foldersBegin,
   foldersContextText,
   foldersEnd,
+  SHARED_FILES_STALE,
 } from "./folders-context.js";
+import { memoryRunFileContent } from "./context.js";
 
 const NONCE = "0123456789abcdef";
 const folder = (over: Partial<RunFolderContext> = {}): RunFolderContext => ({
@@ -139,6 +140,42 @@ describe("foldersContextText (KOBE-1208, AT5)", () => {
       [folder()],
     );
     expect(alone.project).toBe(foldersContextText([folder()], NONCE));
+    expect(memoryRunFileContent(undefined, NONCE).project).toBe("");
+  });
+});
+
+describe("files that could not be updated before the run (KOBE-1208)", () => {
+  it("says so after the folders, and also without any", () => {
+    const withFolders = memoryRunFileContent(
+      undefined,
+      NONCE,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      [folder()],
+      true,
+    );
+    expect(withFolders.project).toContain("## Shared folders");
+    expect(withFolders.project.endsWith(`\n\n${SHARED_FILES_STALE}`)).toBe(true);
+    expect(withFolders.projectSections?.map((x) => x.text).join("\n")).toBe(withFolders.project);
+    const alone = memoryRunFileContent(
+      undefined,
+      NONCE,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(alone.project).toBe(SHARED_FILES_STALE);
     expect(memoryRunFileContent(undefined, NONCE).project).toBe("");
   });
 });

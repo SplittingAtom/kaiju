@@ -21,7 +21,7 @@ import {
   untrustedMemoryBlock,
 } from "../kaiju-tools/memory-fence.js";
 import type { MemoryFileContent, PicksPlacement } from "./context-file.js";
-import { foldersContextText } from "./folders-context.js";
+import { foldersContextText, SHARED_FILES_STALE } from "./folders-context.js";
 import { projectContextText } from "./project-context.js";
 import type { RunGitRepo } from "@kaiju/protocol/sandbox-wire";
 import { viewingContextText } from "./viewing-context.js";
@@ -113,16 +113,25 @@ export function memoryContextText(
   return Buffer.byteLength(text) > SYSTEM_PROMPT_MAX_BYTES ? undefined : text;
 }
 
-/** The project section and the shared folders (KOBE-1208), a blank line between; the viewer's split. */
+/**
+ * The project section, the shared folders and whether their files may be out of date (KOBE-1208), a
+ * blank line between; the viewer's split.
+ */
 function projectPart(
   project: string | undefined,
   folders: string | undefined,
+  stale: boolean,
 ): Pick<MemoryFileContent, "project" | "projectSections"> {
-  if (folders === undefined) return { project: project ?? "" };
-  const sections = [
-    ...(project === undefined ? [] : [{ label: "Project instructions", text: `${project}\n` }]),
-    { label: "Shared folders", text: folders },
+  const after = [
+    ...(folders === undefined ? [] : [{ label: "Shared folders", text: folders }]),
+    ...(stale ? [{ label: "Shared files", text: SHARED_FILES_STALE }] : []),
   ];
+  if (after.length === 0) return { project: project ?? "" };
+  const all = [
+    ...(project === undefined ? [] : [{ label: "Project instructions", text: project }]),
+    ...after,
+  ];
+  const sections = all.map((s, i) => (i < all.length - 1 ? { ...s, text: `${s.text}\n` } : s));
   return { project: sections.map((s) => s.text).join("\n"), projectSections: sections };
 }
 
@@ -142,6 +151,8 @@ export function memoryRunFileContent(
   agentDraftChanges?: readonly AgentDraftChangeNote[],
   /** KOBE-1208 (AT5): the conversation's shared folders, in the `project` part. */
   folders?: readonly RunFolderContext[],
+  /** KOBE-1208: project and shared folder files could not be updated before this run. */
+  sharedFilesStale = false,
 ): MemoryFileContent {
   const tools = memory !== undefined && memory.scopes.length > 0;
   const notes = [
@@ -163,7 +174,11 @@ export function memoryRunFileContent(
     ...(known.held === "" ? {} : { held: known.held, heldSections: known.heldSections }),
     // KOBE-658: the picks beside the newest user message unless the Site keeps them in the prompt.
     picksPlacement: picksPlacementOf(known.placement),
-    ...projectPart(projectContextText(project, repo), foldersContextText(folders, fence)),
+    ...projectPart(
+      projectContextText(project, repo),
+      foldersContextText(folders, fence),
+      sharedFilesStale,
+    ),
     viewing: viewingContextText(viewing) ?? "",
     ...(note === undefined ? {} : { conflicts: note }),
     // CM6 (KOBE-580): only an explicit `write` lists `commit_project` (absent = an old server).

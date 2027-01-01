@@ -1,5 +1,5 @@
 import type { RunFolderContext } from "@kaiju/protocol";
-import { capBytes, oneLine } from "../kaiju-tools/memory-fence.js";
+import { capBytes, oneLine, withoutBlanks } from "../kaiju-tools/memory-fence.js";
 
 /**
  * The conversation's shared folders in the model's context (KOBE-1208, `run.start.folders`; Shared
@@ -17,11 +17,12 @@ export const FOLDER_DESCRIPTIONS_CAP_BYTES = 12 * 1024;
 export const foldersBegin = (nonce: string): string => `<<<BEGIN SHARED FOLDERS ${nonce}>>>`;
 export const foldersEnd = (nonce: string): string => `<<<END SHARED FOLDERS ${nonce}>>>`;
 
-/** Shown as nothing or as a blank, and kept by `sanitizeUntrusted`: fillers, joiners, selectors. */
-const BLANK = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+/** `run.start.shared_files_stale`: said once for project and shared folder files. */
+export const SHARED_FILES_STALE =
+  "## Shared files may be out of date\nKaiju could not update the project and shared folder files under /workspace/projects before this run. Files there may be old, missing or no longer part of the folder. If the task depends on them, tell the user that they may be out of date.";
 
 /** Members' text on one line, without invisible characters. */
-const visible = (value: string): string => oneLine(oneLine(value).replace(BLANK, ""));
+const visible = (value: string): string => oneLine(withoutBlanks(oneLine(value)));
 
 const UNAVAILABLE = { folder_limit: "too many folders", marked_size: "too large" } as const;
 

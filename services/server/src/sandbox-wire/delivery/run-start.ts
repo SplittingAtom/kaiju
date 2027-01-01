@@ -63,9 +63,12 @@ export async function prepareRunStart(
   // An eval sandbox (KOBE-325) has no member workspace and gets no memory: an eval sees only
   // its case's fixtures, the same for every member.
   const evalSandbox = host.target.evalThreadId !== undefined;
-  if (!evalSandbox) {
+  let filesStale = false;
+  if (!evalSandbox && env.ctx.projectMounts) {
     const { teamId, userId } = host.target;
-    await env.ctx.projectMounts?.reconcileUser(teamId, userId);
+    const update = () => env.ctx.projectMounts?.reconcileUser(teamId, userId);
+    // Once more when it failed; then the run goes on and its agent is told (KOBE-1208).
+    filesStale = (await update()) === false && (await update()) === false;
   }
   // Memory indexes only reach agents that know the field (KOBE-156).
   // The agent version's memory setting (KOBE-646): `off` sends no memory at all (the sandbox
@@ -93,6 +96,7 @@ export async function prepareRunStart(
   if (!evalSandbox && host.hasCapability(CAPABILITY_ATTACHED_FOLDERS)) {
     const folders = await runFolders(env, row.threadId);
     if (folders.length > 0) out = { ...out, folders } as ServerToSandboxFrame;
+    if (filesStale) out = { ...out, shared_files_stale: true } as ServerToSandboxFrame;
   }
   // App cards (KOBE-440) go to every agent: every supported image (Pi 1.6 and later, KOBE-1112)
   // announces `app_cards` and `kaiju_names`, so the shims for older images are gone.

@@ -63,6 +63,13 @@ import { connectorSyncOnce, startConnectorSync } from "../connectors/skill-sync/
 import { recomputeOnce, startSkillHashRecompute } from "../skills/hash-checks.js";
 import { startKaijuSeed } from "../skills/kaiju-seed.js";
 import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
+import {
+  checkMounts,
+  MOUNT_CHECK_LEASE_KEY,
+  MOUNT_CHECK_LOCK,
+  MOUNT_CHECK_MS,
+  startMountCheck,
+} from "../projects/mount-check.js";
 import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapshot.js";
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
 import { countBackgroundFailure, timeJob } from "@kaiju/telemetry";
@@ -512,6 +519,23 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return () => workspaceDeletion.stop();
       },
       () => workspaceDeletion.runOnce(),
+    ),
+    // Project and shared folder files in members' workspaces (KOBE-1208, AT8): what failed on this
+    // replica is tried again, and one replica per interval checks the next members.
+    job(
+      "project-mounts-check",
+      () =>
+        startMountCheck({
+          db,
+          mounts: deps.projectMounts,
+          lock: withPassLease(lockFor(o, MOUNT_CHECK_LOCK, "project files check"), {
+            pool: deps.database.pool,
+            key: MOUNT_CHECK_LEASE_KEY,
+            intervalMs: MOUNT_CHECK_MS,
+          }),
+          log: o.logger,
+        }),
+      () => checkMounts({ db, mounts: deps.projectMounts }),
     ),
     // Learning passes a stopped server left running are failed (KOBE-393; Retry offered): at
     // start and every minute, once they are past MEMORY_PASS_MAX_MS. Idempotent on every replica.

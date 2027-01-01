@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { delegationEnv } from "../kaiju-mcp/delegation.js";
 import { RunFixture } from "../testing/run-fixture.js";
 
@@ -74,6 +74,39 @@ describe("run.start.folders (KOBE-1208)", () => {
     expect(start.folders).toEqual([
       expect.objectContaining({ name: "Big", unavailable: "marked_size" }),
     ]);
+  });
+
+  it("tries a failed update of the files once more, then tells the agent they may be old", async () => {
+    const w = await f.world();
+    const threadId = await f.thread(w.owner);
+    const ws = await f.connect(w, 0, CAPS);
+    const mounts = f.fx.replica(0).deps.projectMounts;
+    const update = vi.spyOn(mounts, "reconcileUser");
+    const run = async (...results: boolean[]) => {
+      for (const ok of results) update.mockResolvedValueOnce(ok);
+      const runId = await f.message(w.owner, threadId, "x");
+      const start = await ws.started(runId);
+      ws.reply(start, "ok");
+      await f.until(w.team, runId, "completed");
+      return start;
+    };
+    try {
+      expect((await run(false, true)).shared_files_stale).toBeUndefined();
+      expect(update).toHaveBeenCalledTimes(2);
+      expect((await run(false, false)).shared_files_stale).toBe(true);
+      expect((await run(true)).shared_files_stale).toBeUndefined();
+    } finally {
+      update.mockRestore();
+    }
+    const old = await f.world();
+    const failing = vi.spyOn(mounts, "reconcileUser").mockResolvedValue(false);
+    try {
+      const plain = await f.connect(old, 0);
+      const start = await plain.started(await f.message(old.owner, await f.thread(old.owner), "x"));
+      expect(start.shared_files_stale).toBeUndefined();
+    } finally {
+      failing.mockRestore();
+    }
   });
 
   it("an agent can't attach, detach or mark for its member, though the route exists (SE4, AT6)", async () => {
