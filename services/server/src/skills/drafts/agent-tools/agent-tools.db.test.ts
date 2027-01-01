@@ -392,6 +392,37 @@ describe("a scheduled run (KOBE-1212)", () => {
       } as never);
     expect(out).toMatchObject({ ok: false, code: "not_allowed", refusal: "not_interactive" });
   });
+
+  it("still reads and edits a draft", async () => {
+    const w = await f.world();
+    const threadId = await f.thread(w.owner);
+    const ws = await f.connect(w, 0, CAPS);
+    const { runId, start } = await turn(w, threadId, ws, "Make a weekly report skill");
+    const draft = await newDraft(ws, start);
+    await rows(`UPDATE runs SET trigger = 'schedule' WHERE id = $1`, [runId]);
+    // The tools themselves, whatever the policy allows a scheduled run.
+    const tool = (id: string, name: string, input: Record<string, unknown>) =>
+      f.fx
+        .replica(0)
+        .deps.skillDraftAgentTools.handle({ teamId: w.team, userId: w.owner.id }, {
+          run_id: runId,
+          thread_id: threadId,
+          tool_call_id: id,
+          tool: name,
+          input,
+        } as never);
+    expect(await tool("sr", "read_skill_draft", { draft_id: draft.draft_id })).toMatchObject({
+      ok: true,
+      result: { rev: draft.rev },
+    });
+    const edited = await tool("se", "edit_skill_draft", {
+      draft_id: draft.draft_id,
+      rev: draft.rev,
+      summary: "Shorter",
+      changes: [{ op: "replace", path: "SKILL.md", content: skillMd("Be very brief.") }],
+    });
+    expect(edited).toMatchObject({ ok: true, result: { applied: true } });
+  });
 });
 
 describe("evals wait for the member; test prompts do not (ac-2)", () => {

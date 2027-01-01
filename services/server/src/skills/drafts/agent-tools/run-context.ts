@@ -39,14 +39,17 @@ export const refused = (
 
 /**
  * The member's draft context for this call, after the server's own checks (SB-D2): the run is this
- * member's message run on this thread, still active and not a scheduled one (KOBE-1212: a test prompt
- * would start a run that no longer counts as scheduled), the thread is neither a skill eval's nor a
+ * member's message run on this thread and still active, the thread is neither a skill eval's nor a
  * Workbench test chat's (a draft under test never edits or tests itself), and the member is still in
  * the team. Their team role then decides which drafts they may edit (records.ts `canEdit`).
+ *
+ * `startsRun`: the call sends a test prompt. A scheduled run may not (KOBE-1212): the test would be a
+ * run that no longer counts as scheduled. It reads and edits drafts as any run does.
  */
 export async function agentDraftContext(
   db: KaijuDb,
   target: AgentToolTarget,
+  options: { readonly startsRun?: boolean } = {},
 ): Promise<
   { readonly ok: true; readonly ctx: DraftContext } | Extract<AgentToolOutcome, { ok: false }>
 > {
@@ -73,10 +76,10 @@ export async function agentDraftContext(
       "Skill drafts work only in your own conversations.",
       "not_own_run",
     );
-  if (row.trigger !== "user")
+  if (options.startsRun && row.trigger !== "user")
     return refused(
       "not_allowed",
-      "Skill drafts are never read, changed or tested by a scheduled run.",
+      "A scheduled run never sends a skill draft a test prompt.",
       "not_interactive",
     );
   if (row.skill_test || row.skill_eval)
