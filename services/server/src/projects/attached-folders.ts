@@ -1,6 +1,7 @@
 import {
   and,
   eq,
+  inArray,
   isNull,
   ne,
   projectAttachedFolders,
@@ -20,7 +21,7 @@ import {
 } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { loadAccess, type ProjectAccess, type ProjectRow } from "./access.js";
-import { memberFolders } from "./member-folders.js";
+import { folderSizes, type FolderMounts } from "./member-folders.js";
 
 /**
  * Shared folders attached to projects and conversations, and the mark Attach to new conversations
@@ -30,7 +31,7 @@ import { memberFolders } from "./member-folders.js";
  * Each limit holds under concurrent requests because its count runs under a lock every writer of
  * that count takes: the project row (10 per project), the thread row (10 per conversation), an
  * advisory lock per member (20) and one per Workspace (5 marked). Lock order: advisory, thread or
- * project, then the folder's row. Attaching locks the folder so that it cannot be archived between
+ * project, then folder rows, several in id order. Attaching locks the folder so that it cannot be archived between
  * the check and the insert.
  */
 interface Viewer {
@@ -41,11 +42,19 @@ interface Viewer {
 export type AttachRefusal =
   | { readonly error: "folder_not_found" | "not_a_folder" | "folder_archived" }
   | { readonly error: "folder_limit"; readonly scope: "project" | "conversation" | "member" };
+export interface MarkedFolder {
+  readonly id: string;
+  readonly name: string;
+  readonly size_bytes: number;
+}
 export type MarkRefusal =
   | { readonly error: "not_a_folder" | "folder_archived" }
+  | { readonly error: "marked_folder_limit"; readonly folders: readonly MarkedFolder[] }
   | {
-      readonly error: "marked_folder_limit";
-      readonly folders: readonly { readonly id: string; readonly name: string }[];
+      readonly error: "marked_folder_size";
+      readonly limitBytes: number;
+      readonly sizeBytes: number;
+      readonly folders: readonly MarkedFolder[];
     };
 
 const lockKey = (tx: KaijuTx, key: string) =>
@@ -131,17 +140,37 @@ export async function detachFromProject(
 // ----------------------------------------------------------------------------- conversations (AT2)
 
 /**
- * Whether the member may open `folderIds` besides what they have open (AT4): taken before the
- * thread row, and held until the attachments commit.
+ * AT4: a member attaches at most 20 different folders across their conversations. Only their own
+ * choices count: folders other people marked or attached to a project never use up their number.
+ * Asked under {@link lockMemberFolders}, which is held until the attachments commit.
  */
 async function memberLimitRefusal(
   tx: KaijuTx,
   viewer: Viewer,
   folderIds: readonly string[],
 ): Promise<AttachRefusal | undefined> {
-  const open = new Set(await memberFolders(tx, viewer.teamId, viewer.userId));
-  const added = folderIds.filter((id) => !open.has(id)).length;
-  return added > 0 && open.size + added > MEMBER_FOLDERS_MAX
+  const rows = await tx
+    .selectDistinct({ id: threadAttachedFolders.folderId })
+    .from(threadAttachedFolders)
+    .innerJoin(
+      threads,
+      and(
+        eq(threads.teamId, threadAttachedFolders.teamId),
+        eq(threads.id, threadAttachedFolders.threadId),
+      ),
+    )
+    .where(
+      and(
+        eq(threadAttachedFolders.teamId, viewer.teamId),
+        eq(threads.teamId, viewer.teamId),
+        eq(threads.ownerUserId, viewer.userId),
+        isNull(threads.deletedAt),
+        eq(threadAttachedFolders.source, "owner"),
+      ),
+    );
+  const own = new Set(rows.map((r) => r.id));
+  const added = folderIds.filter((id) => !own.has(id)).length;
+  return added > 0 && own.size + added > MEMBER_FOLDERS_MAX
     ? { error: "folder_limit", scope: "member" }
     : undefined;
 }
@@ -405,10 +434,19 @@ export async function foldersOfProject(
   return rows.map(({ folder }) => ({ folder, sources: ["project" as const] })).sort(byName);
 }
 
-/** The wire shape; `mounted` (a conversation's list) says which are in the owner's sandbox. */
+const availability = (id: string, mounts: FolderMounts | undefined) => {
+  if (mounts === undefined) return {};
+  const reason = mounts.left.get(id);
+  return {
+    available: mounts.mounted.has(id),
+    ...(reason === undefined ? {} : { unavailable_reason: reason }),
+  };
+};
+
+/** The wire shape; `mounts` (only for a conversation's owner) says which are in their sandbox. */
 export const toAttachedFolder = (
   { folder, sources }: FolderOfThread,
-  mounted?: ReadonlySet<string>,
+  mounts?: FolderMounts,
 ): AttachedFolder => ({
   id: folder.id,
   slug: folder.slug,
@@ -416,7 +454,7 @@ export const toAttachedFolder = (
   description: folder.description,
   archived_at: folder.archivedAt?.toISOString() ?? null,
   sources: [...sources],
-  ...(mounted === undefined ? {} : { available: mounted.has(folder.id) }),
+  ...availability(folder.id, mounts),
 });
 
 /** UI5, SF8: the projects a folder is attached to. Nothing about conversations, not even a count. */
@@ -450,9 +488,25 @@ export async function folderUsedIn(
 
 // ----------------------------------------------------------------------------- the mark (AT9)
 
-/** Serializes the Workspace's marked folders. Before the folder's row lock. */
-export const lockMarkedFolders = (tx: KaijuTx, teamId: string) =>
-  lockKey(tx, `kaiju.marked-folders:${teamId}`);
+/**
+ * Serializes the Workspace's marked folders, then locks the rows a marking changes: the folder and
+ * the one it replaces, in id order, like every path that locks several folders. `no key update` is
+ * what the updates take themselves; it never makes a starting conversation wait, whose marked
+ * folders take `key share`, and no folder can be archived meanwhile.
+ */
+export async function lockForMarking(
+  tx: KaijuTx,
+  teamId: string,
+  folderIds: readonly string[],
+): Promise<void> {
+  await lockKey(tx, `kaiju.marked-folders:${teamId}`);
+  await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.teamId, teamId), inArray(projects.id, [...folderIds])))
+    .orderBy(projects.id)
+    .for("no key update");
+}
 
 const setMark = (tx: KaijuTx, teamId: string, folderId: string, attachToNew: boolean) =>
   tx
@@ -461,27 +515,42 @@ const setMark = (tx: KaijuTx, teamId: string, folderId: string, attachToNew: boo
     .where(and(eq(projects.teamId, teamId), eq(projects.id, folderId)));
 
 /**
- * Marks the folder, and in the same step takes the mark from `replace`, whoever owns that one (AT9).
- * Refused with the folders marked now when there is no room and `replace` is not one of them.
- * The caller took {@link lockMarkedFolders}, then the folder's row lock, and checked `manage`.
+ * Which marked folders whoever may mark a folder can take the mark from: all of them, whoever owns
+ * them (AT9 as written). The one place of this rule.
+ */
+const replaceable = (marked: readonly MarkedFolder[]): readonly MarkedFolder[] => marked;
+
+/**
+ * Marks the folder, and in the same step takes the mark from `replace`. Refused with the folders
+ * marked now when there is no room and `replace` is not one of them, and when the marked folders
+ * would together hold more than `maxBytes`. The caller took {@link lockForMarking} and checked
+ * `manage` after it.
  */
 export async function markFolder(
   tx: KaijuTx,
   access: ProjectAccess,
   replace: string | undefined,
+  maxBytes: number,
 ): Promise<MarkRefusal | undefined> {
   const { teamId, id, kind, archivedAt, attachToNew } = access.project;
   if (kind !== "folder") return { error: "not_a_folder" };
   if (archivedAt !== null) return { error: "folder_archived" };
   if (attachToNew) return undefined;
-  const marked = await tx
+  const rows = await tx
     .select({ id: projects.id, name: projects.name })
     .from(projects)
     .where(and(eq(projects.teamId, teamId), eq(projects.attachToNew, true), ne(projects.id, id)))
     .orderBy(projects.name, projects.id);
-  const replaces = marked.find((f) => f.id === replace)?.id;
+  const sizes = await folderSizes(tx, teamId, [id, ...rows.map((r) => r.id)]);
+  const marked = rows.map((r) => ({ ...r, size_bytes: sizes.get(r.id) ?? 0 }));
+  const replaces = replaceable(marked).find((f) => f.id === replace)?.id;
   if (replaces === undefined && marked.length >= MARKED_FOLDERS_MAX) {
     return { error: "marked_folder_limit", folders: marked };
+  }
+  const beside = marked.filter((f) => f.id !== replaces);
+  const sizeBytes = sizes.get(id) ?? 0;
+  if (beside.reduce((n, f) => n + f.size_bytes, sizeBytes) > maxBytes) {
+    return { error: "marked_folder_size", limitBytes: maxBytes, sizeBytes, folders: beside };
   }
   if (replaces !== undefined) {
     await setMark(tx, teamId, replaces, false);

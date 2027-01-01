@@ -81,7 +81,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "put",
         "/v1/projects/{id}/attach-to-new",
         "Attach a shared folder to every new conversation",
-        "The folder's owners and team admins, never an agent (403 `member_session_required`). Conversations members start afterwards have the folder; their owner can detach it. At most 5 per Workspace: 409 `marked_folder_limit` with the `folders` marked now; send one of them as `replace` to take its place in one step.",
+        "The folder's owners and team admins, never an agent (403 `member_session_required`). Conversations members start afterwards have the folder; their owner can detach it. At most 5 per Workspace: 409 `marked_folder_limit` with the `folders` marked now; send one of them as `replace` to take its place in one step. Together they can hold 2 GiB unless the install sets another limit: 409 `marked_folder_size` with the sizes.",
       ],
       [
         "delete",

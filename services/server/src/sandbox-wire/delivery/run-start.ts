@@ -10,6 +10,7 @@ import {
 import {
   CAPABILITY_AGENT_DRAFT_TOOLS,
   CAPABILITY_ATTACHED_FOLDERS,
+  MARKED_FOLDERS_MAX_BYTES,
   CAPABILITY_FILE_EDITS,
   CAPABILITY_MEMORY,
   CAPABILITY_PROJECTS,
@@ -205,7 +206,12 @@ async function runFolders(env: DeliveryEnv, threadId: string): Promise<RunFolder
   try {
     const { teamId, userId } = env.host.target;
     return await withTeam(env.ctx.db, teamId, (tx) =>
-      runFolderContext(tx, { teamId, userId }, threadId),
+      runFolderContext(
+        tx,
+        { teamId, userId },
+        threadId,
+        env.ctx.projectMounts?.markedFoldersMaxBytes ?? MARKED_FOLDERS_MAX_BYTES,
+      ),
     );
   } catch (err) {
     env.host.log.warn({ err }, "run.start.folders could not be read; sent without it");

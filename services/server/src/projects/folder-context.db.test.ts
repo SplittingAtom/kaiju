@@ -58,6 +58,24 @@ describe("run.start.folders (KOBE-1208)", () => {
     ]);
   });
 
+  it("tells the agent a marked folder is too large to be there, apart from too many folders", async () => {
+    const w = await f.world();
+    const big = await folder(w, "Big");
+    await w.owner.browser.request("PUT", `/v1/projects/${big.id}/attach-to-new`, {});
+    const threadId = await f.thread(w.owner);
+    await f.fx.admin.query(
+      `INSERT INTO project_files (team_id, project_id, path, size_bytes, sha256, mime_type, blob_ref, added_by)
+       SELECT $1, $2, g || '.bin', 52428800, repeat('a', 64), 'text/plain', 'x', $3
+         FROM generate_series(1, 42) g`,
+      [w.team, big.id, w.owner.id],
+    );
+    const ws = await f.connect(w, 0, CAPS);
+    const start = await ws.started(await f.message(w.owner, threadId, "x"));
+    expect(start.folders).toEqual([
+      expect.objectContaining({ name: "Big", unavailable: "marked_size" }),
+    ]);
+  });
+
   it("an agent can't attach, detach or mark for its member, though the route exists (SE4, AT6)", async () => {
     const w = await f.world();
     const mine = await folder(w, "Research");

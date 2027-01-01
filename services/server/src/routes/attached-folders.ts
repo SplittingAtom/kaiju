@@ -18,7 +18,7 @@ import {
   foldersOfProject,
   foldersOfThread,
   folderUsedIn,
-  lockMarkedFolders,
+  lockForMarking,
   lockMemberFolders,
   markFolder,
   toAttachedFolder,
@@ -26,7 +26,7 @@ import {
   type AttachRefusal,
   type MarkRefusal,
 } from "../projects/attached-folders.js";
-import { mountedFolders } from "../projects/member-folders.js";
+import { folderMounts } from "../projects/member-folders.js";
 import { toProject } from "../projects/repository.js";
 import { lockForChange } from "../threads/mutations.js";
 import { findThread, isLockTimeout, type Viewer } from "../threads/repository.js";
@@ -52,7 +52,7 @@ const LIMITS = {
   ],
   member: [
     MEMBER_FOLDERS_MAX,
-    `You have ${MEMBER_FOLDERS_MAX} shared folders open across your conversations and their projects, the most a member can have. Detach one you no longer need, or move a conversation that uses it to Trash, then try again.`,
+    `You have attached ${MEMBER_FOLDERS_MAX} different shared folders to your conversations, the most a member can. Detach one you no longer need, or move a conversation that uses it to Trash, then try again.`,
   ],
 } as const;
 
@@ -66,6 +66,10 @@ const REFUSALS = {
   ],
 } as const;
 
+/** "1.2 GiB", "300 MiB". */
+const formatBytes = (n: number): string =>
+  n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GiB` : `${Math.ceil(n / 1024 ** 2)} MiB`;
+
 export function attachRefusal(c: Context, refused: AttachRefusal | MarkRefusal) {
   if (refused.error === "folder_limit") {
     const [limit, message] = LIMITS[refused.scope];
@@ -77,6 +81,20 @@ export function attachRefusal(c: Context, refused: AttachRefusal | MarkRefusal) 
         code: refused.error,
         message: `At most ${MARKED_FOLDERS_MAX} shared folders can attach to new conversations. Choose which one to replace.`,
         limit: MARKED_FOLDERS_MAX,
+        folders: refused.folders,
+      },
+      409,
+    );
+  }
+  if (refused.error === "marked_folder_size") {
+    const marked = refused.folders.reduce((n, f) => n + f.size_bytes, 0);
+    return c.json(
+      {
+        code: refused.error,
+        message: `Shared folders that attach to new conversations can hold ${formatBytes(refused.limitBytes)} together, because every member's sandbox gets a copy. This one holds ${formatBytes(refused.sizeBytes)} and the others ${formatBytes(marked)}.`,
+        limit_bytes: refused.limitBytes,
+        size_bytes: refused.sizeBytes,
+        marked_bytes: marked,
         folders: refused.folders,
       },
       409,
@@ -164,12 +182,18 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
     if (!body) return invalidRequest(c, "Give replace: the marked folder to replace, or nothing.");
     const viewer = viewerOf(c);
     return withTeam(db, viewer.teamId, async (tx) => {
-      await lockMarkedFolders(tx, viewer.teamId);
-      const access = await loadAccess(tx, viewer, id.data, { lock: true });
+      const replace = on ? body.replace : undefined;
+      await lockForMarking(tx, viewer.teamId, [id.data, ...(replace ? [replace] : [])]);
+      const access = await loadAccess(tx, viewer, id.data);
       if (!access) return failure(c, "not_found");
       if (!access.can.manage) return failure(c, "forbidden");
       if (on) {
-        const refused = await markFolder(tx, access, body.replace);
+        const refused = await markFolder(
+          tx,
+          access,
+          replace,
+          deps.projectMounts.markedFoldersMaxBytes,
+        );
         if (refused) return attachRefusal(c, refused);
       } else {
         await unmarkFolder(tx, access);
@@ -190,22 +214,33 @@ export function threadFolderAttachRoutes(kit: ThreadKit): Hono<{ Variables: Team
   const { deps, asViewer } = kit;
 
   const answer = async (c: Context, tx: KaijuTx, viewer: Viewer, threadId: string) => {
-    const mounted = await mountedFolders(tx, viewer.teamId, viewer.userId);
+    const mounts = await folderMounts(
+      tx,
+      viewer.teamId,
+      viewer.userId,
+      deps.projectMounts.markedFoldersMaxBytes,
+    );
     const folders = await foldersOfThread(tx, viewer.teamId, threadId);
     return c.json({
-      folders: folders.map((f) => toAttachedFolder(f, mounted)),
+      folders: folders.map((f) => toAttachedFolder(f, mounts)),
       limit: ATTACHED_FOLDERS_MAX,
     });
   };
 
-  // The owner's alone, also to read: a reader of a shared conversation is not told its folders.
+  // Whoever reads the conversation: folder names are readable by the whole Workspace. What the
+  // owner's sandbox holds is told to the owner alone.
   app.get("/:id/folders", async (c) => {
     const id = threadIdParam(c);
     if (!id) return invalidRequest(c);
     return asViewer(c, async (tx, viewer) => {
       const found = await findThread(tx, viewer, id);
       if (!found) return fail(c, "thread_not_found");
-      return found.access === "owner" ? answer(c, tx, viewer, id) : fail(c, "read_only");
+      if (found.access === "owner") return answer(c, tx, viewer, id);
+      const folders = await foldersOfThread(tx, viewer.teamId, id);
+      return c.json({
+        folders: folders.map((f) => toAttachedFolder(f)),
+        limit: ATTACHED_FOLDERS_MAX,
+      });
     });
   });
 

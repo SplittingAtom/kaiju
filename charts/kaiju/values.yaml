@@ -359,6 +359,11 @@ server:
     teamMaxObjects: 2000000
     # Commits kept per project at most, whatever the workspace's history setting (GV2/GV3).
     projectHistoryMaxCommits: 1000
+    # What the shared folders marked "Attach to new conversations" may hold together per workspace
+    # (team), in bytes: 2 GiB. They are copied into every member's /workspace volume, so keep this
+    # well below the volume's size (sandbox workspace size). Marking beyond it is refused, and a
+    # marked folder that grew past it is left out of the sandboxes.
+    markedFoldersMaxBytes: 2147483648
   # Extra CA certificates the server trusts for its outgoing TLS (KOBE-182): a syslog or OTLP
   # collector (auditForwarding), an OIDC issuer or S3 endpoint signed by a private CA. Name one
   # Secret or one ConfigMap (not both) and the key holding PEM certificates; the server mounts it

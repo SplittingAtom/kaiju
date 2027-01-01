@@ -287,11 +287,13 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
     "/v1/threads/{id}/folders": {
       get: {
         operationId: "listThreadAttachedFolders",
-        summary: "The shared folders a conversation can read (its owner only)",
+        summary: "The shared folders attached to a conversation",
         description:
           "Attached by the owner (`conversation`), at the start because the folder is marked " +
-          "(`marked`), or through its project (`project`). `available: false`: not in the " +
-          "member's sandbox, because they have more than 20 shared folders open.",
+          "(`marked`), or through its project (`project`). Whoever reads the conversation reads " +
+          "the list. Only its owner gets `available`; false is not in their sandbox, with " +
+          "`unavailable_reason`: `folder_limit` (more than 20 folders open) or `marked_size` " +
+          "(the folders they have only because they were marked are too large together).",
         parameters: [idParameter, teamHeader],
         responses: {
           "200": json("AttachedFolders", "The folders, by name."),
@@ -305,8 +307,8 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
         operationId: "attachThreadFolder",
         summary: "Attach a shared folder to the caller's own conversation",
         description:
-          "At most 10 per conversation, the marked ones not counted, and 20 shared folders open " +
-          "per member. Attaching one that is attached already, or there because it is marked, " +
+          "At most 10 per conversation, the marked ones not counted, and 20 different folders a " +
+          "member attached themselves. Attaching one that is attached already, or there because it is marked, " +
           "changes nothing. Not for an agent: 403 `member_session_required`.",
         parameters: change([idParameter, folderParameter]),
         responses: {

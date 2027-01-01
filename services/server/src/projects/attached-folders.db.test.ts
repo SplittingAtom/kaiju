@@ -116,7 +116,12 @@ describe("attaching to a conversation (AT2)", () => {
       expect((await put(b, onThread(t, f.id))).status).toBe(404);
     }
     await w.as.carol.post(`/v1/threads/${t}/share`, { visibility: "team" });
-    expect((await w.as.alice.get(`/v1/threads/${t}/folders`)).status).toBe(403);
+    // Whoever reads the conversation reads its folder list; whether the owner's sandbox holds them
+    // is the owner's alone.
+    await ok(put(w.as.carol, onThread(t, f.id)));
+    const read = await ok(w.as.alice.get(`/v1/threads/${t}/folders`));
+    expect(read.folders).toEqual([expect.objectContaining({ id: f.id, name: "Research" })]);
+    expect((read.folders as object[])[0]).not.toHaveProperty("available");
     expect((await put(w.as.alice, onThread(t, f.id))).status).toBe(403);
     expect((await del(w.as.alice, onThread(t, f.id))).status).toBe(403);
 
@@ -303,6 +308,107 @@ describe("limits (AT4, ac-3)", () => {
     await fx.replica(0).deps.projectMounts.reconcileUser(w.team, w.people.carol.id);
     expect(await mounted()).toEqual(expect.arrayContaining(ids.slice(0, 10)));
     expect(await mounted()).toHaveLength(20);
+  }, 60_000);
+});
+
+describe("other people's marks (review of #1186)", () => {
+  /** Files by the row: `n` of `mb` MiB, all the same content, as a real copy of one file would be. */
+  const fill = (w: World, f: Folder, n: number, mb: number) =>
+    fx.admin.query(
+      `INSERT INTO project_files (team_id, project_id, path, size_bytes, sha256, mime_type, blob_ref, added_by)
+       SELECT $1::uuid, $2::uuid, 'big/' || g || '.bin', $3::bigint * 1048576, repeat('a', 64), 'application/octet-stream',
+              'kaiju/teams/' || $1::uuid::text || '/projects/' || $2::uuid::text || '/' || repeat('a', 64), $4
+         FROM generate_series(1, $5::int) g`,
+      [w.team, f.id, mb, w.people.alice.id, n],
+    );
+  const MIB = 1024 * 1024;
+
+  it("marked folders together hold at most 2 GiB: refused with the sizes, also when replacing", async () => {
+    const w = await world();
+    const [a, b, c] = await folders(w.as.alice, 3);
+    if (!a || !b || !c) throw new Error("folders");
+    await fill(w, a, 30, 40); // 1,200 MiB
+    await fill(w, b, 30, 40);
+    await fill(w, c, 1, 1);
+    await ok(put(w.as.alice, markOf(a.id)));
+    const refused = await put(w.as.alice, markOf(b.id));
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "marked_folder_size",
+      limit_bytes: 2048 * MIB,
+      size_bytes: 1200 * MIB,
+      marked_bytes: 1200 * MIB,
+      folders: [{ id: a.id, name: "F00", size_bytes: 1200 * MIB }],
+    });
+    await ok(put(w.as.alice, markOf(c.id)));
+    // Replacing the small one leaves too much; replacing the big one makes room.
+    expect((await put(w.as.alice, markOf(b.id), { replace: c.id })).json).toMatchObject({
+      code: "marked_folder_size",
+    });
+    await ok(put(w.as.alice, markOf(b.id), { replace: a.id }));
+  });
+
+  it("a marked folder that grew past it is not mounted, and the list says why", async () => {
+    const w = await world();
+    const [a, b, c] = await folders(w.as.alice, 3);
+    if (!a || !b || !c) throw new Error("folders");
+    for (const f of [a, b, c]) {
+      await fill(w, f, 1, 1);
+      await ok(put(w.as.alice, markOf(f.id)));
+    }
+    const t = await thread(w.as.carol);
+    await fx.admin.query(`DELETE FROM project_files WHERE project_id = ANY($1)`, [[a.id, b.id]]);
+    await fill(w, a, 30, 40);
+    await fill(w, b, 30, 40);
+    await fx.replica(0).deps.projectMounts.reconcileUser(w.team, w.people.carol.id);
+    const sizes = async () =>
+      Promise.all([a, b, c].map(async (f) => (await rows(w.team, w.people.carol.id, f.slug)).size));
+    // The oldest first; a later one that still fits is not held back.
+    expect(await sizes()).toEqual([30, 0, 1]);
+    const state = async (id: string) => (await listOf(w.as.carol, t)).find((f) => f.id === id);
+    expect(await state(a.id)).toMatchObject({ available: true });
+    expect(await state(b.id)).toMatchObject({
+      available: false,
+      unavailable_reason: "marked_size",
+    });
+    // Her own choice is not capped.
+    await ok(del(w.as.carol, onThread(t, b.id)));
+    await ok(put(w.as.carol, onThread(t, b.id)));
+    expect(await sizes()).toEqual([30, 30, 1]);
+    expect(await state(b.id)).toMatchObject({ available: true });
+  });
+
+  it("never use up what a member may attach herself, nor do a project's folders", async () => {
+    const w = await world();
+    const all = await folders(w.as.alice, 22);
+    // Marks change over time, and every old conversation keeps its own: 20 folders, none her choice.
+    for (let i = 0; i < 20; i += 5) {
+      const five = all.slice(i, i + 5);
+      for (const f of five) await ok(put(w.as.alice, markOf(f.id)));
+      await thread(w.as.carol);
+      for (const f of five) await ok(del(w.as.alice, markOf(f.id)));
+    }
+    await ok(put(w.as.alice, onProject(w.project.id, all[21]?.id as string)));
+    const t = await thread(w.as.carol, { project_id: w.project.id });
+    await ok(put(w.as.carol, onThread(t, all[20]?.id as string)));
+    expect((await listOf(w.as.carol, t)).map((f) => f.available)).toEqual([true, true]);
+  }, 60_000);
+
+  it("marking with replace and starting a conversation with those folders never deadlock", async () => {
+    const w = await world();
+    const two = (await folders(w.as.alice, 2)).map((f) => f.id);
+    await ok(put(w.as.alice, markOf(two[0] as string)));
+    let on = 0;
+    for (let i = 0; i < 25; i += 1) {
+      const [now, next] = [two[on] as string, two[1 - on] as string];
+      const all = await Promise.all([
+        put(w.as.alice, markOf(next), { replace: now }),
+        w.as.bob.post("/v1/threads", { folder_ids: two }),
+        w.as.carol.post("/v1/threads", { folder_ids: [...two].reverse() }),
+      ]);
+      expect(all.map((r) => r.status)).toEqual([200, 201, 201]);
+      on = 1 - on;
+    }
   }, 60_000);
 });
 

@@ -59,7 +59,7 @@ export interface CommitDeps {
   readonly db: KaijuDb;
   readonly blobs: BlobStore | undefined;
   /** Reconciles other mounted members after a commit; absent in tests without workspaces. */
-  readonly mounts: Pick<ProjectMounts, "reconcileProject" | "workspace"> | undefined;
+  readonly mounts: Pick<ProjectMounts, "projectChanged" | "workspace"> | undefined;
   readonly limits: TeamLimits & { readonly maxFileBytes: number };
   readonly log: Pick<Logger, "warn" | "error">;
 }
@@ -343,7 +343,7 @@ export async function commitWorkingCopy(
     fireAndLog(
       deps.log,
       "project mount reconcile",
-      deps.mounts?.reconcileProject(owner.teamId, projectId),
+      deps.mounts?.projectChanged(owner.teamId, projectId, owner.userId),
       { team_id: owner.teamId, project_id: projectId },
     );
   }
@@ -546,7 +546,7 @@ export async function revertTo(
     fireAndLog(
       deps.log,
       "project mount reconcile",
-      deps.mounts?.reconcileProject(owner.teamId, projectId),
+      deps.mounts?.projectChanged(owner.teamId, projectId, owner.userId),
       { team_id: owner.teamId, project_id: projectId },
     );
   }

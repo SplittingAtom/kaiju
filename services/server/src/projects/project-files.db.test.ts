@@ -318,6 +318,38 @@ describe("a save does not wait for everyone who has the files (KOBE-1208)", () =
     expect(await paths(w.team, slow.id)).toEqual([`projects/${blocked.slug}/x.md`]);
   });
 
+  it("one pass at a time, so other requests still get a connection", async () => {
+    const w = await f.world(12);
+    const b = await builder(w.team);
+    const projects = [await create(b, { name: "One" }), await create(b, { name: "Two" })];
+    for (const m of w.others) for (const p of projects) await converse(m, p.id);
+    let now = 0;
+    let most = 0;
+    const real = sync.putServerFile;
+    sync.putServerFile = async (...args) => {
+      // The uploader's own files come with their request; these are everyone else's.
+      if (args[1].userId === b.id) return real.apply(sync, args);
+      most = Math.max(most, (now += 1));
+      try {
+        return await real.apply(sync, args);
+      } finally {
+        now -= 1;
+      }
+    };
+    try {
+      await Promise.all(
+        projects.flatMap((p) => ["a.md", "b.md", "c.md"].map((n) => upload(b, p.id, n, n))),
+      );
+      await f.fx.replica(0).deps.projectMounts.settled();
+    } finally {
+      sync.putServerFile = real;
+    }
+    // 4 at a time in the background; 10 connections in the pool.
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(4);
+    for (const m of w.others) expect(await paths(w.team, m.id)).toHaveLength(6);
+  });
+
   it("changes that come in during a pass share one more, and none is lost", async () => {
     const w = await f.world(1);
     const b = await builder(w.team);

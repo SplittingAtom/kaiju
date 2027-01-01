@@ -17,17 +17,33 @@ export const FOLDER_DESCRIPTIONS_CAP_BYTES = 12 * 1024;
 export const foldersBegin = (nonce: string): string => `<<<BEGIN SHARED FOLDERS ${nonce}>>>`;
 export const foldersEnd = (nonce: string): string => `<<<END SHARED FOLDERS ${nonce}>>>`;
 
+/** Shown as nothing or as a blank, and kept by `sanitizeUntrusted`: fillers, joiners, selectors. */
+const BLANK = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+/** Members' text on one line, without invisible characters. */
+const visible = (value: string): string => oneLine(oneLine(value).replace(BLANK, ""));
+
+const UNAVAILABLE = { folder_limit: "too many folders", marked_size: "too large" } as const;
+
+/**
+ * Path and state first, then the members' text as JSON strings: a name can't end its quotes, so it
+ * can't add a path or a state that reads like ours, or pass for another folder.
+ */
 function folderLine(folder: RunFolderContext, descriptionBytes: number): string {
   const state = [
     folder.access === "write" ? "the user can change it" : "the user can only read it",
     ...(folder.archived === true ? ["Archived"] : []),
-    ...(folder.unavailable === true ? ["NOT AVAILABLE in this sandbox"] : []),
+    ...(folder.unavailable === undefined
+      ? []
+      : [`NOT AVAILABLE: ${UNAVAILABLE[folder.unavailable]}`]),
   ].join("; ");
-  const clean = oneLine(folder.description);
+  const clean = visible(folder.description);
   const capped = capBytes(clean, descriptionBytes);
   const description =
-    clean === "" ? "no description" : `description: ${capped.text}${capped.cut ? " (cut)" : ""}`;
-  return `- ${oneLine(folder.mount)}/ (${state}), name: ${oneLine(folder.name)}, ${description}`;
+    clean === ""
+      ? "no description"
+      : `description: ${JSON.stringify(capped.text)}${capped.cut ? " (cut)" : ""}`;
+  return `- ${oneLine(folder.mount)}/ (${state}), name: ${JSON.stringify(visible(folder.name))}, ${description}`;
 }
 
 /** The section, or undefined for a conversation without shared folders. */
@@ -45,9 +61,14 @@ export function foldersContextText(
   if (folders.some((f) => f.archived === true)) {
     lines.push("Archived: kept for reference and no longer changed; it may be out of date.");
   }
-  if (folders.some((f) => f.unavailable === true)) {
+  if (folders.some((f) => f.unavailable === "folder_limit")) {
     lines.push(
-      "NOT AVAILABLE: the user has too many shared folders open, so its files are not here. If you need them, ask the user to detach folders they no longer use from their conversations.",
+      "NOT AVAILABLE, too many folders: the user has too many shared folders open, so its files are not here. If you need them, ask the user to detach folders they no longer use from their conversations.",
+    );
+  }
+  if (folders.some((f) => f.unavailable === "marked_size")) {
+    lines.push(
+      "NOT AVAILABLE, too large: the folders attached to every new conversation are too large together, so its files are not here. If you need them, ask the user to detach this folder from the conversation and attach it again themselves.",
     );
   }
   lines.push(foldersBegin(nonce), ...folders.map((f) => folderLine(f, each)), foldersEnd(nonce));

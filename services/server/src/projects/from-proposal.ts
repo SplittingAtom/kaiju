@@ -310,7 +310,7 @@ export async function commitProposal(deps: Deps, req: ProposalRequest): Promise<
     fireAndLog(
       deps.log,
       "project mount reconcile",
-      deps.mounts?.reconcileProject(req.owner.teamId, req.projectId),
+      deps.mounts?.projectChanged(req.owner.teamId, req.projectId, req.owner.userId),
       { team_id: req.owner.teamId, project_id: req.projectId },
     );
   }

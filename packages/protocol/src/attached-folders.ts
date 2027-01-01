@@ -9,7 +9,7 @@ import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, projectSlugSchema } from "./
  *   `PUT` / `DELETE /v1/projects/:id/folders/:folder_id` (project editors) -> the same list. Every
  *   conversation in the project reads them (AT1).
  * - `GET /v1/threads/:id/folders` and `PUT` / `DELETE /v1/threads/:id/folders/:folder_id`: the
- *   conversation's owner only (AT2). The list also holds its project's folders. `DELETE` removes
+ *   conversation's owner (AT2); whoever reads the conversation reads the list. It also holds its project's folders. `DELETE` removes
  *   what the conversation itself has, also a marked folder, which then stays away; a project's
  *   folder is detached on the project. `POST /v1/threads` takes `folder_ids`.
  * - `PUT /v1/projects/:id/attach-to-new` ({@link attachToNewRequestSchema}) and `DELETE`: the
@@ -27,6 +27,17 @@ export const MARKED_FOLDERS_MAX = 5;
 /** AT4: shared folders one member has open, apart from their open projects. */
 export const MEMBER_FOLDERS_MAX = 20;
 
+/** What the marked folders of a Workspace may hold together by default (a chart value): 2 GiB. */
+export const MARKED_FOLDERS_MAX_BYTES = 2 * 1024 ** 3;
+
+/**
+ * Why an attached folder is not in the member's sandbox: they have more than
+ * {@link MEMBER_FOLDERS_MAX} open (`folder_limit`), or it is there only because it was marked and the
+ * marked folders together are too large (`marked_size`).
+ */
+export const FOLDER_UNAVAILABLE_REASONS = ["folder_limit", "marked_size"] as const;
+export type FolderUnavailableReason = (typeof FOLDER_UNAVAILABLE_REASONS)[number];
+
 /** Why a conversation has a folder: its owner attached it, it was marked, or its project has it. */
 export const ATTACHED_FOLDER_SOURCES = ["conversation", "marked", "project"] as const;
 export type AttachedFolderSource = (typeof ATTACHED_FOLDER_SOURCES)[number];
@@ -43,11 +54,10 @@ export const attachedFolderSchema = z.strictObject({
   archived_at: timestampSchema.nullable(),
   /** A project's list: always `["project"]`. */
   sources: z.array(z.enum(ATTACHED_FOLDER_SOURCES)).min(1),
-  /**
-   * A conversation's list only. False: the owner has more than {@link MEMBER_FOLDERS_MAX} folders
-   * open and this one is not in their sandbox now, so the agent can't read it.
-   */
+  /** Only for the conversation's owner. False: not in their sandbox, so the agent can't read it. */
   available: z.boolean().optional(),
+  /** With `available: false`. */
+  unavailable_reason: z.enum(FOLDER_UNAVAILABLE_REASONS).optional(),
 });
 export type AttachedFolder = z.infer<typeof attachedFolderSchema>;
 
@@ -79,14 +89,33 @@ export type FolderLimitError = z.infer<typeof folderLimitErrorSchema>;
  */
 export const attachToNewRequestSchema = z.strictObject({ replace: uuidSchema.optional() });
 
+const markedFolderSchema = z.strictObject({
+  id: uuidSchema,
+  name: nameSchema,
+  size_bytes: z.number().int().nonnegative(),
+});
+
 export const markedFoldersErrorSchema = z.strictObject({
   code: z.literal("marked_folder_limit"),
   message: z.string().max(2000),
   limit: z.number().int().positive(),
   /** The folders marked now, by name: ask which one to replace. */
-  folders: z.array(z.strictObject({ id: uuidSchema, name: nameSchema })),
+  folders: z.array(markedFolderSchema),
 });
 export type MarkedFoldersError = z.infer<typeof markedFoldersErrorSchema>;
+
+/** 409: with this folder the marked ones would hold more than the Workspace allows. */
+export const markedFolderSizeErrorSchema = z.strictObject({
+  code: z.literal("marked_folder_size"),
+  message: z.string().max(2000),
+  limit_bytes: z.number().int().nonnegative(),
+  /** This folder. */
+  size_bytes: z.number().int().nonnegative(),
+  /** The folders that would stay marked beside it, together and each. */
+  marked_bytes: z.number().int().nonnegative(),
+  folders: z.array(markedFolderSchema),
+});
+export type MarkedFolderSizeError = z.infer<typeof markedFolderSizeErrorSchema>;
 
 /**
  * Where a folder is attached (UI5, SF7, SF8): projects by name. Conversations are never part of it,
@@ -123,7 +152,7 @@ export const runFolderContextSchema = z.strictObject({
   /** What the conversation's owner may do there: `write` = change its files. */
   access: z.enum(["read", "write"]),
   archived: z.literal(true).optional(),
-  /** Not in the sandbox: the member has too many folders open ({@link MEMBER_FOLDERS_MAX}). */
-  unavailable: z.literal(true).optional(),
+  /** Not in the sandbox, and why. */
+  unavailable: z.enum(FOLDER_UNAVAILABLE_REASONS).optional(),
 });
 export type RunFolderContext = z.infer<typeof runFolderContextSchema>;

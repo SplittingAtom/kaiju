@@ -10,13 +10,17 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
-import { PROJECT_MOUNTS_MAX_PER_MEMBER, PROJECT_WORKSPACE_DIR } from "@kaiju/protocol";
+import {
+  MARKED_FOLDERS_MAX_BYTES,
+  PROJECT_MOUNTS_MAX_PER_MEMBER,
+  PROJECT_WORKSPACE_DIR,
+} from "@kaiju/protocol";
 import type { Logger } from "pino";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { listLive, lockWorkspace } from "../workspace-sync/store.js";
 import { viewableBy } from "./access.js";
 import { isCurrent } from "./file-versions.js";
-import { mountedFolders } from "./member-folders.js";
+import { folderMounts } from "./member-folders.js";
 import { notifyTeamWorkspaces } from "../event-stream/access.js";
 import { fitsMount, mountPathOf } from "./paths.js";
 
@@ -45,6 +49,8 @@ export interface ProjectMounts {
   /** Binds the workspace store once it exists (it is built after the server deps). */
   use(sync: WorkspaceSync): void;
   readonly enabled: boolean;
+  /** What folders a member has only because they were marked may hold together (KOBE-1208). */
+  readonly markedFoldersMaxBytes: number;
   /** The bound workspace store (KOBE-579: a commit repoints the committer's rows), if any. */
   readonly workspace: WorkspaceSync | undefined;
   /** The reconcile methods resolve true only when every workspace was brought in line. */
@@ -82,8 +88,10 @@ const AREA = `${PROJECT_WORKSPACE_DIR}/`;
  * creator's new projects); a runaway diff stops here.
  */
 const LIST_LIMIT = 50_000;
-/** Users reconciled at once after a project-wide change. */
+/** Users reconciled at once after a project-wide change that the caller waits for. */
 const BATCH = 8;
+/** The same in the background: less than half of the pool (10), so requests still get a connection. */
+const BACKGROUND_BATCH = 4;
 
 /** The workspace setting that caps a member's open projects (MT3); absent or invalid = 20. */
 export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
@@ -182,19 +190,25 @@ interface Mounts {
 
 /**
  * What is mounted, and which of it is a working copy: the open projects, then the shared folders
- * attached to the member's conversations and their projects, at most 20 (KOBE-1208, AT4).
+ * attached to the member's conversations and their projects that fit (`member-folders.ts`, AT4).
  */
-async function mountedFor(tx: KaijuTx, teamId: string, userId: string) {
+async function mountedFor(tx: KaijuTx, teamId: string, userId: string, markedMaxBytes: number) {
   const { ids, checkedOut } = await openProjects(tx, teamId, userId);
-  for (const id of await mountedFolders(tx, teamId, userId)) ids.add(id);
+  const folders = await folderMounts(tx, teamId, userId, markedMaxBytes);
+  for (const id of folders.mounted) ids.add(id);
   return { ids, checkedOut };
 }
 
 /** The files a user should see, by mount path, and the checked-out folders to leave alone. */
-async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<Mounts> {
+async function desiredFor(
+  tx: KaijuTx,
+  teamId: string,
+  userId: string,
+  markedMaxBytes: number,
+): Promise<Mounts> {
   const wanted = new Map<string, Desired>();
   const skipped = new Map<string, number>();
-  const { ids, checkedOut } = await mountedFor(tx, teamId, userId);
+  const { ids, checkedOut } = await mountedFor(tx, teamId, userId, markedMaxBytes);
   const working: string[] = [];
   if (checkedOut.size > 0) {
     const rows = await tx
@@ -247,8 +261,8 @@ async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<
   return { wanted, working, skipped };
 }
 
-async function diff(tx: KaijuTx, teamId: string, userId: string) {
-  const { wanted, working, skipped } = await desiredFor(tx, teamId, userId);
+async function diff(tx: KaijuTx, teamId: string, userId: string, markedMaxBytes: number) {
+  const { wanted, working, skipped } = await desiredFor(tx, teamId, userId, markedMaxBytes);
   const current = new Map(
     (await listLive(tx, { teamId, userId }, AREA, LIST_LIMIT))
       .filter((e) => !working.some((dir) => e.path.startsWith(dir)))
@@ -273,11 +287,12 @@ async function reconcile(
   sync: WorkspaceSync,
   teamId: string,
   userId: string,
+  markedMaxBytes: number,
   log: Warn,
 ): Promise<void> {
   const owner = { teamId, userId };
   // Nothing to do is the common case (every run start): no lock, no write.
-  const first = await diff(tx, teamId, userId);
+  const first = await diff(tx, teamId, userId, markedMaxBytes);
   for (const [projectId, files] of first.skipped) {
     // Ids and counts only (no paths in logs); the project's Files list marks them for its owner.
     log.warn(
@@ -288,7 +303,7 @@ async function reconcile(
   if (first.puts.length + first.deletes.length === 0) return;
   // Locked first, so a reconcile that read the data later never loses to one that read it earlier.
   await lockWorkspace(tx, owner);
-  const { puts, deletes } = await diff(tx, teamId, userId);
+  const { puts, deletes } = await diff(tx, teamId, userId, markedMaxBytes);
   for (const [path, want] of puts) {
     await sync.putServerFile(
       tx,
@@ -340,17 +355,27 @@ async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promis
   return res.rows.map((r) => r.user_id);
 }
 
-export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): ProjectMounts {
+export function createProjectMounts(
+  db: KaijuDb,
+  log: Pick<Logger, "warn">,
+  markedFoldersMaxBytes = MARKED_FOLDERS_MAX_BYTES,
+): ProjectMounts {
   let sync: WorkspaceSync | undefined;
-  const reconcileUsers = async (teamId: string, userIds: readonly string[]): Promise<boolean> => {
+  const reconcileUsers = async (
+    teamId: string,
+    userIds: readonly string[],
+    batch = BATCH,
+  ): Promise<boolean> => {
     const store = sync;
     if (!store) return true;
     let allOk = true;
-    for (let i = 0; i < userIds.length; i += BATCH) {
+    for (let i = 0; i < userIds.length; i += batch) {
       await Promise.all(
-        userIds.slice(i, i + BATCH).map(async (userId) => {
+        userIds.slice(i, i + batch).map(async (userId) => {
           try {
-            await withTeam(db, teamId, (tx) => reconcile(tx, store, teamId, userId, log));
+            await withTeam(db, teamId, (tx) =>
+              reconcile(tx, store, teamId, userId, markedFoldersMaxBytes, log),
+            );
           } catch (err) {
             allOk = false;
             log.warn({ err, teamId }, "project files: could not update a workspace");
@@ -368,11 +393,15 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
       log.warn({ err, teamId }, "project files: could not tell open panels");
     }
   };
-  const reconcileProject = async (teamId: string, projectId: string): Promise<boolean> => {
+  const reconcileProject = async (
+    teamId: string,
+    projectId: string,
+    batch = BATCH,
+  ): Promise<boolean> => {
     if (!sync) return true;
     try {
       const users = await withTeam(db, teamId, (tx) => membersOf(tx, teamId, projectId));
-      const ok = await reconcileUsers(teamId, users);
+      const ok = await reconcileUsers(teamId, users, batch);
       await tellPanels(teamId);
       return ok;
     } catch (err) {
@@ -382,17 +411,20 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
   };
   const waiting = new Map<string, readonly [teamId: string, projectId: string]>();
   let working: Promise<void> | undefined;
+  /** Calls of `projectChanged` still bringing their own member in line. */
+  let starting = 0;
   const drain = async () => {
     for (let next = [...waiting][0]; next !== undefined; next = [...waiting][0]) {
       const [key, [teamId, projectId]] = next;
       // Taken off before it is read: a change from here on asks for another pass.
       waiting.delete(key);
-      await reconcileProject(teamId, projectId); // never throws
+      await reconcileProject(teamId, projectId, BACKGROUND_BATCH); // never throws
     }
     // In the same step as the empty check, so no change falls between the two.
     working = undefined;
   };
   return {
+    markedFoldersMaxBytes,
     use: (store) => {
       sync = store;
     },
@@ -402,7 +434,7 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
     get workspace() {
       return sync;
     },
-    reconcileUsers,
+    reconcileUsers: (teamId, userIds) => reconcileUsers(teamId, userIds),
     reconcileUser: (teamId, userId) => reconcileUsers(teamId, [userId]),
     async reconcileTeam(teamId) {
       if (!sync) return true;
@@ -421,18 +453,25 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
         return false;
       }
     },
-    reconcileProject,
+    reconcileProject: (teamId, projectId) => reconcileProject(teamId, projectId),
     async projectChanged(teamId, projectId, byUserId) {
       if (!sync) return;
-      await reconcileUsers(teamId, [byUserId]);
-      waiting.set(`${teamId}:${projectId}`, [teamId, projectId]);
-      working ??= drain();
+      starting += 1;
+      try {
+        await reconcileUsers(teamId, [byUserId]);
+      } finally {
+        waiting.set(`${teamId}:${projectId}`, [teamId, projectId]);
+        working ??= drain();
+        starting -= 1;
+      }
     },
     settled: async () => {
-      while (working !== undefined) await working;
+      while (starting > 0 || working !== undefined) {
+        await (working ?? new Promise((r) => setTimeout(r, 5)));
+      }
     },
     async reconcileUserIn(tx, teamId, userId) {
-      if (sync) await reconcile(tx, sync, teamId, userId, log);
+      if (sync) await reconcile(tx, sync, teamId, userId, markedFoldersMaxBytes, log);
     },
   };
 }

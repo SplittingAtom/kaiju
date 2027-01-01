@@ -104,16 +104,16 @@ export function untrustedLinesBlock(
   return [beginMarker(nonce), oneLine(label), ...lines.map(oneLine), endMarker(nonce)].join("\n");
 }
 
-const MARKER_LINE = /<(?: <){2,}\s*(?:BEGIN|END)\s+UNTRUSTED\s+MEMORY/i;
+const MARKER_LINE = /<(?: <){2,}\s*(?:BEGIN|END)\s+(?:UNTRUSTED\s+MEMORY|SHARED\s+FOLDERS)/i;
 
 /**
- * Text kept verbatim (a viewed file, a tool result) with every line that holds a memory marker, or
- * a look-alike of one, put through {@link sanitizeUntrusted} (KOBE-383 review M1): the thread's
+ * Text kept verbatim (a viewed file, a tool result) with every line that holds a memory marker, a
+ * marker of the shared folders list (KOBE-1208, memory/folders-context.ts) or a look-alike of one, put through {@link sanitizeUntrusted} (KOBE-383 review M1): the thread's
  * nonce is stable across runs, so a copy of a real memory block (the model can be led to write one
  * into a file) must never reproduce a working fence. Other lines stay byte for byte.
  */
 export function neutralizeMemoryMarkers(text: string): string {
-  if (!/UNTRUSTED/i.test(sanitizeUntrusted(text))) return text;
+  if (!/UNTRUSTED|SHARED/i.test(sanitizeUntrusted(text))) return text;
   return text
     .split("\n")
     .map((line) => {
