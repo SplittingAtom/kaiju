@@ -100,6 +100,37 @@ export const skillRepoUpdateSchema = z
   });
 export type SkillRepoUpdate = z.infer<typeof skillRepoUpdateSchema>;
 
+/** `POST /v1/site/skill-repos/{id}/update`: the skills to bring in, each with the package shown. */
+export const updateFromRepoSchema = z.strictObject({
+  skills: z
+    .array(z.strictObject({ id: z.uuid(), packageHash: z.string().regex(/^[0-9a-f]{64}$/) }))
+    .min(1)
+    .max(200)
+    .refine((s) => new Set(s.map((x) => x.id)).size === s.length, "a skill twice"),
+});
+
+export const SKILL_REPO_UPDATE_OUTCOMES = [
+  "updated",
+  "already_there",
+  /** The entry no longer offers the package the admin was shown. */
+  "changed",
+  "edited_here",
+  "name_taken",
+  "blocked",
+  "blocklisted",
+  "refused",
+  "failed",
+] as const;
+export type SkillRepoUpdateOutcome = (typeof SKILL_REPO_UPDATE_OUTCOMES)[number];
+
+export interface SkillRepoUpdateResult {
+  readonly id: string;
+  readonly name: string | null;
+  readonly semver: string | null;
+  readonly outcome: SkillRepoUpdateOutcome;
+  readonly message: string;
+}
+
 export interface SkillRepoEntryView {
   readonly id: string;
   /** The skill's directory name in the repository (repository text: show as plain text). */

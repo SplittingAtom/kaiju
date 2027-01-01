@@ -67,7 +67,7 @@ export function KaijuPanel({
     );
     if (!yes) return;
     const done = await mutation.run(
-      () => resetToKaiju(skillId),
+      () => resetToKaiju(skillId, comparison?.shipped.packageHash),
       (r) => `Reset to Kaiju: ${name} follows Kaiju's ${r.shippedSemver} again.`,
     );
     if (done) onReset();

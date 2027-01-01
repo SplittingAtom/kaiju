@@ -126,7 +126,7 @@ export interface SitePublished {
 
 export interface KaijuCompare {
   readonly current: { readonly id: string; readonly semver: string; readonly publisher: string };
-  readonly shipped: { readonly semver: string };
+  readonly shipped: { readonly semver: string; readonly packageHash: string };
   readonly diff: Omit<VersionDiff, "against">;
 }
 
@@ -221,8 +221,10 @@ export function compareWithKaiju(skillId: string): Promise<ApiResult<KaijuCompar
   return apiRequest(`${base(skillId)}/kaiju/compare`);
 }
 
+/** `packageHash`: the package the admin compared; the server refuses to publish another. */
 export function resetToKaiju(
   skillId: string,
+  packageHash?: string,
 ): Promise<ApiResult<{ shippedSemver: string; seed: { action: string } | null }>> {
-  return apiRequest(`${base(skillId)}/kaiju/reset`, { method: "POST", json: {} });
+  return apiRequest(`${base(skillId)}/kaiju/reset`, { method: "POST", json: { packageHash } });
 }

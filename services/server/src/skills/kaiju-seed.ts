@@ -9,6 +9,7 @@ import { queueDefaultSync } from "./default-sync.js";
 import { defaultTagId, defaultTargets, lockDefaultSet, majorOf } from "./default-target.js";
 import { loadKaijuPackages, type KaijuPackage } from "./kaiju-packages.js";
 import { scanCanonicalZip } from "./review.js";
+import { offeredKaijuVersion } from "./repos/offered.js";
 import { compareSemver } from "./semver.js";
 import { putSkillBundle, sha256Hex } from "./storage.js";
 
@@ -40,6 +41,10 @@ import { putSkillBundle, sha256Hex } from "./storage.js";
  *   detaches it: the seed then publishes nothing for it and only records the shipped version
  *   (`kobe_shipped_version`), so the console can offer Compare and Reset to Kaiju. The seed never
  *   retires or archives a skill, detached or not, when it leaves the package set.
+ *
+ * **Updated between releases (KOBE-1189).** A Site admin may publish a newer version from the Site
+ * Skills Repo through the same steps ({@link publishKaijuPackage}). A server image whose copy is
+ * older then refuses its own (versions only rise): a start never moves a skill back.
  *
  * Replicas starting together write each version once: every write takes the exclusive Default-set
  * lock first (the tag and the sync it queues need it anyway, KOBE-314), then the skill's row.
@@ -176,7 +181,7 @@ async function lockedSkill(tx: KaijuTx, p: KaijuPackage): Promise<SkillRow> {
  * A detached skill (KOBE-495): records the shipped version it skips (when it changed), so the
  * console can say a newer Kaiju version is available. Inside the caller's transaction or alone.
  */
-async function recordShipped(
+export async function recordShipped(
   db: KaijuDb | KaijuTx,
   name: string,
   semver: string,
@@ -221,7 +226,7 @@ async function insertVersion(
   tx: KaijuTx,
   skillId: string,
   p: KaijuPackage,
-  at: { seq: number; scan: ScanResult; stored: Stored; now: Date },
+  at: { seq: number; scan: ScanResult; stored: Stored; now: Date; from: PackageSource | undefined },
 ): Promise<string> {
   const manifest: KaijuSkillManifest = p.manifest;
   const { rows } = await tx.execute<{ id: string }>(sql`
@@ -232,7 +237,7 @@ async function insertVersion(
       ${p.bundle.packageHash}, ${at.stored.runtimeKey}, ${at.stored.runtimeSize},
       ${at.stored.packageKey}, ${JSON.stringify(manifest)}::jsonb,
       ${JSON.stringify(provenance(p, at.scan, at.now))}::jsonb,
-      ${JSON.stringify({ publisher: "kaiju" })}::jsonb,
+      ${JSON.stringify({ publisher: "kaiju", ...(at.from ? { skillsRepo: at.from } : {}) })}::jsonb,
       ${JSON.stringify(scanDocument(at.scan))}::jsonb, ${at.scan.verdict}::scan_verdict,
       'approved', ${at.now.toISOString()}::timestamptz, ${at.now.toISOString()}::timestamptz)
     RETURNING id`);
@@ -299,7 +304,36 @@ async function reportNameTaken(db: KaijuDb, p: KaijuPackage, heldBy: string): Pr
   });
 }
 
-async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedResult> {
+/** The Skills Repo and commit a version was read from (KOBE-1189). */
+export interface PackageSource {
+  readonly url: string;
+  readonly commit: string;
+}
+
+export interface PublishFrom {
+  readonly source: PackageSource;
+  /** In the publishing transaction, after the version is in: throwing undoes it all. */
+  readonly onPublished: (
+    tx: KaijuTx,
+    published: { readonly skillId: string; readonly created: boolean },
+  ) => Promise<void>;
+}
+
+/**
+ * The version a detached skill is told Kaiju has: the shipped one, or a higher one in the Site
+ * Skills Repo (KOBE-1189).
+ */
+async function newestKnown(db: KaijuDb | KaijuTx, p: KaijuPackage): Promise<string> {
+  const offered = await offeredKaijuVersion(db, p.name);
+  return offered && compareSemver(offered.semver, p.semver) > 0 ? offered.semver : p.semver;
+}
+
+/** Publishes one package as Kaiju's: from the server's own set, or `from` the Site Skills Repo. */
+export async function publishKaijuPackage(
+  deps: Omit<KaijuSeedDeps, "packages">,
+  p: KaijuPackage,
+  from?: PublishFrom,
+): Promise<KaijuSeedResult> {
   const base = { name: p.name, semver: p.semver };
   const holder = await nameHolder(deps.db, p.name);
   if (holder !== null) {
@@ -311,7 +345,7 @@ async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedR
     return { ...base, action: "skipped_name_taken" };
   }
   if (await isDetached(deps.db, p.name)) {
-    await recordShipped(deps.db, p.name, p.semver);
+    await recordShipped(deps.db, p.name, await newestKnown(deps.db, p));
     return { ...base, action: "skipped_detached" };
   }
   if (await held(deps.db, p)) {
@@ -333,15 +367,19 @@ async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedR
     const skill = await lockedSkill(tx, p);
     // Detached while this start scanned it: publish nothing (KOBE-495).
     if (skill.detached) {
-      await recordShipped(tx, p.name, p.semver);
+      await recordShipped(tx, p.name, await newestKnown(tx, p));
       return { ...base, action: "skipped_detached" as const };
     }
     const decision = await decide(tx, skill.id, p);
     if (decision.kind === "unchanged") return { ...base, action: "unchanged" as const };
     if (decision.kind === "refused") {
-      deps.log.error(
+      // Lower than the Catalog's: an older copy after an update or an upgrade, not a mistake.
+      const level = decision.reason === "version_not_newer" ? "info" : "error";
+      deps.log[level](
         { name: p.name, semver: p.semver, reason: decision.reason },
-        "skills: a Kaiju skill package was refused (raise its version to change its files)",
+        level === "info"
+          ? "skills: the Catalog has a higher version of a Kaiju skill; this one is not published"
+          : "skills: a Kaiju skill package was refused (raise its version to change its files)",
       );
       return { ...base, action: "refused" as const, reason: decision.reason };
     }
@@ -351,6 +389,7 @@ async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedR
       scan,
       stored,
       now,
+      from: from?.source,
     });
     await applyDefault(tx, skill, { id: versionId, semver: p.semver });
     await recordAudit(tx, {
@@ -365,6 +404,7 @@ async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedR
         created: skill.created,
       },
     });
+    await from?.onPublished(tx, { skillId: skill.id, created: skill.created });
     return { ...base, action: skill.created ? ("created" as const) : ("published" as const) };
   });
 }
@@ -375,7 +415,7 @@ export async function seedKaijuSkills(deps: KaijuSeedDeps): Promise<KaijuSeedRes
   const results: KaijuSeedResult[] = [];
   for (const p of packages) {
     try {
-      results.push(await seedOne(deps, p));
+      results.push(await publishKaijuPackage(deps, p));
     } catch (err) {
       deps.log.error({ err, name: p.name }, "skills: a Kaiju skill could not be published");
       results.push({ name: p.name, semver: p.semver, action: "failed" });

@@ -20,6 +20,7 @@ import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { IMPORT_DEADLINE_MS, IMPORT_PACK_CAPS } from "../import/service.js";
 import { guardPacks } from "../import/pack-guard.js";
 import { redact } from "../mirror/runner.js";
+import { recordShipped } from "../kaiju-seed.js";
 import { inspectSkill, plain, type InspectedSkill } from "./inspect.js";
 import { SkillRepoReadError, withSkillsRepo } from "./read.js";
 import {
@@ -218,6 +219,10 @@ export class SkillRepoChecker {
       const after = [...skills, ...gone];
       await writeEntries(tx, row.id, commit, before, after);
       await auditFindings(tx, row.id, commit, before, after);
+      // A Kaiju skill this Site edited stays as it is and says a newer version exists (KOBE-495).
+      if (row.kind === "site")
+        for (const s of skills)
+          if (s.state === "newer" && s.semver !== null) await recordShipped(tx, s.name, s.semver);
       const at = this.now();
       await tx
         .update(skillRepos)

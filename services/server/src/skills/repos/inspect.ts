@@ -15,7 +15,7 @@ import type { BlobStore } from "../../retention/blobs.js";
 import { neededSkillLevel, skillLevelMessage, validateZipBundle } from "../bundle.js";
 import { ImportError } from "../import/fetch.js";
 import { ensureObject, scanDocument } from "../kaiju-seed.js";
-import { SKILL_LIMITS } from "../limits.js";
+import { STORED_PACKAGE_LIMITS } from "../limits.js";
 import { isKaijuOwnedName } from "../registry/names.js";
 import { scanCanonicalZip } from "../review.js";
 import { scanIncomplete } from "../scan-pool.js";
@@ -38,12 +38,6 @@ export interface InspectedSkill {
   readonly stored: { readonly key: string; readonly size: number } | null;
   readonly scan: ReturnType<typeof scanDocument> | null;
 }
-
-/** The stored zip is not compressed: an upload's uncompressed limit is the one that counts. */
-const PACKAGE_LIMITS = {
-  ...SKILL_LIMITS,
-  maxBundleBytes: SKILL_LIMITS.maxUncompressedBytes + SKILL_LIMITS.maxFiles * 1024,
-};
 
 /** Repository text as it may be stored and shown: printable, and cut to `max`. */
 export function plain(text: string, max: number): string {
@@ -150,7 +144,7 @@ export async function inspectSkill(
         semver,
       },
     );
-  const checked = validateZipBundle(canonicalZip(files), PACKAGE_LIMITS);
+  const checked = validateZipBundle(canonicalZip(files), STORED_PACKAGE_LIMITS);
   if (!checked.ok) return refused(name, "package_rules", checked.error.message, { semver });
   const bundle = checked.value;
   if (bundle.name !== name)

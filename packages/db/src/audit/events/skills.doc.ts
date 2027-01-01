@@ -346,6 +346,10 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`repoId`, `name`, `semver?`, `commit`, `problem`",
     when: "A check refused a Skills Repo's skill, once per skill, version and reason (system, KOBE-1188)",
   },
+  "skill.repo.skill_updated": {
+    fields: "`repoId`, `skillId`, `name`, `semver`, `commit`, `packageHash`, `created`",
+    when: "A Site admin published a skill of the Site Skills Repo with Update: exactly the package shown, and the commit it was read at; `created`: the Catalog had no such skill (KOBE-1189)",
+  },
   "skill.repo.updated": {
     fields: "`repoId`, `kind`, `url`, `branch`, `folder`, `enabled`, `signIn`",
     when: "A Site admin changed a Skills Repo's address, branch, folder, sign-in or switch; `signIn` says what happened to the stored token (none, kept, set, removed, dropped with the old address), never the token (KOBE-1188)",

@@ -172,6 +172,22 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "The token is write-only; a new address drops the old one.",
       ],
       ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now"],
+      [
+        "get",
+        "/v1/site/skill-repos/{id}/skills/{skill}/diff",
+        "Diff a repository's skill against the Catalog's version",
+      ],
+      [
+        "get",
+        "/v1/site/skill-repos/{id}/skills/{skill}/file",
+        "Read a file of a repository's skill as whole text",
+      ],
+      [
+        "post",
+        "/v1/site/skill-repos/{id}/update",
+        "Publish skills of the Site Skills Repo in the Catalog",
+        "Exactly the packages named by hash; each skill has its own outcome.",
+      ],
       ["get", "/v1/site/skills/default-syncs", "List Default sync jobs and their progress"],
       [
         "get",

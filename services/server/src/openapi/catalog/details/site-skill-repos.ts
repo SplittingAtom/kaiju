@@ -3,10 +3,13 @@ import {
   SKILL_REPO_ERRORS,
   SKILL_REPO_KINDS,
   SKILL_REPO_PROBLEMS,
+  SKILL_REPO_UPDATE_OUTCOMES,
   skillRepoUpdateSchema,
+  updateFromRepoSchema,
 } from "@kaiju/protocol";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
+import { fileDiff, packageDiffFields, rawFile } from "./site-skills-json.js";
 
 /** Request and response schemas of the Skills Repos (`routes/site-skill-repos.ts`, KOBE-1188). */
 
@@ -54,6 +57,41 @@ export const siteSkillReposDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("SkillRepoUpdate", skillRepoUpdateSchema),
     response: SkillRepoAnswer,
     errors: ["404", "409"],
+  },
+  "get /v1/site/skill-repos/{id}/skills/{skill}/diff": {
+    query: { path: { type: "string", description: "Diff only this file." } },
+    response: untyped("SkillRepoSkillDiff", {
+      anyOf: [
+        obj({ against: nullable(obj({ id: uuid, semver: str })), ...packageDiffFields }),
+        { ...fileDiff, description: "One file's diff, when `path` is given." },
+      ],
+    }),
+    errors: ["404", "409", "503"],
+  },
+  "get /v1/site/skill-repos/{id}/skills/{skill}/file": {
+    query: { path: { type: "string", description: "The file's path in the package." } },
+    requiredQuery: ["path"],
+    response: untyped("SkillRepoRawFile", rawFile),
+    errors: ["404", "409", "503"],
+  },
+  "post /v1/site/skill-repos/{id}/update": {
+    body: named("UpdateFromRepo", updateFromRepoSchema),
+    response: untyped(
+      "UpdateFromRepoAnswer",
+      obj({
+        results: arr(
+          obj({
+            id: uuid,
+            name: nullable(str),
+            semver: nullable(str),
+            outcome: oneOfStrings(...SKILL_REPO_UPDATE_OUTCOMES),
+            message: str,
+          }),
+        ),
+        repo,
+      }),
+    ),
+    errors: ["404", "409", "503"],
   },
   "post /v1/site/skill-repos/{id}/check": {
     body: null,

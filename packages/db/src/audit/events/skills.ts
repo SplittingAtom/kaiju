@@ -247,6 +247,16 @@ export const SKILLS_EVENTS = {
       "needs_skill_level",
     ]),
   }),
+  /** A Site admin pressed Update: this package of the repository is published (KOBE-1189). */
+  "skill.repo.skill_updated": event("site", {
+    repoId: id,
+    skillId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+    created: z.boolean(),
+  }),
   /** A check could not read the repository (system); the first of a streak with that reason. */
   "skill.repo.check_failed": event("site", {
     repoId: id,

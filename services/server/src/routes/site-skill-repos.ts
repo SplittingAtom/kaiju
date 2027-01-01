@@ -1,11 +1,23 @@
-import { skillRepoUpdateSchema } from "@kaiju/protocol";
-import { Hono } from "hono";
+import { skillRepoUpdateSchema, updateFromRepoSchema } from "@kaiju/protocol";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AuthVariables } from "../auth/session.js";
 import { requireSitePermission } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { invalidRequest, notFound, param, parseBody } from "../http/request.js";
+import { logger } from "../logger.js";
+import { repoSkillDiff, repoSkillFile, updateFromRepo } from "../skills/repos/update.js";
 import { listSkillRepos, requestRepoCheck, updateSkillRepo } from "../skills/repos/store.js";
+
+const NO_STORE = {
+  code: "unavailable",
+  message: "This server has no object storage, so it can't read skill packages.",
+};
+
+const missing = (c: Context, why: "not_found" | "not_stored") =>
+  why === "not_found"
+    ? notFound(c, "not_found", "The repository no longer offers this.")
+    : c.json({ code: "not_stored", message: "The files are not in the store. Check again." }, 409);
 
 /** What the routes need of the check job. */
 export interface SkillRepoCheckHandle {
@@ -70,6 +82,52 @@ export function siteSkillRepoRoutes(
       return c.json({ code: "repo_off", message: "Turn this Skills Repo on first." }, 409);
     checker.kick();
     return c.json({ repo: await repoOf(id.data) }, 202);
+  });
+
+  // Update (KOBE-1189): the packages the admin was shown, by hash.
+  app.post("/:id/update", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const body = await parseBody(c, updateFromRepoSchema);
+    if (!id.success) return notFound(c, "not_found", "No such Skills Repo.");
+    if (!body) return invalidRequest(c, "Name the skills to update and the packages you saw.");
+    if (!deps.blobs) return c.json(NO_STORE, 503);
+    const r = await updateFromRepo({ db, blobs: deps.blobs, log: logger }, id.data, body.skills);
+    if (r.ok) return c.json({ results: r.results, repo: await repoOf(id.data) });
+    if (r.code === "not_found") return notFound(c, "not_found", "No such Skills Repo.");
+    return c.json(
+      r.code === "off"
+        ? { code: "repo_off", message: "Turn this Skills Repo on first." }
+        : {
+            code: "needs_approval",
+            message: "A topic repo's skills are approved one by one, not updated.",
+          },
+      409,
+    );
+  });
+
+  // What Update would publish, set against the Catalog's version: the same answers as the
+  // review console's diff and file.
+  app.get("/:id/skills/:skill/diff", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const entry = param(c, "skill", z.uuid());
+    if (!deps.blobs) return c.json(NO_STORE, 503);
+    if (!id.success || !entry.success) return notFound(c, "not_found", "No such skill.");
+    const r = await repoSkillDiff(
+      { db, blobs: deps.blobs },
+      id.data,
+      entry.data,
+      c.req.query("path"),
+    );
+    return typeof r === "string" ? missing(c, r) : c.json(r);
+  });
+  app.get("/:id/skills/:skill/file", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const entry = param(c, "skill", z.uuid());
+    const path = c.req.query("path");
+    if (!deps.blobs) return c.json(NO_STORE, 503);
+    if (!id.success || !entry.success || !path) return notFound(c, "not_found", "No such file.");
+    const r = await repoSkillFile({ db, blobs: deps.blobs }, id.data, entry.data, path);
+    return typeof r === "string" ? missing(c, r) : c.json(r);
   });
 
   return app;

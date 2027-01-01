@@ -26,6 +26,15 @@ export const SKILL_LIMITS: SkillLimits = {
   maxPathBytes: 240,
 };
 
+/**
+ * A package Kaiju zipped itself (stored, not deflated): an upload's uncompressed limit is the one
+ * that counts, not its zip's (KOBE-1188).
+ */
+export const STORED_PACKAGE_LIMITS: SkillLimits = {
+  ...SKILL_LIMITS,
+  maxBundleBytes: SKILL_LIMITS.maxUncompressedBytes + SKILL_LIMITS.maxFiles * 1024,
+};
+
 /** Versions per skill: the backstop against an upload loop. */
 export const MAX_SKILL_VERSIONS = 500;
 /** Live (not archived) skills per team or personal owner. */
