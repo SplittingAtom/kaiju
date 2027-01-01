@@ -12,11 +12,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import { createProjectsApi, type Project, type ProjectsApi } from "../../lib/projects/api";
 import {
   createCommitsApi,
@@ -24,7 +26,7 @@ import {
   type ProjectCommitsApi,
 } from "../../lib/projects/commits-api";
 import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
-import { createDirectSaveApi } from "../../lib/projects/direct-save";
+import { createDirectSaveApi, isOtherSaveMode } from "../../lib/projects/direct-save";
 import { editsDirectly } from "../../lib/projects/workspace";
 import type { RepoApi } from "../../lib/projects/repo-api";
 import {
@@ -61,6 +63,8 @@ export interface WorkspaceProjects {
   reloadGit(): void;
   ensure(): void;
   reload(): void;
+  /** Reloads by itself when the Workspace's projects change. */
+  readonly live: boolean;
 }
 
 const Context = createContext<WorkspaceProjects | null>(null);
@@ -79,10 +83,13 @@ interface Loaded {
 export function WorkspaceProjectsProvider({
   teamId,
   fetchFn,
+  events,
   conversionPollMs,
   children,
 }: {
   readonly teamId: string;
+  /** Once read, the projects are read again when the Workspace's change (a save mode, KOBE-1203). */
+  readonly events?: WorkspaceEventFeed | undefined;
   readonly fetchFn?: typeof fetch | undefined;
   /** How often a running conversion is read at first (tests shorten it). */
   readonly conversionPollMs?: number | undefined;
@@ -90,10 +97,21 @@ export function WorkspaceProjectsProvider({
 }) {
   const projects = useMemo(() => createProjectsApi(teamId, fetchFn), [teamId, fetchFn]);
   const commits = useMemo(() => createCommitsApi(teamId, fetchFn), [teamId, fetchFn]);
-  const direct = useMemo(
-    () => createDirectFiles(createDirectSaveApi(teamId, fetchFn), projects.files),
-    [teamId, fetchFn, projects],
-  );
+  const reloadRef = useRef(() => undefined as void);
+  const direct = useMemo(() => {
+    const saves = createDirectSaveApi(teamId, fetchFn);
+    return createDirectFiles(
+      {
+        ...saves,
+        save: async (...args) => {
+          const res = await saves.save(...args);
+          if (!res.ok && isOtherSaveMode(res.error)) reloadRef.current();
+          return res;
+        },
+      },
+      projects.files,
+    );
+  }, [teamId, fetchFn, projects]);
   const [status, setStatus] = useState<WorkspaceProjects["status"]>("idle");
   const [loaded, setLoaded] = useState<Loaded>({ projects: [], checkouts: [] });
   const seq = useRef(0);
@@ -124,6 +142,15 @@ export function WorkspaceProjectsProvider({
     });
   }, [projects, commits, setBoth]);
 
+  reloadRef.current = reload;
+  const idle = status === "idle";
+  useEffect(() => {
+    if (idle) return;
+    return events?.subscribe((moved) => {
+      if (moved.projects) reloadRef.current();
+    });
+  }, [events, idle]);
+
   const ensure = useCallback(() => {
     if (current.current === "idle" || current.current === "error") reload();
   }, [reload]);
@@ -149,6 +176,7 @@ export function WorkspaceProjectsProvider({
     return {
       writable: all.length === 0 ? EMPTY_SET : new Set(all),
       direct,
+      live: events !== undefined,
       status,
       bySlug,
       checkouts,
@@ -160,7 +188,7 @@ export function WorkspaceProjectsProvider({
       ensure,
       reload,
     };
-  }, [status, loaded, projects, commits, direct, repoState, ensure, reload]);
+  }, [status, loaded, projects, commits, direct, events, repoState, ensure, reload]);
 
   return <Context value={value}>{children}</Context>;
 }

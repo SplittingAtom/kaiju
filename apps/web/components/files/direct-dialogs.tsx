@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WORKSPACE_FOLDER_PLACEHOLDER } from "@kaiju/protocol";
 import type { ApiError } from "../../lib/api/client";
 import type { FileEntry } from "../../lib/files/api";
@@ -85,20 +85,31 @@ export function UploadTaken({
   onCancel(): void;
 }) {
   const { conflicts } = pending.conflict;
+  /** After a Replace: these changed again before it was saved. */
+  const again = (pending.accepted?.size ?? 0) > 0;
+  const cancel = useRef<HTMLButtonElement>(null);
+  // Opened, and after each answer that leaves the question open.
+  useEffect(() => {
+    if (!busy) cancel.current?.focus();
+  }, [pending, busy]);
   const names = conflicts.map((c) => baseName(c.path));
   const shown = names.slice(0, 3).join(", ");
   const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
-  // A folder of that name can't be replaced by a file.
-  const replaceable = conflicts.every((c) => c.current !== undefined);
+  // A folder of that name can't be replaced by a file; one deleted by now is saved again.
+  const replaceable = conflicts.every((c) => c.current !== undefined || c.reason === "deleted");
   return (
     <Inline role="alertdialog" labelId="kaiju-files-taken" onCancel={onCancel}>
       <p id="kaiju-files-taken" className="m-0">
-        {`${shown}${more} ${names.length === 1 ? "is" : "are"} there already, so nothing is uploaded yet.${
+        {`${shown}${more} ${
+          again
+            ? "changed once more while you decided"
+            : `${names.length === 1 ? "is" : "are"} there already`
+        }, so nothing is uploaded yet.${
           replaceable ? " A replaced version stays in History." : ""
         }`}
       </p>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" autoFocus className={BUTTON} onClick={onCancel}>
+        <button type="button" ref={cancel} className={BUTTON} onClick={onCancel}>
           Cancel
         </button>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => onChoose("copy")}>

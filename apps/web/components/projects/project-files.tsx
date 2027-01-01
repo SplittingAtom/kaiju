@@ -30,6 +30,7 @@ import {
 } from "../ui/console";
 
 import { wordedConflict } from "../../lib/projects/direct-files-api";
+import { isOtherSaveMode } from "../../lib/projects/direct-save";
 import { savesDirectly } from "../../lib/projects/workspace";
 import { useDirectFiles, useProjectsApi, useRoster } from "./use-projects";
 
@@ -49,10 +50,17 @@ function size(bytes: number): string {
 export function ProjectFiles({
   project,
   canManage,
+  onOtherSaveMode,
 }: {
   readonly project: Project;
   readonly canManage: boolean;
+  /** Refused because the owner switched how files are saved: the project is read again. */
+  readonly onOtherSaveMode?: (() => void) | undefined;
 }) {
+  const heard = <T,>(res: ApiResult<T>): ApiResult<T> => {
+    if (!res.ok && isOtherSaveMode(res.error)) onOtherSaveMode?.();
+    return res;
+  };
   const api = useProjectsApi();
   const { state, reload } = useResource(() => api.files(project.id));
   const roster = useRoster();
@@ -94,9 +102,11 @@ export function ProjectFiles({
     const done = await mutation.run(
       async () =>
         worded(
-          saves
-            ? await addDirectly(file, folder.trim())
-            : await api.uploadFile(project.id, file, folder.trim()),
+          heard<unknown>(
+            saves
+              ? await addDirectly(file, folder.trim())
+              : await api.uploadFile(project.id, file, folder.trim()),
+          ),
         ),
       () => `Added ${file.name}.`,
     );
@@ -121,9 +131,11 @@ export function ProjectFiles({
     const done = await mutation.run(
       async () =>
         worded<unknown>(
-          saves
-            ? wordedConflict(await direct.remove(project.id, [file]), "deleted")
-            : await api.removeFile(project.id, file.id),
+          heard<unknown>(
+            saves
+              ? wordedConflict(await direct.remove(project.id, [file]), "deleted")
+              : await api.removeFile(project.id, file.id),
+          ),
         ),
       () => `Deleted ${file.path}.`,
     );

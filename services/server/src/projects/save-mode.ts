@@ -26,4 +26,4 @@ export const SAVES_DIRECTLY_MESSAGE =
 
 /** KOBE-1203, SV2: a delete that names no version could remove a save nobody saw. */
 export const DELETE_WITH_SAVE_MESSAGE =
-  "Changes here are saved directly: delete files with POST /v1/projects/{id}/save, which names the version you saw.";
+  "Changes here are saved directly now. Reload the page, then delete it again. Through the API: POST /v1/projects/{id}/save, which names the version you saw.";

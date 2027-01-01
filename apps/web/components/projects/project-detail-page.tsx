@@ -296,7 +296,7 @@ function ProjectView({
             )}
           </Section>
           <ProjectMembers project={project} canManage={can.manage_members} />
-          <ProjectFiles project={project} canManage={can.edit} />
+          <ProjectFiles project={project} canManage={can.edit} onOtherSaveMode={onChanged} />
           <ProjectStorage project={project} />
           <ProjectThreads project={project} state={threads.state} />
         </TabsContent>

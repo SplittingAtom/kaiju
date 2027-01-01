@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import type { ApiResult } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import { withDirectSaving, type DirectTarget } from "../../lib/projects/direct-files-api";
 import { editsDirectly, projectSlugOf, PROJECTS_FOLDER } from "../../lib/projects/workspace";
@@ -19,7 +20,22 @@ export function useDirectFilesApi(api: FilesApi): FilesApi {
   const commits = ctx?.commits;
   return useMemo(() => {
     if (files === undefined || commits === undefined) return api;
-    return withDirectSaving(api, {
+    /** The member's own files refuse a folder that had their checkout: its mode may be another. */
+    const heard = <T extends ApiResult<unknown>>(path: string, res: T): T => {
+      if (!res.ok && res.error.code === "read_only" && projectSlugOf(path) !== undefined) {
+        latest.current?.reload();
+      }
+      return res;
+    };
+    const own: FilesApi = {
+      ...api,
+      save: async (path, ...rest) => heard(path, await api.save(path, ...rest)),
+      upload: async (folder, file) => heard(folder, await api.upload(folder, file)),
+      remove: async (path, seen) => heard(path, await api.remove(path, seen)),
+      move: async (from, to) => heard(to, heard(from, await api.move(from, to))),
+      createFolder: async (folder, name) => heard(folder, await api.createFolder(folder, name)),
+    };
+    return withDirectSaving(own, {
       files,
       commits,
       targetOf: (path): DirectTarget | undefined => {

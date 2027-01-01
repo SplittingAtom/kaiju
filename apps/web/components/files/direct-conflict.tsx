@@ -6,17 +6,19 @@
  * in History). Their text stays a draft until one of these went through, so no answer loses it. For
  * the file editor and the notebook, in a project and in a shared folder.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import type { EditDraftStore } from "../../lib/files/editor-state";
 import { describeFileError } from "../../lib/files/format";
+import { openCopy } from "../../lib/files/open-copy";
 import { decodePreviewText, fileName, TEXT_PREVIEW_MAX_BYTES } from "../../lib/files/preview";
 import { directPath } from "../../lib/projects/direct-files-api";
 import type { SeenFile } from "../../lib/projects/direct-files";
 import { conflictOf, type SaveConflictItem } from "../../lib/projects/direct-save";
 import { ErrorNotice } from "../admin/error-notice";
 import type { useSave, SaveState } from "./editor-save";
+import { savedCopyNote } from "./gone-draft";
 import { CompareView, type Theirs } from "./outside-change-notice";
 import { BUTTON } from "./text-modes";
 
@@ -72,6 +74,16 @@ export function useDirectConflict(options: DirectConflictOptions): {
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  // A save that went through settles it, whatever button it came from: the next refusal is a new
+  // question.
+  useEffect(() => {
+    if (state.status !== "saved") return;
+    setComparing(false);
+    setAgain(false);
+    setError(null);
+    setSavedAs(null);
+  }, [state.status]);
   const { direct } = api;
   const conflict = state.status === "conflict" ? state.conflict : undefined;
   const item = conflict?.conflicts[0];
@@ -84,11 +96,13 @@ export function useDirectConflict(options: DirectConflictOptions): {
     setComparing(false);
     setAgain(false);
     setError(null);
+    setSavedAs(null);
     options.onSettled?.();
   };
   const act = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setSavedAs(null);
     await work();
     setBusy(false);
   };
@@ -99,23 +113,21 @@ export function useDirectConflict(options: DirectConflictOptions): {
       else finish();
     });
   /** The text went to another path of the project: this tab, and what was typed since, follow. */
-  const savedAt = (res: ApiResult<SeenFile>) => {
+  const savedAt = async (res: ApiResult<SeenFile>) => {
     if (!res.ok) return setError(describeFileError(res.error));
     const to = directPath(target, res.data.path);
-    const latest = drafts.get(path);
-    drafts.clear(path);
-    if (latest !== undefined && latest.text !== text) {
-      drafts.set(onOpenPath ? path : to, { text: latest.text, baseSha256: res.data.sha256 });
+    const { sha256 } = res.data;
+    if (!(await openCopy({ api, drafts, path, to, text, sha256, onOpenPath }))) {
+      return setSavedAs(to);
     }
     finish();
     saver.reset();
-    onOpenPath?.(to);
   };
   const saveCopy = () =>
     act(async () => {
       const free = await direct.files.copyPath(target.id, target.path);
       if (!free.ok) return setError(free.error);
-      savedAt(await direct.files.saveText(target.id, free.data, null, text));
+      await savedAt(await direct.files.saveText(target.id, free.data, null, text));
     });
   const saveRenamed = (to: string) =>
     act(async () => {
@@ -126,7 +138,7 @@ export function useDirectConflict(options: DirectConflictOptions): {
           message: `${to} was changed too. Save as a copy, then compare the two files.`,
         });
       }
-      savedAt(res);
+      await savedAt(res);
     });
   const readCurrent = async (): Promise<Theirs | ApiError> => {
     const res = await direct.commits.downloadAt(target.id, conflict.headSeq, item.path);
@@ -181,6 +193,7 @@ export function useDirectConflict(options: DirectConflictOptions): {
               : button(`Save to ${fileName(movedTo)}`, () => void saveRenamed(movedTo)))}
           {current !== undefined && button("Take theirs", takeTheirs)}
         </div>
+        {savedAs !== null && <p role="status">{savedCopyNote(savedAs)}</p>}
         {error && <ErrorNotice error={error} />}
       </div>
     ),

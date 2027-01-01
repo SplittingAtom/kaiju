@@ -35,6 +35,8 @@ import {
   TAKE_THEIRS_PROMPT,
   UPDATED_NOTE,
 } from "./outside-change-notice";
+import { savedCopyNote, useGoneDraft } from "./gone-draft";
+import { opensHere } from "../../lib/files/open-copy";
 import { useDirectConflict } from "./direct-conflict";
 import { useDraft, useReview, useSave, type SaveState } from "./editor-save";
 import { viewTool, type ToolbarAction } from "./editor-toolbar";
@@ -182,6 +184,8 @@ export interface FileEditorProps {
   onOutsideReload?(): void;
   /** Past the change stream's path limit: this tab gets no live changes (KOBE-496). */
   readonly liveOff?: boolean | undefined;
+  /** The file left the member's files and `text` is what they had not saved (KOBE-1203). */
+  readonly gone?: boolean | undefined;
   /** Save As saved a copy: open that path in this tab (KOBE-615). */
   readonly onOpenPath?: ((path: string) => void) | undefined;
   /** The member opened this file: Raw may take the cursor when it opens (KOBE-802). */
@@ -251,7 +255,7 @@ export function FileEditor(props: FileEditorProps) {
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useHistoryOpen(drafts, path);
   const slot = useToolbarSlot();
-  const { state, save, reset } = useSave(props.api, path, (saved, version) => {
+  const { state, save, saveAgain, reset } = useSave(props.api, path, (saved, version) => {
     // Keystrokes typed while the save was in flight stay unsaved, now based on the new version.
     const latest = drafts.get(path);
     if (latest === undefined || latest.text === saved) drafts.clear(path);
@@ -285,6 +289,18 @@ export function FileEditor(props: FileEditorProps) {
     onSettled: props.onOutsideDismiss,
     onOpenPath: props.onOpenPath,
   });
+  const goneNotice = useGoneDraft({
+    api: props.api,
+    path,
+    gone: props.gone === true && draft !== undefined && state.status !== "conflict",
+    text: current,
+    base,
+    drafts,
+    saver: { saveAgain },
+    writable: blocked === undefined,
+    projects: projects?.writable,
+    onOpenPath: props.onOpenPath,
+  });
   const outside = useOutsideChoices(props, draft, state, { save, reset });
 
   if (review !== undefined) {
@@ -297,11 +313,11 @@ export function FileEditor(props: FileEditorProps) {
       />
     );
   }
-  const savedCopy = (to: string) => {
+  const savedCopy = async (to: string) => {
     setSavingAs(false);
     // The copy has the unsaved changes; the file itself stays as saved.
     drafts.clear(path);
-    if (props.onOpenPath) props.onOpenPath(to);
+    if (props.onOpenPath && (await opensHere(props.api, to))) props.onOpenPath(to);
     else setSavedAs(to);
   };
   const canSave = blocked === undefined && draft !== undefined && base !== undefined;
@@ -419,7 +435,7 @@ export function FileEditor(props: FileEditorProps) {
           text={current}
           truncated={truncated}
           checkedOut={projects?.writable}
-          onSaved={savedCopy}
+          onSaved={(to) => void savedCopy(to)}
           onCancel={() => setSavingAs(false)}
         />
       )}
@@ -443,7 +459,7 @@ export function FileEditor(props: FileEditorProps) {
           : state.status === "saved"
             ? "Saved."
             : savedAs !== null
-              ? `Saved a copy as ${savedAs}.`
+              ? savedCopyNote(savedAs)
               : updated
                 ? UPDATED_NOTE
                 : ""}
@@ -455,6 +471,7 @@ export function FileEditor(props: FileEditorProps) {
       )}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {refused?.notice}
+      {goneNotice}
       {outside.mode !== null && refused === null && (
         <OutsideChoices
           direct={isDirect}

@@ -104,7 +104,8 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
   someone else's change by accident.
 - **Save As** saves the editor's text, unsaved changes included, to a new path you type (by default
   `<name>-copy` beside the file). If a file is already there, Kaiju asks "already exists. Replace
-  it?" first. The tab then moves to the copy. Read-only files (a project file you cannot commit, a
+  it?" first. The tab then moves to the copy; if the copy is in a project that is not in your files,
+  the tab stays and says where it was saved. Read-only files (a project file you cannot commit, a
   thread upload) offer Save As but not Save; the copy goes into My files.
 - The **Rendered**/**Raw** switch, an eye and a code icon side by side, shows Markdown and similar
   files rendered, or as raw text to edit.
@@ -305,6 +306,9 @@ file has changed; people the conversation is shared with see the copy and its so
   not cover shell commands or Python.
 - **Let the agent write directly** for new files, generated output and bulk changes.
 - Unsaved drafts live in this browser tab: a full page reload loses them (Kaiju warns first).
+- If a file leaves your files while you have unsaved changes in it (someone deleted or renamed it,
+  or its project is no longer in your files), its tab stays open with your text and offers **Save it
+  again** and **Save as a copy**. Without unsaved changes the tab closes and Kaiju says so.
 
 ## Save in a project that saves directly
 

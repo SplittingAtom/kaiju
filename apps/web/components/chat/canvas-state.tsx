@@ -551,9 +551,10 @@ export function CanvasProvider({
   const goneFile = gone !== null && gone.screen === screen ? gone.path : null;
   const dropFile = useCallback(
     (path: string) => {
+      // Unsaved text stays with its tab, which says the file is gone (KOBE-1203).
+      if (editDrafts.get(path) !== undefined) return;
       for (const t of everyPane()) t.drop(fileTabId(path));
       setRequest((prev) => (prev?.id === fileTabId(path) ? null : prev));
-      editDrafts.clear(path);
       setGone({ path, screen });
     },
     [everyPane, screen, editDrafts],

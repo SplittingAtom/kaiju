@@ -80,6 +80,38 @@ describe("a file moved into a project that saves directly", () => {
     expect([text("projects/notes/todo.md"), text("todo.md")]).toEqual(["mine", "mine, later"]);
   });
 
+  it("says it is in both places when it could not be deleted here", async () => {
+    fake.workspaceFiles.set("todo.md", enc("mine"));
+    fake.failNext.set(
+      "DELETE /v1/workspace/files",
+      Response.json({ code: "internal", message: "Something went wrong." }, { status: 500 }),
+    );
+    const res = await api.move("todo.md", "projects/notes/todo.md");
+    expect(res.ok ? undefined : res.error).toMatchObject({
+      code: "copied",
+      message:
+        "todo.md was copied there, but it could not be deleted here, so it also stays here. Kaiju had a problem (HTTP 500). Try again in a moment.",
+    });
+  });
+
+  it("and the same for one moved out of it", async () => {
+    fake.workspaceFiles.set("projects/notes/plan.md", enc("plan"));
+    fake.failNext.set(
+      `GET /v1/projects/${project.id}/commits`,
+      Response.json({ commits: [{ seq: project.seq }], next_before: null }),
+    );
+    fake.failNext.set("POST /v1/workspace/files", Response.json({ name: "plan.md" }));
+    project.refusals.push(
+      Response.json({ code: "internal", message: "Something went wrong." }, { status: 500 }),
+    );
+    const res = await api.move("projects/notes/plan.md", "plan.md");
+    expect(res.ok ? undefined : res.error).toMatchObject({
+      code: "copied",
+      message: expect.stringMatching(/was copied there, .*also stays here/) as string,
+    });
+    expect(text("projects/notes/plan.md")).toBe("plan");
+  });
+
   it("a folder is refused and nothing changes", async () => {
     fake.workspaceDirs.add("drafts");
     fake.workspaceFiles.set("drafts/a.md", enc("a"));
@@ -109,6 +141,54 @@ describe("what one action sends", () => {
     const res = await direct().upload(project.id, "", [new File(["a"], "a"), new File(["b"], "b")]);
     expect(res).toMatchObject({ status: "error", error: { code: "quota_exceeded" } });
     expect(project.versions).toHaveLength(0);
+  });
+
+  it("Replace for several files ends, however they change, and replaces only versions it named", async () => {
+    const at = (name: string) => `projects/notes/${name}`;
+    const change = (name: string, content: string) =>
+      fake.workspaceFiles.set(at(name), enc(content));
+    for (const name of ["a.md", "b.md", "c.md"]) change(name, "theirs");
+    const mine = ["a.md", "b.md", "c.md"].map((name) => new File(["mine"], name));
+    const first = await direct().upload(project.id, "", mine);
+    if (first.status !== "taken") throw new Error(first.status);
+
+    change("b.md", "theirs 2");
+    const second = await direct().finishUpload(project.id, first.pending, "replace");
+    if (second.status !== "taken") throw new Error(second.status);
+    expect(second.pending.conflict.conflicts.map((c) => c.path)).toEqual(["b.md"]);
+
+    change("a.md", "theirs, not seen");
+    const third = await direct().finishUpload(project.id, second.pending, "replace");
+    if (third.status !== "taken") throw new Error(third.status);
+    expect(third.pending.conflict.conflicts.map((c) => c.path)).toEqual(["a.md"]);
+    expect(text(at("a.md"))).toBe("theirs, not seen");
+
+    fake.workspaceFiles.delete(at("c.md"));
+    const fourth = await direct().finishUpload(project.id, third.pending, "replace");
+    if (fourth.status !== "taken") throw new Error(fourth.status);
+    expect((await direct().finishUpload(project.id, fourth.pending, "replace")).status).toBe(
+      "saved",
+    );
+    expect(["a.md", "b.md", "c.md"].map((n) => text(at(n)))).toEqual(["mine", "mine", "mine"]);
+    expect(project.versions).toHaveLength(1);
+  });
+
+  it("Keep both after a Replace that did not go through replaces none of them", async () => {
+    for (const name of ["a.md", "b.md"]) {
+      fake.workspaceFiles.set(`projects/notes/${name}`, enc("theirs"));
+    }
+    const first = await direct().upload(project.id, "", [
+      new File(["mine"], "a.md"),
+      new File(["mine"], "b.md"),
+    ]);
+    if (first.status !== "taken") throw new Error(first.status);
+    fake.workspaceFiles.set("projects/notes/b.md", enc("theirs 2"));
+    const second = await direct().finishUpload(project.id, first.pending, "replace");
+    if (second.status !== "taken") throw new Error(second.status);
+    const done = await direct().finishUpload(project.id, second.pending, "copy");
+    expect(done).toEqual({ status: "saved", paths: ["a-copy.md", "b-copy.md"] });
+    expect(text("projects/notes/a.md")).toBe("theirs");
+    expect(text("projects/notes/b.md")).toBe("theirs 2");
   });
 
   it("tries again while others are saving, then gives up with the server's answer", async () => {

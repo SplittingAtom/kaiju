@@ -134,6 +134,26 @@ describe("how files are saved (ac-4)", () => {
 describe("files (ac-1)", () => {
   const save = [200, { status: "saved", seq: 3, commit_id: "c-3", files: [] }] as const;
 
+  it("a delete refused because the mode was switched reads the project again", async () => {
+    const calls = open(
+      { save_mode: "review" },
+      {
+        [`DELETE /v1/projects/${P}/files/f-1`]: [
+          409,
+          { code: "saves_directly", message: "Changes here are saved directly now." },
+        ],
+      },
+    );
+    const user = userEvent.setup();
+    await tab(user, "Overview");
+    const reads = () => calls.filter((c) => c.method === "GET" && c.url.endsWith(P)).length;
+    const before = reads();
+    await user.click(await screen.findByRole("button", { name: "Delete plan.md" }));
+    await answerConfirm(/plan\.md/, "Delete file");
+    expect(await screen.findByText(/saved directly now/)).toBeTruthy();
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
   it("adds a file and deletes the listed version", async () => {
     const calls = open(
       {},

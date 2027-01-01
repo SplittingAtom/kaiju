@@ -66,7 +66,8 @@ export interface ProjectMounts {
   reconcileUsers(teamId: string, userIds: readonly string[]): Promise<boolean>;
   /**
    * After a member's request changed the project's files, or where a folder is attached (KOBE-1208):
-   * brings that member's own workspace in line, then everyone else's in the background, so the
+   * brings that member's own workspace in line (in the background too when it is busy, so the
+   * request is always answered), then everyone else's in the background, so the
    * request takes the same time for 2 members and for 200. One project at a time per replica, and
    * changes that come in meanwhile share one more pass. Anyone not reached yet gets the change at
    * their next run start, which reconciles them itself, or at the periodic check (AT8).
@@ -115,6 +116,11 @@ const CHECK_BATCH = 2;
  * That member is tried again at the next check.
  */
 const BACKGROUND_LOCK_TIMEOUT = "5s";
+/**
+ * The same for the member whose request made the change (KOBE-1203): the change is stored already,
+ * so their answer waits no longer than this; the background pass then does theirs too.
+ */
+const OWN_LOCK_TIMEOUT = "2s";
 
 /** The workspace setting that caps a member's open projects (MT3); absent or invalid = 20. */
 export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
@@ -474,14 +480,21 @@ export function createProjectMounts(
     // In the same step as the empty check, so no change falls between the two.
     working = undefined;
   };
-  /** `byUserId`'s own files now, everyone else's in the background. */
+  /** `byUserId`'s own files now, unless their workspace is busy; everyone else's in the background. */
   const changedBy = async (byUserId: string, key: string, work: Work) => {
     if (!sync) return;
     starting += 1;
     try {
-      await reconcileUsers(work.teamId, [byUserId]);
+      await reconcileUsers(work.teamId, [byUserId], { lockTimeout: OWN_LOCK_TIMEOUT });
     } finally {
       waiting.set(key, work);
+      // `work` may not list them (a change that took the files away from them).
+      const own = userKey(work.teamId, byUserId);
+      const late = failed.get(own);
+      if (late !== undefined) {
+        failed.delete(own);
+        waiting.set(own, late);
+      }
       working ??= drain();
       starting -= 1;
     }

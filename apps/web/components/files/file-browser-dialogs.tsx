@@ -44,6 +44,9 @@ export function FileBrowserDialog({
       if (direct !== undefined && target !== undefined) {
         return (
           <DirectDelete
+            // Another row, or another version of it, is another question: what it deletes is
+            // read when it opens.
+            key={`${entry.type}:${entry.path}:${entry.sha256 ?? ""}`}
             entry={entry}
             target={target}
             files={direct.files}

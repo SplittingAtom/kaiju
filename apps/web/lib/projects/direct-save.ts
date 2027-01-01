@@ -125,3 +125,10 @@ export function createDirectSaveApi(
     },
   };
 }
+
+/**
+ * The project is saved the other way by now (its owner switched it): this page's list of projects
+ * is old, and is read again.
+ */
+export const isOtherSaveMode = (error: ApiError): boolean =>
+  error.code === "checkout_required" || error.code === "saves_directly";
