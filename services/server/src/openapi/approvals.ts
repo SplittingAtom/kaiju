@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { approvalResolutionBodySchema, approveAllBodySchema } from "@kaiju/protocol";
+import {
+  approvalResolutionBodySchema,
+  approveAllBodySchema,
+  sharedFileComparisonSchema,
+} from "@kaiju/protocol";
 import { rememberOptionsViewSchema } from "../approvals/remember-options.js";
 import { approvalListSchema, approvalViewSchema } from "../approvals/view.js";
 
@@ -115,6 +119,36 @@ export function approvalsOpenApiPaths(): Record<string, Record<string, unknown>>
         },
       },
     },
+    "/v1/approvals/{id}/files/{index}": {
+      get: {
+        operationId: "compareApprovalFile",
+        summary: "One file of a shared files approval, before and after",
+        description:
+          "For `save_shared_files` and `delete_shared_files`. Each side is the content the approval " +
+          "names by its hash, never another one: when the file in My files has changed since, " +
+          "`after` is `changed`, and approving saves nothing.",
+        parameters: [
+          idParam,
+          {
+            name: "index",
+            in: "path",
+            required: true,
+            description: "The file's place in the approval's `input.files`, from 0.",
+            schema: { type: "integer", minimum: 0, maximum: 999 },
+          },
+          teamHeader,
+        ],
+        responses: {
+          "200": json("SharedFileComparison", "Both sides."),
+          "400": json("Error", "`invalid_request`."),
+          ...common,
+          "404": json(
+            "Error",
+            "`approval_not_found`: unknown id or file, another user's or team's, or another tool's.",
+          ),
+        },
+      },
+    },
     "/v1/approvals/{id}": {
       get: {
         operationId: "getApproval",
@@ -175,5 +209,6 @@ export function approvalsOpenApiSchemas(): Record<string, JsonSchema> {
     ApprovalDecisionBody: schemaOf(approvalResolutionBodySchema, "input"),
     ApproveAllBody: schemaOf(approveAllBodySchema, "input"),
     RememberOptions: schemaOf(rememberOptionsViewSchema, "output"),
+    SharedFileComparison: schemaOf(sharedFileComparisonSchema, "output"),
   };
 }

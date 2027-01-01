@@ -1,4 +1,4 @@
-import type { KaijuEventPayload } from "@kaiju/protocol";
+import { DELETE_SHARED_FILES_TOOL, type KaijuEventPayload } from "@kaiju/protocol";
 import { visible } from "../security/visible";
 
 type Requested = KaijuEventPayload<"approval.requested">;
@@ -10,7 +10,8 @@ type Requested = KaijuEventPayload<"approval.requested">;
  * - a Kaiju admin change that removes, revokes, disables or overrides something;
  * - a git force-push or branch delete (no git tool does either today: nothing is matched);
  * - a shell command the policy classes as dangerous (the policy has no per-command class today:
- *   `bash` is destructive by tool, so it keeps the default style).
+ *   `bash` is destructive by tool, so it keeps the default style);
+ * - `delete_shared_files` (KOBE-1211): other people lose the files too.
  * Only the look changes: what may be remembered or approved together is the server's decision.
  */
 export function approvalVariant(requested: Requested): "default" | "destructive" {
@@ -18,6 +19,7 @@ export function approvalVariant(requested: Requested): "default" | "destructive"
     return ADMIN_REMOVAL.test(requested.tool) ? "destructive" : "default";
   }
   if (requested.git !== undefined) return "default";
+  if (requested.tool === DELETE_SHARED_FILES_TOOL) return "destructive";
   return requested.risk === "destructive" && requested.tool.startsWith(MCP_PREFIX)
     ? "destructive"
     : "default";

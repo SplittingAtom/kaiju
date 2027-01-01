@@ -126,6 +126,11 @@ export interface PiLaunchInput {
    */
   readonly toolsProjects?: boolean | undefined;
   /**
+   * The agent announced `shared_file_tools` (KOBE-1211): the extension then registers
+   * `save_shared_files` and `delete_shared_files`. Meaningful only with {@link toolsExtension}.
+   */
+  readonly toolsSharedFiles?: boolean | undefined;
+  /**
    * The agent announced the `skill_drafts` capability (KOBE-442): the extension then registers
    * `save_skill_draft`. Meaningful only with {@link toolsExtension}.
    */
@@ -245,6 +250,8 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
   if (input.toolsExtension !== undefined && input.toolsFiles === true) env.KAIJU_TOOLS_FILES = "1";
   if (input.toolsExtension !== undefined && input.toolsProjects === true)
     env.KAIJU_TOOLS_PROJECTS = "1";
+  if (input.toolsExtension !== undefined && input.toolsSharedFiles === true)
+    env.KAIJU_TOOLS_SHARED_FILES = "1";
   if (input.toolsExtension !== undefined && input.toolsSkillDrafts === true)
     env.KAIJU_TOOLS_SKILL_DRAFTS = "1";
   if (input.toolsExtension !== undefined && input.toolsSkillDraftAgentTools === true)

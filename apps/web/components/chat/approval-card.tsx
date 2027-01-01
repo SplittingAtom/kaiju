@@ -18,6 +18,7 @@ import {
 } from "./approval-card-parts";
 import { AllowButton } from "./approval-allow-button";
 import { GitChange } from "./git-approval";
+import { SharedFilesChange, sharedFilesChange } from "./shared-files-approval";
 import { ApprovalViewNote } from "./approval-view-note";
 import { ExactPattern, askedForUnattendedRun } from "./approval-remember";
 import { useApprovalInput, useRememberOptions } from "./use-approval-card";
@@ -143,7 +144,8 @@ export function ApprovalCard({
   readonly requested: Requested;
   readonly resolved: Resolved | undefined;
   readonly api:
-    | (Pick<ChatApi, "decideApproval" | "getApproval"> & Partial<Pick<ChatApi, "rememberOptions">>)
+    | (Pick<ChatApi, "decideApproval" | "getApproval"> &
+        Partial<Pick<ChatApi, "rememberOptions" | "compareApprovalFile">>)
     | undefined;
   readonly now?: () => number;
   /** The viewer reads a thread shared with them: the run's user decides, not them. */
@@ -249,7 +251,9 @@ export function ApprovalCard({
       setFocusReceipt(true);
     } else setError(res.error);
   };
-  const metadata = inputState === "ready" ? summaryRows(input) : [];
+  // Shared files have a summary of their own (KOBE-1211).
+  const shared = inputState === "ready" ? sharedFilesChange(requested.tool, input) : undefined;
+  const metadata = inputState === "ready" && shared === undefined ? summaryRows(input) : [];
 
   return (
     <ToolUiApprovalCard
@@ -314,6 +318,13 @@ export function ApprovalCard({
       )}
       {admin !== undefined && <AdminChange admin={admin} input={input} />}
       {requested.git !== undefined && <GitChange git={requested.git} />}
+      {shared !== undefined && (
+        <SharedFilesChange
+          change={shared}
+          approvalId={approvalId}
+          api={readOnly ? undefined : api}
+        />
+      )}
       <ExactInput tool={requested.tool} input={input} state={inputState} onRetry={retry} />
       {canRemember && askedForUnattendedRun(requested.reasons) && (
         <p className={styles.hint}>

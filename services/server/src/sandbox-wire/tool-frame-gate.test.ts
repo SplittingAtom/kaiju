@@ -8,6 +8,7 @@ import {
   CAPABILITY_MEMORY,
   CAPABILITY_NOTEBOOKS,
   CAPABILITY_PROJECTS,
+  CAPABILITY_SHARED_FILE_TOOLS,
   CAPABILITY_SEMANTIC_MEMORY,
   CAPABILITY_SKILL_DRAFTS,
   type ToolRegistry,
@@ -177,6 +178,22 @@ const KINDS: readonly Kind[] = [
     // KOBE-783 (P2-22): one allowed commit_project commits at most once.
     allowance: "consume",
     tool: "commit_project",
+  },
+  {
+    type: "shared_files.change",
+    result: "shared_files.result",
+    capabilities: [CAPABILITY_SHARED_FILE_TOOLS],
+    fields: {
+      tool: "delete_shared_files",
+      input: {
+        folder: "/workspace/projects/a",
+        message: "m",
+        files: [{ path: "a.md", base_sha256: "a".repeat(64) }],
+      },
+    },
+    capped: true,
+    allowance: "consume",
+    tool: "delete_shared_files",
   },
   {
     type: "file.edit_propose",
@@ -514,7 +531,9 @@ describe.each(KINDS)("tool frame gate: $type", (kind) => {
     const o = outcome(h, kind);
     expect(o.reached).toEqual([]);
     expect(o.answers).toHaveLength(1);
-    expect(o.answers[0]).toMatchObject({ ok: false, error: { code: "storage_failed" } });
+    // The shared file tools wait for a person, so a retry soon is no use (KOBE-1211).
+    const code = kind.type === "shared_files.change" ? "too_many_waiting" : "storage_failed";
+    expect(o.answers[0]).toMatchObject({ ok: false, error: { code } });
     expect(o).toMatchSnapshot();
   });
 });
@@ -539,11 +558,12 @@ describe("tool frame specs (KOBE-706 review)", () => {
         skillDraftTools: { count: 0 },
         agentDraftTools: { count: 0 },
         fileEdits: { count: 0 },
+        sharedFiles: { count: 0 },
         asks: { count: 0 },
       },
       allowed: new AllowedArtifactCalls(),
       recalled: new RecalledItems(),
-      nested: { askEnded: () => false },
+      nested: { askEnded: () => false, scriptSignal: () => undefined },
       pendingCommits: new Set(),
       signal: new AbortController().signal,
       notebookExecute: () => hang(),
@@ -562,6 +582,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
       "memory.read": { allowance: "check", tool: "recall" },
       "memory.show": { allowance: "check", tool: "show_memory_item" },
       "project.commit": { allowance: "consume", tool: "(frame.tool)" },
+      "shared_files.change": { allowance: "consume", tool: "(frame.tool)" },
       "file.edit_propose": { allowance: "consume", tool: "(frame.tool)" },
       "file.open": { allowance: "consume", tool: "(frame.tool)" },
       "notebook.run": { allowance: "consume", tool: "(frame.tool)" },

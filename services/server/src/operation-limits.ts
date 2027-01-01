@@ -70,6 +70,17 @@ export const OPERATION_LIMITS = {
     max: 300,
     message: "Too many saves. Wait a few minutes and try again.",
   },
+  /**
+   * The agents' `save_shared_files` and `delete_shared_files` calls (KOBE-1211), all of a member's
+   * agents together. Each is a version of up to 100 files that a person reviews; 60 in 10 minutes
+   * is more than anyone can, and keeps an agent in a loop from filling the history.
+   */
+  agentSharedFiles: {
+    bucket: "agent-shared-files",
+    windowMs: 10 * MINUTE,
+    max: 60,
+    message: "Agents have changed shared files too often. Wait a few minutes and try again.",
+  },
   scheduleCreate: {
     bucket: "schedule-create",
     windowMs: 60 * MINUTE,

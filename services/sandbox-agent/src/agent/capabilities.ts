@@ -9,6 +9,7 @@ import {
   CAPABILITY_FILES,
   CAPABILITY_PROJECTS,
   CAPABILITY_REPO_COMMITS,
+  CAPABILITY_SHARED_FILE_TOOLS,
   CAPABILITY_SKILL_DRAFTS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
   CAPABILITY_AGENT_DRAFT_TOOLS,
@@ -57,6 +58,8 @@ export interface Capabilities {
   readonly files: boolean;
   readonly projects: boolean;
   readonly projectCommits: boolean;
+  /** KOBE-1211: `save_shared_files` and `delete_shared_files`. */
+  readonly sharedFileTools: boolean;
   readonly skillDrafts: boolean;
   /** KOBE-962: the agent skill draft tools (they push nothing). */
   readonly skillDraftTools: boolean;
@@ -75,6 +78,7 @@ export function capabilitiesOf(deps: AgentDeps): Capabilities {
     files: filesEnabled(deps),
     projects: projectsEnabled(deps),
     projectCommits: projectCommitsEnabled(deps),
+    sharedFileTools: sharedFileToolsEnabled(deps),
     skillDrafts: skillDraftsEnabled(deps),
     skillDraftTools: deps.toolsExtension !== undefined,
     agentDraftTools: deps.toolsExtension !== undefined,
@@ -102,6 +106,11 @@ function projectsEnabled(deps: AgentDeps): boolean {
 /** `commit_project` (KOBE-580) pushes the whole working copy first: projects plus a full push. */
 function projectCommitsEnabled(deps: AgentDeps): boolean {
   return projectsEnabled(deps) && deps.workspace?.pushAll !== undefined;
+}
+
+/** The shared file tools (KOBE-1211) push My files first and pull the new version after. */
+function sharedFileToolsEnabled(deps: AgentDeps): boolean {
+  return projectCommitsEnabled(deps) && deps.workspace?.pullNow !== undefined;
 }
 
 /**
@@ -142,6 +151,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     ...(caps.projects ? [CAPABILITY_PROJECTS] : []),
     // `commit_project` answers for a Repo, `pull_request` and `pushed` (KOBE-767).
     ...(caps.projects ? [CAPABILITY_REPO_COMMITS] : []),
+    // KOBE-1211: `save_shared_files`, `delete_shared_files` and `project.saves_directly`.
+    ...(caps.sharedFileTools ? [CAPABILITY_SHARED_FILE_TOOLS] : []),
     ...(caps.skillDrafts ? [CAPABILITY_SKILL_DRAFTS] : []),
     // KOBE-962: the draft tools and `run.start.skill_draft_changes` (only the tools channel).
     ...(caps.skillDraftTools ? [CAPABILITY_SKILL_DRAFT_TOOLS] : []),

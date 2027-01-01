@@ -411,6 +411,11 @@ export class WorkspaceSync {
     }
   }
 
+  /** One pull now, for the shared file tools (KOBE-1211); nothing while sync is off or restoring. */
+  async pullNow(): Promise<void> {
+    if (this.enabled && this.#s.restored) await this.pull();
+  }
+
   /** One pull now (tests). */
   pull(): Promise<number> {
     return serial(this.#s, () => pull(this.#s));

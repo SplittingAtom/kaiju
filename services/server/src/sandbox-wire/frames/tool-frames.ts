@@ -8,6 +8,7 @@ import type { InFlight, ToolFrameSpecs } from "../gated-frame.js";
 import type { NestedChecks } from "../nested-checks.js";
 import { notebookRunSpec } from "../notebook-run.js";
 import { projectCommitSpec } from "../project-commit.js";
+import { sharedFilesSpec } from "../shared-files.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
 import { skillDraftToolSpec } from "../skill-draft-tool.js";
 import { agentDraftToolSpec } from "../agent-draft-tool.js";
@@ -31,13 +32,15 @@ export interface ToolFrameDeps {
     /** KOBE-1034: the agent draft tool calls (a test prompt waits for its reply). */
     readonly agentDraftTools: InFlight;
     readonly fileEdits: InFlight;
+    /** KOBE-1211: shared file changes, each waiting for its approval. */
+    readonly sharedFiles: InFlight;
     /** KOBE-1169: `ask.create` and held `ask.poll` frames together. */
     readonly asks: InFlight;
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
   readonly recalled: RecalledItems;
   /** The calls made inside scripts: a question of an ended script is not asked (KOBE-1076). */
-  readonly nested: Pick<NestedChecks, "askEnded">;
+  readonly nested: Pick<NestedChecks, "askEnded" | "scriptSignal">;
   /** Projects with an agent commit waiting for approval on this connection. */
   readonly pendingCommits: Set<string>;
   /** Aborts pending approvals (memory, commits) when the connection ends. */
@@ -79,6 +82,16 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       pending: d.pendingCommits,
       signal: d.signal,
       hasCapability: (name) => d.hasCapability?.(name) === true,
+      send: (out) => port.send(out),
+    }),
+    "shared_files.change": sharedFilesSpec({
+      deps: ctx.projectCommits,
+      target,
+      connectionId: port.connectionId,
+      mounts: ctx.projectMounts,
+      inFlight: d.inFlight.sharedFiles,
+      signal: d.signal,
+      scriptSignal: (runId, toolCallId) => d.nested.scriptSignal(runId, toolCallId),
       send: (out) => port.send(out),
     }),
     "file.edit_propose": fileEditProposeSpec({

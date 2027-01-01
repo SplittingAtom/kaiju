@@ -1,5 +1,6 @@
 import type { RunProjectContext } from "@kaiju/protocol";
 import { REPO_WORKING_COPY_DIR, type RunGitRepo } from "@kaiju/protocol/sandbox-wire";
+import { HOW_TO_SAVE } from "./folders-context.js";
 import { capBytes, sanitizeUntrusted } from "../kaiju-tools/memory-fence.js";
 
 /**
@@ -24,6 +25,9 @@ const oneLine = (value: string): string => sanitizeUntrusted(value).replace(/\s+
 export function projectAccessLine(project: RunProjectContext): string {
   const name = oneLine(project.name);
   const mount = oneLine(project.mount);
+  if (project.access === "write" && project.saves_directly === true) {
+    return `You can change project "${name}". Its files under ${mount} are a read-only copy, and changes are saved directly: there is no checkout and nothing to commit. ${HOW_TO_SAVE}`;
+  }
   return project.access === "write"
     ? `You can edit project "${name}"; commit with commit_project. Its files under ${mount} are writable while the user has the project checked out (read-only otherwise: ask them to check it out first); commit_project then makes your changes the project's next version. To change a project file, call propose_file_edit; the member accepts it and that commits it.`
     : `You can read project "${name}" but not change it: its files under ${mount} are read-only to you and you cannot commit. If the user wants the project changed, tell them an editor of the project has to do it.`;

@@ -5,6 +5,7 @@ import {
   projectCommitOkFields,
   projectCommitToolsRequestSchema,
 } from "./project-commits.js";
+import { sharedFilesOkFields, sharedFilesToolsRequestSchema } from "./shared-file-tools.js";
 import { fileShareOkFields, fileShareToolsRequestSchema } from "./files.js";
 import {
   memoryPutOkFields,
@@ -161,6 +162,7 @@ export const kaijuToolsRequestSchema = z.union([
   }),
   fileShareToolsRequestSchema, // KOBE-147 (files.ts)
   projectCommitToolsRequestSchema, // KOBE-576 (project-commits.ts)
+  ...sharedFilesToolsRequestSchema.options, // KOBE-1211 (shared-file-tools.ts)
   memoryToolsRequestSchema, // KOBE-157 (memory.ts)
   skillDraftToolsRequestSchema, // KOBE-442 (skill-draft-tool.ts)
   ...skillDraftAgentToolsRequestSchema.options, // KOBE-962 (skill-draft-agent-tools.ts)
@@ -180,6 +182,7 @@ export const kaijuToolsResponseSchema = z.union([
   z.strictObject({ id: idSchema, ...fileShareOkFields }), // KOBE-147 (files.ts)
   z.strictObject({ id: idSchema, ...projectCommitOkFields }), // KOBE-576 (project-commits.ts)
   z.strictObject({ id: idSchema, ...projectCommitFailFields }),
+  z.strictObject({ id: idSchema, ...sharedFilesOkFields }), // KOBE-1211 (shared-file-tools.ts)
   z.strictObject({ id: idSchema, ...memoryPutOkFields }), // KOBE-157 (memory.ts)
   z.strictObject({ id: idSchema, ...memoryReadOkFields }), // KOBE-157
   z.strictObject({ id: idSchema, ...memoryShowOkFields }), // KOBE-399

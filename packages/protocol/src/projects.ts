@@ -530,6 +530,11 @@ export const runProjectContextSchema = z.strictObject({
    * `read` = reader. Absent = an old server (treated as `read` by a new agent).
    */
   access: z.enum(["read", "write"]).optional(),
+  /**
+   * Changes are saved directly (KOBE-1211): the shared file tools, not a checkout and
+   * `commit_project`. Only for agents with capability `shared_file_tools`.
+   */
+  saves_directly: z.literal(true).optional(),
 });
 export type RunProjectContext = z.infer<typeof runProjectContextSchema>;
 

@@ -9,6 +9,7 @@ import { MemoryBroker } from "../tools/memory-broker.js";
 import { NotebookBroker } from "../tools/notebook-broker.js";
 import { ProjectCommitBroker } from "../tools/project-commit-broker.js";
 import { FileShareBroker } from "../tools/share-broker.js";
+import { SharedFilesBroker } from "../tools/shared-files-broker.js";
 import { SkillDraftBroker } from "../tools/skill-draft-broker.js";
 import { SkillDraftToolBroker } from "../tools/skill-draft-tool-broker.js";
 import { AgentDraftToolBroker } from "../tools/agent-draft-tool-broker.js";
@@ -20,6 +21,8 @@ export interface ToolBrokers {
   readonly artifacts: ArtifactBroker;
   readonly shares: FileShareBroker;
   readonly commits: ProjectCommitBroker;
+  /** KOBE-1211: `save_shared_files` and `delete_shared_files`. */
+  readonly sharedFiles: SharedFilesBroker;
   readonly skillDrafts: SkillDraftBroker;
   /** KOBE-962: the agent skill draft tools. */
   readonly draftTools: SkillDraftToolBroker;
@@ -59,6 +62,12 @@ export function createToolBrokers(deps: AgentDeps, wiring: ToolBrokerWiring): To
     push: pushAll ?? (() => Promise.reject(new Error("workspace sync is not available"))),
     canCommit: (runId) => wiring.canCommit(runId),
   });
+  const pullNow = deps.workspace?.pullNow?.bind(deps.workspace);
+  const sharedFiles = new SharedFilesBroker({
+    send: (frame) => send(frame),
+    push: pushAll ?? (() => Promise.reject(new Error("workspace sync is not available"))),
+    pull: pullNow ?? (() => Promise.resolve()),
+  });
   const fileOpens = new FileOpenBroker({
     root: config.workspaceDir,
     send: (frame) => send(frame),
@@ -82,6 +91,7 @@ export function createToolBrokers(deps: AgentDeps, wiring: ToolBrokerWiring): To
     artifacts,
     shares,
     commits,
+    sharedFiles,
     skillDrafts,
     draftTools,
     agentDraftTools,
@@ -110,6 +120,11 @@ export function routeToolsRequest(
     if (caps.projectCommits) {
       tools.commits.commit(threadId, runId, request, reply);
     } else reply(toolsError(request.id, "not_allowed", "project commits are not available"));
+    return;
+  }
+  if (request.op === "shared.files") {
+    if (caps.sharedFileTools) tools.sharedFiles.request(threadId, runId, request, reply);
+    else reply(toolsError(request.id, "not_allowed", "saving shared files is not available"));
     return;
   }
   if (request.op === "notebook.run") {
@@ -171,6 +186,9 @@ export function routeToolResult(tools: ToolBrokers, frame: ServerToSandboxFrame)
       return true;
     case "project.commit_result":
       tools.commits.onResult(frame);
+      return true;
+    case "shared_files.result":
+      tools.sharedFiles.onResult(frame);
       return true;
     case "skill.draft_save_result":
       tools.skillDrafts.onResult(frame);

@@ -38,6 +38,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
     expect(
@@ -56,6 +57,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
     expect(readMemoryRunFile("/x", () => "not json")).toEqual({
@@ -70,6 +72,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
     expect(readMemoryRunFile("/x", file({ tools: "yes", text: 1 }))).toEqual({
@@ -84,6 +87,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
   });
@@ -100,6 +104,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
     expect(readMemoryRunFile("/x", file({ tools: true, text: "idx" }))).toEqual({
@@ -114,6 +119,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
     // Project instructions do not depend on memory being on.
@@ -129,6 +135,7 @@ describe("readMemoryRunFile", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
   });
@@ -261,6 +268,7 @@ describe("viewed file in the run's prompt (KOBE-462)", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
   });
@@ -310,6 +318,7 @@ describe("sync conflict notes (KOBE-492)", () => {
       conflicts: "",
       conflictsLive: "",
       projectWrite: false,
+      sharedFilesWrite: false,
       picksNotes: new Map(),
     });
   });

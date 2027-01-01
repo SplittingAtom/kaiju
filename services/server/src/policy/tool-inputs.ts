@@ -7,6 +7,7 @@ import {
   notebookToolInputSchema,
   editorToolInputSchema,
   projectToolInputSchema,
+  sharedFileToolInputSchema,
   skillDraftToolInputSchema,
   skillDraftAgentToolInputSchema,
   agentDraftAgentToolInputSchema,
@@ -69,6 +70,7 @@ export const BUILTIN_INPUT_SCHEMAS: Readonly<Record<string, z.ZodType<unknown>>>
   create_artifact: artifactToolInputSchema.create_artifact,
   update_artifact: artifactToolInputSchema.update_artifact,
   commit_project: projectToolInputSchema.commit_project,
+  ...sharedFileToolInputSchema,
   save_skill_draft: skillDraftToolInputSchema.save_skill_draft,
   // KOBE-962: the agent's skill draft tools.
   ...skillDraftAgentToolInputSchema,

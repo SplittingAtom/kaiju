@@ -202,6 +202,28 @@ client:
 Creating a rule is audited as `policy.rule.created` (with `rememberScope`, and the thread or run),
 in the same transaction as the decision.
 
+## Tools that ask every time
+
+`ALWAYS_ASK_TOOLS` (`@kaiju/protocol`, `shared-file-tools.ts`, KOBE-1211): `save_shared_files` and
+`delete_shared_files`. Enforced on the server, not by the card:
+
+- `allowGlobScoped` refuses an allow rule that names one, a team's as well as a remembered one, and
+  drops such a rule when rules are loaded; `evaluatePolicy` ignores one even then;
+- `decideApproval` answers `invalid_remember` to `remember`, and the remember options offer nothing;
+- they are project writes (`isProjectWrite`), so Approve all leaves them out.
+
+The policy check defers them (`SERVER_APPROVED_TOOLS`) and `sandbox-wire/shared-files.ts` asks over an
+input the server builds: the place, the message, the version compared with, and for each file the
+path, the SHA-256 of the new content and of the version it replaces. The sandbox's call waits for the
+decision. Then the save (`projects/save.ts`) is pinned to those hashes; inside its transactions the
+run, the attachment and the member's right are checked again, and what is about to be written is
+compared with what was approved. A file that changed in My files meanwhile is refused.
+`GET /v1/approvals/{id}/files/{index}` gives the card both sides of a file, each only with the hash
+the approval names. A run that can't ask (Auto, scheduled) is refused and the skip recorded.
+
+KOBE-1212 takes `save_shared_files` out of the list when saves can be remembered; deleting, renaming
+and moving stay in it.
+
 ## Approve all waiting
 
 When several approvals of one run wait, `POST /v1/approvals/approve-all {run_id, approval_ids}`
@@ -211,7 +233,7 @@ signed over its own canonical input, marked, announced (`approval.resolved`) and
 (`approval.decided` with `approveAll: true`) on its own, in one transaction that refuses the whole
 set if any one fails. It is not offered, and refused (`approve_all_not_allowed`), when any of them
 is destructive or open-world by the server's own descriptor, writes a project's shared state
-(project memory, `commit_project`), or when the team's limits turn it off. If the
+(project memory, `commit_project`, the shared file tools), or when the team's limits turn it off. If the
 connection that asked for one of them is gone, that one expires (as for a single decision) and
 nothing is approved. It never writes a remember-rule. Readers of a shared thread get 404, as for a single decision.
 

@@ -7,6 +7,7 @@
  *   extension → agent   {"id","op":"artifact.put","tool_call_id","tool","input"}
  *                       {"id","op":"file.share","tool_call_id","tool":"share_file","input"}
  *                       {"id","op":"project.commit","tool_call_id","tool":"commit_project","input"}
+ *                       {"id","op":"shared.files","tool_call_id","tool":"save_shared_files"|"delete_shared_files","input"}
  *                       {"id","op":"skill.draft_save","tool_call_id","tool":"save_skill_draft","input"}
  *                       {"id","op":"skill.draft_tool","tool_call_id","tool":"read_skill_draft"|…,"input"}
  *                       {"id","op":"agent.draft_tool","tool_call_id","tool":"read_agent_draft"|…,"input"}
@@ -34,6 +35,8 @@ export const TOOLS_TIMEOUT_MS = 30_000;
 export const OP_ARTIFACT_PUT = "artifact.put";
 export const OP_FILE_SHARE = "file.share";
 export const OP_PROJECT_COMMIT = "project.commit";
+/** KOBE-1211: `save_shared_files` and `delete_shared_files`. */
+export const OP_SHARED_FILES = "shared.files";
 export const OP_MEMORY_PUT = "memory.put";
 export const OP_MEMORY_READ = "memory.read";
 export const OP_MEMORY_SHOW = "memory.show";
@@ -54,6 +57,7 @@ export const OPS = [
   OP_ARTIFACT_PUT,
   OP_FILE_SHARE,
   OP_PROJECT_COMMIT,
+  OP_SHARED_FILES,
   OP_MEMORY_PUT,
   OP_MEMORY_READ,
   OP_MEMORY_SHOW,
@@ -105,6 +109,21 @@ export const TOOL_COMMIT_PROJECT = "commit_project";
 export const PROJECT_COMMIT_MESSAGE_MAX = 500;
 /** The agent pushes the whole working copy before the server commits: allow for large files. */
 export const PROJECT_COMMIT_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * Env var set to `1` by an agent that announced `shared_file_tools` (KOBE-1211). Read once, removed.
+ * Both tools are registered only then, and listed only in runs with a place to save to.
+ */
+export const TOOLS_SHARED_FILES_ENV = "KAIJU_TOOLS_SHARED_FILES";
+export const TOOL_SAVE_SHARED_FILES = "save_shared_files";
+export const TOOL_DELETE_SHARED_FILES = "delete_shared_files";
+/** Mirror packages/protocol `shared-file-tools.ts` (pinned by a test). */
+export const SHARED_FILES_PER_CALL_MAX = 100;
+export const SHARED_FILES_MESSAGE_MAX = 500;
+/** The wire takes 256 KiB for this frame, and an approval shows at most 192 KiB. */
+export const SHARED_FILES_CALL_MAX_BYTES = 160 * 1024;
+/** The push, an hour for the approval (D29), and the save. */
+export const SHARED_FILES_TIMEOUT_MS = 70 * 60_000;
 
 /**
  * Env var set to `1` by an agent that announced the `skill_drafts` capability (KOBE-442). Read
@@ -295,6 +314,16 @@ export interface ProjectCommitAnswer {
   readonly outcome: ProjectCommitOutcome;
 }
 
+/** `save_shared_files` and `delete_shared_files` answer (KOBE-1211). */
+export type SharedFilesOutcome =
+  | { readonly status: "saved"; readonly seq: number; readonly files: number }
+  | { readonly status: "unchanged" };
+export interface SharedFilesAnswer {
+  readonly ok: true;
+  readonly op: "shared_files";
+  readonly outcome: SharedFilesOutcome;
+}
+
 /** `save_skill_draft` answer: the member's private Workbench draft, made or updated. */
 export interface SkillDraftAnswer {
   readonly ok: true;
@@ -429,6 +458,7 @@ export type ToolsResponse =
   | ({ readonly id: string } & MemoryReadAnswer)
   | ({ readonly id: string } & MemoryShowAnswer)
   | ({ readonly id: string } & ProjectCommitAnswer)
+  | ({ readonly id: string } & SharedFilesAnswer)
   | ({ readonly id: string } & SkillDraftAnswer)
   | ({ readonly id: string } & SkillDraftToolAnswer)
   | ({ readonly id: string } & AgentDraftToolAnswer)

@@ -75,4 +75,34 @@ describe("NestedChecks (KOBE-1076)", () => {
     expect(nested.parentEnded(check({ parent_tool_call_id: "c0" }))).toBe(false);
     expect(nested.parentEnded(check({ parent_tool_call_id: `c${ENDED_CALLS_MAX}` }))).toBe(true);
   });
+
+  it("aborts a shared file call whose approval outlives its check (KOBE-1211)", () => {
+    const nested = new NestedChecks();
+    const start = (over: Partial<PolicyCheckFrame>) => {
+      const frame = check({ tool: "save_shared_files", ...over });
+      nested.started(frame, new AbortController());
+      nested.answered(frame);
+    };
+    start({});
+    start({ request_id: "pc_2", tool_call_id: "cm2/1", parent_tool_call_id: "cm2" });
+    const mine = nested.scriptSignal("run", "cm1/1");
+    nested.observe(event("tool_execution_end", "cm1"));
+    expect(mine?.aborted).toBe(true);
+    // Also for a frame that comes after the script's end.
+    expect(nested.scriptSignal("run", "cm1/1")?.aborted).toBe(true);
+    expect(nested.scriptSignal("run", "cm2/1")?.aborted).toBe(false);
+    // A call outside a script has none.
+    expect(nested.scriptSignal("run", "plain")).toBeUndefined();
+  });
+
+  it("aborts the oldest call when it has to forget it", () => {
+    const nested = new NestedChecks();
+    const frame = check({ tool: "delete_shared_files" });
+    nested.started(frame, new AbortController());
+    const first = nested.scriptSignal("run", "cm1/1");
+    for (let i = 0; i < 300; i++) {
+      nested.started({ ...frame, tool_call_id: `cm1/x${i}` }, new AbortController());
+    }
+    expect(first?.aborted).toBe(true);
+  });
 });

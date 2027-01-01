@@ -22,6 +22,7 @@ export function frameSizeProblem(
     "artifact.put",
     "file.share",
     "project.commit",
+    "shared_files.change",
     "file.edit_propose",
     "skill.draft_tool",
     "agent.draft_tool",
