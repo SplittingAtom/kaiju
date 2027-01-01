@@ -160,7 +160,7 @@ truth.
 | `create_artifact`, `update_artifact`                                                                               | Make one-off content the user keeps but does not revise (html, svg, markdown, mermaid, code, csv; up to 512 KiB). A code artifact is shown, not run.                                                                                                                                                                           |
 | `share_file`                                                                                                       | Offer a copy of a file for download, only when the user wants to download it.                                                                                                                                                                                                                                                  |
 | `commit_project`                                                                                                   | Commit a checked-out project's changes with a one-line message. Offered only to editors and owners; usually needs approval.                                                                                                                                                                                                    |
-| `save_shared_files`                                                                                                | Add or replace files in a shared folder attached to the conversation, or in its project when that saves directly. Asks the user every time. Listed only when there is such a place the user can change; see [Saving to a shared folder](#saving-to-a-shared-folder).                                                           |
+| `save_shared_files`                                                                                                | Add or replace files in a shared folder attached to the conversation, or in its project when that saves directly. Asks the user unless saves to that folder were allowed before. Listed only when there is such a place the user can change; see [Saving to a shared folder](#saving-to-a-shared-folder).                      |
 | `delete_shared_files`                                                                                              | Delete, rename or move files there. Asks the user every time.                                                                                                                                                                                                                                                                  |
 | `ask_user`                                                                                                         | Ask the member who started the run 1 to 4 questions on an answer card and wait for the answers; see [Asking the member questions](asking-the-member.md).                                                                                                                                                                       |
 | `remember`, `recall`, `show_memory_item`                                                                           | Write and read memory, show a saved memory (below).                                                                                                                                                                                                                                                                            |
@@ -457,7 +457,7 @@ system prompt says that it saves changes directly.
 ```
 
 - `base_sha256` is the version you started from. Leave it out for a new file.
-- All files of one call become one version, with one approval: put files that belong together in one
+- All files of one call become one version, with at most one approval: put files that belong together in one
   call, at most 100.
 - **The call waits for the user**, up to an hour. Do not change the prepared files meanwhile: Kaiju
   saves only the contents the user approved, and refuses the call if a file is another one by then.
@@ -472,8 +472,11 @@ system prompt says that it saves changes directly.
 `base_sha256`. Add `move_to` to rename or move a file to another path in the folder instead of
 deleting it; nothing may be there yet. Use it only when the user asked for that.
 
-Both ask every time. In scheduled and automatic runs they are refused: say in your answer what you
-would have saved, and where you left the prepared files. All agents of one user together can make 60
+`delete_shared_files` asks every time. `save_shared_files` asks unless the user allowed saves to that
+one folder before; it then saves at once, so save only what the user wanted. In a run in Auto mode a
+save goes through only where the Workspace allows it, and a delete never does. Scheduled runs can do
+neither. When a call is refused, say in your answer what you would have saved, and where you left the
+prepared files; do not try another folder instead. All agents of one user together can make 60
 of these calls in 10 minutes.
 
 ## Skill drafts

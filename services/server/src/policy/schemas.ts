@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { argPatternSchema, globSchema, timestampSchema } from "@kaiju/protocol";
-import { allowGlobScoped } from "./patterns.js";
+import { allowGlobScoped, allowRuleScoped } from "./patterns.js";
 
 /**
  * Caps per scope (install; team; one user in one team): rules and `arg_pattern` entries across
@@ -41,7 +41,16 @@ export const teamRuleBodySchema = z
     path: ["tool_glob"],
     message:
       "an allow rule must name one built-in tool or one connector's tools (mcp__<server>__…)",
-  });
+  })
+  .refine(
+    (rule) =>
+      rule.effect !== "allow" || !allowGlobScoped(rule.tool_glob) || allowRuleScoped(rule, "team"),
+    {
+      path: ["arg_pattern"],
+      message:
+        'an allow rule for save_shared_files covers all shared folders ({"/place/kind": "folder"}) or one folder or project by its id ({"/place/id": "<id>"}), and nothing else',
+    },
+  );
 
 export const ruleIdSchema = z.uuid();
 

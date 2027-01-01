@@ -6,7 +6,6 @@ import {
   kaijuToolsRequestSchema,
   saveSharedFilesInputSchema,
   SHARED_FILES_PER_CALL_MAX,
-  SHARED_FILE_TOOLS,
 } from "./index.js";
 import { decodeSandboxFrame, serverToSandboxFrameSchema } from "./sandbox-wire/index.js";
 
@@ -28,10 +27,10 @@ const del = {
 };
 
 describe("shared file tools (KOBE-1211)", () => {
-  it("are built-ins that always ask; deleting is destructive", () => {
+  it("are built-ins; deleting is destructive and always asks", () => {
     expect(BUILTIN_TOOLS.save_shared_files).toMatchObject({ source: "kaiju", risk: "write" });
     expect(BUILTIN_TOOLS.delete_shared_files).toMatchObject({ risk: "destructive" });
-    expect([...ALWAYS_ASK_TOOLS].sort()).toEqual([...SHARED_FILE_TOOLS].sort());
+    expect(ALWAYS_ASK_TOOLS).toEqual(["delete_shared_files"]);
   });
 
   it("take one spelling of the folder, a one-line message and bounded files", () => {

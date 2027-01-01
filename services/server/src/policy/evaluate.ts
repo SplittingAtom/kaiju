@@ -1,6 +1,8 @@
 import {
   ALWAYS_ASK_TOOLS,
   APPROVAL_TTL_MS,
+  isSharedFileTool,
+  SAVE_SHARED_FILES_TOOL,
   type JsonObject,
   type PolicyDecision,
   type PolicyInput,
@@ -52,6 +54,10 @@ import { prepareInput } from "./tool-inputs.js";
  *   or mode, is allowed (reason `dangerous_mode`). Floors win: Kaiju-scoped writes (project memory,
  *   shared project files; U10, D23, D24) keep their prompt, `auto` and scheduled runs keep
  *   their refusals (D29, D32), and the agent's own `tools.deny` is a deny like any other.
+ *
+ * - **Saving shared files** (KOBE-1212, Shared Folders AP1 to AP3): an allow rule or remembered
+ *   approval for `save_shared_files` matches the place's id, never its path; it never lifts "Ask for
+ *   every tool", and an allow rule never applies to a schedule.
  *
  * `tool` is the server's own descriptor (registry), never one built from what the sandbox sent.
  */
@@ -214,9 +220,14 @@ function noPromptReason(ctx: Prepared): PolicyReason {
  */
 const alwaysAsks = (ctx: Prepared): boolean => ALWAYS_ASK_TOOLS.includes(ctx.tool.name);
 
+/** KOBE-1212: saves files other people use, so the rules that may allow it are narrower. */
+const savesShared = (ctx: Prepared): boolean => ctx.tool.name === SAVE_SHARED_FILES_TOOL;
+
 /** The member's own remembered approval for this call, if one applies (interactive runs only). */
 function userAllow(ctx: Prepared): PolicyReason | undefined {
   if (alwaysAsks(ctx)) return undefined;
+  // "Ask for every tool" (the conversation's mode, or the Site's floor) wins over it (AP1).
+  if (savesShared(ctx) && ctx.input.run.approval_mode === "ask-all") return undefined;
   const binding = { thread_id: ctx.input.run.thread_id, run_id: ctx.input.run.run_id };
   const [rule] = matchingRules(
     ctx.rules.user,
@@ -234,6 +245,8 @@ function userAllow(ctx: Prepared): PolicyReason | undefined {
 /** Allow-listed for auto mode / scheduled runs: a team allow rule only (never a remembered one). */
 function allowListed(ctx: Prepared): PolicyReason | undefined {
   if (alwaysAsks(ctx)) return undefined;
+  // A schedule never saves on a Workspace's allow rule, whatever its mode (AP3).
+  if (savesShared(ctx) && ctx.input.actor.kind === "schedule") return undefined;
   const [team] = matchingRules(ctx.rules.team, "allow", ctx.tool, ctx.view, ctx.now);
   return (
     team &&
@@ -292,7 +305,11 @@ function decideUnattended(ctx: Prepared, never: PolicyReason): PolicyDecision {
   if (ctx.tool.risk === "read") return allow(ctx, [noPromptReason(ctx)]);
   const listed = allowListed(ctx);
   if (listed) return allow(ctx, [listed]);
-  return deny(ctx, [never, riskReason(ctx.tool, " and is not allow-listed.")]);
+  const why =
+    savesShared(ctx) && ctx.input.actor.kind === "schedule"
+      ? " that other people use; no allow rule covers scheduled runs."
+      : " and is not allow-listed.";
+  return deny(ctx, [never, riskReason(ctx.tool, why)]);
 }
 
 export function evaluatePolicy(ctx: EvaluationContext): PolicyDecision {
@@ -304,7 +321,14 @@ export function evaluatePolicy(ctx: EvaluationContext): PolicyDecision {
       reasons: [{ code: "invalid_input", stage: "site_deny", message: prepared.message }],
     };
   }
-  const p: Prepared = { ...ctx, view: prepared.view, folderViews: stateFolderViews(prepared.view) };
+  // KOBE-1212: rules see where a shared file call acts as the server found it, by id. The tool's
+  // strict input schema has no `place`, so the sandbox can't send one.
+  const { place } = ctx.input.context;
+  const view: JsonObject =
+    place !== undefined && isSharedFileTool(ctx.tool.name)
+      ? { ...prepared.view, place: { ...place } }
+      : prepared.view;
+  const p: Prepared = { ...ctx, view, folderViews: stateFolderViews(view) };
 
   const denies = denyReasons(p);
   if (denies.length > 0) return deny(p, denies);

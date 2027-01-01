@@ -3,6 +3,7 @@ import type {
   PolicyDecision,
   PolicyInput,
   PolicyReason,
+  SavePlace,
   ToolDescriptor,
 } from "@kaiju/protocol";
 import { appliedUserRule } from "../policy/rule-applied.js";
@@ -14,6 +15,8 @@ import type { ActiveRunContext } from "./run-context.js";
 export interface CallSite {
   readonly enforcementPoint: "sandbox" | "mcp_proxy";
   readonly exposure: ConnectorExposure;
+  /** KOBE-1212: where a shared file call acts, as the server found it. */
+  readonly place?: SavePlace | undefined;
 }
 
 /** The engine input for an MCP call under one active run, at either enforcement point. */
@@ -43,6 +46,7 @@ export function policyInputFor(
       enforcement_point: site.enforcementPoint,
       connector_exposure: site.exposure,
       ...(run.projectId === undefined ? {} : { project_id: run.projectId }),
+      ...(site.place === undefined ? {} : { place: site.place }),
     },
   };
 }

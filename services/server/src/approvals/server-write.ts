@@ -1,4 +1,4 @@
-import { approvalModeSchema, type RiskClass } from "@kaiju/protocol";
+import { approvalModeSchema, type PolicyReason, type RiskClass } from "@kaiju/protocol";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { Logger } from "pino";
 import { AppendError, appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
@@ -28,17 +28,21 @@ export async function hasApproval(db: KaijuDb, call: CallRef): Promise<boolean> 
   return row !== undefined;
 }
 
-/** Verifies and consumes the signed approval of this call over exactly `input`. */
-export async function approvalHolds(
+/** Verifies and consumes the signed approval of this call over exactly `input`; its id. */
+export async function consumeApproval(
   verifier: ApprovalVerifier | undefined,
   call: CallRef,
   tool: string,
   input: unknown,
-): Promise<boolean> {
-  if (!verifier) return false;
+): Promise<string | undefined> {
+  if (!verifier) return undefined;
   const check = await verifier.authorize({ ...call, tool, input, enforcementPoint: "server" });
-  return check.ok;
+  return check.ok ? check.approvalId : undefined;
 }
+
+export const approvalHolds = async (
+  ...args: Parameters<typeof consumeApproval>
+): Promise<boolean> => (await consumeApproval(...args)) !== undefined;
 
 export type NoPromptCode = "scheduled_run_no_prompt" | "mode_auto_not_allowlisted";
 
@@ -68,7 +72,7 @@ async function appendDenied(
   call: CallRef,
   tool: string,
   runMaxEvents: number,
-  code: NoPromptCode,
+  reason: PolicyReason,
   risk: RiskClass,
 ): Promise<void> {
   // A scheduled run's report lists it (KOBE-178); the insert only takes scheduled runs.
@@ -78,7 +82,7 @@ async function appendDenied(
     toolCallId: call.toolCallId,
     tool,
     risk,
-    reason: code,
+    reason: reason.code,
   });
   const run = await tx.execute<{ last_seq: number }>(sql`
     SELECT last_seq FROM runs WHERE team_id = ${call.teamId} AND id = ${call.runId}`);
@@ -89,13 +93,7 @@ async function appendDenied(
       payload: {
         tool_call_id: call.toolCallId,
         tool,
-        reasons: [
-          {
-            code,
-            stage: "approval_mode",
-            message: "This run does not wait for approvals, so the project write was skipped.",
-          },
-        ],
+        reasons: [reason],
       },
     },
   ]);
@@ -103,7 +101,8 @@ async function appendDenied(
 
 /**
  * The denied write as the same `policy.denied` event the policy check records, and, for a
- * scheduled run, a `run_skipped_actions` row (KOBE-178), which the run report is built from.
+ * scheduled run, a `run_skipped_actions` row (KOBE-178), which the run report is built from. `why`
+ * is the policy's own reason when it denied the call at the last moment (KOBE-1212).
  */
 export async function recordDeniedWrite(
   db: KaijuDb,
@@ -111,12 +110,20 @@ export async function recordDeniedWrite(
   call: CallRef,
   tool: string,
   runMaxEvents: number,
-  code: NoPromptCode,
+  why: NoPromptCode | PolicyReason,
   risk: RiskClass = "write",
 ): Promise<void> {
+  const reason: PolicyReason =
+    typeof why === "string"
+      ? {
+          code: why,
+          stage: "approval_mode",
+          message: "This run does not wait for approvals, so the project write was skipped.",
+        }
+      : why;
   try {
     await withAppendTx(db, call.teamId, (tx) =>
-      appendDenied(tx, call, tool, runMaxEvents, code, risk),
+      appendDenied(tx, call, tool, runMaxEvents, reason, risk),
     );
   } catch (err) {
     if (!(err instanceof AppendError)) {

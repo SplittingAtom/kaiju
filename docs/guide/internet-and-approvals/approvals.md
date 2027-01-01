@@ -48,7 +48,8 @@ They run as usual when the schedule doesn't overlap a turn of yours.
 The other way round, while a scheduled or automatic run goes, your chat asks before actions that
 usually run at once (artifacts, personal memory, skill drafts), because that run only does what
 your team allow-listed. Remembering such an approval doesn't stop the asking: unattended runs never
-use remembered approvals, and the card says so. A team allow rule does (team admins add it).
+use remembered approvals, and the card says so. A team allow rule does (team admins add it), except
+for saving shared files while a scheduled run goes: no rule lets a schedule do that.
 
 ## The approval card
 
@@ -174,15 +175,38 @@ single file is compared at once). The exact input, with a fingerprint of every f
 - One card is one version: **Allow** saves all its files together, **Deny** none.
 - Only the contents you allowed are saved. If the agent's file changed while the card was open, or
   someone changed the file in the folder, nothing is saved and the agent has to ask again.
-- It asks every time. These cards can't be remembered, no team rule allows them in advance, and they
-  are never part of **Allow all**.
-- Scheduled and automatic runs can't ask, so they never change shared files. A scheduled run lists
-  the call under **Skipped actions**.
-- Deleting, renaming and moving have a card of their own, with a red outline. Earlier versions stay
-  in the history.
+- It asks every time unless you remember it for that one folder, see below. These cards are never part
+  of **Allow all**.
+- Deleting, renaming and moving have a card of their own, with a red outline. They ask every time and
+  can't be remembered or allowed in advance. Earlier versions stay in the history.
+- If a rule that blocks the call is added while the card is open, allowing it saves nothing.
 
 The agent can change only the folders attached to the conversation, and only where you can change
 them yourself.
+
+### Saving to a folder without asking
+
+**More ways to allow** on a save's card offers the usual choices, such as **Allow in this
+conversation**, **Allow until end of today**, **Allow for 30 days** and **Always allow**. What you
+pick covers only the folder or project on the card, and only you. Renaming the folder changes nothing,
+and another folder that later gets its old name is not covered.
+
+You give up part of a protection with it: you no longer see each change first, and text in a file the
+agent reads could make it copy something into that folder, where others read it. The menu says so.
+Every save is still a version you can go back from, and the audit log says what allowed it.
+
+- It still asks in a conversation set to **Ask for every tool**, where your Workspace or site has an
+  ask rule for saving, and while a scheduled run of yours is going.
+- Where the Workspace allows only exact actions to be remembered, a save can't be.
+- While the folder is archived nothing can be saved there; the approval counts again when the folder is
+  restored. Once the folder is deleted, the approval is listed as no longer applying.
+
+An agent in **Auto** mode can't ask, so it saves only where a team admin added an
+[allow rule](../admin/team-admin.md#let-agents-save-to-shared-folders). Without one the save is
+refused.
+
+Scheduled runs never change shared files, whatever is remembered or allowed. They list the call under
+**Skipped actions**.
 
 ## Remember an approval
 
@@ -210,6 +234,8 @@ holds numbers, true/false or nested values; remember it again to keep it.
 
 A remembered approval:
 
+- for saving shared files, covers the one folder or project on its card (see
+  [Saving to a folder without asking](#saving-to-a-folder-without-asking));
 - applies only to you, in this workspace, and only in conversations where you are present (never in
   scheduled or auto runs);
 - never overrides a team or site deny or ask rule;
@@ -233,6 +259,8 @@ Workspaces**). Workspaces scheduled for deletion are not listed.
   the next call.
 - **Revoke all in _Workspace_** removes every listed one in that Workspace, after a confirmation
   that gives the count. Your other Workspaces keep theirs.
+- **Covers** says what a limited approval matches: an exact path or input, or the folder that saves are
+  allowed to.
 - Rules that no longer apply (for example after a Workspace tightened its limits, or the tool is gone)
   are hidden. **Show ones that no longer apply (_N_)** lists them, marked "No longer applies" with
   the reason, each with **Remove**, and **Remove all that no longer apply** clears them at once.

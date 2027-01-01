@@ -53,7 +53,7 @@ export const canSaveTo = (folder: RunFolderContext): boolean =>
 
 /** KOBE-1211. Shared with a project that saves directly (`project-context.ts`). */
 export const HOW_TO_SAVE =
-  "To change files there, when the user wants that: copy a file to another folder under /workspace, note the sha256sum of the copy, edit it, and call save_shared_files with that hash as base_sha256. delete_shared_files deletes, renames and moves files. The user approves every call. Both work only where the user can change the files.";
+  "To change files there, when the user wants that: copy a file to another folder under /workspace, note the sha256sum of the copy, edit it, and call save_shared_files with that hash as base_sha256. delete_shared_files deletes, renames and moves files. The user approves each call, unless they or the Workspace allowed saves to that folder before. Both work only where the user can change the files.";
 const NOT_TO_SAVE =
   "You can't save to any of them in this conversation; write results elsewhere in /workspace, and tell the user where they are.";
 

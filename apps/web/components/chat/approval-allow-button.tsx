@@ -1,13 +1,16 @@
 "use client";
 
+import { useId } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { RememberScope } from "@kaiju/protocol";
 import type { RememberOptions } from "../../lib/chat/types";
+import { visible } from "../../lib/security/visible";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { chatPortalContainer } from "../ui/chat-portal";
 import { lifetime } from "./approval-remember";
+import { NEVER, PLACE_KIND } from "./shared-files-approval";
 
 const CONTENT = "bg-background text-foreground z-50 min-w-56 rounded-lg border p-1 shadow-md";
 const ITEM =
@@ -25,6 +28,7 @@ export function allowLabel(scope: RememberScope, label: string): string {
  * menu offers only the remember choices the server says the team's limits allow for this tool
  * ("Allow in this conversation", "Always allow", …), each with the expiry the server would set,
  * and "Only this exact action" when the server gives an exact pattern. Deny is a separate button.
+ * For a save of shared files the menu says which folder it covers and what is given up (KOBE-1212).
  * The server checks every choice again and signs the approval over the canonical input.
  */
 export function AllowButton({
@@ -47,6 +51,7 @@ export function AllowButton({
   onRemember(scope: RememberScope): void;
   onExact(next: boolean): void;
 }) {
+  const coversNote = useId();
   const primary = (
     <Button
       type="button"
@@ -76,7 +81,22 @@ export function AllowButton({
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={chatPortalContainer()}>
-          <DropdownMenu.Content data-kaiju-portal align="end" sideOffset={4} className={CONTENT}>
+          <DropdownMenu.Content
+            data-kaiju-portal
+            align="end"
+            sideOffset={4}
+            className={cn(CONTENT, options.covers && "max-w-80")}
+            aria-describedby={options.covers ? coversNote : undefined}
+          >
+            {options.covers && (
+              <p id={coversNote} className="text-muted-foreground m-0 border-b px-2 py-1.5 text-xs">
+                Agents then save to the {PLACE_KIND[options.covers.kind]}{" "}
+                <strong className="text-foreground">{visible(options.covers.name, NEVER)}</strong>{" "}
+                without asking you, and nowhere else. You give up seeing each change first: text in
+                a file the agent reads could make it copy something there that others then read.
+                Deleting, renaming and moving still ask.
+              </p>
+            )}
             {options.choices.map((c) => (
               <DropdownMenu.Item
                 key={c.scope}

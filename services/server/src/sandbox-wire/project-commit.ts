@@ -36,7 +36,7 @@ import { PROJECT_WRITE_BLOCK_MESSAGES } from "../projects/repo-state.js";
  * commit runs at once; otherwise the policy check deferred the approval to here
  * (`SERVER_APPROVED_TOOLS`), an approval over that input is asked, the sandbox is answered
  * `pending_approval`, and the commit runs when it is granted, only if the working copy still has
- * the same base and diff hash. One commit per project and connection is in flight at a time: a
+ * the same base and diff hash and the policy, asked again, doesn't deny the call. One commit per project and connection is in flight at a time: a
  * repeat meanwhile is answered `pending_approval` without asking again. Exactly one
  * `project.commit_result` per frame.
  */
@@ -59,6 +59,8 @@ export interface ProjectCommitConnection {
    * allowance); anything else, including an evicted entry, asks for an approval (fail closed).
    */
   readonly ruleAllowed: (frame: ProjectCommitFrame) => boolean;
+  /** The policy's decision on this frame's call as of now (`decideServerCall`, KOBE-1212). */
+  readonly decide: (frame: ProjectCommitFrame) => Promise<PolicyDecision>;
   /** Projects with a commit waiting for approval on this connection. */
   readonly pending: Set<string>;
   /** Aborts when the connection closes (a pending approval resolves as denied). */
@@ -493,6 +495,16 @@ async function run(
   }
   if (!(await approvalHolds(deps.verifier, call, tool, input))) {
     answer(failed("not_allowed", "This commit was not approved."));
+    return;
+  }
+  // KOBE-1212: a deny rule added while the card was open still stops the commit.
+  const still = await c.decide(frame);
+  if (still.effect === "deny") {
+    const [reason] = still.reasons;
+    if (reason) {
+      await recordDeniedWrite(deps.commit.db, deps.log, call, TOOL, deps.runMaxEvents, reason);
+    }
+    answer(failed("not_allowed", `${reason?.message ?? "Denied."} Nothing was committed.`));
     return;
   }
   // Only reaches the sandbox when the approval was immediate; otherwise `pending_approval` went first.

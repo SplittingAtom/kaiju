@@ -156,7 +156,8 @@ commits it at once, with no checkout. The agent can commit a checkout itself wit
 [Editing files](file-editor.md).
 
 In a project that saves changes directly, and in a shared folder attached to the conversation, there
-is no checkout: the agent prepares its files in My files and asks you before each save. See
+is no checkout: the agent prepares its files in My files and asks you before each save, unless you
+allowed saves to that folder before. See
 [Changes to shared files](../internet-and-approvals/approvals.md#changes-to-shared-files).
 
 Deleting a project is possible only once it has no files, conversations or project memory left.

@@ -385,6 +385,37 @@ Members can still turn a connector skill off for themselves, and it loads only i
 member can use its connector. Every addition, removal and turn off or on is in the audit view
 (`skill.connector.*`).
 
+## Let agents save to shared folders
+
+An agent saving to a [shared folder](../internet-and-approvals/approvals.md#changes-to-shared-files)
+asks the member each time. In **Auto** mode it can't ask, so the save is refused unless the Workspace
+allows it on the **Policy** page:
+
+1. Pick the effect **Allow** and the tool pattern `save_shared_files`.
+2. Under **Agents may save to**, pick **All shared folders**, or one shared folder or project by name.
+   For several folders, add a rule for each.
+3. Press **Add rule**.
+
+Agents then save there without anyone seeing the change first, so text in a file an agent reads could
+make it copy something into that folder that others then read. Prefer named folders, and mind who can
+read them.
+
+- **All shared folders** includes folders made later. It never includes projects, not even the
+  conversation's own project: name a project that saves directly to cover it.
+- The rule is for **Auto** mode only. Other conversations still ask; members can
+  [remember a folder](../internet-and-approvals/approvals.md#saving-to-a-folder-without-asking) for
+  themselves.
+- An agent saves only to folders attached to its conversation, and only where its member may edit.
+- No allow rule lets a scheduled run save. While a member's scheduled run is going, their agents in
+  **Auto** mode can't save either, because Kaiju can't tell which run a call came from.
+- Deleting, renaming and moving always ask, so an **Auto** agent can't do them.
+- Your deny and ask rules, the site's, and the site's approval floor win over it.
+
+The list names the folder each rule covers, also after it was renamed. While a folder is archived
+nothing can be saved there, and the rule counts again when it is restored. A rule for a deleted folder
+does nothing; remove it. **Members' remembered approvals** on the same page shows the folder of each
+remembered save too, and **Revoke** ends it from the next call.
+
 ## Governance
 
 - **Audit view**: the team's audit events, in the log viewer: search, time presets, filters kept

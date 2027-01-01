@@ -6,13 +6,20 @@ import {
   type DeleteSharedFilesApproval,
   type PolicyDecision,
   type ProjectSaveChange,
+  type SavePlace,
   type SaveSharedFilesApproval,
   type SharedFilesOutcome,
   type SharedFilesPlace,
 } from "@kaiju/protocol";
 import type { ServerToSandboxFrame, SharedFilesFrame } from "@kaiju/protocol/sandbox-wire";
-import { approvalHolds, noPromptCode, recordDeniedWrite } from "../approvals/server-write.js";
+import {
+  consumeApproval,
+  noPromptCode,
+  recordDeniedWrite,
+  type CallRef,
+} from "../approvals/server-write.js";
 import { admitOperation, OPERATION_LIMITS } from "../operation-limits.js";
+import { appliedUserRule, recordRuleApplied } from "../policy/rule-applied.js";
 import {
   agentPlace,
   findAgentPlace,
@@ -35,6 +42,7 @@ import {
   type SaveRequest,
   type SaveResult,
 } from "../projects/save.js";
+import type { SaveAllowedBy } from "../projects/tree.js";
 import { workspaceRelative } from "../thread-file-links/paths.js";
 import type { InFlight, ToolFrameSpec } from "./gated-frame.js";
 import type { ProjectCommitDeps } from "./project-commit.js";
@@ -47,11 +55,16 @@ import type { SandboxTarget } from "./types.js";
  *  1. the run is the member's and active, and may ask a person; if not, the skip is recorded;
  *  2. the place: attached to this conversation, or its own project, and the member may edit it;
  *  3. a dry run of the save: what can't be saved is refused before anyone is asked;
- *  4. the approval, always, whatever a rule says (`ALWAYS_ASK_TOOLS`), over the input the
- *     server built: the place, and each file with the hash of its new content and of the version it
- *     replaces. The sandbox waits for the decision;
- *  5. the save (`saveDirectly`), pinned to those hashes. Inside its transactions the place is looked
- *     up again and what is about to be written is compared with what was approved.
+ *  4. the policy, for exactly that place (KOBE-1212): a deny stops here. A save is allowed without
+ *     asking by the member's remembered approval for this folder, or in Auto mode by a Workspace
+ *     allow rule (never in a scheduled run); deleting and moving always ask;
+ *  5. otherwise the approval, over the input the server built: the place, and each file with the
+ *     hash of its new content and of the version it replaces. The sandbox waits for the decision;
+ *  6. the policy again: a deny rule added meanwhile stops an approved call, and a rule that allowed
+ *     the save must still be there. Its use is recorded (`recordRuleApplied`);
+ *  7. the save (`saveDirectly`), pinned to the hashes of step 3, asked or not. Inside its
+ *     transactions the place is looked up again and what is about to be written is compared with
+ *     what was approved. The version's audit row names what allowed it.
  *
  * So a file that changed in My files while the card was open is refused, never saved.
  * Exactly one `shared_files.result` per frame.
@@ -60,6 +73,8 @@ export interface SharedFilesConnection {
   readonly deps: Omit<ProjectCommitDeps, "repo">;
   readonly target: SandboxTarget;
   readonly connectionId: string;
+  /** The policy's decision on this frame's call at `place`, as of now (`decideServerCall`). */
+  readonly decide: (frame: SharedFilesFrame, place: SavePlace) => Promise<PolicyDecision>;
   /** Brings the member's own copy in line before the agent is answered. */
   readonly mounts: Pick<ProjectMounts, "reconcileUser"> | undefined;
   readonly inFlight: InFlight;
@@ -263,24 +278,26 @@ const same = (a: PlannedWrite, b: PlannedWrite | undefined) =>
 const riskOf = (tool: SharedFilesFrame["tool"]) =>
   tool === SAVE_SHARED_FILES_TOOL ? "write" : "destructive";
 
-const approvalDecision = (
+/** The card's decision: what the tool does, then what the policy says about it. */
+function approvalDecision(
   tool: SharedFilesFrame["tool"],
-): Extract<PolicyDecision, { effect: "require_approval" }> => {
+  policy: PolicyDecision,
+): Extract<PolicyDecision, { effect: "require_approval" }> {
   const risk = riskOf(tool);
+  const code = risk === "destructive" ? "risk_destructive" : "risk_write";
+  const always = risk === "destructive" ? ", so it asks every time" : "";
+  const message = `${tool} changes files that other people use${always}.`;
   return {
     effect: "require_approval",
     // The broker sets the real expiry (1 h, D29).
     expires_at: new Date(Date.now() + APPROVAL_TTL_MS).toISOString(),
     risk,
     reasons: [
-      {
-        code: risk === "destructive" ? "risk_destructive" : "risk_write",
-        stage: "risk_class",
-        message: `${tool} changes files that other people use, so it asks every time.`,
-      },
+      { code, stage: "risk_class", message },
+      ...policy.reasons.filter((r) => r.code !== code),
     ],
   };
-};
+}
 
 /** Exactly one `shared_files.result` for the frame. */
 function answer(c: SharedFilesConnection, frame: SharedFilesFrame, reply: Reply): void {
@@ -350,6 +367,34 @@ export function sharedFilesSpec(
   };
 }
 
+/**
+ * The rule that lets this save run without asking, its use recorded as for every other tool: a
+ * remembered approval by `recordRuleApplied`, which refuses one that was just revoked. Undefined:
+ * no rule allows it any more.
+ */
+async function appliedRule(
+  deps: SharedFilesConnection["deps"],
+  call: CallRef,
+  tool: string,
+  decision: PolicyDecision,
+): Promise<SaveAllowedBy | undefined> {
+  if (decision.effect !== "allow") return undefined;
+  const own = appliedUserRule(decision)?.rule_id;
+  if (own !== undefined) {
+    const recorded = await recordRuleApplied(deps.commit.db, {
+      ...call,
+      tool,
+      ruleId: own,
+      enforcementPoint: "sandbox",
+      runMaxEvents: deps.runMaxEvents,
+      announce: true,
+    });
+    return recorded ? { ruleId: own, ruleScope: "user" } : undefined;
+  }
+  const team = decision.reasons.find((r) => r.code === "team_allow_rule")?.rule_id;
+  return team === undefined ? undefined : { ruleId: team, ruleScope: "team" };
+}
+
 async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<Reply> {
   const { deps } = c;
   const { db, limits } = deps.commit;
@@ -360,7 +405,9 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
   const agent: AgentRun = { owner, threadId, runId };
 
   const noPrompt = await noPromptCode(db, call);
-  if (noPrompt) {
+  // A Workspace's allow rule may let an Auto mode run save; nothing lets a schedule, or a delete.
+  const mayBeListed = tool === SAVE_SHARED_FILES_TOOL && noPrompt === "mode_auto_not_allowlisted";
+  if (noPrompt && !mayBeListed) {
     await recordDeniedWrite(db, deps.log, call, tool, deps.runMaxEvents, noPrompt, riskOf(tool));
     return failed("not_allowed", `This run does not wait for approvals. ${NOTHING}`);
   }
@@ -374,6 +421,16 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
   const { place } = found;
   const named = changesOf(frame);
   if (!Array.isArray(named)) return named;
+  const target: SavePlace = { kind: place.kind, id: place.id };
+  const deniedBy = async (decision: PolicyDecision): Promise<Reply> => {
+    const [reason] = decision.reasons;
+    if (reason) {
+      await recordDeniedWrite(db, deps.log, call, tool, deps.runMaxEvents, reason, riskOf(tool));
+    }
+    return failed("not_allowed", `${reason?.message ?? "Denied by policy."} ${NOTHING}`);
+  };
+  const decision = await c.decide(frame, target);
+  if (decision.effect === "deny") return deniedBy(decision);
 
   const maxFileBytes = maxFileBytesOf(limits);
   /** The agent reads the newest version next, so its copy is brought in line first. */
@@ -390,23 +447,37 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
 
   const script = c.scriptSignal(runId, toolCallId);
   const signal = script === undefined ? c.signal : AbortSignal.any([c.signal, script]);
-  // The sandbox's call waits for the decision: the agent needs the result.
-  const outcome = await deps.approvals.request(
-    {
-      ...call,
-      connectionId: c.connectionId,
-      threadId,
-      tool,
-      input: asked.input,
-      decision: approvalDecision(tool),
-      signal,
-    },
-    () => undefined,
-  );
-  if (outcome.decision === "deny") return failed("not_allowed", outcome.message);
+  let approvalId: string | undefined;
+  if (decision.effect !== "allow" || tool !== SAVE_SHARED_FILES_TOOL) {
+    // The sandbox's call waits for the decision: the agent needs the result.
+    const outcome = await deps.approvals.request(
+      {
+        ...call,
+        connectionId: c.connectionId,
+        threadId,
+        tool,
+        input: asked.input,
+        decision: approvalDecision(tool, decision),
+        signal,
+      },
+      () => undefined,
+    );
+    if (outcome.decision === "deny") return failed("not_allowed", outcome.message);
+    approvalId = await consumeApproval(deps.verifier, call, tool, asked.input);
+    if (approvalId === undefined) {
+      return failed("not_allowed", `This change was not approved. ${NOTHING}`);
+    }
+  }
   if (signal.aborted) return failed("not_allowed", `Nothing waits for this call. ${NOTHING}`);
-  if (!(await approvalHolds(deps.verifier, call, tool, asked.input))) {
-    return failed("not_allowed", `This change was not approved. ${NOTHING}`);
+  const last = await c.decide(frame, target);
+  if (last.effect === "deny") return deniedBy(last);
+  const allowedBy =
+    approvalId === undefined ? await appliedRule(deps, call, tool, last) : { approvalId };
+  if (allowedBy === undefined) {
+    return failed(
+      "not_allowed",
+      `Saving here without asking was turned off meanwhile. ${NOTHING} Call again, so the user is asked.`,
+    );
   }
 
   const approved = new Map(preview.written.map((w) => [w.path, w]));
@@ -430,11 +501,11 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
     const result = await saveDirectly(deps.commit, {
       ...base,
       changes: asked.changes,
-      author: { userId, kind: "agent", threadId, runId },
+      author: { userId, kind: "agent", threadId, runId, allowedBy },
       check,
     });
     if (result.status !== "saved") {
-      deps.log.warn({ run_id: runId, status: result.status }, "approved save not written");
+      deps.log.warn({ run_id: runId, status: result.status }, "allowed save not written");
     }
     return await refreshed(result, asked.changes.length);
   } catch (err) {

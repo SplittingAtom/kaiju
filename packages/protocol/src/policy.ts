@@ -11,6 +11,7 @@ import {
 import { argPatternSchema, globSchema } from "./glob.js";
 import { toolDescriptorSchema } from "./tools.js";
 import { rememberRuleSchema } from "./remember.js";
+import { savePlaceSchema } from "./save-rules.js";
 
 /**
  * Policy decision contract (D29). The policy engine (KOBE-35) decides every tool call; the
@@ -115,6 +116,8 @@ export const policyInputSchema = z
       /** Which enforcement point is asking. The MCP proxy re-checks every MCP call (D27, D29). */
       enforcement_point: z.enum(["sandbox", "mcp_proxy"]),
       project_id: uuidSchema.optional(),
+      /** KOBE-1212: where a shared file call acts, as the server found it. Rules see it as `/place`. */
+      place: savePlaceSchema.optional(),
       /** MCP connector exposure in the team (D27); required when `tool.source` is `mcp`. */
       connector_exposure: z.enum(["read_only", "all", "custom"]).optional(),
     }),

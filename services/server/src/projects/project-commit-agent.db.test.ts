@@ -33,8 +33,8 @@ let listener: Awaited<ReturnType<typeof sandboxListener>>;
 let sync: WorkspaceSync;
 let app: ReturnType<typeof createApp>;
 
-/** What the fake engine decides for `commit_project`: a team rule allows it, or ask. */
-let mode: "rule" | "ask" = "ask";
+/** What the fake engine decides for `commit_project`: a team rule allows or denies it, or ask. */
+let mode: "rule" | "ask" | "deny" = "ask";
 const engine: PolicyEngine = {
   decide: (): Promise<PolicyDecision> =>
     Promise.resolve(
@@ -44,12 +44,18 @@ const engine: PolicyEngine = {
             risk: "write",
             reasons: [{ code: "team_allow_rule", stage: "user_allow", message: "ok" }],
           }
-        : {
-            effect: "require_approval",
-            risk: "write",
-            expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-            reasons: [{ code: "risk_write", stage: "risk_class", message: "a write" }],
-          },
+        : mode === "deny"
+          ? {
+              effect: "deny",
+              risk: "write",
+              reasons: [{ code: "team_deny_rule", stage: "team_deny", message: "Blocked." }],
+            }
+          : {
+              effect: "require_approval",
+              risk: "write",
+              expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+              reasons: [{ code: "risk_write", stage: "risk_class", message: "a write" }],
+            },
     ),
 };
 
@@ -322,6 +328,25 @@ describe("project.commit (ac-3)", () => {
       threadId: w.threadId,
       runId: w.runId,
     });
+  });
+
+  it("commits nothing when a deny rule came while the card was open (KOBE-1212)", async () => {
+    mode = "ask";
+    const w = await world("editor");
+    const sb = await started(w);
+    await check(sb, w, "k1");
+    await commit(sb, w, "k1");
+    const [approval] = await approvals(w.team);
+    mode = "deny";
+    await decide(w.owner, w.team, must(approval, "approval").id, "allow");
+    await eventually(async () => {
+      const rows = await q<{ payload: { reasons: { code: string }[] } }>(
+        `SELECT payload FROM run_events WHERE run_id = $1 AND type = 'policy.denied'`,
+        [w.runId],
+      );
+      return rows[0]?.payload.reasons[0]?.code === "team_deny_rule";
+    });
+    expect(await commits(w.projectId)).toHaveLength(1);
   });
 
   it("commits nothing when the working copy changed before the approval", async () => {

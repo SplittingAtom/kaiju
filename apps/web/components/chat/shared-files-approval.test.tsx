@@ -179,3 +179,63 @@ describe("shared files approval card (KOBE-1211)", () => {
     expect(container.textContent).toContain('"place"');
   });
 });
+
+describe("remembering a save (KOBE-1212)", () => {
+  const options = (over: Record<string, unknown> = {}) => ({
+    approvalId: ID,
+    runId: ID,
+    canRemember: true,
+    reason: null,
+    choices: [
+      { scope: "thread", label: "this conversation", expiresAt: null },
+      { scope: "today", label: "until end of today", expiresAt: null },
+      { scope: "month", label: "for 30 days", expiresAt: null },
+      { scope: "forever", label: "until revoked", expiresAt: null },
+    ],
+    timeZone: "UTC",
+    exact: null,
+    exactOnly: false,
+    covers: { kind: "folder", id: ID, name: "Research\u200b" },
+    approveAll: null,
+    approveAllReason: null,
+    ...over,
+  });
+  const card = (over?: Record<string, unknown>) => {
+    const api = {
+      decideApproval: vi.fn(() => Promise.resolve({ ok: true as const, data: {} })),
+      getApproval: vi.fn(),
+      compareApprovalFile: vi.fn(() => new Promise(() => undefined)),
+      rememberOptions: vi.fn(() => Promise.resolve({ ok: true as const, data: options(over) })),
+    };
+    render(
+      <ApprovalCard
+        requested={requested("save_shared_files", save(saved("plan.md")))}
+        resolved={undefined}
+        api={api as never}
+      />,
+    );
+    return api;
+  };
+
+  it("names the one folder it covers and says what is given up", async () => {
+    const api = card();
+    await userEvent.click(await screen.findByRole("button", { name: "More ways to allow" }));
+    const menu = await screen.findByRole("menu");
+    const note = document.getElementById(menu.getAttribute("aria-describedby") ?? "");
+    expect(note?.textContent).toMatch(/shared folder Research\\u200b without asking you/);
+    expect(note?.textContent).toMatch(/nowhere else/);
+    expect(note?.textContent).toMatch(/give up seeing each change first/);
+    expect(within(menu).queryByText(/Only this/)).toBeNull();
+    await userEvent.click(within(menu).getByRole("menuitem", { name: /Always allow/ }));
+    expect(api.decideApproval).toHaveBeenCalledWith(ID, {
+      decision: "allow",
+      remember: { toolGlob: "save_shared_files", scope: "forever" },
+    });
+  });
+
+  it("offers nothing where it would be asked again anyway, and says why", async () => {
+    card({ canRemember: false, choices: [], reason: "A rule asks for this every time." });
+    expect(await screen.findByText("A rule asks for this every time.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More ways to allow" })).toBeNull();
+  });
+});
