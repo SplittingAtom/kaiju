@@ -37,7 +37,12 @@ import { decide, type ProjectAccess, type ProjectRow } from "./access.js";
 import { deriveSlug, slugCandidates } from "./slug.js";
 import type { ProjectMounts } from "./mounts.js";
 import { NEW_PROJECT_SAVE_MODE, saveModeOf } from "./save-mode.js";
-import { switchSaveMode, uncommittedMessage, type UncommittedPerson } from "./switch-save-mode.js";
+import {
+  switchSaveMode,
+  uncommittedMessage,
+  unsyncedMessage,
+  type UncommittedPerson,
+} from "./switch-save-mode.js";
 import { projectWriteBlock } from "./repo-state.js";
 
 export type ProjectFailure =
@@ -51,6 +56,8 @@ export type ProjectFailure =
   | "archived"
   | "in_use"
   | "uncommitted_work"
+  /** KOBE-1201 (SV5): a sandbox may hold edits the server has not got. */
+  | "unsynced_work"
   | "legal_hold"
   | "user_deactivated"
   /** KOBE-765 review L3: a conversion to a Repo is running or failed; abandon it first. */
@@ -68,7 +75,7 @@ export type Outcome<T> =
       readonly ok: false;
       readonly error: ProjectFailure;
       readonly detail?: string;
-      /** `uncommitted_work` of a switch to saving directly: who holds the changes. */
+      /** `uncommitted_work`, `unsynced_work` of a switch to saving directly: whose changes. */
       readonly people?: readonly UncommittedPerson[];
     };
 
@@ -307,6 +314,8 @@ export async function updateProject(
   viewer: Viewer,
   access: ProjectAccess,
   body: UpdateProjectRequest,
+  /** Who just confirmed that their sandbox holds no unsynced edit (`confirmCheckouts`). */
+  confirmed: ReadonlySet<string> = new Set(),
 ): Promise<Outcome<{ row: ProjectRow }>> {
   const folder = access.project.kind === "folder";
   if (folder && hasProjectOnlyFields(body)) return fail("not_for_folders");
@@ -321,11 +330,11 @@ export async function updateProject(
     return fail("conversion_in_progress");
   }
   if (body.save_mode !== undefined) {
-    const switched = await switchSaveMode(tx, mounts, viewer, access, body.save_mode);
+    const switched = await switchSaveMode(tx, mounts, viewer, access, body.save_mode, confirmed);
     if (!switched.ok) {
-      return switched.error === "uncommitted_work"
-        ? { ...switched, detail: uncommittedMessage(switched.people) }
-        : fail(switched.error);
+      if (!("people" in switched)) return fail(switched.error);
+      const message = switched.error === "uncommitted_work" ? uncommittedMessage : unsyncedMessage;
+      return { ...switched, detail: message(switched.people) };
     }
   }
   const [row] = await tx

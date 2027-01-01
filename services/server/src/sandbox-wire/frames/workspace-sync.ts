@@ -16,14 +16,15 @@ export class WorkspaceSyncAsks {
     this.#port = port;
   }
 
-  /** `ready`: the connection is ready and the agent announced `workspace_sync_now`. */
-  ask(requestId: string, ready: boolean): void {
+  /** `ready`: the connection is ready and the agent announced the capability the ask needs. */
+  ask(requestId: string, ready: boolean, projectId?: string): void {
     if (!ready || this.#pending.size >= MAX_SYNC_REQUESTS) {
       this.#answered(requestId, false);
       return;
     }
     this.#pending.add(requestId);
-    if (!this.#port.send({ v: 1, type: "workspace.sync_now", request_id: requestId })) {
+    const project = projectId === undefined ? {} : { project_id: projectId };
+    if (!this.#port.send({ v: 1, type: "workspace.sync_now", request_id: requestId, ...project })) {
       this.#pending.delete(requestId);
       this.#answered(requestId, false);
     }

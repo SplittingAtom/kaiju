@@ -257,7 +257,9 @@ export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
  * `save_mode` (KOBE-1201, SV5): a folder and a Repo keep theirs (409 `save_mode_fixed`); going to
  * `direct` while working copies hold uncommitted changes is 409
  * {@link projectUncommittedWorkErrorSchema}, whose message names the members; working copies
- * without changes end. `edit_access` is for shared folders only.
+ * without changes end. Members' running sandboxes are asked to sync first (bounded wait, about 10
+ * seconds); if one may still hold edits the server has not got, it is 409
+ * {@link projectUnsyncedWorkErrorSchema}. `edit_access` is for shared folders only.
  */
 export const updateProjectRequestSchema = z
   .strictObject({
@@ -296,6 +298,12 @@ export const projectUncommittedWorkErrorSchema = z.strictObject({
   user_ids: z.array(uuidSchema).optional(),
 });
 export type ProjectUncommittedWorkError = z.infer<typeof projectUncommittedWorkErrorSchema>;
+/** KOBE-1201 (SV5): a switch to `direct` refused because of edits that may not have synced yet. */
+export const projectUnsyncedWorkErrorSchema = z.strictObject({
+  code: z.literal("unsynced_work"),
+  message: z.string(),
+  user_ids: z.array(uuidSchema).min(1),
+});
 
 // ----------------------------------------------------------------------------- REST: members
 
@@ -474,6 +482,7 @@ export const PROJECT_ERROR_CODES = [
   "invalid_input", // 422
   "project_in_use", // 409 delete refused: threads, project memory or files remain
   "uncommitted_work", // 409 delete: more working copies hold uncommitted changes than confirmed; switch to direct: any does
+  "unsynced_work", // 409 switch to direct: a member's sandbox may hold edits not synced yet (KOBE-1201)
   "not_for_folders", // 422 a shared folder has no instructions or default agent (KOBE-1201, SF2)
   "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
   ...PROJECT_COMMIT_ERROR_CODES,

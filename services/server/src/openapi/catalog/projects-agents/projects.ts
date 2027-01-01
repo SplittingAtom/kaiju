@@ -33,7 +33,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "patch",
         "/v1/projects/{id}",
         "Change a project's fields",
-        "Project managers. `save_mode` and, for a shared folder, `edit_access`: switching to `direct` while working copies hold uncommitted changes is 409 `uncommitted_work` (the message names the members, `user_ids` lists them); a shared folder and a Repo keep their save mode (409 `save_mode_fixed`).",
+        "Project managers. `save_mode` and, for a shared folder, `edit_access`: switching to `direct` while working copies hold uncommitted changes is 409 `uncommitted_work` (the message names the members, `user_ids` lists them). It first asks their running sandboxes to sync and waits up to 10 seconds; while an edit may not have synced yet it is 409 `unsynced_work`, naming them the same way. A shared folder and a Repo keep their save mode (409 `save_mode_fixed`).",
       ],
       ["get", "/v1/projects/{id}/files", "List a project's files"],
       [

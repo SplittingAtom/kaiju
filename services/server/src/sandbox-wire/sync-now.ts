@@ -44,7 +44,12 @@ export class SyncNowRequests {
     this.#waiting.get(requestId)?.(ok);
   }
 
-  async request(target: SyncNowTarget, timeoutMs: number): Promise<WorkspaceSyncStatus> {
+  /** `projectId` (KOBE-1201): the agent must also vouch for that project's checkout. */
+  async request(
+    target: SyncNowTarget,
+    timeoutMs: number,
+    projectId?: string,
+  ): Promise<WorkspaceSyncStatus> {
     const connectionId = await this.#find({ teamId: target.teamId, userId: target.userId });
     if (connectionId === undefined) return "asleep";
     const requestId = randomUUID();
@@ -59,7 +64,11 @@ export class SyncNowRequests {
       this.#waiting.set(requestId, finish);
     });
     try {
-      await this.#notify({ kind: "sync", id: connectionId, request: requestId });
+      await this.#notify(
+        projectId === undefined
+          ? { kind: "sync", id: connectionId, request: requestId }
+          : { kind: "syncp", id: connectionId, request: requestId, project: projectId },
+      );
     } catch {
       this.answered(requestId, false);
     }

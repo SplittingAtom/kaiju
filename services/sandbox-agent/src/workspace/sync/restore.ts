@@ -97,6 +97,7 @@ export async function manifestSince(
     if (!page.more || page.entries.length === 0) {
       // The last page's checkouts: the state at the end of this pull (absent = none).
       const checkouts = new Set(page.checkouts.map((c) => c.slug));
+      s.checkoutSlugs = new Map(page.checkouts.map((c) => [c.project_id, c.slug]));
       return { head: page.head_rev, entries, full: since === 0, checkouts };
     }
     cursor = page.entries[page.entries.length - 1]?.rev ?? page.head_rev;

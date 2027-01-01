@@ -40,6 +40,11 @@ export const ERRORS = {
     "uncommitted_work",
     "Members have uncommitted changes in working copies of this project; confirm again to discard them.",
   ],
+  unsynced_work: [
+    409,
+    "unsynced_work",
+    "Members may have changes in working copies of this project that are not saved yet.",
+  ],
   legal_hold: [409, "forbidden", "The team is under a legal hold: the project's history stays."],
   user_deactivated: [
     422,
@@ -128,11 +133,11 @@ export function projectKit(deps: ServerDeps, sync: WorkspaceSync | undefined) {
   const viewerOf = (c: ProjectContext) => ({ teamId: c.get("team").id, userId: c.get("user").id });
 
   /** Runs `fn` with the caller's access to `:id` (404 if none, 403 if `action` is not allowed). */
-  const withProject = async (
+  const withProject = async <T = Response>(
     c: ProjectContext,
     action: ProjectAction,
-    fn: (tx: KaijuTx, access: ProjectAccess) => Promise<Response>,
-  ): Promise<Response> => {
+    fn: (tx: KaijuTx, access: ProjectAccess) => Promise<T>,
+  ): Promise<T | Response> => {
     const id = param(c, "id", idParam);
     if (!id.success) return failure(c, "not_found");
     const viewer = viewerOf(c);

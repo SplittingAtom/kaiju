@@ -25,6 +25,7 @@ const SAVE_MODE: Readonly<Record<string, string>> = {
   "projects/access.ts": "hands it out as access.saveMode",
   "projects/repository.ts": "creates with it and answers it",
   "projects/switch-save-mode.ts": "switches it",
+  "routes/projects/core.ts": "asks the sandboxes to sync before a switch",
   "projects/checkouts.ts": "saveModeOf on the caller's locked row",
   "git/conversion/runner.ts": "a converted project goes to review",
 };

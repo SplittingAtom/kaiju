@@ -76,18 +76,22 @@ describe("dial-out connection", () => {
 
   it("announces workspace_sync_now and answers workspace.synced after the push (KOBE-599)", async () => {
     let pushes = 0;
+    const asked: (string | undefined)[] = [];
     h = await startHarness({
       workspace: () => ({
         beforeRun: () => Promise.resolve(),
         runEnded: () => undefined,
         flush: () => Promise.resolve(),
-        syncNow: () => {
+        syncNow: (projectId?: string) => {
+          asked.push(projectId);
           pushes += 1;
           return Promise.resolve(pushes === 1);
         },
       }),
     });
-    expect(h.server.frames("hello")[0]?.capabilities).toContain("workspace_sync_now");
+    expect(h.server.frames("hello")[0]?.capabilities).toEqual(
+      expect.arrayContaining(["workspace_sync_now", "workspace_sync_project"]),
+    );
     const id = "6c8f2a14-1d3b-4e5f-9a7b-0c1d2e3f4a5b";
     h.server.send({ v: 1, type: "workspace.sync_now", request_id: id });
     await h.server.waitFor((f) => f.type === "workspace.synced" && f.request_id === id);
@@ -98,10 +102,12 @@ describe("dial-out connection", () => {
       ok: true,
     });
     const id2 = "7d9f3b25-2e4c-4f60-8b8c-1d2e3f4a5b6c";
-    h.server.send({ v: 1, type: "workspace.sync_now", request_id: id2 });
+    const project_id = "8ea04c36-3f5d-4a71-9c9d-2e3f4a5b6c7d";
+    h.server.send({ v: 1, type: "workspace.sync_now", request_id: id2, project_id });
     await h.server.waitFor(
       (f) => f.type === "workspace.synced" && f.request_id === id2 && f.ok === false,
     );
+    expect(asked).toEqual([undefined, project_id]); // KOBE-1201
   });
 
   it("keeps retrying with backoff while the token is refused, and picks up a rotated token", async () => {

@@ -16,6 +16,7 @@ import {
   toProject,
   updateProject,
 } from "../../projects/repository.js";
+import { confirmCheckouts } from "../../projects/unsynced-copies.js";
 import { invalidRequest, parseBody } from "../../http/request.js";
 import { ERRORS, failure, isSlugConflict, type ProjectKit } from "./shared.js";
 
@@ -96,18 +97,50 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
   app.patch("/:id", async (c) => {
     const body = await parseBody(c, updateProjectRequestSchema);
     if (!body) return invalidRequest(c, "Check the project fields (instructions up to 8 KiB).");
+    let confirmed: ReadonlySet<string> | undefined;
+    if (body.save_mode === "direct") {
+      // SV5: the holders' sandboxes push what they still hold. They are asked before the change's
+      // transaction, which holds locks their pushes need, and only for who may switch.
+      const switching = await withProject(c, "manage", (_tx, access) =>
+        Promise.resolve(
+          access.saveMode === "direct" || access.project.kind !== "project"
+            ? undefined
+            : access.project.id,
+        ),
+      );
+      if (switching instanceof Response) return switching;
+      if (switching !== undefined) {
+        confirmed = await confirmCheckouts(
+          db,
+          (target, ms, id) => deps.sandboxWire.syncWorkspace(target, ms, id),
+          viewerOf(c).teamId,
+          switching,
+        );
+      }
+    }
     return withProject(c, "manage", async (tx, access) => {
-      const updated = await updateProject(tx, deps.projectMounts, viewerOf(c), access, body);
+      const updated = await updateProject(
+        tx,
+        deps.projectMounts,
+        viewerOf(c),
+        access,
+        body,
+        confirmed,
+      );
       if (!updated.ok && updated.people !== undefined) {
-        // SV5: the switch to saving directly names who still holds uncommitted changes.
+        // SV5: the switch to saving directly names whose changes it would lose.
+        const [status, code, message] =
+          ERRORS[updated.error === "unsynced_work" ? "unsynced_work" : "uncommitted_work"];
         return c.json(
           {
-            code: "uncommitted_work",
-            message: updated.detail ?? ERRORS.uncommitted_work[2],
-            uncommitted_working_copies: updated.people.length,
+            code,
+            message: updated.detail ?? message,
+            ...(code === "uncommitted_work"
+              ? { uncommitted_working_copies: updated.people.length }
+              : {}),
             user_ids: updated.people.map((p) => p.id),
           },
-          409,
+          status,
         );
       }
       if (!updated.ok) return failure(c, updated.error);

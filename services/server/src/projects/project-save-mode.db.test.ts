@@ -4,9 +4,12 @@ import { loadAccess } from "./access.js";
 import { NEW_PROJECT_SAVE_MODE } from "./save-mode.js";
 import {
   audits,
+  detail,
   fx,
   projectUpload,
   rows,
+  sha,
+  treeOf,
   workspaceUpload,
   world,
   type World,
@@ -94,10 +97,26 @@ describe("save mode (ac-6)", () => {
       const res = await w.as.bob.post(`${url(w)}${path}`, body);
       expect([res.status, res.json.code]).toEqual([409, "saves_directly"]);
     }
-    // Files still change: an upload is a version, and one file can be restored.
+    // Files still change: an upload is a version.
     await projectUpload(w.as.bob, w.project.id, "b.md", "b");
     await w.as.alice.patch(url(w), { save_mode: "review" });
     expect((await w.as.bob.post(`${url(w)}/checkout`)).status).toBe(200);
+  });
+
+  it("one file can be restored in a direct project, by anyone who can edit", async () => {
+    const w = await world();
+    const { id } = w.project;
+    const first = await projectUpload(w.as.alice, id, "a.md", "one");
+    await projectUpload(w.as.alice, id, "b.md", "other");
+    expect((await w.as.alice.patch(url(w), { save_mode: "direct" })).status).toBe(200);
+    expect((await w.as.bob.delete(`${url(w)}/files/${first.id}`)).status).toBe(204);
+    const restore = (who: "bob" | "carol") =>
+      w.as[who].post(`${url(w)}/commits/1/restore`, { path: "a.md" });
+    expect((await restore("carol")).status).toBe(403);
+    const back = await restore("bob");
+    expect([back.status, back.json.status], JSON.stringify(back.json)).toEqual([200, "committed"]);
+    const tree = treeOf(await detail(w.as.carol, id, back.json.seq as number));
+    expect(tree).toEqual({ "a.md": sha("one"), "b.md": sha("other") });
   });
 
   it("a Repo keeps review", async () => {
