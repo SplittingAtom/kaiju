@@ -1,0 +1,229 @@
+"use client";
+
+/**
+ * The Workspace Rail's Shared Folders section (KOBE-1204; Shared Folders UI1): every folder that is
+ * not archived as a row, its files below it, in the same tree component as Projects and My Files. A
+ * folder's files are at `projects/<slug>/` when it is in the member's sandbox and list from its
+ * latest version when it is not (`project-heads.ts`), so its rows come from the same file tree.
+ */
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
+import type { FileEntry } from "../../lib/files/api";
+import { splitProjectRows, visibleRows } from "../../lib/files/tree";
+import type { Project } from "../../lib/projects/api";
+import {
+  PROJECTS_FILTER_AT,
+  shapeProjectRows,
+  unmountedProjectEntry,
+} from "../../lib/projects/files-panel";
+import {
+  effectiveRole,
+  isProjectFolder,
+  mayEdit,
+  projectSlugOf,
+  PROJECTS_FOLDER,
+  ROLE_LABELS,
+} from "../../lib/projects/workspace";
+import type { MenuBindings } from "../../lib/shell/menu";
+import { rowBindings } from "../files/file-row-menus";
+import type { RowDecoration, TreeActions } from "../files/file-tree";
+import type { FileTree } from "../files/use-file-tree";
+import { ProjectsFilter, ShowAllProjects } from "../files/workspace-tree";
+import { NEW_FOLDER_HREF } from "../projects/use-open-on-new";
+import { useWorkspaceProjects } from "../projects/workspace-projects";
+
+const CHIP = "text-muted-foreground shrink-0 rounded-full border px-1.5 text-[0.65rem] leading-4";
+const NONE: ReadonlySet<string> = new Set();
+
+export function useFoldersInTree(tree: FileTree) {
+  const ctx = useWorkspaceProjects();
+  const [filter, setFilter] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const folders = ctx?.folders;
+  const { folders: loads, expanded, limits } = tree;
+  const mounted = loads.get(PROJECTS_FOLDER)?.entries;
+  const mountedSlugs = useMemo(() => new Set((mounted ?? []).map((e) => e.name)), [mounted]);
+
+  const shaped = useMemo(() => {
+    const live = [...(folders?.values() ?? [])].filter((f) => f.archivedAt === null);
+    const loaded = new Map(loads);
+    const listed = (entries: readonly FileEntry[]) => ({
+      entries,
+      nextCursor: null,
+      loading: false,
+      error: null,
+    });
+    loaded.set(
+      "",
+      listed([
+        {
+          ...unmountedProjectEntry({ slug: "", updatedAt: "" }),
+          name: PROJECTS_FOLDER,
+          path: PROJECTS_FOLDER,
+        },
+      ]),
+    );
+    loaded.set(PROJECTS_FOLDER, listed(live.map((f) => unmountedProjectEntry(f))));
+    const rows = splitProjectRows(
+      visibleRows(loaded, new Set([...expanded, PROJECTS_FOLDER]), limits),
+    ).projects;
+    return shapeProjectRows(rows, {
+      projects: folders ?? new Map<string, Project>(),
+      activeSlug: undefined,
+      checkedOut: NONE,
+      filter,
+      showAll,
+    });
+  }, [folders, loads, expanded, limits, filter, showAll]);
+
+  const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
+  /** In the member's sandbox, as far as their own listing says. */
+  const isMounted = (path: string) => mountedSlugs.has(projectSlugOf(path) ?? "");
+
+  return {
+    rows: shaped.rows,
+    total: shaped.total,
+    hidden: shaped.hidden,
+    filter,
+    setFilter,
+    showAll,
+    setShowAll,
+    status: ctx?.foldersStatus ?? "idle",
+    retry: () => ctx?.reload(),
+    /** The header's count: null until the folders are read. */
+    count: ctx?.foldersStatus === "ready" ? shaped.total : null,
+    folderOf,
+    isMounted,
+  };
+}
+
+export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
+
+const notHere = (name: string) =>
+  `${name} isn't attached to this conversation, so its files can't be mentioned`;
+
+/** What the section's rows do: open, read, and the folder's page. Changing files is not here. */
+export function folderTreeActions({
+  work,
+  expanded,
+  onOpenFile,
+  onMention,
+  onDownload,
+  onCopyPath,
+  onOpenPage,
+  note,
+  usedIn,
+}: {
+  readonly work: FoldersInTree;
+  readonly expanded: ReadonlySet<string>;
+  readonly onOpenFile: ((entry: FileEntry) => void) | undefined;
+  readonly onMention: ((entry: FileEntry) => void) | undefined;
+  readonly onDownload: (entry: FileEntry) => void;
+  readonly onCopyPath: (entry: FileEntry) => void;
+  readonly onOpenPage: (folderId: string) => void;
+  /** Says why something was refused. */
+  readonly note: (message: string) => void;
+  /** "Used in (N threads)" of a file. */
+  readonly usedIn: (entry: FileEntry) => MenuBindings;
+}): TreeActions {
+  const nothing = () => undefined;
+  const mentionRefusal = (path: string) => {
+    const folder = work.folderOf(path);
+    return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
+  };
+  return {
+    onOpenFile,
+    onRename: nothing,
+    onDelete: nothing,
+    onMove: nothing,
+    onUpload: nothing,
+    checkedOut: undefined,
+    mentionRefusal,
+    onRefusedDrop: note,
+    dropRefusal: (path) => {
+      const folder = work.folderOf(path);
+      if (folder === undefined) return undefined;
+      return mayEdit(effectiveRole(folder))
+        ? `To add files to ${folder.name}, open its page.`
+        : "You can read this folder, not change it.";
+    },
+    decorate: (entry): RowDecoration | undefined => {
+      if (!isProjectFolder(entry.path)) return undefined;
+      const folder = work.folderOf(entry.path);
+      const role = folder ? ROLE_LABELS[effectiveRole(folder)] : undefined;
+      return {
+        label: folder?.name ?? entry.name,
+        title: [folder?.name ?? entry.name, folder?.description, role].filter(Boolean).join(" · "),
+        icon: expanded.has(entry.path) ? FolderOpenIcon : FolderClosedIcon,
+        kind: "Shared folder",
+        description: role ?? "",
+        chips: role && <span className={CHIP}>{role}</span>,
+      };
+    },
+    bindings: (entry): MenuBindings => {
+      const folder = work.folderOf(entry.path);
+      const mounted = work.isMounted(entry.path);
+      const { "copy-file-path": copyPath, ...rest } = rowBindings(entry, undefined, {
+        onOpen: entry.type === "file" && onOpenFile ? () => onOpenFile(entry) : undefined,
+        onMention: mounted && onMention ? () => onMention(entry) : undefined,
+        onDownload: () => onDownload(entry),
+        onCopyPath: () => onCopyPath(entry),
+        onRename: nothing,
+        onMove: nothing,
+        onDelete: nothing,
+        onPromote: undefined,
+      });
+      return {
+        ...(entry.type === "file" ? usedIn(entry) : {}),
+        ...rest,
+        // The path is the sandbox's: nothing is there while the folder isn't.
+        ...(mounted && copyPath ? { "copy-file-path": copyPath } : {}),
+        ...(folder && isProjectFolder(entry.path)
+          ? { "open-folder-page": { onSelect: () => onOpenPage(folder.id) } }
+          : {}),
+      };
+    },
+  };
+}
+
+export function FoldersFilter({ work }: { readonly work: FoldersInTree }) {
+  if (work.total < PROJECTS_FILTER_AT) return null;
+  return (
+    <ProjectsFilter label="Filter shared folders" value={work.filter} onChange={work.setFilter} />
+  );
+}
+
+/** Below the tree: Show all, the one line of an empty section, and a list that could not be read. */
+export function FoldersStatus({
+  work,
+  canCreate,
+}: {
+  readonly work: FoldersInTree;
+  readonly canCreate: boolean;
+}) {
+  if (work.status === "error") {
+    return (
+      <p role="alert" className="m-0 ps-0.5 text-xs">
+        The shared folders could not be read.{" "}
+        <button type="button" className="underline" onClick={work.retry}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (work.hidden > 0 && !work.showAll && work.filter === "") {
+    return <ShowAllProjects total={work.total} onShow={() => work.setShowAll(true)} />;
+  }
+  if (work.rows.length > 0 || work.status !== "ready") return null;
+  if (work.filter !== "") {
+    return <p className="text-muted-foreground m-0 ps-0.5 text-xs">No shared folder matches.</p>;
+  }
+  return canCreate ? (
+    <Link href={NEW_FOLDER_HREF} className="text-muted-foreground ps-0.5 text-xs underline">
+      Share a folder
+    </Link>
+  ) : (
+    <p className="text-muted-foreground m-0 ps-0.5 text-xs">No shared folders yet.</p>
+  );
+}

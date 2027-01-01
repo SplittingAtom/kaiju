@@ -5,7 +5,7 @@
  */
 import { formatBytes, isReadOnlyPath } from "./format";
 import type { Project } from "../projects/api";
-import { projectFileAccess, projectReadOnlyReason } from "../projects/workspace";
+import { projectFileAccess, projectReadOnlyReason, projectSlugOf } from "../projects/workspace";
 import { TEXT_PREVIEW_MAX_BYTES, type FilePreview } from "./preview";
 
 const TEXT_KINDS: ReadonlySet<FilePreview["kind"]> = new Set([
@@ -38,8 +38,13 @@ export function editBlockReason(
   projects?: {
     readonly bySlug: ReadonlyMap<string, Project>;
     readonly checkedOut: ReadonlySet<string>;
+    /** The shared folders by slug (KOBE-1204). */
+    readonly folders?: ReadonlyMap<string, Project> | undefined;
   },
 ): string | undefined {
+  if (projects?.folders?.has(projectSlugOf(path) ?? "")) {
+    return "Files in a shared folder are read-only here.";
+  }
   const access = projectFileAccess(
     path,
     projects?.bySlug ?? new Map(),

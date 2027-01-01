@@ -122,6 +122,10 @@ on its own. A **SCIM token** (created in the Site console, shown once) lets one 
 wherever you see one outside the site console. It never says which workspace the memory came
 from. See [Memory](memory.md#site-memories-outside-the-site-console).
 
+**Shared folder.** Files the whole workspace uses, versioned and saved at once, without
+conversations or instructions of their own. See
+[Shared folders](files/workspaces-and-projects.md#shared-folders).
+
 **Single sign-on (SSO).** Signing in to Kaiju with your organization's account instead of a Kaiju
 password. See [Signing in with your organization](getting-started/single-sign-on.md).
 

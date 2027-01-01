@@ -104,6 +104,11 @@ export interface FilesApi {
    */
   read(path: string, maxBytes: number, wholeOnly?: boolean): Promise<ApiResult<CappedBytes>>;
   /**
+   * Where an HTML file's sandboxed page is served when that is not the member's own copy (a shared
+   * folder's file that is not in their sandbox, KOBE-1204); undefined or absent: the usual route.
+   */
+  frameUrl?(path: string): string | undefined;
+  /**
    * The file editor's save (KOBE-463, spec FE4): replaces an existing file of the member's own
    * workspace with `text` when its synced copy still has `baseSha256` (the version the editor
    * loaded). 409 `version_conflict`: it changed or was deleted meanwhile; read-only areas 403.

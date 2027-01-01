@@ -45,6 +45,7 @@ const FIXED_PAGES = [
   "/me/skills",
   "/me/skills?tab=workbench",
   "/me/projects",
+  "/me/folders",
   "/me/memory",
   "/me/schedules",
   "/me/connectors",
@@ -72,6 +73,7 @@ const DETAILS = [
   // The Workbench editor (KOBE-321) of the first draft listed.
   { list: "/me/skills?tab=workbench", link: /^\/me\/skills\/drafts\/[^/]+$/, name: "skill-draft" },
   { list: "/me/projects", link: /^\/me\/projects\/[^/]+$/, name: "my-project" },
+  { list: "/me/folders", link: /^\/me\/folders\/[^/]+$/, name: "shared-folder" },
   // An eval report, linked from the team agent found above (when it has one).
   {
     list: "team-agent",

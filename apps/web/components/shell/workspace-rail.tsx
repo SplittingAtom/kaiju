@@ -43,16 +43,17 @@ function useFoldOnThreadChange({ closeDrawer }: RailApi) {
 }
 
 const STRIP_COMMANDS: Readonly<
-  Record<FixedSectionId, "show-projects" | "show-files" | "show-memory">
+  Record<FixedSectionId, "show-projects" | "show-shared-folders" | "show-files" | "show-memory">
 > = {
   projects: "show-projects",
+  "shared-folders": "show-shared-folders",
   "my-files": "show-files",
   memory: "show-memory",
 };
 
 /**
- * The collapsed strip's section icons (KOBE-1129, WR-8): one per section on screen (Projects, My
- * Files, Memory, each app with its own icon, KOBE-1134); each expands the Workspace Rail with that section open and focused
+ * The collapsed strip's section icons (KOBE-1129, WR-8): one per section on screen (Projects,
+ * Shared Folders, My Files, Memory, each app with its own icon, KOBE-1134); each expands the Workspace Rail with that section open and focused
  * (saved like the rail's own toggle).
  */
 function StripSections({

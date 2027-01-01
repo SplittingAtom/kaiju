@@ -1,6 +1,6 @@
 ---
 title: Concepts for agents
-summary: A glossary of Kaiju concepts for AI agents (team, workspace, scratchspace, project, thread, run, sandbox, connector, skill, agent, memory, egress, approval, artifact) mapped to tools and paths.
+summary: A glossary of Kaiju concepts for AI agents (team, workspace, scratchspace, project, shared folder, thread, run, sandbox, connector, skill, agent, memory, egress, approval, artifact) mapped to tools and paths.
 section: For agents
 order: 2
 audience: agent
@@ -27,6 +27,11 @@ user's conversations in this workspace and persists while the sandbox sleeps.
 Roles: owner, editor, reader; every workspace member is at least a reader. Mounted at
 `/workspace/projects/<slug>/` while the conversation is in that project or the user has it checked
 out. Read-only unless the user (an editor or owner) checked it out. Changes are saved as commits.
+
+**Shared folder.** Files the whole workspace uses, versioned, without conversations or instructions.
+Users find them in the **Shared Folders** section of the Workspace Rail; a folder's page (Files,
+History, People, Used in, Settings) is where editors add, delete and restore its files. What you
+see of them: [Working in a sandbox](working-in-a-sandbox.md).
 
 **Uploads.** Files the user attached, at `/workspace/uploads/<thread>/<name>`. Read-only.
 

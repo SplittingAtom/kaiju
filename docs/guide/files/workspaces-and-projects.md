@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace) and a project are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace), a project and a shared folder are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -8,8 +8,9 @@ audience: member
 
 Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
-together. The Workspace Rail shows them in its sections: **Projects** (the Workspace's projects)
-and **My Files** (yours); below them come a section for each picker app a site
+together, and [**shared folders**](#shared-folders) hold files the whole workspace uses. The
+Workspace Rail shows them in its sections: **Projects** (the Workspace's projects), **Shared
+Folders** and **My Files** (yours); below them come a section for each picker app a site
 admin placed in the Workspace Rail and, last, **Agent Notes**. Open several at once and drag the line between them; see
 [The Workspace Rail](../getting-started/layout.md#sections).
 
@@ -59,7 +60,7 @@ with the gear icon (**Manage projects**) in the **Projects** section's header in
 Rail. The
 page lists your projects first, with their number in the heading ("Projects (3)"); **Show archived
 projects** beside it adds archived ones. The **+** beside the heading (**New project**) opens the
-form in a side panel from the right; team admins and contributors can create projects, and the
+form in a side panel from the right, as **New project** in the rail's section does; team admins and contributors can create projects, and the
 creator becomes the owner.
 
 On a project's page, **Members** and **Files** are lists in the same way. Owners (and team admins)
@@ -83,6 +84,44 @@ separate workspace.
 
 Team admins can do everything in every project of their workspace. Everyone not named as an owner
 or editor is a reader.
+
+## Shared folders
+
+A shared folder holds files the whole workspace uses, such as templates or reference material. It
+has versions and history like a project, but no instructions, memory or conversations of its own,
+and every change is saved as a new version at once.
+
+Find them in the **Shared Folders** section of the Workspace Rail, between **Projects** and **My
+Files**, or under **Profile → Shared folders** (`/me/folders`). In the rail, open a folder and click
+a file to read it beside the chat; files open read-only there. Team admins and contributors create
+one with **New shared folder** (the **+** in the section's header or on the page). When there is
+none yet, the section shows **Share a folder**, which opens the same form.
+
+Everyone in the workspace can read every shared folder. **Who can edit** (add, change and delete
+files) is one of:
+
+- **Workspace admins and contributors** (the default), and any member an owner adds as an editor.
+- **Only people I choose**: the owners and editors listed under **People**, and team admins.
+
+A folder's page has five tabs:
+
+- **Files**: every file, with **Download** on each and **Download as zip** for all of them. Editors
+  add files with the **+** (**Add files**: one or more files and an optional folder inside; they are
+  saved together as one version) and delete a file with the red bin icon. A file whose name is
+  already taken is not replaced: Kaiju says which one and saves nothing.
+- **History**: the versions, newest first, with the same compare and download as a project's
+  commits. Editors can **Restore** one file from an older version; only owners and team admins can
+  **Revert** the whole folder. Both add a new version, so nothing is lost. Every version is kept for
+  30 days, then one a day for a year.
+- **People**: **Who can edit**, and the owners and editors. Owners and team admins change them. When
+  a folder's last owner leaves, the folder keeps working and team admins see **No owner: assign
+  one** in the list.
+- **Used in**: the projects the folder is attached to. Conversations are never listed, because they
+  are private.
+- **Settings**: the name, the description and the storage the folder uses.
+
+Members who cannot edit see the same page without the actions that change something. An archived
+folder is read-only for everyone; **Show archived folders** on the list shows them.
 
 ## Work on a project in a conversation
 

@@ -5,7 +5,13 @@
  * silent (the caller's own checkouts, and one checkout with its pending changes): see
  * docs/ledger/KOBE-581.md "Open for 579/582". The server decides; the UI only hides controls.
  */
-import { apiDownload, apiRequest, type ApiResult } from "../api/client";
+import {
+  apiDownload,
+  apiReadCapped,
+  apiRequest,
+  type ApiResult,
+  type CappedBytes,
+} from "../api/client";
 
 export interface ProjectCheckout {
   readonly projectId: string;
@@ -158,6 +164,14 @@ export interface ProjectCommitsApi {
   commitDetail(id: string, seq: number): Promise<ApiResult<ProjectCommitDetail>>;
   /** A file as it was at commit `seq`. */
   downloadAt(id: string, seq: number, path: string): Promise<ApiResult<Uint8Array>>;
+  /** Its first `maxBytes`, as `FilesApi.read` (a shared folder's file in a tab, KOBE-1204). */
+  readAt(
+    id: string,
+    seq: number,
+    path: string,
+    maxBytes: number,
+    wholeOnly?: boolean,
+  ): Promise<ApiResult<CappedBytes>>;
   /**
    * The thread owner accepts a proposal for a file of the project: the server commits exactly the
    * recorded content (never the client's). 409 `proposal_stale` / `proposal_not_allowed`.
@@ -236,6 +250,12 @@ export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): Projec
     commitDetail: (id, seq) => call(`${base(id)}/commits/${seq}`),
     downloadAt: (id, seq, path) =>
       apiDownload(`${base(id)}/commits/${seq}/files/${encPath(path)}`, { teamId, fetchFn }),
+    readAt: (id, seq, path, maxBytes, wholeOnly = false) =>
+      apiReadCapped(`${base(id)}/commits/${seq}/files/${encPath(path)}`, maxBytes, {
+        teamId,
+        fetchFn,
+        wholeOnly,
+      }),
     commitFromProposal: (id, { threadId, proposalId, message }) =>
       call(`${base(id)}/commits/from-proposal`, "POST", {
         thread_id: threadId,

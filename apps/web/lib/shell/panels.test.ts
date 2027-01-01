@@ -21,6 +21,8 @@ describe("panelOfPath (KOBE-452)", () => {
       ["/me/schedules", "My schedules"],
       ["/me/connectors", "My connectors"],
       ["/me/projects/p-1", "Projects"],
+      ["/me/folders", "Shared folders"],
+      ["/me/folders/f-1", "Shared folders"],
       ["/me/shared-cases", "My shared cases"],
       ["/tree", "Conversation tree"],
       ["/docs", "Docs"],

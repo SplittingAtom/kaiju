@@ -3,6 +3,7 @@
  * non-archived project as a row (mounted or not), the active one first, the greyed rest, the
  * head listing of a project that is not mounted, the scale rules and the drag refusal's words.
  */
+import { WORKSPACE_FOLDER_PLACEHOLDER } from "@kaiju/protocol";
 import type { FileEntry } from "../files/api";
 import { joinPath } from "../files/tree";
 import type { TreeRow } from "../files/tree";
@@ -54,6 +55,8 @@ export function headListing(
     const slash = rest.indexOf("/");
     const name = slash === -1 ? rest : rest.slice(0, slash);
     if (name === "" || out.has(name)) continue;
+    // What keeps an empty folder (KOBE-1133) is not a file to show.
+    if (slash === -1 && name === WORKSPACE_FOLDER_PLACEHOLDER) continue;
     out.set(name, {
       name,
       path: joinPath(base, joinPath(folder, name)),

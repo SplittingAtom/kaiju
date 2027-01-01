@@ -4,8 +4,8 @@ import { expect, sectionHeader, test } from "./support/chat.js";
 import { pageApi, railLayout } from "./support/gate5.js";
 
 /**
- * KOBE-1129: the Workspace Rail's accordion. Projects, My Files and Memory (then one section per
- * placed app) open and close from their headers (a WAI-ARIA accordion: Enter or Space, Up, Down,
+ * KOBE-1129: the Workspace Rail's accordion. Projects, Shared Folders (KOBE-1204), My Files,
+ * one section per placed app and Agent Notes open and close from their headers (a WAI-ARIA accordion: Enter or Space, Up, Down,
  * Home, End); several stay open and share the height, with a draggable divider; the layout is kept
  * per member per Workspace on the server and follows them to another browser; Mod+Shift+F opens
  * and focuses My Files; the collapsed strip has one icon per section; a phone keeps one section
@@ -45,16 +45,16 @@ test("sections open together, resize, and are kept per member (WR-1..WR-3, WR-7)
   const projects = sectionHeader(page, "Projects");
   const myFiles = sectionHeader(page, "My Files");
   try {
-    // WR-1: Projects first, then My Files; both open (the spec's start, and the first visit).
+    // WR-1: Projects first, then Shared Folders and My Files; Projects and My Files open (the spec's start, and the first visit).
     await expect(projects).toHaveAttribute("aria-expanded", "true");
     await expect(myFiles).toHaveAttribute("aria-expanded", "true");
     const order = await page
       .locator("[data-kaiju-section]:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-kaiju-section")));
-    expect(order.slice(0, 2)).toEqual(["projects", "my-files"]);
+    expect(order.slice(0, 3)).toEqual(["projects", "shared-folders", "my-files"]);
     // Agent Notes (id `memory`) is the last section, below the apps (KOBE-1183).
     if (order.includes("memory")) expect(order.at(-1)).toBe("memory");
-    for (const id of order.slice(2).filter((s) => s !== "memory")) expect(id).toMatch(/^app:/);
+    for (const id of order.slice(3).filter((s) => s !== "memory")) expect(id).toMatch(/^app:/);
     // Each header controls its panel (aria-controls), a region named by the header.
     const panelId = await myFiles.getAttribute("aria-controls");
     await expect(page.locator(`#${panelId}`)).toHaveAttribute("role", "region");
@@ -62,6 +62,8 @@ test("sections open together, resize, and are kept per member (WR-1..WR-3, WR-7)
 
     // WR-7: Down and Up move between headers; Enter toggles.
     await projects.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(sectionHeader(page, "Shared Folders")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(myFiles).toBeFocused();
     await page.keyboard.press("Home");
@@ -125,6 +127,7 @@ test("the collapsed strip has one icon per section; each opens its section (WR-8
     await chat.railHeader.getByRole("button", { name: "Collapse the Workspace Rail" }).click();
     const strip = page.locator("[data-kaiju-strip-sections]");
     await expect(strip.getByRole("button", { name: "Show Projects" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Show Shared Folders" })).toBeVisible();
     await expect(strip.getByRole("button", { name: "Show My Files" })).toBeVisible();
     // The Workspace's initials carry its name and the member's role.
     await expect(

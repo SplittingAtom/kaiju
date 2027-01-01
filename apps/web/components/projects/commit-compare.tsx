@@ -18,6 +18,7 @@ import {
   type ProjectTreeEntry,
   type TreeChange,
 } from "../../lib/projects/commits-api";
+import { changeOf } from "../../lib/projects/words";
 import { useTeamAccess } from "../admin/console-context";
 import { ResourceView } from "../admin/parts";
 import { useResource } from "../admin/use-resource";
@@ -56,6 +57,7 @@ export function CommitCompare({
   onClose(): void;
 }) {
   const api = useCommitsApi();
+  const unit = changeOf(project);
   const older = Math.min(...seqs);
   const newer = Math.max(...seqs);
   const { state } = useResource(async () => {
@@ -73,11 +75,11 @@ export function CommitCompare({
       <Button size="sm" onClick={onClose}>
         Close Compare
       </Button>
-      <ResourceView state={state} label="the commits">
+      <ResourceView state={state} label={`the ${unit}s`}>
         {(trees) => {
           const changes = treeChanges(trees.older, trees.newer);
           if (changes.length === 0) {
-            return <p className="m-0 text-sm">The files are the same in both commits.</p>;
+            return <p className="m-0 text-sm">The files are the same in both {unit}s.</p>;
           }
           return (
             <>
@@ -186,7 +188,7 @@ function FileCompare({
     };
   }, [api, project.id, path, which]);
   const heading = `${path}: #${newer.seq} compared with #${older.seq}`;
-  if (texts === null) return <p role="status">Loading the file at both commits…</p>;
+  if (texts === null) return <p role="status">Loading the file at both {changeOf(project)}s…</p>;
   const html = previewOf(path).kind === "html";
   const source = (side: Side, text: Text): VersionSource =>
     side.entry === undefined || text.kind === "note"

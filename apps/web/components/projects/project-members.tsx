@@ -5,11 +5,11 @@ import { useState, type FormEvent } from "react";
 import type { ApiResult } from "../../lib/api/client";
 import {
   PROJECT_MEMBER_ROLES,
-  worded,
   type Project,
   type ProjectMember,
   type ProjectMemberRole,
 } from "../../lib/projects/api";
+import { isFolder, nounOf, wordedFor } from "../../lib/projects/words";
 import { useTeamAccess } from "../admin/console-context";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
@@ -47,13 +47,20 @@ const ROLES = PROJECT_MEMBER_ROLES;
 const ROLES_NOTE =
   "Owners manage the project and its people; editors check out, edit and commit its files. Everyone else in the workspace is a reader: they browse, read history and start conversations in it.";
 
+/** The same for a shared folder (KOBE-1204, SF3): who edits follows its "Who can edit" setting. */
+const folderNote = (project: Project): string =>
+  project.editAccess === "chosen"
+    ? "Owners manage the folder and its people. Owners, the editors listed here and workspace admins can change its files. Everyone else in the workspace can read it."
+    : "Owners manage the folder and its people. Workspace admins, contributors and the editors listed here can change its files. Everyone else in the workspace can read it.";
+
 /** The section's heading: focus lands here when a removal empties the list. */
 const HEADING = "project-members";
 
 /**
  * People of one project (PR3, RV1): the listed owners and editors (everyone else in the workspace
  * reads); add, re-role and remove for owners and team admins (the last owner stays,
- * `last_owner`; removing someone makes them a reader); a list for everyone else.
+ * `last_owner`; removing someone makes them a reader); a list for everyone else. A shared folder's
+ * People tab is the same list (KOBE-1204).
  */
 export function ProjectMembers({
   project,
@@ -68,6 +75,7 @@ export function ProjectMembers({
   const roster = useRoster();
   const mutation = useProjectMutation();
   const editable = canManage && project.archivedAt === null;
+  const noun = nounOf(project);
   const [confirm, confirmDialog] = useConfirm();
   const focus = useFocusAfterRemoval(
     state.status === "ready" ? state.data.members.map((m) => m.userId) : null,
@@ -83,7 +91,7 @@ export function ProjectMembers({
 
   const act = async <T,>(change: () => Promise<ApiResult<T>>, notice: string) => {
     const done = await mutation.run(
-      async () => worded(await change()),
+      async () => wordedFor(project, await change()),
       () => notice,
     );
     if (done) reload();
@@ -103,7 +111,7 @@ export function ProjectMembers({
   async function remove(m: ProjectMember, index: number, trigger: HTMLElement | null) {
     const name = roster.nameOf(m.userId);
     const yes = await confirm(
-      { title: `Remove ${name} from this project?`, confirmLabel: "Remove" },
+      { title: `Remove ${name} from this ${noun}?`, confirmLabel: "Remove" },
       trigger,
     );
     if (!yes) return;
@@ -120,7 +128,7 @@ export function ProjectMembers({
         count={ready ? ready.members.length : null}
         {...(editable ? { addLabel: "Add a member", onAdd: openAdd } : {})}
         addRef={panel.addRef}
-        description={ROLES_NOTE}
+        description={isFolder(project) ? folderNote(project) : ROLES_NOTE}
       />
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="members">
@@ -133,7 +141,10 @@ export function ProjectMembers({
               />
             ) : (
               <div ref={focus.container}>
-                <Table caption="Project members" hideCaption>
+                <Table
+                  caption={isFolder(project) ? "Folder members" : "Project members"}
+                  hideCaption
+                >
                   <TableHead>
                     <TableRow>
                       <TableHeader>Person</TableHeader>
@@ -190,8 +201,8 @@ export function ProjectMembers({
               <Notice tone="warn" role="note">
                 <p>
                   {editable
-                    ? "No owner: assign one below. Team admins manage the project meanwhile."
-                    : "No owner. Team admins manage the project meanwhile."}
+                    ? `No owner: assign one below. Team admins manage the ${noun} meanwhile.`
+                    : `No owner. Team admins manage the ${noun} meanwhile.`}
                 </p>
               </Notice>
             )}
@@ -220,7 +231,13 @@ export function ProjectMembers({
             ? "Add a member"
             : `Change the role of ${roster.nameOf(view.item.userId)}`
         }
-        description={view?.mode === "create" ? "Everyone not listed reads the project." : undefined}
+        description={
+          view?.mode === "create"
+            ? isFolder(project)
+              ? undefined
+              : "Everyone not listed reads the project."
+            : undefined
+        }
       >
         {view?.mode === "create" && (
           <AddMember
@@ -239,6 +256,7 @@ export function ProjectMembers({
           <RoleForm
             key={view.item.userId}
             member={view.item}
+            label={isFolder(project) ? "Folder role" : "Project role"}
             name={roster.nameOf(view.item.userId)}
             pending={mutation.pending}
             onSave={async (role) => {
@@ -260,10 +278,12 @@ export function ProjectMembers({
 /** A listed person's role (the row's edit icon, KOBE-999). */
 function RoleForm({
   member,
+  label,
   name,
   pending,
   onSave,
 }: {
+  readonly label: string;
   readonly member: ProjectMember;
   readonly name: string;
   readonly pending: boolean;
@@ -279,7 +299,7 @@ function RoleForm({
         void onSave(role);
       }}
     >
-      <Field label="Project role">
+      <Field label={label}>
         <Select value={role} onChange={(e) => setRole(e.target.value as ProjectMemberRole)}>
           {ROLES.map((r) => (
             <option key={r}>{r}</option>

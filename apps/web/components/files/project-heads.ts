@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import type { ApiResult } from "../../lib/api/client";
+import type { ApiError, ApiResult } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
-import type { ProjectFile } from "../../lib/projects/api";
+import type { Project, ProjectFile } from "../../lib/projects/api";
+import { projectCommitFrameUrl } from "../../lib/projects/commits-api";
 import { headListing } from "../../lib/projects/files-panel";
 import { PROJECTS_FOLDER, projectSlugOf } from "../../lib/projects/workspace";
 import { useWorkspaceProjects, type WorkspaceProjects } from "../projects/workspace-projects";
@@ -18,11 +19,28 @@ const HEAD_TTL_MS = 10_000;
  * and everything outside projects/, is the wrapped API's answer; a missing projects/ folder is an
  * empty one (the Projects section lists every project, mounted or not). The cache is dropped
  * when the workspace says its projects changed (KOBE-599), so heads are never older than that.
+ *
+ * A shared folder (KOBE-1204) lists the same way, and its files also open and download from its
+ * latest version when they are not in the member's sandbox: reading one needs no conversation.
  */
 export type ProjectHeadsApi = FilesApi & {
   /** Drops the cached head lists (a project changed, KOBE-599): the next listing reads them. */
   forget(): void;
 };
+
+const isMissing = (error: ApiError) => error.status === 404 && error.code === "not_found";
+
+/** The path inside `projects/<slug>` ("" = the project itself). */
+const insideOf = (path: string, slug: string) =>
+  path.slice(PROJECTS_FOLDER.length + slug.length + 2);
+
+/** The shared folder `slug`; asked for when the chat has not read its folders yet (a reload). */
+async function folderOf(ctx: WorkspaceProjects, slug: string): Promise<Project | undefined> {
+  const known = ctx.folders.get(slug);
+  if (known !== undefined || ctx.foldersStatus === "ready" || ctx.bySlug.has(slug)) return known;
+  const list = await ctx.foldersApi.list(true);
+  return list.ok ? list.data.find((f) => f.slug === slug) : undefined;
+}
 
 export function useProjectHeads(api: FilesApi): ProjectHeadsApi {
   const ctx = useWorkspaceProjects();
@@ -40,23 +58,60 @@ export function useProjectHeads(api: FilesApi): ProjectHeadsApi {
       cache.set(id, { at: Date.now(), files });
       return files;
     };
+    /** HTML pages of folder files read from a version: served from that version. */
+    const frames = new Map<string, string>();
+    /** A read of the member's own copy, else of the shared folder's latest version. */
+    const orFromFolder = async <T>(
+      path: string,
+      own: Promise<ApiResult<T>>,
+      fromVersion: (
+        commits: WorkspaceProjects["commits"],
+        id: string,
+        seq: number,
+        inside: string,
+      ) => Promise<ApiResult<T>>,
+    ): Promise<ApiResult<T>> => {
+      const real = await own;
+      const current = latest.current;
+      const slug = projectSlugOf(path);
+      if (real.ok || !isMissing(real.error) || current === null || slug === undefined) {
+        if (real.ok) frames.delete(path);
+        return real;
+      }
+      const folder = await folderOf(current, slug);
+      if (folder === undefined) return real;
+      const history = await current.commits.history(folder.id);
+      if (!history.ok) return { ok: false, error: history.error };
+      const seq = history.data.commits[0]?.seq;
+      if (seq === undefined) return real;
+      const inside = insideOf(path, slug);
+      frames.set(path, projectCommitFrameUrl(folder.id, seq, inside, api.teamId));
+      return fromVersion(current.commits, folder.id, seq, inside);
+    };
     return {
       ...api,
       forget: () => cache.clear(),
+      frameUrl: (path) => frames.get(path),
+      read: (path, maxBytes, wholeOnly) =>
+        orFromFolder(path, api.read(path, maxBytes, wholeOnly), (commits, id, seq, inside) =>
+          commits.readAt(id, seq, inside, maxBytes, wholeOnly),
+        ),
+      download: (path) =>
+        orFromFolder(path, api.download(path), (commits, id, seq, inside) =>
+          commits.downloadAt(id, seq, inside),
+        ),
       async list(path, cursor, signal) {
         const real = await api.list(path, cursor, signal);
         const current = latest.current;
         if (real.ok || real.error.status !== 404 || current === null) return real;
         if (path === PROJECTS_FOLDER) return { ok: true, status: 200, data: { path, entries: [] } };
         const slug = projectSlugOf(path);
-        const project = slug === undefined ? undefined : current.bySlug.get(slug);
-        if (slug === undefined || !project || project.archivedAt !== null) return real;
+        if (slug === undefined) return real;
+        const project = current.bySlug.get(slug) ?? (await folderOf(current, slug));
+        if (!project || project.archivedAt !== null) return real;
         const files = await heads(project.id, current.projects);
         if (!files.ok) return { ok: false, error: files.error };
-        const inside =
-          path === `${PROJECTS_FOLDER}/${slug}`
-            ? ""
-            : path.slice(PROJECTS_FOLDER.length + slug.length + 2);
+        const inside = insideOf(path, slug);
         return {
           ok: true,
           status: 200,
