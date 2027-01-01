@@ -252,9 +252,7 @@ function CommitView({
     );
     if (!yes) return;
     const done = await mutation.run(
-      async () => {
-        return wordedFor(project, await api.revert(project.id, seq));
-      },
+      async () => wordedFor(project, await api.revert(project.id, seq)),
       (r) => (r.status === "committed" ? `Reverted to #${seq} as #${r.seq}.` : "Nothing changed."),
     );
     if (done) onReverted();
