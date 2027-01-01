@@ -1,0 +1,5 @@
+title: Spend on prompt caching is recorded at the right price
+summary: Prompt cache writes by newer OpenAI models are now recorded at their own price, so spend on them can look slightly higher. Code in a sandbox can no longer ask for a longer cache lifetime, which costs more.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: message

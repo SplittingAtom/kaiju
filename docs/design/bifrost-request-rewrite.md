@@ -233,6 +233,20 @@ standard rates, so a top-level field that chooses another service gets 400
 `auto` means what leaving the field out means: the default of the provider account. An account whose
 default is a premium tier is the operator's choice, and the gateway does not see it.
 
+**The shortest prompt cache lifetime only (KOBE-1185).** The catalog holds one cache write price per
+model, the one for the provider's shortest lifetime. Longer ones cost more to write (Anthropic: 2 times
+the input price for one hour, 1.25 times for five minutes), so a request for one gets 400
+`cache_lifetime_not_supported`. The `ttl` is read wherever Bifrost takes one: on the request, a message
+or input item, a content block (a tool result's too), a tool and a tool call.
+
+| Field                                             | Accepted `ttl` |
+| ------------------------------------------------- | -------------- |
+| `cache_control`, `cachePoint`                     | none, `5m`     |
+| `prompt_cache_options`, `prompt_cache_breakpoint` | none, `30m`    |
+
+OpenAI's `prompt_cache_retention` is not a write price and passes. Cache writes in an OpenAI-style usage
+report (`cache_write_tokens`) are recorded as cache writes, not as plain input.
+
 **Request headers.** The gateway forwards `content-type`, `accept` and `anthropic-version`, and sets
 its own `user-agent` (`kaiju-model-gateway`) on sandbox and server calls alike. Bifrost picks some
 behaviour by user agent (Claude Code, Claude Desktop, Codex, Cursor, OpenCode, Gemini CLI, Qwen Code),
