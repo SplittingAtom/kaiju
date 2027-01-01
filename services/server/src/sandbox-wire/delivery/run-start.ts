@@ -14,6 +14,7 @@ import {
   CAPABILITY_FILE_EDITS,
   CAPABILITY_MEMORY,
   CAPABILITY_PROJECTS,
+  CAPABILITY_SHARED_FILE_TOOLS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
   CAPABILITY_SYNC_CONFLICTS,
   type AgentDraftChangeNote,
@@ -94,6 +95,12 @@ export async function prepareRunStart(
   if (!host.hasCapability(CAPABILITY_PROJECTS)) {
     const { project: _project, ...rest } = out as RunStartFrame;
     out = rest as ServerToSandboxFrame;
+  }
+  // An agent without the shared file tools doesn't know this field (KOBE-1211).
+  const { project } = out as RunStartFrame;
+  if (project?.saves_directly && !host.hasCapability(CAPABILITY_SHARED_FILE_TOOLS)) {
+    const { saves_directly: _direct, ...known } = project;
+    out = { ...out, project: known } as ServerToSandboxFrame;
   }
   // The conversation's shared folders (KOBE-1208), read after the reconcile above so that what the
   // agent is told is what its sandbox gets.

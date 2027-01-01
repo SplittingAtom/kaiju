@@ -101,6 +101,8 @@ export interface ThreadEnv {
   readonly shareFiles?: boolean | undefined;
   /** The agent announced `projects` (KOBE-162): kaiju-tools registers `commit_project`. */
   readonly projectTools?: boolean | undefined;
+  /** The agent announced `shared_file_tools` (KOBE-1211): kaiju-tools registers both tools. */
+  readonly sharedFileTools?: boolean | undefined;
   /** The agent announced `skill_drafts` (KOBE-442): kaiju-tools registers `save_skill_draft`. */
   readonly skillDraftTools?: boolean | undefined;
   /**

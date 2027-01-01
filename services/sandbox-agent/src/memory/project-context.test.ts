@@ -126,4 +126,24 @@ describe("a Repo in the project section (KOBE-767)", () => {
       memoryRunFileContent(undefined, "n", project(), undefined, undefined, repo).project,
     ).toContain("/workspace/.kaiju/repos/apollo");
   });
+
+  it("a project that saves directly lists the save tools, not the commit (KOBE-1211)", () => {
+    const direct: RunProjectContext = {
+      id: "11111111-1111-4111-8111-111111111111",
+      slug: "plans",
+      name: "Plans",
+      instructions: "",
+      mount: "/workspace/projects/plans",
+      access: "write",
+      saves_directly: true,
+    };
+    const content = (p: RunProjectContext) => memoryRunFileContent(undefined, undefined, p);
+    expect(content(direct)).toMatchObject({ projectWrite: false, sharedFilesWrite: true });
+    expect(content(direct).project).toContain("save_shared_files");
+    expect(content(direct).project).not.toContain("commit_project");
+    expect(content({ ...direct, access: "read" })).toMatchObject({
+      projectWrite: false,
+      sharedFilesWrite: false,
+    });
+  });
 });

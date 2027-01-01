@@ -22,7 +22,8 @@ export function truncateUtf8(text: string, maxBytes: number): { text: string; tr
  * owner (whose sandbox runs it) may converse in the project (PR3; team admins included): a removed
  * member's old threads stop receiving the instructions. `access` (PR3, CM6) is `write` when the
  * owner may edit the project (editor, owner, team admin) and `read` for a reader; whether a
- * checkout exists is not part of it (the commit itself checks, KOBE-579/580). The create/update
+ * checkout exists is not part of it (the commit itself checks, KOBE-579/580). `saves_directly`: the
+ * agent saves with its shared file tools instead of a commit (KOBE-1211). The create/update
  * API refuses over-long instructions, so truncation (with `truncated: true`) only covers an old
  * over-long row.
  */
@@ -44,6 +45,7 @@ export async function projectRunContext(
     ...(cut.truncated ? { truncated: true } : {}),
     mount: projectMountPath(project.slug),
     access: access.can.edit ? "write" : "read",
+    ...(access.saveMode === "direct" ? { saves_directly: true as const } : {}),
   };
 }
 

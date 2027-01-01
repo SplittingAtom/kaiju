@@ -9,6 +9,7 @@ import { createFileLinksApi, type FileLinksApi } from "../threads/file-links";
 /** One `app_context` part as sent (KOBE-439). */
 export type AppContextWire = ReturnType<typeof appContextBody>[number];
 import type {
+  SharedFileComparison,
   ItemReference,
   MessageViewing,
   SmartStarterChip,
@@ -359,6 +360,8 @@ export interface ChatApi extends FileLinksApi {
     questionId: string,
     body: AgentQuestionAnswerBody,
   ): Promise<ApiResult<AgentQuestionView>>;
+  /** One file of a shared files approval, before and after (KOBE-1211), by its place in the input. */
+  compareApprovalFile(approvalId: string, index: number): Promise<ApiResult<SharedFileComparison>>;
   /** What the card may offer for a pending approval (KOBE-289; the server decides it). */
   rememberOptions(approvalId: string): Promise<ApiResult<RememberOptions>>;
   /** "Approve all waiting" (KOBE-289): each listed approval of the run, signed on its own. */
@@ -707,6 +710,7 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
       }),
     answerElicitation: (id, body) => send("POST", `/v1/elicitations/${enc(id)}`, body),
     answerAgentQuestion: (id, body) => send("POST", `/v1/agent-questions/${enc(id)}`, body),
+    compareApprovalFile: (id, index) => get(`/v1/approvals/${enc(id)}/files/${index}`),
     rememberOptions: (id) => get(`/v1/approvals/${enc(id)}/remember`),
     approveAll: (runId, approvalIds) =>
       send("POST", "/v1/approvals/approve-all", {

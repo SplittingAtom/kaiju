@@ -3,6 +3,7 @@ import {
   APPROVAL_TTL_MS,
   MEMORY_TOOLS,
   PROJECT_TOOLS,
+  SHARED_FILE_TOOLS,
   SKILL_DRAFT_AGENT_TOOLS,
   AGENT_DRAFT_AGENT_TOOLS,
   approvalModeSchema,
@@ -67,10 +68,14 @@ export { dangerousToolsFor };
 /**
  * Tools whose approval the server asks itself, over an input it builds (KOBE-579, CM6): the
  * policy check answers `allow` instead of asking, tells the caller through `onDeferred`, and the
- * tool's frame handler asks for the signed approval (`sandbox-wire/project-commit.ts`). A rule
- * that allows the call outright still allows it without any approval.
+ * tool's frame handler asks for the signed approval (`sandbox-wire/project-commit.ts`,
+ * `shared-files.ts`). A rule that allows `commit_project` outright still allows it without any
+ * approval; no rule can allow the shared file tools (`ALWAYS_ASK_TOOLS`).
  */
-export const SERVER_APPROVED_TOOLS: ReadonlySet<string> = new Set(["commit_project"]);
+export const SERVER_APPROVED_TOOLS: ReadonlySet<string> = new Set([
+  "commit_project",
+  ...SHARED_FILE_TOOLS,
+]);
 
 /** Server-side denials decided before the engine runs (protocol policy.ts: stage `site_deny`). */
 export type ServerDenyCode = "policy_error" | "run_not_active" | "not_a_member" | "unknown_tool";
@@ -254,6 +259,7 @@ const EVAL_ISOLATED: PolicyReason = {
 const EVAL_ISOLATED_TOOLS: ReadonlySet<string> = new Set([
   ...MEMORY_TOOLS,
   ...PROJECT_TOOLS,
+  ...SHARED_FILE_TOOLS,
   "propose_file_edit",
   "open_file",
   ...EDITOR_TOOLS,

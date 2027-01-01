@@ -11,6 +11,7 @@ setup:
         - commit_project
         - compare_agent_models
         - create_artifact
+        - delete_shared_files
         - dry_run_agent_draft
         - edit
         - edit_agent_draft
@@ -34,6 +35,7 @@ setup:
         - run_agent_scenarios
         - run_python
         - run_skill_draft_eval
+        - save_shared_files
         - save_skill_draft
         - share_file
         - show_memory_item

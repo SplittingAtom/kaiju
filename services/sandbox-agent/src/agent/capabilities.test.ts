@@ -14,6 +14,7 @@ const workspace: WorkspaceHooks = {
   runEnded: () => undefined,
   pushPath: () => Promise.reject(new Error("unused")),
   pushAll: () => Promise.resolve(),
+  pullNow: () => Promise.resolve(),
   flush: () => Promise.resolve(),
   prove: () => Promise.resolve(),
   movedOnServer: () => undefined,
@@ -51,6 +52,7 @@ describe("hello capabilities (KOBE-1171)", () => {
     expect(caps).toContain("ask_user");
     expect(caps).toContain("skill_eval");
     expect(caps).toContain("codemode");
+    expect(caps).toContain("shared_file_tools");
     expect(new Set(caps).size).toBe(caps.length);
     const parsed = helloFrameSchema.safeParse(hello(FULL));
     expect(parsed.error?.issues ?? []).toEqual([]);

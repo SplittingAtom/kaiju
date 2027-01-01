@@ -604,6 +604,7 @@ export class ThreadManager {
       execExtension: this.#options.exec === undefined ? undefined : this.#options.execExtension,
       toolsFiles: this.#options.shareFiles,
       toolsProjects: this.#options.projectTools,
+      toolsSharedFiles: this.#options.sharedFileTools,
       toolsSkillDrafts: this.#options.skillDraftTools,
       toolsSkillDraftAgentTools: this.#options.skillDraftAgentTools,
       toolsAgentDraftTools: this.#options.agentDraftTools,

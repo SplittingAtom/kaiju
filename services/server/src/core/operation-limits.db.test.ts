@@ -64,6 +64,8 @@ describe("each limit at its boundary (limiter clock)", () => {
       // KOBE-1202: contents uploaded for direct saves, and the saves (two full folders; 1 per 2 s).
       projectUpload: [2000, 10],
       projectSave: [300, 10],
+      // KOBE-1211: agents' saves and deletes in shared folders, apart from the member's own.
+      agentSharedFiles: [60, 10],
     });
   });
 });

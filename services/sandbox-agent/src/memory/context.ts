@@ -21,7 +21,7 @@ import {
   untrustedMemoryBlock,
 } from "../kaiju-tools/memory-fence.js";
 import type { MemoryFileContent, PicksPlacement } from "./context-file.js";
-import { foldersContextText, SHARED_FILES_STALE } from "./folders-context.js";
+import { canSaveTo, foldersContextText, SHARED_FILES_STALE } from "./folders-context.js";
 import { projectContextText } from "./project-context.js";
 import type { RunGitRepo } from "@kaiju/protocol/sandbox-wire";
 import { viewingContextText } from "./viewing-context.js";
@@ -182,7 +182,11 @@ export function memoryRunFileContent(
     viewing: viewingContextText(viewing) ?? "",
     ...(note === undefined ? {} : { conflicts: note }),
     // CM6 (KOBE-580): only an explicit `write` lists `commit_project` (absent = an old server).
-    projectWrite: project?.access === "write",
+    // A project that saves directly has nothing to commit: the shared file tools save there.
+    projectWrite: project?.access === "write" && project.saves_directly !== true,
+    sharedFilesWrite:
+      (project?.access === "write" && project.saves_directly === true) ||
+      (folders ?? []).some(canSaveTo),
   };
 }
 

@@ -5,7 +5,12 @@ import {
   memoryResultFrameSchema,
   memoryShowFrameSchema,
 } from "./memory-frames.js";
-import { projectCommitFrameSchema, projectCommitResultFrameSchema } from "./project-frames.js";
+import {
+  projectCommitFrameSchema,
+  projectCommitResultFrameSchema,
+  sharedFilesFrameSchema,
+  sharedFilesResultFrameSchema,
+} from "./project-frames.js";
 import { traceSpansFrameSchema } from "./trace-frames.js";
 import {
   evalPrepareFrameSchema,
@@ -119,6 +124,7 @@ export const sandboxToServerFrameSchema = z.union([
   memoryReadFrameSchema,
   memoryShowFrameSchema,
   projectCommitFrameSchema,
+  ...sharedFilesFrameSchema.options, // KOBE-1211
   skillDraftSaveFrameSchema,
   ...skillDraftToolFrameSchema.options, // KOBE-962
   ...agentDraftToolFrameSchema.options, // KOBE-1034
@@ -160,6 +166,7 @@ export const serverToSandboxFrameSchema = z.union([
   fileShareResultFrameSchema,
   memoryResultFrameSchema,
   projectCommitResultFrameSchema,
+  ...sharedFilesResultFrameSchema.options, // KOBE-1211
   skillDraftSaveResultFrameSchema,
   skillDraftToolResultFrameSchema, // KOBE-962
   agentDraftToolResultFrameSchema, // KOBE-1034
@@ -196,6 +203,8 @@ export type FileShareFrame = z.infer<typeof fileShareFrameSchema>;
 export type FileShareResultFrame = z.infer<typeof fileShareResultFrameSchema>;
 export type ProjectCommitFrame = z.infer<typeof projectCommitFrameSchema>;
 export type ProjectCommitResultFrame = z.infer<typeof projectCommitResultFrameSchema>;
+export type SharedFilesFrame = z.infer<typeof sharedFilesFrameSchema>;
+export type SharedFilesResultFrame = z.infer<typeof sharedFilesResultFrameSchema>;
 export type MemoryPutFrame = z.infer<typeof memoryPutFrameSchema>;
 export type MemoryReadFrame = z.infer<typeof memoryReadFrameSchema>;
 export type MemoryShowFrame = z.infer<typeof memoryShowFrameSchema>;
