@@ -1,0 +1,5 @@
+title: Clearer messages in Skills Repos
+summary: Skills Repos now says plainly when your catalog already has a skill, so a tag doesn't get it from the repository. Restoring from a backup shows the version of every skill Kaiju backed up.
+guide: admin/site-admin.md#topic-tags-from-a-git-repository
+audience: admin
+icon: wand

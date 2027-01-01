@@ -353,7 +353,15 @@ describe("a Workspace's skill backup (KOBE-1194)", () => {
       [gone],
     );
     // Someone broke one skill's files on the host: it is listed with the reason.
-    commitOnHost(git.root, `acme/${repo}`, { "skills/broken/notes.txt": "no SKILL.md" }, "Break");
+    commitOnHost(
+      git.root,
+      `acme/${repo}`,
+      {
+        "skills/broken/notes.txt": "no SKILL.md",
+        "skills/here/extra.txt": "Added by hand.",
+      },
+      "Break",
+    );
     const count = async () =>
       (
         await fx.admin.query<{ skills: string; versions: string; reviews: string }>(
@@ -372,9 +380,11 @@ describe("a Workspace's skill backup (KOBE-1194)", () => {
     const list = await call(w.admin, "GET", "/skills");
     expect(list.status, list.text).toBe(200);
     expect(list.json.skills).toMatchObject([
-      { name: "broken", exists: false, problem: expect.stringMatching(/SKILL\.md/) },
-      { name: "gone", description: "Does it.", exists: false, problem: null },
-      { name: "here", exists: true, problem: null },
+      { name: "broken", semver: null, exists: false, problem: expect.stringMatching(/SKILL\.md/) },
+      // Without a manifest the version is the backup index's (KOBE-1198).
+      { name: "gone", description: "Does it.", semver: "1.1.0", exists: false, problem: null },
+      // Edited on the host: no version has these files.
+      { name: "here", semver: null, exists: true, problem: null },
     ]);
     const back = await call(w.admin, "POST", "/restore", {
       names: ["gone", "here", "broken", "never-there"],

@@ -118,7 +118,7 @@ export async function catalogSide(
   const skill = rows[0];
   if (!skill) {
     // Kaiju's names are Kaiju's also where the Catalog lacks the skill.
-    if (!site && (await isKaijuOwnedName(db, name))) return { kind: "taken" };
+    if (!site && (await isKaijuOwnedName(db, name))) return { kind: "taken", reserved: true };
     return { kind: "free" };
   }
   if (!skill.ours) return { kind: "taken" };

@@ -281,7 +281,7 @@ state:
 | **Up to date**                   | Nothing to do.                                                                                                                                     |
 | **Edited here, newer available** | A Site admin edited the skill, so it stays as edited. Its page in **Skill tags** has **Compare** and **Reset to Kaiju**.                           |
 | **Needs a newer Kaiju**          | The new version uses something your Kaiju doesn't have yet. Your version stays until you upgrade Kaiju.                                            |
-| **Name taken**                   | Another skill in the catalog has the name. Yours stays.                                                                                            |
+| **Name taken**                   | Your catalog already has a skill with that name. It stays as it is, and nothing is taken from the repository.                                      |
 | **Can't be used**                | The package breaks a rule, the scanner blocks it, or its files changed under the same version number. The repository has to be fixed; yours stays. |
 | **Older than yours**             | The site has a higher version. Kaiju never moves a skill back.                                                                                     |
 | **No longer in the repo**        | Your version keeps working. Retire it if you don't need it.                                                                                        |
@@ -314,6 +314,11 @@ repository has one direction; for the other one, see
 
 A skill counts as being in the repository when it has the same name there. Kaiju's own skills and
 skills from a connector are never taken over by a topic tag's repository.
+
+When the catalog already has a skill with that name and it doesn't have the tag, the repository's one
+is marked **Name taken**: the catalog's skill stays as it is and does not get the tag. To give one skill
+several tags on the same site, add the other tags by hand in **Skill tags**. That works for every tag
+that doesn't get its skills from a repository.
 
 Every new skill and every update waits for your approval, and the console's home page says so under
 **Needs your attention**. In **Skills Repos**, press **Review** beside the skill to see its files, what

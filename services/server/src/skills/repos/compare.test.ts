@@ -31,4 +31,12 @@ describe("what a repository's skill is to the Catalog (KOBE-1188)", () => {
     expect(r.state).toBe(state);
     expect(r.problem?.code).toBe(problem);
   });
+
+  it("says whose name it is (KOBE-1198)", () => {
+    const message = (reserved: boolean) =>
+      compare("notes", { semver: "1.0.0", packageHash: A }, { kind: "taken", reserved }).problem
+        ?.message;
+    expect(message(false)).toMatch(/^Your Catalog already has a skill named notes\./);
+    expect(message(true)).toMatch(/^notes is the name of one of Kaiju's own skills/);
+  });
 });
