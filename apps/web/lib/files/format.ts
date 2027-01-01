@@ -4,7 +4,8 @@ import type { ApiError } from "../api/client";
 /**
  * Server-owned areas of `/workspace` (D-file-browser): read-only for the user and the agent, except
  * the member's own drops directly in uploads/ (KOBE-199, the protocol's `isMemberDropPath`) and
- * the inside of a project the member has checked out (`checkedOut`: their slugs; CM3).
+ * the inside of a project that takes their changes (`checkedOut`: the slugs of those they checked
+ * out, CM3, and of those that save directly, KOBE-1203).
  */
 const READ_ONLY_ROOTS: ReadonlySet<string> = new Set(["uploads", "projects"]);
 

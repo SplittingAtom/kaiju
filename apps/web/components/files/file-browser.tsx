@@ -22,9 +22,10 @@ import { ProjectWorkPanel, type ProjectRef, type WorkAction } from "../projects/
 import { ConvertDialog } from "../projects/convert-dialog";
 import { RepoNotices } from "../projects/repo-notices";
 import { RepoPanel } from "../projects/repo-panel";
-import type { RepoPanelKind } from "./file-row-menus";
+import { usedInBindings, type RepoPanelKind } from "./file-row-menus";
 import { createProjectsApi } from "../../lib/projects/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
+import { useDirectFilesApi } from "../projects/use-direct-files";
 import { useNavigate } from "../shell/use-navigate";
 import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import {
@@ -35,6 +36,7 @@ import {
   UploadButton,
   takesUploads,
 } from "./file-browser-parts";
+import { UploadTaken } from "./direct-dialogs";
 import { FileBrowserDialog } from "./file-browser-dialogs";
 import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
@@ -42,6 +44,12 @@ import { useFileActions } from "./use-file-actions";
 import { useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
+import {
+  FoldersFilter,
+  FoldersStatus,
+  folderTreeActions,
+  useFoldersInTree,
+} from "../folders/folders-in-tree";
 import { NotesSection } from "../memory/notes-section";
 import { RailSlot } from "../shell/shell-slots";
 
@@ -50,14 +58,17 @@ const DEFAULT_REFRESH_AFTER_WAKE_MS = 4000;
 
 /**
  * Where the Workspace Rail's accordion (KOBE-1129) wants the parts that live in its other
- * sections: the Projects list goes into the Projects section's panel, My Files' New folder and Upload into that
- * section's header. null while the element is not on screen yet (nothing is rendered there).
+ * sections: the Projects list goes into the Projects section's panel, the shared folders into
+ * theirs (KOBE-1204), My Files' New folder and Upload into that section's header. null while
+ * the element is not on screen yet (nothing is rendered there).
  */
 export interface FileBrowserSections {
   readonly projects: HTMLElement | null;
+  readonly folders: HTMLElement | null;
   readonly myFilesActions: HTMLElement | null;
   /** The number of projects listed, for the Projects header's count (null: not read yet). */
   readonly onProjectCount?: ((count: number | null) => void) | undefined;
+  readonly onFolderCount?: ((count: number | null) => void) | undefined;
 }
 
 type FileBrowserProps = {
@@ -152,32 +163,35 @@ export function FileBrowser({
   fileLinks,
   sections,
 }: FileBrowserProps) {
-  const heads = useProjectHeads(api);
+  const heads = useProjectHeads(useDirectFilesApi(api));
   const tree = useFileTree(heads, expandedKey(api.teamId));
   const workspaceProjects = useWorkspaceProjects();
   const { reloadAll } = tree;
   const reloadProjects = workspaceProjects?.reload;
   const projectsLoaded = workspaceProjects !== null && workspaceProjects.status !== "idle";
   /** Everything on screen again: folders (open ones stay open), project heads and rows. */
+  const live = workspaceProjects?.live === true;
   const relist = useCallback(
-    (projects = true) => {
+    (projects = true, heard = false) => {
       if (projects) {
         heads.forget();
-        if (projectsLoaded) reloadProjects?.();
+        // A change that was heard: the projects heard it too.
+        if (projectsLoaded && !(heard && live)) reloadProjects?.();
       }
       reloadAll();
     },
-    [heads, reloadAll, reloadProjects, projectsLoaded],
+    [heads, reloadAll, reloadProjects, projectsLoaded, live],
   );
   const relistRef = useRef(relist);
   relistRef.current = relist;
   const stableRelist = useCallback(() => relistRef.current(), []);
   const { waking, syncing, limited } = useWake(api, stableRelist, refreshAfterWakeMs, wakeKey);
-  useWorkspaceEvents(events, (moved) => relistRef.current(moved.projects));
+  useWorkspaceEvents(events, (moved) => relistRef.current(moved.projects, true));
   const { focus, focusRequest, focusFrom, enterTree, focusRow } = useTreeFocus();
   const shownSeq = useRef(showFolder?.seq ?? 0);
   const { reveal } = tree;
   const work = useProjectsInTree(tree, activeProjectId, showEditing);
+  const sharedFolders = useFoldersInTree(tree);
   const { checkedOut } = work;
   const shownFiles = useMemo(
     () =>
@@ -191,6 +205,10 @@ export function FileBrowser({
   const fileThreads = useFileThreads(fileLinks?.api ?? null, shownFiles);
   const split = useMemo(() => splitProjectRows(tree.rows), [tree.rows]);
   const projectsTree = useMemo(() => ({ ...tree, rows: work.rows }), [tree, work.rows]);
+  const foldersTree = useMemo(
+    () => ({ ...tree, rows: sharedFolders.rows }),
+    [tree, sharedFolders.rows],
+  );
   const myTree = useMemo(() => ({ ...tree, rows: split.mine }), [tree, split]);
   const [projectAction, setProjectAction] = useState<{
     readonly project: ProjectRef;
@@ -206,7 +224,8 @@ export function FileBrowser({
     [workspaceProjects?.projects, api.teamId],
   );
   const act = useFileActions({
-    api,
+    api: heads,
+    onWritten: heads.forget,
     tree,
     mentionRefusal: work.mentionRefusal,
     retryProjects: work.retry,
@@ -257,6 +276,20 @@ export function FileBrowser({
   useEffect(() => {
     onProjectCount?.(projectCount);
   }, [onProjectCount, projectCount]);
+  const onFolderCount = sections?.onFolderCount;
+  useEffect(() => {
+    onFolderCount?.(sharedFolders.count);
+  }, [onFolderCount, sharedFolders.count]);
+  const folderActions = folderTreeActions({
+    work: sharedFolders,
+    act,
+    checkedOut,
+    expanded: tree.expanded,
+    onOpenFile,
+    onMention: onMention && act.mention,
+    onOpenPage: (id) => navigate(`/me/folders/${id}`),
+    usedIn: (entry) => usedInBindings(entry, fileThreads, fileLinks?.openThread),
+  });
   const repoProject =
     repoPanel === null
       ? undefined
@@ -325,6 +358,22 @@ export function FileBrowser({
       )}
     </div>
   );
+  const foldersPart: ReactNode = (
+    <div className="flex flex-col gap-1">
+      <div className="contents" onFocusCapture={enterTree("folders")}>
+        <FileTreeView
+          tree={foldersTree}
+          label="Shared folders"
+          idPrefix="kaiju-folders-row"
+          actions={folderActions}
+          focusRequest={focusRequest}
+          onFocusChange={focusFrom.folders}
+          header={() => <FoldersFilter work={sharedFolders} />}
+        />
+      </div>
+      <FoldersStatus work={sharedFolders} canCreate={canCreateProjects} />
+    </div>
+  );
   const upload = (files: FileList | null) =>
     void act.uploadInto(focus.folder, { files: Array.from(files ?? []), folders: [] });
   /** New folder's inline field (KOBE-1133): the folder it creates in, or closed. */
@@ -349,6 +398,14 @@ export function FileBrowser({
       <VolumeLostNotice api={api.rebuild} mode="check" />
       <FolderErrors tree={tree} />
       {act.actionError && <ErrorNotice error={act.actionError} />}
+      {act.taken && (
+        <UploadTaken
+          pending={act.taken.pending}
+          busy={act.busy}
+          onChoose={(how) => void act.finishUpload(how)}
+          onCancel={act.cancelUpload}
+        />
+      )}
       {sections === undefined && (
         <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
       )}
@@ -369,7 +426,7 @@ export function FileBrowser({
       )}
       {work.failed && (
         <p role="alert" className="m-0 text-xs">
-          Your projects could not be read, so none shows as checked out.{" "}
+          Your projects could not be read, so their files are read-only here.{" "}
           <button type="button" className="underline" onClick={work.retry}>
             Try again
           </button>
@@ -378,7 +435,10 @@ export function FileBrowser({
       {sections === undefined ? (
         projectsPart
       ) : (
-        <RailSlot target={sections.projects}>{projectsPart}</RailSlot>
+        <>
+          <RailSlot target={sections.projects}>{projectsPart}</RailSlot>
+          <RailSlot target={sections.folders}>{foldersPart}</RailSlot>
+        </>
       )}
       {naming !== null && (
         <NewFolderForm
@@ -412,7 +472,11 @@ export function FileBrowser({
         />
       </div>
       <Status tree={tree} empty={split.mine.length === 0} />
-      <FolderNote folder={focus.folder} checkedOut={checkedOut} />
+      <FolderNote
+        folder={focus.folder}
+        checkedOut={checkedOut}
+        sharedFolder={sharedFolders.folderOf(focus.folder) !== undefined}
+      />
       {onOpenNote && (
         <NotesSection
           teamId={api.teamId}
@@ -433,11 +497,12 @@ export function FileBrowser({
       )}
       <FileBrowserDialog
         dialog={act.dialog}
+        direct={heads.direct}
         busy={act.busy}
         checkedOut={checkedOut}
         folders={tree.knownFolders}
         projectsApi={projectsApi}
-        onRemove={(entry) => void act.remove(entry)}
+        onRemove={(entry, seen) => void act.remove(entry, seen)}
         onMove={(from, to, verb) => void act.move(from, to, verb)}
         onPromoted={act.promoted}
         onClose={act.closeDialog}

@@ -5,20 +5,26 @@
  * open section has and the divider drag between two of them, and the accordion headers' keys.
  *
  * A layout is the member's own per Workspace, kept on the server (`/v1/team/workspace-rail`). It
- * stores section ids only: `projects`, `my-files`, `memory` and `app:<app id>` per picker app a
+ * stores section ids only: `projects`, `shared-folders`, `my-files`, `memory` and `app:<app id>` per picker app a
  * Site admin placed in the rail. Ids no longer on screen (an app removed) are kept, so the section
  * comes back as it was when the app does.
  */
 import type { RailTab } from "@kaiju/protocol";
 
-export type FixedSectionId = "projects" | "my-files" | "memory";
+export type FixedSectionId = "projects" | "shared-folders" | "my-files" | "memory";
 export type AppSectionId = `app:${string}`;
 export type SectionId = FixedSectionId | AppSectionId;
 
-export const FIXED_SECTIONS: readonly FixedSectionId[] = ["projects", "my-files", "memory"];
+export const FIXED_SECTIONS: readonly FixedSectionId[] = [
+  "projects",
+  "shared-folders",
+  "my-files",
+  "memory",
+];
 
 export const SECTION_TITLES: Readonly<Record<FixedSectionId, string>> = {
   projects: "Projects",
+  "shared-folders": "Shared Folders",
   "my-files": "My Files",
   memory: "Agent Notes",
 };
@@ -41,7 +47,7 @@ export const MIN_SECTION_PX = 56;
 /** One arrow key's step on a divider, in px. */
 export const DIVIDER_STEP_PX = 24;
 
-const SECTION_ID = /^(projects|my-files|memory|app:[\x21-\x7e]{1,160})$/;
+const SECTION_ID = /^(projects|shared-folders|my-files|memory|app:[\x21-\x7e]{1,160})$/;
 
 export const appSectionId = (appId: string): AppSectionId => `app:${appId}`;
 
@@ -54,8 +60,8 @@ export function isSectionId(value: unknown): value is SectionId {
 }
 
 /**
- * The sections on screen, in rail order (WR-1): Projects, My Files, each app, then
- * Agent Notes last (KOBE-1183; its id stays `memory`, which stored layouts hold).
+ * The sections on screen, in rail order (WR-1; Shared Folders UI1): Projects, Shared
+ * Folders, My Files, each app, then Agent Notes last (KOBE-1183; its id stays `memory`, which stored layouts hold).
  */
 export function sectionOrder(
   apps: readonly string[],
@@ -63,6 +69,7 @@ export function sectionOrder(
 ): readonly SectionId[] {
   return [
     "projects",
+    "shared-folders",
     "my-files",
     ...apps.map(appSectionId),
     ...(memory ? (["memory"] as const) : []),

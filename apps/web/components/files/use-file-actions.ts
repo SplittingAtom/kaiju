@@ -10,6 +10,9 @@ import { describeFileError, parentPath } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
 import { baseName } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
+import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/direct-files";
+import { COPIED } from "../../lib/projects/direct-files-api";
+import { conflictOf } from "../../lib/projects/direct-save";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
 import { toast } from "../../lib/ui/toast";
 import type { ProjectRef } from "../projects/project-work";
@@ -21,6 +24,13 @@ const COPY_FAILED = {
   code: "client_error",
   message: "The path could not be copied: the browser refused the clipboard.",
 } as const;
+
+/** An upload waiting for Replace, Keep both or Cancel. */
+export interface TakenUpload {
+  readonly folder: string;
+  readonly projectId: string;
+  readonly pending: PendingUpload;
+}
 
 export type Dialog = {
   readonly kind: "delete" | "rename" | "move" | "promote";
@@ -42,6 +52,7 @@ export function useFileActions({
   onMoved,
   onPromoted,
   onMoveHere,
+  onWritten,
 }: {
   readonly api: FilesApi;
   readonly tree: Pick<FileTree, "reveal" | "moved" | "reloadAll">;
@@ -52,14 +63,23 @@ export function useFileActions({
   readonly onMoved: ((from: string, to: string) => void) | undefined;
   readonly onPromoted: ((project: ProjectRef) => void) | undefined;
   readonly onMoveHere: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
+  /** A change went through: what was read before it is old. */
+  readonly onWritten?: (() => void) | undefined;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState("");
-  const { reveal, moved } = tree;
+  /** Uploaded files whose names are taken (KOBE-1203): the member decides. */
+  const [taken, setTaken] = useState<TakenUpload | null>(null);
+  const { moved } = tree;
+  const reveal = (folder: string) => {
+    onWritten?.();
+    tree.reveal(folder);
+  };
 
   const start = () => {
+    setTaken(null);
     setActionError(null);
     setNotice("");
   };
@@ -95,14 +115,16 @@ export function useFileActions({
     );
   };
 
-  const remove = async (entry: FileEntry) => {
+  const remove = async (entry: FileEntry, seen?: readonly SeenFile[]) => {
     setBusy(true);
     start();
-    const res = await api.remove(entry.path);
+    const res = await api.remove(entry.path, seen);
     setBusy(false);
     setDialog(null);
     if (!res.ok) {
       focusRow(entry.path);
+      // Someone changed it meanwhile: the list shows what is there now.
+      if (conflictOf(res.error) !== undefined) reveal(parentPath(entry.path));
       return setActionError(describeFileError(res.error));
     }
     setNotice(`Deleted ${entry.name}`);
@@ -117,6 +139,10 @@ export function useFileActions({
     setBusy(false);
     setDialog(null);
     if (!res.ok) {
+      if (res.error.code === COPIED) {
+        reveal(parentPath(from));
+        reveal(parentPath(to));
+      }
       focusRow(from);
       return setActionError(describeFileError(res.error));
     }
@@ -132,9 +158,52 @@ export function useFileActions({
     focusRow(to);
   };
 
+  /** What an upload as one version answered (KOBE-1203): saved, names taken, or nothing saved. */
+  const uploaded = (folder: string, res: UploadResult) => {
+    setBusy(false);
+    const target = api.direct?.targetOf(folder);
+    if (res.status === "taken" && target !== undefined) {
+      setTaken({ folder, projectId: target.id, pending: res.pending });
+      return;
+    }
+    if (res.status === "error") {
+      const { message } = describeFileError(res.error);
+      setActionError({
+        ...res.error,
+        message: res.file === undefined ? message : `${res.file}: ${message} Nothing was uploaded.`,
+      });
+      return;
+    }
+    if (res.status !== "saved") return;
+    if (taken !== null) closeTaken();
+    setNotice(`Uploaded ${res.paths.map(baseName).join(", ")}`);
+    reveal(folder);
+  };
+
+  /** The question goes, and the folder it was about has the focus again. */
+  const closeTaken = () => {
+    if (taken !== null) focusRow(taken.folder);
+    setTaken(null);
+  };
+
+  const finishUpload = async (how: "replace" | "copy") => {
+    const direct = api.direct;
+    if (taken === null || direct === undefined) return;
+    setBusy(true);
+    setActionError(null);
+    uploaded(taken.folder, await direct.files.finishUpload(taken.projectId, taken.pending, how));
+  };
+
   const uploadInto = async (folder: string, items: DroppedItems) => {
     setBusy(true);
     start();
+    const direct = api.direct;
+    const target = direct?.targetOf(folder);
+    if (direct !== undefined && target !== undefined) {
+      if (items.folders.length > 0) setActionError(folderError(items.folders));
+      if (items.files.length === 0) return setBusy(false);
+      return uploaded(folder, await direct.files.upload(target.id, target.path, items.files));
+    }
     const done: string[] = [];
     if (items.folders.length > 0) setActionError(folderError(items.folders));
     for (const file of items.files) {
@@ -204,6 +273,9 @@ export function useFileActions({
   };
 
   return {
+    taken,
+    finishUpload,
+    cancelUpload: closeTaken,
     dialog,
     setDialog,
     busy,

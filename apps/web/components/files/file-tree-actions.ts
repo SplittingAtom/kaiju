@@ -18,6 +18,8 @@ import type { useFileActions } from "./use-file-actions";
 import type { FileTree } from "./use-file-tree";
 import type { useProjectsInTree } from "./workspace-tree";
 
+const CHANGE_ITEMS: ReadonlySet<string> = new Set(["rename-file", "move-file", "delete-file"]);
+
 /**
  * What the file browser's two trees do with a row (KOBE-292, KOBE-304, Workspaces FP4): `actions`
  * for My files; `projectActions` adds the project folders' own items and decorations.
@@ -70,12 +72,32 @@ export function treeActions({
         act.note(refused.replace("to mention its files", "to open its files"));
       }
     : undefined;
+  /** Where saves go straight to the project, its History has the versions (KOBE-1203). */
+  const isDirect = (entry: FileEntry) => work.projectOf(entry.path)?.kind === "direct";
+  /** A file that opens nowhere here can still be renamed, moved and deleted in its project. */
+  const changesOnly = (entry: FileEntry): MenuBindings => {
+    if (!isDirect(entry)) return {};
+    const own = rowBindings(entry, checkedOut, changes(entry));
+    return Object.fromEntries(
+      Object.entries(own).filter(([id]) => CHANGE_ITEMS.has(id)),
+    ) as MenuBindings;
+  };
+  const changes = (entry: FileEntry) => ({
+    onOpen: undefined,
+    onMention: undefined,
+    onPromote: undefined,
+    onDownload: () => void act.download(entry),
+    onRename: () => setDialog({ kind: "rename", entry }),
+    onMove: () => setDialog({ kind: "move", entry }),
+    onCopyPath: () => act.copyPath(entry),
+    onDelete: () => setDialog({ kind: "delete", entry }),
+  });
   const actions = {
     onOpenFile: openHere,
     mentionRefusal: work.mentionRefusal,
     bindings: (entry: FileEntry): MenuBindings =>
       entry.type === "file" && notMounted(entry)
-        ? ({} as MenuBindings)
+        ? changesOnly(entry)
         : {
             ...usedInBindings(
               entry,
@@ -83,6 +105,7 @@ export function treeActions({
               fileLinks && ((threadId) => fileLinks.openThread(threadId)),
             ),
             ...rowBindings(entry, checkedOut, {
+              ...changes(entry),
               onOpen:
                 entry.type === "dir"
                   ? () => {
@@ -91,12 +114,7 @@ export function treeActions({
                     }
                   : openHere && (() => openHere(entry)),
               onMention: onMention && (() => act.mention(entry)),
-              onDownload: () => void act.download(entry),
-              onRename: () => setDialog({ kind: "rename", entry }),
-              onMove: () => setDialog({ kind: "move", entry }),
-              onCopyPath: () => act.copyPath(entry),
-              onDelete: () => setDialog({ kind: "delete", entry }),
-              onHistory: onHistory && (() => onHistory(entry)),
+              onHistory: onHistory && !isDirect(entry) ? () => onHistory(entry) : undefined,
               onPromote: offersPromote(entry, canCreateProjects)
                 ? () => setDialog({ kind: "promote", entry })
                 : undefined,

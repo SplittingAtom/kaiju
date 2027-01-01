@@ -4,8 +4,10 @@
  * The editor's project controls (Workspaces CM8, FP3; KOBE-581), above a file from `projects/`:
  * in a project the member checked out, its name, the "Changes" count, Commit…, Update and
  * Discard; in one they may edit but have not checked out, "Check out to edit"; for a reader, a
- * read-only notice. Nothing for files outside projects.
+ * read-only notice. Where changes are saved directly (KOBE-1203): who sees a save, and the History.
+ * Nothing for files outside projects.
  */
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { changesLabel } from "../../lib/projects/commits-api";
 import { projectFileAccess, projectSlugOf } from "../../lib/projects/workspace";
@@ -37,32 +39,39 @@ export function ProjectFileBar({
   }, [inProject, ensure]);
   if (!ctx || !inProject) return null;
   if (ctx.status === "error") {
-    return (
-      <div role="alert" className="flex items-center gap-1.5 border-b px-3 py-1.5 text-xs">
-        <span className="min-w-0 flex-1">
-          Your access to this project could not be read, so it opens read-only.
-        </span>
-        <button type="button" className={WORK_BUTTON} onClick={ctx.reload}>
-          Try again
-        </button>
-      </div>
-    );
+    return <Unreadable what="project" onRetry={ctx.reload} />;
   }
   if (ctx.status !== "ready") return null;
-  const access = projectFileAccess(path, ctx.bySlug, ctx.checkedOut);
+  const access = projectFileAccess(path, ctx.bySlug, ctx.checkedOut, ctx.folders);
   if (access.kind === "none") return null;
   const ref: ProjectRef | undefined = access.project
     ? { id: access.project.id, name: access.project.name }
     : undefined;
-  if (!ref) return null;
+  if (!ref) {
+    return ctx.foldersStatus === "error" ? (
+      <Unreadable what="shared folder" onRetry={ctx.reload} />
+    ) : null;
+  }
+  const folder = access.project?.kind === "folder";
   return (
     <div
       role="region"
-      aria-label={`Project ${ref.name}`}
+      aria-label={`${folder ? "Shared folder" : "Project"} ${ref.name}`}
       className="flex flex-col gap-1 border-b px-3 py-1.5 text-xs"
     >
       {access.kind === "checked_out" ? (
         <CheckedOut project={ref} version={version} />
+      ) : access.kind === "direct" ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate font-medium">{ref.name}</span>
+          <span className="text-muted-foreground">Saves are visible to everyone here</span>
+          <Link
+            className="underline"
+            href={`/me/${folder ? "folders" : "projects"}/${ref.id}#history`}
+          >
+            History
+          </Link>
+        </div>
       ) : access.kind === "editable" ? (
         <CheckOut project={ref} />
       ) : (
@@ -70,9 +79,22 @@ export function ProjectFileBar({
           <span className="text-foreground font-medium">{ref.name}</span>
           {access.project?.archivedAt
             ? " is archived: its files are read-only."
-            : " · You can read this project, not change it."}
+            : ` · You can read this ${folder ? "folder" : "project"}, not change it.`}
         </p>
       )}
+    </div>
+  );
+}
+
+function Unreadable({ what, onRetry }: { readonly what: string; onRetry(): void }) {
+  return (
+    <div role="alert" className="flex items-center gap-1.5 border-b px-3 py-1.5 text-xs">
+      <span className="min-w-0 flex-1">
+        {`Your access to this ${what} could not be read, so it opens read-only.`}
+      </span>
+      <button type="button" className={WORK_BUTTON} onClick={onRetry}>
+        Try again
+      </button>
     </div>
   );
 }

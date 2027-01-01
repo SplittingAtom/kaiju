@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NOTEBOOK_FILE_MAX_BYTES } from "@kaiju/protocol";
 import type { FilesApi } from "../../lib/files/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
-import { editBlockReason, sha256Hex } from "../../lib/files/editor";
+import { editBlockReason, readOnlyNote, sha256Hex } from "../../lib/files/editor";
 import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
 import { decodePreviewText } from "../../lib/files/preview";
 import { agentCodeRuns, latestRun, type Execution } from "../../lib/notebooks/executions";
@@ -34,6 +34,9 @@ import {
   withSavedResults,
   type Notebook,
 } from "../../lib/notebooks/ipynb";
+import { useDirectConflict } from "../files/direct-conflict";
+import { savedCopyNote, useGoneDraft } from "../files/gone-draft";
+import { opensHere } from "../../lib/files/open-copy";
 import { SaveNotices, useDraft, useReview, useSave } from "../files/editor-save";
 import { FileToolbar } from "../files/file-toolbar";
 import { FOLD, type ToolbarAction, type ToolGroup } from "../../lib/files/toolbar";
@@ -56,6 +59,8 @@ export interface NotebookViewProps {
   readonly kernel: KernelWiring | undefined;
   onSaved(text: string, sha256: string): void;
   onReload(): void;
+  /** The file left the member's files and `text` is what they had not saved (KOBE-1203). */
+  readonly gone?: boolean | undefined;
   /** Save As saved a copy: open that path in this tab (KOBE-615). */
   readonly onOpenPath?: ((path: string) => void) | undefined;
 }
@@ -98,6 +103,7 @@ export default function NotebookView(props: NotebookViewProps) {
       onSaved={props.onSaved}
       onReload={props.onReload}
       onOpenPath={props.onOpenPath}
+      gone={props.gone}
     />
   );
   if (review !== undefined) return fileEditor; // the proposal's diff (KOBE-463 review)
@@ -171,10 +177,12 @@ function NotebookBody(
   const draft = useDraft(drafts, path);
   const k = useKernel(props.kernel);
   const [savingAs, setSavingAs] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
   const synced = useSavedOutputSync(props, k.execs);
   const {
     state: saveState,
     save,
+    saveAgain,
     reset,
   } = useSave(props.files, path, (saved, version) => {
     const latest = drafts.get(path);
@@ -198,6 +206,39 @@ function NotebookBody(
     if (serialized === text && base === sha256) drafts.clear(path);
     else drafts.set(path, { text: serialized, baseSha256: base });
     if (saveState.status === "saved") reset();
+  };
+
+  const refused = useDirectConflict({
+    api: props.files,
+    path,
+    text: serializeNotebook(notebook),
+    base,
+    drafts,
+    state: saveState,
+    saver: { save, reset },
+    onDraft: (next) => base !== undefined && drafts.set(path, { text: next, baseSha256: base }),
+    onShow: props.onSaved,
+    onOpenPath: props.onOpenPath,
+  });
+
+  const goneNotice = useGoneDraft({
+    api: props.files,
+    path,
+    gone: props.gone === true && draft !== undefined && saveState.status !== "conflict",
+    text: serializeNotebook(notebook),
+    base,
+    drafts,
+    saver: { saveAgain },
+    writable: blocked === undefined,
+    projects: projects?.writable,
+    onOpenPath: props.onOpenPath,
+  });
+
+  const savedCopy = async (to: string) => {
+    setSavingAs(false);
+    drafts.clear(path);
+    if (props.onOpenPath && (await opensHere(props.files, to))) props.onOpenPath(to);
+    else setSavedAs(to);
   };
 
   /** The notebook as the server will read it: unsaved edits and new cell ids saved first. */
@@ -285,24 +326,28 @@ function NotebookBody(
           path={path}
           text={serializeNotebook(notebook)}
           truncated={false}
-          checkedOut={projects?.checkedOut}
-          onSaved={(to) => {
-            setSavingAs(false);
-            drafts.clear(path);
-            props.onOpenPath?.(to);
-          }}
+          checkedOut={projects?.writable}
+          onSaved={(to) => void savedCopy(to)}
           onCancel={() => setSavingAs(false)}
         />
       )}
       <p role="status" className="text-muted-foreground text-xs empty:hidden">
-        {draft !== undefined ? "Unsaved changes." : saveState.status === "saved" ? "Saved." : ""}
+        {draft !== undefined
+          ? "Unsaved changes."
+          : saveState.status === "saved"
+            ? "Saved."
+            : savedAs !== null
+              ? savedCopyNote(savedAs)
+              : ""}
       </p>
       {blocked !== undefined && (
         <p role="note" className="text-muted-foreground text-xs">
-          {blocked}
+          {readOnlyNote(blocked, draft !== undefined)}
         </p>
       )}
-      <SaveNotices state={saveState} onReload={props.onReload} />
+      {refused?.notice ?? <SaveNotices state={saveState} onReload={props.onReload} />}
+      {goneNotice}
+      {refused?.compare}
       <KernelNotices wiring={props.kernel} note={k.note} execs={k.execs} path={path} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto">
         {notebook.cells.map((cell, i) => {

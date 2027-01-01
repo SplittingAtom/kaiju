@@ -196,6 +196,7 @@ const CONSOLE_DIRS = [
   // The signed-out pages' AuthPanel (KOBE-755) is built on the console primitives.
   "components/auth",
   "components/me",
+  "components/folders",
   "components/memory",
   "components/projects",
   "components/skills",

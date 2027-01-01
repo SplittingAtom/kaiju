@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the Workspace Rail (its Projects, My Files, app and Agent Notes sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
+summary: What the top bar, the Workspace Rail (its Projects, Shared Folders, My Files, app and Agent Notes sections), the conversation column and the canvas are for, how to collapse the canvas or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the canvas (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
 section: Getting started
 order: 2
 audience: member
@@ -28,7 +28,7 @@ From left to right:
   page from its contents; **Close** or Escape takes you back to the conversation as you left it.
   Each page has its own address (`/docs/<page>`), so you can share a link to it.
 - **Dark theme**: switches between light and dark. See [Appearance](../appearance.md).
-- **Profile** (the person icon at the right end): **Projects**, **My memory** (its **Memories**,
+- **Profile** (the person icon at the right end): **Projects**, **Shared folders**, **My memory** (its **Memories**,
   **Notes** and **Workbench** tabs), **My schedules**, **My connectors**, **My approvals**, **My
   shared cases**, **Sign-in methods** (your organization's sign-ins linked to your account, with
   **Unlink**; without single sign-on the page says it is not set up on this site), **My settings**
@@ -64,7 +64,12 @@ Below the top line the Workspace Rail is a list of sections, each with a header 
 or close it:
 
 - **Projects**: the Workspace's projects, with how many there are. **Manage projects** (the gear
-  in the header) opens the projects page.
+  in the header) opens the projects page; **New project** (the **+**) opens its form.
+- **Shared Folders**: the folders the whole Workspace uses, with how many there are. Open a folder
+  to see its files, and to change them if you can edit it. **Manage shared folders** (the gear) opens their page and **New shared folder**
+  (the **+**) its form; without any folder the section shows **Share a folder**, which opens the
+  form too. See [Shared folders](../files/workspaces-and-projects.md#shared-folders). In both
+  sections the **+** shows only for team admins and contributors, who can create them.
 - **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
   **New folder** opens a name field above your files and creates the folder in the folder you are
   in (Enter or **Create** creates it, Escape or **Cancel** closes the field); it is not offered in
@@ -102,7 +107,7 @@ hidden. See [Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
 **Collapse the Workspace Rail** leaves a strip of icons: **Expand the Workspace Rail**, your
 Workspace's initials (its name and your role on hover; a menu of your Workspaces when you have
 several), **New conversation**, **Show threads**, for team admins **Team console**, then one icon
-per section (**Show Projects**, **Show My Files**, one per app, with the app's icon, and
+per section (**Show Projects**, **Show Shared Folders**, **Show My Files**, one per app, with the app's icon, and
 **Show Agent Notes**). Each section
 icon expands the Workspace Rail with that section open and focused.
 

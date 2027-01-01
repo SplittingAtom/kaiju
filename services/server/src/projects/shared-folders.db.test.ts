@@ -1,3 +1,4 @@
+import { removeFile, restoreFile, revertAll } from "../testing/direct-save-fixture.js";
 import { describe, expect, it } from "vitest";
 import type { TestBrowser } from "../testing/browser.js";
 import {
@@ -231,47 +232,44 @@ describe("what a shared folder does not have (ac-3)", () => {
 describe("who can undo what (ac-4)", () => {
   it("an editor deletes and restores one file; only owners and admins revert the folder", async () => {
     const w = await folderWorld();
-    const url = `/v1/projects/${w.folder.id}`;
-    const a = await projectUpload(w.as.alice, w.folder.id, "a.md", "one"); // #1
+    await projectUpload(w.as.alice, w.folder.id, "a.md", "one"); // #1
     await projectUpload(w.as.alice, w.folder.id, "b.md", "b"); // #2
-    expect((await w.as.carol.delete(`${url}/files/${a.id}`)).status).toBe(403);
-    expect((await w.dave.delete(`${url}/files/${a.id}`)).status).toBe(204); // #3
+    expect((await removeFile(w.as.carol, w.folder.id, "a.md")).status).toBe(403);
+    expect((await removeFile(w.dave, w.folder.id, "a.md")).status).toBe(200); // #3
     await projectUpload(w.dave, w.folder.id, "a.md", "two"); // #4
 
-    const restore = `${url}/commits/1/restore`;
-    expect((await w.as.carol.post(restore, { path: "a.md" })).status).toBe(403);
-    const back = await w.dave.post(restore, { path: "a.md" });
+    const id = w.folder.id;
+    expect((await restoreFile(w.as.carol, id, 1, "a.md")).status).toBe(403);
+    const back = await restoreFile(w.dave, id, 1, "a.md");
     expect(back.json).toMatchObject({ status: "committed", seq: 5 });
     const now = await detail(w.dave, w.folder.id, 5);
     expect(treeOf(now)).toEqual({ "a.md": sha("one"), "b.md": sha("b") });
-    expect((await w.dave.post(restore, { path: "a.md" })).json.status).toBe("nothing_to_commit");
-    expect((await w.dave.post(restore, { path: "b.md" })).status).toBe(404);
-    expect((await w.dave.post(`${url}/commits/99/restore`, { path: "a.md" })).json.code).toBe(
-      "commit_not_found",
-    );
-    expect((await w.dave.post(restore, { path: "../a.md" })).status).toBe(400);
+    expect((await restoreFile(w.dave, id, 1, "a.md")).json.status).toBe("nothing_to_commit");
+    expect((await restoreFile(w.dave, id, 1, "b.md")).status).toBe(404);
+    expect((await restoreFile(w.dave, id, 99, "a.md")).json.code).toBe("commit_not_found");
+    expect((await restoreFile(w.dave, id, 1, "../a.md")).status).toBe(400);
     expect(await audits(w.team, "project.file_restored")).toEqual([
       expect.objectContaining({ projectId: w.folder.id, seq: 5, restoredSeq: 1 }),
     ]);
 
-    expect((await w.dave.post(`${url}/commits/1/revert`, {})).status).toBe(403);
-    expect((await w.as.admin.post(`${url}/commits/1/revert`, {})).json.seq).toBe(6);
-    expect((await w.as.alice.post(`${url}/commits/2/revert`, {})).json.seq).toBe(7);
+    expect((await revertAll(w.dave, id, 1)).status).toBe(403);
+    expect((await revertAll(w.as.admin, id, 1)).json.seq).toBe(6);
+    expect((await revertAll(w.as.alice, id, 2)).json.seq).toBe(7);
   });
 
   it("refuses to restore a file where a folder is now, and in an archived folder", async () => {
     const w = await folderWorld();
     const url = `/v1/projects/${w.folder.id}`;
-    const file = await projectUpload(w.as.alice, w.folder.id, "x", "file");
-    await w.as.alice.delete(`${url}/files/${file.id}`);
+    await projectUpload(w.as.alice, w.folder.id, "x", "file");
+    expect((await removeFile(w.as.alice, w.folder.id, "x")).status).toBe(200);
     const { body, bytes } = multipart("y.md", "y", "x");
     const inside = await w.as.alice.request("POST", `${url}/files`, body, {
       "content-length": String(bytes.length),
     });
     expect(inside.status).toBe(201);
-    expect((await w.dave.post(`${url}/commits/1/restore`, { path: "x" })).status).toBe(422);
+    expect((await restoreFile(w.dave, w.folder.id, 1, "x")).status).toBe(422);
     await w.as.alice.patch(url, { archived: true });
-    const archived = await w.dave.post(`${url}/commits/3/restore`, { path: "x/y.md" });
+    const archived = await restoreFile(w.dave, w.folder.id, 3, "x/y.md");
     expect(archived.json.code).toBe("archived");
     expect(await seqs(w.folder.id)).toEqual([1, 2, 3]);
   });
@@ -282,7 +280,7 @@ describe("who can undo what (ac-4)", () => {
     await projectUpload(w.as.alice, w.project.id, "a.md", "a");
     await projectUpload(w.as.alice, w.project.id, "b.md", "b");
     expect((await w.as.bob.post(`${url}/commits/1/revert`, {})).json.status).toBe("committed");
-    const restore = await w.as.bob.post(`${url}/commits/2/restore`, { path: "b.md" });
+    const restore = await restoreFile(w.as.bob, w.project.id, 2, "b.md");
     expect([restore.status, restore.json.code]).toEqual([409, "checkout_required"]);
   });
 });

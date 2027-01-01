@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace) and a project are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace), a project and a shared folder are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -8,8 +8,9 @@ audience: member
 
 Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
-together. The Workspace Rail shows them in its sections: **Projects** (the Workspace's projects)
-and **My Files** (yours); below them come a section for each picker app a site
+together, and [**shared folders**](#shared-folders) hold files the whole workspace uses. The
+Workspace Rail shows them in its sections: **Projects** (the Workspace's projects), **Shared
+Folders** and **My Files** (yours); below them come a section for each picker app a site
 admin placed in the Workspace Rail and, last, **Agent Notes**. Open several at once and drag the line between them; see
 [The Workspace Rail](../getting-started/layout.md#sections).
 
@@ -37,7 +38,7 @@ and your agent see it. Every conversation you have runs in your own sandbox with
   notification says the folder could not be created and the field stays open to correct it. Folder names follow the same rules as file
   names (no `/`, not `.` or `..`). Kaiju keeps an empty folder with an empty file named `.keep`
   inside it, which you and your agent see; the folder goes away when you delete it or its last
-  file. Not offered in `uploads/` (it takes files only) or in a project you have not checked out.
+  file. Not offered in `uploads/` (it takes files only) or where a project is read-only for you.
 - **Upload** (the upload icon in the **My Files** header, named **Upload a file to** _the folder_)
   adds files to the folder you are in. A file's **⋯** menu has **Open**, **Mention in message**,
   **Download**, **History** (text files, see
@@ -59,7 +60,7 @@ with the gear icon (**Manage projects**) in the **Projects** section's header in
 Rail. The
 page lists your projects first, with their number in the heading ("Projects (3)"); **Show archived
 projects** beside it adds archived ones. The **+** beside the heading (**New project**) opens the
-form in a side panel from the right; team admins and contributors can create projects, and the
+form in a side panel from the right, as **New project** in the rail's section does; team admins and contributors can create projects, and the
 creator becomes the owner.
 
 On a project's page, **Members** and **Files** are lists in the same way. Owners (and team admins)
@@ -68,21 +69,68 @@ role with the pencil icon (**Change the role of** the person, then **Save role**
 someone with the red icon (**Remove** the person, after a confirmation); **Transfer ownership**
 stays below the list. Editors and owners upload with the **+** beside **Files** (**Add a file**:
 the file and an optional folder, then **Upload file**) and delete a file with the red bin icon
-(**Delete** the file, after a confirmation). Every icon names what it does in a tooltip, on hover
+(**Delete** the file, after a confirmation). Where changes are saved directly, **Add a file** never
+replaces a file that is there already. Every icon names what it does in a tooltip, on hover
 and on keyboard focus; **Escape** closes a side panel and asks first if you typed something not yet
 saved.
 
 Every member of the workspace can read every project. Keep confidential work in My files or in a
 separate workspace.
 
-| Role       | Can                                                                                                                                                              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Reader** | Browse the files and history, read shared conversations and project memory, and start conversations on the project. The agent cannot change the project's files. |
-| **Editor** | Everything a reader can, plus check out, edit and commit files, and accept the agent's proposed edits.                                                           |
-| **Owner**  | Everything an editor can, plus change the project's settings (instructions, default agent), add and remove people, hand over ownership, archive or delete it.    |
+| Role       | Can                                                                                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Reader** | Browse the files and history, read shared conversations and project memory, and start conversations on the project. The agent cannot change the project's files.                   |
+| **Editor** | Everything a reader can, plus add, change, move and delete files, and accept the agent's proposed edits.                                                                           |
+| **Owner**  | Everything an editor can, plus change the project's settings (instructions, default agent, how files are saved), add and remove people, hand over ownership, archive or delete it. |
 
 Team admins can do everything in every project of their workspace. Everyone not named as an owner
 or editor is a reader.
+
+## Shared folders
+
+A shared folder holds files the whole workspace uses, such as templates or reference material. It
+has versions and history like a project, but no instructions, memory or conversations of its own,
+and every change is saved as a new version at once.
+
+Find them in the **Shared Folders** section of the Workspace Rail, between **Projects** and **My
+Files**, or under **Profile → Shared folders** (`/me/folders`). In the rail, open a folder and click
+a file to read it beside the chat. Team admins and contributors create one with **New shared
+folder** (the **+** in the section's header or on the page). When there is none yet, the section
+shows **Share a folder**, which opens the same form.
+
+If you can edit a shared folder, you change its files where you see them, as in a project that
+[saves directly](#save-directly): **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly)
+saves for everyone; **Rename**, **Move to…** and **Delete** are in the **⋯** menu of its files and
+the folders inside it; **Upload a file to** and **New folder in** are in the **My Files** header while
+the folder is selected. Files can't be dragged onto a shared folder in the rail yet. If you can only
+read it, its files open read-only. If you lose the right to edit, or the folder is archived, while you
+have unsaved changes, your text stays in the tab: **Save As** keeps a copy in My files.
+
+Everyone in the workspace can read every shared folder. **Who can edit** (add, change and delete
+files) is one of:
+
+- **Workspace admins and contributors** (the default), and any member an owner adds as an editor.
+- **Only people I choose**: the owners and editors listed under **People**, and team admins.
+
+A folder's page has five tabs:
+
+- **Files**: every file, with **Download** on each and **Download as zip** for all of them. Editors
+  add files with the **+** (**Add files**: one or more files and an optional folder inside; they are
+  saved together as one version) and delete a file with the red bin icon. If a name is already taken,
+  nothing is saved until you choose **Keep both**, **Replace** or **Cancel**.
+- **History**: the versions, newest first, with the same compare and download as a project's
+  commits. Editors can **Restore** one file from an older version; only owners and team admins can
+  **Revert** the whole folder. Both add a new version, so nothing is lost. Every version is kept for
+  30 days, then one a day for a year.
+- **People**: **Who can edit**, and the owners and editors. Owners and team admins change them. When
+  a folder's last owner leaves, the folder keeps working and team admins see **No owner: assign
+  one** in the list.
+- **Used in**: the projects the folder is attached to. Conversations are never listed, because they
+  are private.
+- **Settings**: the name, the description and the storage the folder uses.
+
+Members who cannot edit see the same page without the actions that change something. An archived
+folder is read-only for everyone; **Show archived folders** on the list shows them.
 
 ## Work on a project in a conversation
 
@@ -108,6 +156,44 @@ the name shortened with an ellipsis. Hover a row to read what is hidden (for exa
 row.
 
 ## Change project files
+
+A project saves changes in one of two ways. Its page shows which under **How files are saved**, and
+its owners (and team admins) can change it there:
+
+- **Save directly**: every save is a version that everyone in the project sees at once. New projects
+  start this way.
+- **Review changes**: editors check the project out, change files on their own and commit when they
+  are done. Projects made before this choice existed work this way, and Repos always do.
+
+Open pages follow a change of this setting by themselves. Changing to **Save directly** is refused while someone has changes they have not committed; Kaiju
+names them, so you can ask them to commit or discard first.
+
+### Save directly
+
+Editors and owners change files where they see them, with nothing to do first:
+
+- **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly) saves the file for
+  everyone. The bar above it links to the project's **History**.
+- In the Workspace Rail, drop files on the project or one of its folders, or use **Upload a file
+  to** and **New folder in** in the **My Files** header with a folder of the project selected. The
+  **⋯** menu of a file or folder has **Rename**, **Move to…** and **Delete**.
+
+Each of these is one version, however many files it touches. If part of it can't be done, nothing
+of it is saved. One action takes at most 1,000 files.
+
+Kaiju never overwrites or deletes something you have not seen. If a file you upload has the name of
+one that is there, nothing is uploaded until you choose: **Keep both** (yours becomes
+`plan-copy.md`), **Replace** or **Cancel**. If someone changed a file just before you deleted or
+renamed it, Kaiju says so and leaves it. What was replaced or deleted stays in the History.
+
+You can move a single file between My files and such a project. Folders move only inside one project.
+If the file was copied but could not be removed where it was, Kaiju says it is in both places.
+An empty folder holds a file named `.keep`, as in My files.
+
+The agent sees these files read-only and proposes its changes; see
+[Proposed edits](file-editor.md#review-the-agents-proposed-edit).
+
+### Review changes
 
 The mounted folder is read-only until you check it out:
 
@@ -151,7 +237,7 @@ named `repos/` stays an ordinary synced folder. (Before the rename that area was
 sandbox moved it, with any unpushed work, the first time it started on the new version.)
 
 In a project conversation an editor's agent can also propose an edit to a project file; **Accept**
-commits it at once, with no checkout. The agent can commit a checkout itself with its
+saves it to the project at once, with no checkout. Where changes are reviewed, the agent can commit a checkout itself with its
 `commit_project` tool, after your approval or a team rule allows it. See
 [Editing files](file-editor.md).
 
@@ -168,10 +254,26 @@ the delete goes through, Kaiju asks again with the new count.
 An archived project's files are frozen: uploads, deletes, commits, reverts and accepted proposals
 are all refused until an owner unarchives it.
 
-**History** on the project page lists every commit, newest first. Open a commit to see its changes,
-download a file as of that commit or the whole project with **Download as zip**, and **Revert** to
-add a new commit equal to an earlier one. History is never rewritten; a workspace setting may prune
-old commits.
+### History
+
+**History** on the project page lists every version (a **commit**, where changes are reviewed), newest
+first. Open one to see its changes, download a file as it was then or the whole project with
+**Download as zip**, and **Revert** to make the files equal to an earlier version. That adds a new
+version; nothing in the History is rewritten. Where changes are saved directly,
+the revert is refused if someone saved after you opened the History, so you never undo a change you
+have not seen.
+
+How long versions are kept depends on how the project saves:
+
+- **Save directly**: every version for 30 days after it was replaced, then the last one of each day
+  for a year.
+- **Review changes**: the newest 1,000 commits.
+
+When an owner changes how files are saved, nothing is dropped at once: for 30 days a version stays
+if either rule keeps it. After that the new rule covers the whole History, older versions too. So a
+long History on **Review changes** is thinned to one version a day, for a year, 30 days after
+changing to **Save directly**. A team admin can keep less for the whole Workspace; see
+[Storage limits](storage-limits.md#projects).
 
 **Memory** on the project page lists readers' suggestions for the project's notes: editors, owners
 and Team admins approve (adds the line under `## Learned` in the project's `MEMORY.md`) or dismiss

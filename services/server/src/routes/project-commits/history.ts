@@ -27,6 +27,7 @@ import {
   notFound,
   noStorage,
   commitAnswer,
+  historyAnswer,
   type CommitKit,
 } from "./shared.js";
 
@@ -169,15 +170,17 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
     if (!id.success) return notFound(c);
     if (!seq.success) return commitAnswer(c, { status: "commit_not_found" });
     const body = await parseBody(c, revertProjectRequestSchema);
-    if (!body) return invalidRequest(c, "Optionally give a message (1 to 500 characters).");
+    if (!body)
+      return invalidRequest(c, "Give head_seq, and optionally a message (1 to 500 characters).");
     const result = await revertTo(
       { db, mounts: deps.projectMounts, log: logger },
       owner(c),
       id.data,
       seq.data,
       body.message,
+      { headSeq: body.head_seq },
     );
-    return commitAnswer(c, result);
+    return historyAnswer(c, result);
   });
 
   /** SF9 (KOBE-1201): one file back to its version at `seq`, where changes are saved directly. */
@@ -190,7 +193,7 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
     if (!body) {
       return invalidRequest(
         c,
-        "Give the file's path, and optionally a message (1 to 500 characters).",
+        "Give the file's path and base_sha256 (null when there is no such file now), and optionally a message (1 to 500 characters).",
       );
     }
     const result = await revertTo(
@@ -199,9 +202,10 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
       id.data,
       seq.data,
       body.message,
+      { sha256: body.base_sha256 },
       body.path,
     );
-    return commitAnswer(c, result);
+    return historyAnswer(c, result);
   });
 
   /** GV5: the head as a zip (readers may download every file anyway). */

@@ -55,6 +55,11 @@ export interface TreeActions {
   onUpload(folder: string, items: DroppedItems): void;
   /** Slugs of the projects the member checked out: their folders are writable (CM3). */
   readonly checkedOut?: ReadonlySet<string> | undefined;
+  /**
+   * Rows are not moved by dragging and no folder takes files dropped on it (the Shared Folders
+   * section until KOBE-1206); files still drag to be mentioned.
+   */
+  readonly noDrops?: boolean | undefined;
   /** A row shown differently (a mounted project: its name, role chip, editing mark; FP1). */
   decorate?(entry: FileEntry): RowDecoration | undefined;
   /** Why files dropped onto `folder` are refused (a read-only project, FP1), else undefined. */
@@ -208,12 +213,14 @@ function EntryRow({
   const readOnly = isReadOnlyPath(entry.path, checkedOut);
   const decoration = actions.decorate?.(entry);
   const folder = dropFolderOf(row);
-  const takesFiles = dir && canUploadInto(entry.path, checkedOut);
+  const writable = dir && canUploadInto(entry.path, checkedOut);
+  const takesFiles = writable && actions.noDrops !== true;
+  const moves = !readOnly && actions.noDrops !== true;
   // A project's folder shows a lock unless it is checked out (writable inside, CM3).
   const Icon =
     decoration?.icon ??
     (dir
-      ? folderIcon(expanded, isProjectMount(entry.path) && !takesFiles)
+      ? folderIcon(expanded, isProjectMount(entry.path) && !writable)
       : fileKindIcon(fileKind(entry.name)));
   const refusal = dir && !takesFiles ? actions.dropRefusal?.(entry.path) : undefined;
   const badge = !decoration && (isProjectMount(entry.path) || entry.path === WORKSPACE_DROP_FOLDER);
@@ -236,7 +243,7 @@ function EntryRow({
       {...(dropHere ? { "data-drop-target": "" } : {})}
       {...(takesFiles || refusal !== undefined ? { [DROP_FOLDER_ATTR]: "" } : {})}
       // Read-only files still drag, to be mentioned in the composer (KOBE-374); never moved.
-      draggable={dragRows && (!readOnly || !dir)}
+      draggable={dragRows && (moves || !dir)}
       title={rowTitle(entry, decoration, badge)}
       className={cn(
         ROW_CONTAINER,
@@ -376,9 +383,12 @@ function useDrag(actions: TreeActions) {
     dragging.current = null;
     setTarget(null);
   }, []);
+  const takesMove = (own: Dragging, folder: string) =>
+    actions.noDrops !== true && canMoveInto(own.path, own.type, folder, actions.checkedOut);
   const handlers: DragHandlers = {
     start(e, row) {
-      const readOnly = isReadOnlyPath(row.entry.path, actions.checkedOut);
+      const readOnly =
+        actions.noDrops === true || isReadOnlyPath(row.entry.path, actions.checkedOut);
       if (readOnly && row.entry.type === "dir") return e.preventDefault();
       const refused =
         row.entry.type === "file" ? actions.mentionRefusal?.(row.entry.path) : undefined;
@@ -391,7 +401,7 @@ function useDrag(actions: TreeActions) {
     over(e, folder, takesFiles, refusal) {
       const own = dragging.current;
       if (own && carriesWorkspaceRow(e.dataTransfer)) {
-        if (!canMoveInto(own.path, own.type, folder, actions.checkedOut)) {
+        if (!takesMove(own, folder)) {
           e.dataTransfer.dropEffect = "none";
           return setTarget(null);
         }
@@ -418,7 +428,7 @@ function useDrag(actions: TreeActions) {
       if (own && carriesWorkspaceRow(e.dataTransfer)) {
         e.preventDefault();
         end();
-        if (canMoveInto(own.path, own.type, folder, actions.checkedOut)) {
+        if (takesMove(own, folder)) {
           actions.onMove(own, folder);
         }
         return;

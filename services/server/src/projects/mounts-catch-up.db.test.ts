@@ -1,3 +1,4 @@
+import { removeFile } from "../testing/direct-save-fixture.js";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
@@ -62,6 +63,20 @@ async function whileLocked(team: string, userId: string, fn: () => Promise<void>
   }
 }
 
+/** `fn` ends while `who`'s workspace is locked, well before the background's 5 s. */
+async function answersWhileLocked(
+  w: World,
+  who: "alice" | "bob",
+  fn: () => Promise<void>,
+): Promise<void> {
+  let work: Promise<void> | undefined;
+  await whileLocked(w.team, w.people[who].id, async () => {
+    work = fn();
+    const late = new Promise((r) => setTimeout(() => r("no answer"), 4_000));
+    expect(await Promise.race([work, late])).toBeUndefined();
+  }).finally(() => work);
+}
+
 /** Runs `fn` while the background updates stay with a change that has to wait for carol. */
 async function whileBusy(w: World, fn: () => Promise<void>): Promise<void> {
   const other = await folder(w.as.alice);
@@ -77,13 +92,13 @@ describe("deleting the project before its last change reached everyone", () => {
     const w = await world();
     const f = await folder(w.as.alice);
     await thread(w.as.bob, { folder_ids: [f.id] });
-    const file = await projectUpload(w.as.alice, f.id, "secret.md", "secret");
+    await projectUpload(w.as.alice, f.id, "secret.md", "secret");
     const path = `projects/${f.slug}/secret.md`;
     await mountsSettled();
     expect(await readFile(w.as.bob, path)).toBe(200);
 
     await whileBusy(w, async () => {
-      expect((await del(w.as.alice, `/v1/projects/${f.id}/files/${file.id}`)).status).toBe(204);
+      expect((await removeFile(w.as.alice, f.id, "secret.md")).status).toBe(200);
       expect((await del(w.as.alice, `/v1/projects/${f.id}`)).status).toBe(204);
       expect(await readFile(w.as.bob, path)).toBe(200);
     });
@@ -142,6 +157,31 @@ describe("a member whose workspace is busy", () => {
     expect(await names(w, "carol", f.slug)).toEqual([]);
     mounts().retryFailed();
     expect(await names(w, "carol", f.slug)).toEqual(["a.md"]);
+  }, 20_000);
+
+  it("nor the saver's own answer: theirs comes in the background too", async () => {
+    const w = await world();
+    const f = await folder(w.as.alice);
+    await thread(w.as.alice, { folder_ids: [f.id] });
+    await answersWhileLocked(w, "alice", async () => {
+      expect((await put(w.as.alice, f.id, "a.md", "a")).status).toBe(200);
+    });
+    await mountsSettled();
+    expect(await names(w, "alice", f.slug)).toEqual(["a.md"]);
+  }, 20_000);
+
+  it("nor theirs when the change names only other members", async () => {
+    const w = await world();
+    const f = await folder(w.as.alice);
+    await thread(w.as.bob, { folder_ids: [f.id] });
+    await projectUpload(w.as.alice, f.id, "a.md", "a");
+    await mountsSettled();
+    await fx.admin.query(`DELETE FROM thread_attached_folders WHERE folder_id = $1`, [f.id]);
+    await answersWhileLocked(w, "bob", () =>
+      mounts().membersChanged(w.team, [w.people.carol.id], w.people.bob.id),
+    );
+    await mountsSettled();
+    expect(await names(w, "bob", f.slug)).toEqual([]);
   }, 20_000);
 
   it("does not hold up a run start, which goes on without it", async () => {

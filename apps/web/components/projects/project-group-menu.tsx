@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import type { MenuBindings } from "../../lib/shell/menu";
-import { effectiveRole, mayEdit } from "../../lib/projects/workspace";
+import { effectiveRole, mayEdit, savesDirectly } from "../../lib/projects/workspace";
 import { ActionMenu, ROW_REVEAL } from "../ui/action-menu";
 import { useNavigate } from "../shell/use-navigate";
 import { ProjectWorkPanel, type ProjectRef, type WorkAction } from "./project-work";
@@ -29,7 +29,9 @@ export function useProjectGroupMenu(projectId: string | undefined) {
     onSelect: () => setOpen({ ref, action }),
     movesFocus: true,
   });
-  const editable = project.archivedAt === null && mayEdit(effectiveRole(project));
+  // Where changes are saved directly there is nothing to check out or commit (KOBE-1203).
+  const editable =
+    project.archivedAt === null && mayEdit(effectiveRole(project)) && !savesDirectly(project);
   const checkedOut = ctx.checkedOut.has(project.slug);
   const bindings: MenuBindings = {
     ...(editable && !checkedOut

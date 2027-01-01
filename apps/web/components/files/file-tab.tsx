@@ -27,7 +27,7 @@ import { copyText } from "../../lib/clipboard";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import { isTextPreview, sha256Hex } from "../../lib/files/editor";
-import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
+import type { EditDraft, EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
 import { contentMissingMessage, describeFileError } from "../../lib/files/format";
 import {
   cutTextMessage,
@@ -88,6 +88,8 @@ type Loaded =
       readonly size: number | null;
       /** The version read (SHA-256); absent for a cut read. */
       readonly sha256?: string | undefined;
+      /** The file is gone: `text` is the member's own, not saved yet (KOBE-1203). */
+      readonly gone?: boolean | undefined;
     };
 
 const GONE = "gone";
@@ -156,6 +158,16 @@ async function load(api: FilesApi, path: string, preview: FilePreview): Promise<
   }
 }
 
+/** A tab whose file is gone with the member's unsaved text in it: an edit never equals "saved". */
+const goneWith = (draft: EditDraft): Loaded => ({
+  status: "text",
+  text: draft.text,
+  truncated: false,
+  size: null,
+  sha256: "",
+  gone: true,
+});
+
 /**
  * The file's preview, read again on each new `reload` (the member opened it again) and on
  * `reread()`; `saved` shows what the editor just saved without reading it back.
@@ -165,6 +177,8 @@ function useFilePreview(
   path: string,
   reload: number,
   onGone: (path: string) => void,
+  drafts: EditDraftStore | undefined,
+  changes: WorkspaceChangeFeed | undefined,
 ) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
   const [reads, setReads] = useState(0);
@@ -178,13 +192,16 @@ function useFilePreview(
     let current = true;
     void load(api, path, previewOf(path)).then((loaded) => {
       if (!current) return;
-      if (loaded === GONE) onGone(path);
-      else setState(loaded);
+      if (loaded !== GONE) return setState(loaded);
+      // Unsaved text is never dropped with its tab; a move the stream named takes it along.
+      const draft = changes?.movedTo(path) === undefined ? drafts?.get(path) : undefined;
+      if (draft === undefined) onGone(path);
+      else setState(goneWith(draft));
     });
     return () => {
       current = false;
     };
-  }, [api, path, reload, onGone, reads]);
+  }, [api, path, reload, onGone, reads, drafts, changes]);
   return { loaded: state, reread, saved };
 }
 
@@ -232,38 +249,32 @@ function fillsTab(loaded: Loaded, path: string, editor: EditorWiring | undefined
  */
 function WorkspaceFrame({
   path,
-  teamId,
+  src,
   version,
   source,
 }: {
   readonly path: string;
-  readonly teamId: string;
+  readonly src: string;
   /** A new version (a save, an outside change) loads the frame again. */
   readonly version?: string | undefined;
   /** The saved file's text, for a picked element's line. */
   readonly source?: string | undefined;
 }) {
   const name = fileName(path);
-  return (
-    <PreviewFrame
-      key={version}
-      title={name}
-      name={name}
-      src={workspaceFrameUrl(path, teamId)}
-      source={source}
-    />
-  );
+  return <PreviewFrame key={version} title={name} name={name} src={src} source={source} />;
 }
 
 /** A text file in the editor; a `.py` file with the kernel gets Run and the output split. */
 function TextFileEditor({
   path,
   teamId,
+  frameSrc,
   loaded,
   editor,
 }: {
   readonly path: string;
   readonly teamId: string;
+  readonly frameSrc: string;
   readonly loaded: Extract<Loaded, { status: "text" }>;
   readonly editor: EditorWiring;
 }) {
@@ -282,6 +293,7 @@ function TextFileEditor({
     onOutsideReload: editor.reloadOutside,
     liveOff: editor.liveOff,
     onOpenPath: editor.onOpenPath,
+    gone: loaded.gone,
     takeFocus: editor.takeFocus,
     onOpenThread: editor.onOpenThread,
     teamId,
@@ -290,7 +302,7 @@ function TextFileEditor({
           rendered: (
             <WorkspaceFrame
               path={path}
-              teamId={teamId}
+              src={frameSrc}
               version={loaded.sha256}
               source={loaded.truncated ? undefined : loaded.text}
             />
@@ -312,12 +324,15 @@ function FileBody({
   loaded,
   path,
   teamId,
+  frameSrc,
   editor,
   onDownload,
 }: {
   readonly loaded: Loaded;
   readonly path: string;
   readonly teamId: string;
+  /** Where an HTML file's page is served. */
+  readonly frameSrc: string;
   readonly editor?: EditorWiring | undefined;
   onDownload(): void;
 }) {
@@ -340,7 +355,7 @@ function FileBody({
         </Suspense>
       );
     case "frame":
-      return <WorkspaceFrame path={path} teamId={teamId} />;
+      return <WorkspaceFrame path={path} src={frameSrc} />;
     case "image":
       return <ImageViewer src={loaded.src} name={name} size={loaded.size} />;
     case "text":
@@ -374,12 +389,19 @@ function FileBody({
                 onSaved={editor.saved}
                 onReload={editor.reread}
                 onOpenPath={editor.onOpenPath}
+                gone={loaded.gone}
               />
             </Suspense>
           ) : editor && isTextPreview(previewOf(path)) ? (
-            <TextFileEditor path={path} teamId={teamId} loaded={loaded} editor={editor} />
+            <TextFileEditor
+              path={path}
+              teamId={teamId}
+              frameSrc={frameSrc}
+              loaded={loaded}
+              editor={editor}
+            />
           ) : previewOf(path).kind === "html" ? (
-            <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} />
+            <WorkspaceFrame path={path} src={frameSrc} version={loaded.sha256} />
           ) : (
             <TextView text={loaded.text} preview={previewOf(path)} />
           )}
@@ -463,7 +485,14 @@ export function FileTabContent({
   /** History's link to a committed proposal's conversation (KOBE-877). */
   readonly onOpenThread?: ((threadId: string) => void) | undefined;
 }) {
-  const { loaded, reread, saved } = useFilePreview(api, path, reload, onGone);
+  const { loaded, reread, saved } = useFilePreview(
+    api,
+    path,
+    reload,
+    onGone,
+    reviews && drafts,
+    changes,
+  );
   // Text files in the editor follow outside changes; notebooks keep today's explicit reload.
   const known = drafts && loaded.status === "text" && !isNotebook(path) ? loaded.sha256 : undefined;
   const { change: remote, overflow: liveOff } = useRemoteChange(
@@ -538,6 +567,7 @@ export function FileTabContent({
           loaded={loaded}
           path={path}
           teamId={teamId}
+          frameSrc={api.frameUrl?.(path) ?? workspaceFrameUrl(path, teamId)}
           editor={editor}
           onDownload={() => void download()}
         />

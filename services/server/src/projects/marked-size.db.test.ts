@@ -16,10 +16,12 @@ import {
   filesOf,
   folderWorld,
   put,
+  restoreFile,
+  revertAll,
   saveAll,
   staged,
-  waitingFor,
   type FolderWorld,
+  waitingFor,
 } from "../testing/direct-save-fixture.js";
 import { saveDirectly } from "./save.js";
 
@@ -95,14 +97,14 @@ describe("a write that takes the marked folders past their limit (KOBE-1208)", (
         source: { kind: "workspace_file", path: "mine.md" },
       }),
     );
-    refused(await w.as.alice.post(`/v1/projects/${id}/commits/1/restore`, { path: "old.md" }));
-    refused(await w.as.alice.post(`/v1/projects/${id}/commits/1/revert`, {}));
+    refused(await restoreFile(w.as.alice, id, 1, "old.md"));
+    refused(await revertAll(w.as.alice, id, 1));
     expect(await filesOf(w.as.alice, id)).toEqual(before);
     expect(await seqs(id)).toEqual(versions);
 
     // Without the mark there is no such limit.
     expect((await unmark(w.as.alice, id)).status).toBe(200);
-    const back = await w.as.alice.post(`/v1/projects/${id}/commits/1/revert`, {});
+    const back = await revertAll(w.as.alice, id, 1);
     expect(back.status, JSON.stringify(back.json)).toBe(200);
   });
 
@@ -280,19 +282,19 @@ describe("a write that takes the marked folders past their limit (KOBE-1208)", (
     const [a, b, c, d, e] = ids as [string, string, string, string, string];
     for (const id of [c, d]) expect((await mark(w.as.alice, id)).status).toBe(200);
     for (let i = 0; i < 20; i++) {
-      const gone = await upload(w, a, `gone${i}.md`, "x");
+      await upload(w, a, `gone${i}.md`, "x");
       const done = await Promise.all([
         upload(w, a, `a${i}.md`, "a"),
         put(w.as.alice, b, `b${i}.md`, "b"),
         upload(w, c, `c${i}.md`, "c"),
         put(w.as.alice, d, `d${i}.md`, "d"),
         i % 2 === 0 ? mark(w.as.alice, e) : unmark(w.as.alice, e),
-        w.as.alice.request("DELETE", `/v1/projects/${a}/files/${(gone.json as { id: string }).id}`),
+        saveAll(w.as.alice, a, [{ op: "delete", path: `gone${i}.md`, base_sha256: sha("x") }]),
       ]);
       expect(
         done.map((r) => r.status),
         `round ${i}`,
-      ).toEqual([201, 200, 201, 200, 200, 204]);
+      ).toEqual([201, 200, 201, 200, 200, 200]);
     }
   }, 60_000);
 });

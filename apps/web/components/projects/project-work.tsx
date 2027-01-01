@@ -9,6 +9,7 @@
  * the dialog says where the commit goes (a pull request, or the default branch where the
  * Workspace allows it), the outcome links the pull request, and `repo_moved` offers Update too.
  */
+import { isOtherSaveMode } from "../../lib/projects/direct-save";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import { describeProjectError } from "../../lib/projects/api";
@@ -102,6 +103,7 @@ export function useProjectWork(project: ProjectRef) {
       setBusy(false);
       if (!res.ok) {
         setError(worded(res.error));
+        if (isOtherSaveMode(res.error)) ctx?.reload();
         return res;
       }
       const said = done(res.data);

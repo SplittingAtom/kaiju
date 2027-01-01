@@ -95,6 +95,16 @@ rows, saves screenshots of the tree in light and dark (`test-results/.../files-t
 renames a file with F2, moves it by drag and drop and with Move to…, checks that a name clash is
 refused, and deletes the folder at the end. No tokens: `npx playwright test files-tree`.
 
+## Shared folders (KOBE-1204)
+
+`shared-folders.spec.ts` makes a shared folder from the **+** of the rail's Shared Folders section,
+adds two files on its page (one version), deletes one and restores it from History, looks at
+People, Used in and Settings, then opens a file from the rail with the keyboard and checks the
+section on a phone. With `KAIJU_USER2`/`KAIJU_PW2` (a plain member) it also checks that a reader
+sees no way to change the folder or create one. It archives the folder at the end (its history
+keeps it from being deleted) and puts the rail's layout back. No tokens:
+`npx playwright test shared-folders`.
+
 ## File editor (KOBE-463)
 
 `file-editor.spec.ts` uploads `kobe-463-*/notes.md` into the member's workspace, opens it from the

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
 import { loadAccess } from "./access.js";
-import { NEW_PROJECT_SAVE_MODE } from "./save-mode.js";
+import { filesOf, put, removeFile, restoreFile } from "../testing/direct-save-fixture.js";
 import {
   audits,
   detail,
@@ -26,13 +26,13 @@ const edit = async (w: World, who: "alice" | "bob", name: string) => {
 };
 
 describe("save mode (ac-6)", () => {
-  it("a new project gets the mode of NEW_PROJECT_SAVE_MODE", async () => {
-    const w = await world();
-    expect(await modeOf(w)).toBe(NEW_PROJECT_SAVE_MODE);
+  it("a new project saves directly", async () => {
+    const w = await world("direct");
+    expect(await modeOf(w)).toBe("direct");
     const access = await withTeam(fx.db, w.team, (tx) =>
       loadAccess(tx, { teamId: w.team, userId: w.people.bob.id }, w.project.id),
     );
-    expect(access?.saveMode).toBe(NEW_PROJECT_SAVE_MODE);
+    expect(access?.saveMode).toBe("direct");
   });
 
   it("owners and Workspace admins switch; editors and readers do not; each switch is audited", async () => {
@@ -106,17 +106,44 @@ describe("save mode (ac-6)", () => {
   it("one file can be restored in a direct project, by anyone who can edit", async () => {
     const w = await world();
     const { id } = w.project;
-    const first = await projectUpload(w.as.alice, id, "a.md", "one");
+    await projectUpload(w.as.alice, id, "a.md", "one");
     await projectUpload(w.as.alice, id, "b.md", "other");
     expect((await w.as.alice.patch(url(w), { save_mode: "direct" })).status).toBe(200);
-    expect((await w.as.bob.delete(`${url(w)}/files/${first.id}`)).status).toBe(204);
-    const restore = (who: "bob" | "carol") =>
-      w.as[who].post(`${url(w)}/commits/1/restore`, { path: "a.md" });
+    expect((await removeFile(w.as.bob, id, "a.md")).status).toBe(200);
+    const restore = (who: "bob" | "carol") => restoreFile(w.as[who], id, 1, "a.md");
     expect((await restore("carol")).status).toBe(403);
     const back = await restore("bob");
     expect([back.status, back.json.status], JSON.stringify(back.json)).toEqual([200, "committed"]);
     const tree = treeOf(await detail(w.as.carol, id, back.json.seq as number));
     expect(tree).toEqual({ "a.md": sha("one"), "b.md": sha("other") });
+  });
+
+  it("a delete, restore or revert that misses a newer save changes nothing (KOBE-1203)", async () => {
+    const w = await world("direct");
+    const { id } = w.project;
+    const first = await projectUpload(w.as.alice, id, "a.md", "one"); // #1
+    expect((await put(w.as.bob, id, "a.md", "two", "one")).status).toBe(200); // #2
+    const before = await filesOf(w.as.alice, id);
+
+    const removed = await w.as.alice.delete(`${url(w)}/files/${first.id}`);
+    expect([removed.status, removed.json.code]).toEqual([409, "saves_directly"]);
+    // A page from before the switch (or an older one) shows this answer as it is.
+    expect(removed.json.message).toMatch(/Reload the page/);
+    const stale = (path: string, body: object) =>
+      w.as.alice.post(`${url(w)}/commits/1/${path}`, body);
+    for (const base_sha256 of [sha("one"), null]) {
+      const res = await stale("restore", { path: "a.md", base_sha256 });
+      expect([res.status, res.json.code, res.json.head_seq]).toEqual([409, "commit_conflict", 2]);
+      expect(res.json.message).not.toMatch(/checked out|commit|update/i);
+    }
+    const reverted = await stale("revert", { head_seq: 1 });
+    expect([reverted.status, reverted.json.code]).toEqual([409, "commit_conflict"]);
+    expect((await stale("revert", {})).status).toBe(422);
+    expect((await stale("restore", { path: "a.md" })).status).toBe(400);
+    expect(await filesOf(w.as.alice, id)).toEqual(before);
+
+    expect((await stale("revert", { head_seq: 2 })).json.status).toBe("committed");
+    expect(await filesOf(w.as.alice, id)).toEqual({ "a.md": sha("one") });
   });
 
   it("a Repo keeps review", async () => {

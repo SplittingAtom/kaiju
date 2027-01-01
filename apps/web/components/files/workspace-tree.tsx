@@ -87,6 +87,8 @@ export function useProjectsInTree(
 
   const checkedOut = ctx?.checkedOut ?? EMPTY;
   const bySlug = ctx?.bySlug;
+  // A mounted shared folder has its own section (KOBE-1204).
+  const sharedFolders = ctx?.folders;
   const accessOf = useCallback(
     (path: string): ProjectFileAccess => projectFileAccess(path, bySlug ?? new Map(), checkedOut),
     [bySlug, checkedOut],
@@ -120,7 +122,10 @@ export function useProjectsInTree(
       error: null,
     });
     folders.set(PROJECTS_FOLDER, {
-      entries: [...(mounted?.entries ?? []), ...synthetic],
+      entries: [
+        ...(mounted?.entries ?? []).filter((e) => sharedFolders?.has(e.name) !== true),
+        ...synthetic,
+      ],
       nextCursor: null,
       loading: !mountedKnown,
       error: mounted?.error ?? null,
@@ -142,6 +147,7 @@ export function useProjectsInTree(
     mounted,
     mountedSlugs,
     bySlug,
+    sharedFolders,
     activeSlug,
     checkedOut,
     filter,
@@ -163,8 +169,8 @@ export function useProjectsInTree(
     const project = bySlug?.get(slug);
     // A private conversation (no project, or shared with no one) shows no "editing" mark (FP3 as
     // amended 2026-11-10); the checkout itself is unchanged.
-    const checked = checkedOut.has(slug);
-    const editing = showEditing && checked;
+    const writable = ctx?.writable.has(slug) === true;
+    const editing = showEditing && checkedOut.has(slug);
     const active = project !== undefined && project.id === activeProjectId;
     const greyed = !active;
     const role = project ? ROLE_LABELS[effectiveRole(project)] : undefined;
@@ -196,7 +202,7 @@ export function useProjectsInTree(
         greyed ? NOT_IN_CONVERSATION : undefined,
         repo?.subtitle,
         role,
-        editing ? "editing" : checked ? undefined : "read-only",
+        editing ? "editing" : writable ? undefined : "read-only",
         ...(repo?.words ?? []),
         held,
       ]
@@ -226,7 +232,8 @@ export function useProjectsInTree(
   };
 
   return {
-    checkedOut: ctx ? checkedOut : undefined,
+    /** Projects whose folders take changes: checked out, or saved directly (KOBE-1203). */
+    checkedOut: ctx?.writable,
     rows: shaped.rows,
     hidden: shaped.hidden,
     filter,
@@ -339,8 +346,10 @@ export function ProjectsHeader() {
 export function ProjectsFilter({
   value,
   onChange,
+  label = "Filter projects",
 }: {
   readonly value: string;
+  readonly label?: string;
   onChange(value: string): void;
 }) {
   return (
@@ -348,8 +357,8 @@ export function ProjectsFilter({
       type="search"
       value={value}
       onChange={(e) => onChange(e.currentTarget.value)}
-      placeholder="Filter projects"
-      aria-label="Filter projects"
+      placeholder={label}
+      aria-label={label}
       className="border-input bg-background h-6.5 w-full rounded-md border px-2 text-xs"
     />
   );

@@ -3,6 +3,7 @@
  * the server keeps them (queue, start, end, snapshots, summaries), used by every area handler.
  * `FakeKaiju` extends it, so tests reach these as before.
  */
+import type { FakeDirectProject } from "./direct-saves";
 import {
   EVENT_ENTRY_PAYLOAD_MAX_BYTES,
   type KaijuEvent,
@@ -329,6 +330,30 @@ export class FakeCore extends FakeStore {
       archived_at: null,
     });
     return id;
+  }
+
+  /** A project whose changes are saved directly (KOBE-1203): its files are `workspaceFiles`. */
+  addDirectProject(name: string): { readonly id: string } & FakeDirectProject {
+    const id = this.addProject(name);
+    const made = this.projects.at(-1);
+    if (made) made["save_mode"] = "direct";
+    const project: FakeDirectProject = {
+      slug: name.toLowerCase(),
+      seq: 1,
+      versions: [],
+      uploads: new Map(),
+      movedTo: new Map(),
+      refusals: [],
+    };
+    this.directProjects.set(id, project);
+    return Object.assign(project, { id });
+  }
+
+  /** A shared folder (KOBE-1204): saves directly, listed apart from the projects. */
+  addSharedFolder(name: string): { readonly id: string } & FakeDirectProject {
+    const folder = this.addDirectProject(name);
+    Object.assign(this.projects.at(-1) ?? {}, { kind: "folder", edit_access: "contributors" });
+    return folder;
   }
 
   /** A pending approval on the thread (the fake has one member: the run's user). */

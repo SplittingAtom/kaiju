@@ -1,0 +1,103 @@
+/**
+ * Shared folders over the shared API client (KOBE-1204; Shared Folders sections 3 and 4). A folder
+ * is a project of kind `folder`, so its people, history and downloads are the projects' and commits'
+ * APIs; here are the calls only folders need: their list, creating and editing one, where it is used,
+ * and saving directly (`packages/protocol/src/project-saves.ts`): each call is one version.
+ */
+import type { ProjectEditAccess } from "@kaiju/protocol";
+import { apiRequest, type ApiError, type ApiResult } from "../api/client";
+import type { Project } from "../projects/api";
+
+export interface FolderInput {
+  readonly name: string;
+  readonly description: string;
+  readonly editAccess: ProjectEditAccess;
+}
+
+/** A project the folder is attached to (UI5). */
+export interface FolderUse {
+  readonly id: string;
+  readonly name: string;
+  readonly archivedAt: string | null;
+}
+
+export interface FoldersApi {
+  list(includeArchived: boolean): Promise<ApiResult<readonly Project[]>>;
+  /** Workspace admins: folders whose owner left (SF10, "No owner: assign one"). */
+  noOwner(): Promise<ApiResult<readonly Project[]>>;
+  create(input: FolderInput): Promise<ApiResult<Project>>;
+  update(id: string, input: Partial<FolderInput>): Promise<ApiResult<Project>>;
+  usedIn(id: string): Promise<ApiResult<readonly FolderUse[]>>;
+}
+
+const enc = encodeURIComponent;
+
+function toBody(input: Partial<FolderInput>): Record<string, unknown> {
+  return {
+    ...(input.name === undefined ? {} : { name: input.name }),
+    ...(input.description === undefined ? {} : { description: input.description }),
+    ...(input.editAccess === undefined ? {} : { edit_access: input.editAccess }),
+  };
+}
+
+/** `folder` as typed: slashes around it and doubled ones mean nothing. */
+export const cleanFolder = (folder: string): string =>
+  folder
+    .split("/")
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .join("/");
+
+export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): FoldersApi {
+  const call = <T>(path: string, method: "GET" | "POST" | "PATCH" = "GET", json?: unknown) =>
+    apiRequest<T>(path, { method, json, teamId, fetchFn });
+  const base = (id: string) => `/v1/projects/${enc(id)}`;
+
+  /** Only folders, also when a server from before KOBE-1201 answers with its projects. */
+  const folders = async (path: string): Promise<ApiResult<readonly Project[]>> => {
+    const res = await call<{ projects: Project[] }>(path);
+    return res.ok ? { ...res, data: res.data.projects.filter((p) => p.kind === "folder") } : res;
+  };
+
+  return {
+    list: (includeArchived) =>
+      folders(`/v1/projects?kind=folder${includeArchived ? "&include_archived=true" : ""}`),
+    noOwner: () => folders("/v1/projects/no-owner?kind=folder"),
+    create: (input) => call("/v1/projects", "POST", { kind: "folder", ...toBody(input) }),
+    update: (id, input) => call(base(id), "PATCH", toBody(input)),
+    usedIn: async (id) => {
+      const res = await call<{ projects: FolderUse[] }>(`${base(id)}/used-in`);
+      return res.ok ? { ...res, data: res.data.projects } : res;
+    },
+  };
+}
+
+/** The words for a failed folder call (the server's own, except where they speak of projects). */
+export function describeFolderError(error: Pick<ApiError, "status" | "code" | "message">): string {
+  // A legal hold is a 409 `forbidden`, in its own words.
+  if (error.code === "forbidden" && error.status !== 403) return error.message;
+  switch (error.code) {
+    case "slug_taken":
+      return "Another project or shared folder already uses that name.";
+    case "last_owner":
+      return "A shared folder keeps at least one owner: make someone else an owner first.";
+    case "not_in_team":
+      return "That person is not in this workspace.";
+    case "read_only":
+    case "forbidden":
+      return "You can read this folder, not change it.";
+    case "archived":
+      return "This folder is archived, so it can't change.";
+    case "already_exists":
+      return "That is already there.";
+    default:
+      return error.message;
+  }
+}
+
+/** The same result with the error worded for people (see {@link describeFolderError}). */
+export function wordedFolder<T>(res: ApiResult<T>): ApiResult<T> {
+  return res.ok
+    ? res
+    : { ok: false, error: { ...res.error, message: describeFolderError(res.error) } };
+}

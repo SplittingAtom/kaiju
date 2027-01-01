@@ -10,6 +10,7 @@ import { RawBody, TestBrowser } from "./browser.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "./event-stream-fixture.js";
 import { FakeSandboxAuth } from "./fake-sandbox.js";
 import { MemoryObjects } from "./memory-objects.js";
+import { reviewChanges } from "./save-mode.js";
 import { KEYS } from "./sandbox-fixtures.js";
 import {
   createSandboxAuthenticator,
@@ -83,8 +84,11 @@ export interface World {
   readonly project: { readonly id: string; readonly slug: string };
 }
 
-/** admin: team admin. alice: contributor, the project's owner. bob: editor. carol: reader. */
-export async function world(): Promise<World> {
+/**
+ * admin: team admin. alice: contributor, the project's owner. bob: editor. carol: reader. The
+ * project reviews changes, which the commit suites are about; `direct` leaves it as it was created.
+ */
+export async function world(mode: "review" | "direct" = "review"): Promise<World> {
   const admin = await fx.person("admin");
   const alice = await fx.person("alice");
   const bob = await fx.person("bob");
@@ -103,6 +107,7 @@ export async function world(): Promise<World> {
   const made = await as.alice.post("/v1/projects", { name: `P ${randomBytes(2).toString("hex")}` });
   expect(made.status, JSON.stringify(made.json)).toBe(201);
   const project = made.json as { id: string; slug: string };
+  if (mode === "review") await reviewChanges(fx.admin, project.id);
   const added = await as.alice.post(`/v1/projects/${project.id}/members`, {
     user_id: bob.id,
     role: "editor",

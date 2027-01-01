@@ -50,6 +50,7 @@ const FIXED_ROUTES = [
   "/admin/team/agents/new",
   "/me/approvals",
   "/me/connectors",
+  "/me/folders",
   "/me/memory",
   "/me/projects",
   "/me/schedules",
@@ -78,6 +79,7 @@ const DETAILS = [
   { list: "/me/skills?tab=workbench", link: /^\/me\/skills\/drafts\/[^/]+$/ },
   { list: "/me/skills", link: /^\/me\/skills\/catalog\/[^/]+$/ },
   { list: "/me/projects", link: /^\/me\/projects\/[^/]+$/ },
+  { list: "/me/folders", link: /^\/me\/folders\/[^/]+$/ },
   { list: "/admin/site/skill-review", link: /^\/admin\/site\/skill-review\/[^/]+$/ },
   { list: "/admin/site/skill-tags", link: /^\/admin\/site\/skill-tags\/catalog\/[^/]+$/ },
 ] as const;

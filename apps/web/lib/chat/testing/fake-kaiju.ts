@@ -19,6 +19,7 @@ import { FakeCore } from "./fake/core";
 import { connectorPromptsArea } from "./fake/connector-prompts";
 import { egressArea } from "./fake/egress";
 import { memoryArea } from "./fake/memory";
+import { directSavesArea } from "./fake/direct-saves";
 import { projectsArea } from "./fake/projects";
 import { runsArea } from "./fake/runs";
 import {
@@ -49,6 +50,7 @@ const OPEN_AREAS: readonly FakeArea[] = [accountArea, artifactsArea, workspaceAr
 const TEAM_AREAS: readonly FakeArea[] = [
   teamAccountArea,
   threadsArea,
+  directSavesArea,
   projectsArea,
   runsArea,
   approvalsArea,
