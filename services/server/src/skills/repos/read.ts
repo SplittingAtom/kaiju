@@ -48,6 +48,8 @@ export interface OpenSkillsRepo {
   readonly names: readonly string[];
   /** A skill's files as its author wrote them; throws {@link ImportError} on a refused tree. */
   files(name: string): Promise<Map<string, Uint8Array>>;
+  /** A file at the repository's top, beside the folder; null when it isn't there. */
+  rootFile(name: string): Promise<Uint8Array | null>;
 }
 
 const PACKAGE_CAPS = {
@@ -73,6 +75,12 @@ export async function withSkillsRepo<T>(
         const files = await readTreeFiles(fetched.repo, trees.get(name) as string, PACKAGE_CAPS);
         files.delete(PROVENANCE_PATH);
         return files;
+      },
+      async rootFile(name) {
+        const { tree } = await git.readTree({ fs, dir: fetched.repo, oid: fetched.tree });
+        const entry = tree.find((e) => e.path === name && e.type === "blob");
+        if (!entry) return null;
+        return (await git.readBlob({ fs, dir: fetched.repo, oid: entry.oid })).blob;
       },
     });
   } finally {

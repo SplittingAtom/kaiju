@@ -123,6 +123,30 @@ describe("topic tag repositories (KOBE-1191)", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
 
+  it("says that a skill the Catalog already has does not get the tag (KOBE-1198)", async () => {
+    const taken = {
+      id: "e-plans",
+      name: "plans",
+      summary: null,
+      verdict: null,
+      semver: "1.0.0",
+      packageHash: "a".repeat(64),
+      changelog: null,
+      state: "conflicting" as const,
+      problem: { code: "name_taken" as const, message: "Your Catalog already has it." },
+      installedSemver: null,
+      editedHere: false,
+      catalogSkillId: null,
+    };
+    stubApi({ [`GET ${BASE}`]: [200, list(repo({ active: true, skills: [taken] }))] });
+    renderSite(<SkillReposPage />);
+    expect(
+      await screen.findByText(
+        "Your Catalog already has it. So it does not get the tag finance here.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("marks a skill that is gone and offers no Update for a topic tag (1191 ac-4)", async () => {
     const entry = {
       problem: null,

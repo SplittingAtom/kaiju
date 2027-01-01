@@ -242,6 +242,7 @@ export function SkillRepoSkills({
               key={s.id}
               skill={s}
               site={site}
+              tag={repo.tag?.name ?? null}
               reviewable={!site && repo.active && repo.enabled}
               busy={update.pending || compare.pending}
               onCompare={(x) => void open(x)}
@@ -335,6 +336,7 @@ function Evidence({ skill, diff }: { readonly skill: Offered; readonly diff: Rep
 function SkillRow({
   skill: s,
   site,
+  tag,
   reviewable,
   busy,
   onCompare,
@@ -342,6 +344,8 @@ function SkillRow({
 }: {
   readonly skill: SkillRepoEntryView;
   readonly site: boolean;
+  /** The topic tag the repository is for; null for the site's own. */
+  readonly tag: string | null;
   /** Approve and Reject are open: the repository decides its tag. */
   readonly reviewable: boolean;
   readonly busy: boolean;
@@ -377,7 +381,10 @@ function SkillRow({
         )}
         {s.problem && (
           <p className="m-0 mt-1 text-sm">
-            {s.problem.message} {NEXT[s.problem.code]}
+            {s.problem.message}{" "}
+            {s.problem.code === "name_taken" && tag !== null
+              ? `So it does not get the tag ${tag} here.`
+              : NEXT[s.problem.code]}
           </p>
         )}
         {s.editedHere && s.state === "newer" && s.catalogSkillId && (
