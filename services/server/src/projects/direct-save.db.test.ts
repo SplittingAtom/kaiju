@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
 import { FOLDER_FILES_MAX, PROJECT_FILES_MAX, type ProjectSaveChange } from "@kaiju/protocol";
@@ -31,6 +32,7 @@ import {
 import { RawBody } from "../testing/browser.js";
 import { whereabouts } from "./file-versions.js";
 import { saveDirectly, type SaveDeps } from "./save.js";
+import { stageUpload } from "./uploads.js";
 
 /** KOBE-1202 (Shared Folders SV1, SV2, section 9): saving without a checkout. */
 
@@ -992,5 +994,87 @@ describe("re-review findings", () => {
       objects.delete = remove;
     }
     await deletedSoon(w, id);
+  });
+});
+
+describe("counting the waiting uploads", () => {
+  /** `n` uploads of `size` bytes waiting for each of these members, as rows only. */
+  const waiting = (w: FolderWorld, members: readonly string[], n: number, size = 1) =>
+    fx.admin.query(
+      `INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id, enqueued_at)
+       SELECT $1::uuid, 'kaiju/teams/' || $1::uuid || '/projects/' || $2::uuid || '/staged/' || m || '/'
+                  || gen_random_uuid() || '.' || $5::text, $2::uuid, m::uuid, now() + interval '1 hour'
+         FROM unnest($3::text[]) m, generate_series(1, $4::int)`,
+      [w.team, w.folder.id, members, n, size],
+    );
+
+  it("takes no time with 12,000 of them, under the lock every other write waits for", async () => {
+    const w = await folderWorld();
+    const { alice, bob, carol } = w.people;
+    await waiting(w, [alice.id, bob.id, carol.id], 4000);
+    const times: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const from = performance.now();
+      expect((await stage(w.dave, w.folder.id, "a.md", "x")).status).toBe(201);
+      times.push(performance.now() - from);
+    }
+    // About 20 ms; with a pattern match on every key it was 620 ms. The fastest of five: no noise.
+    expect(Math.min(...times)).toBeLessThan(250);
+    // They are counted: 12,005 bytes with these, and one byte more than the quota is too much.
+    await limitTeam(w, 12_010, null);
+    expect((await stage(w.dave, w.folder.id, "a.md", "x".repeat(6))).status).toBe(507);
+    expect((await stage(w.dave, w.folder.id, "a.md", "x".repeat(5))).status).toBe(201);
+  });
+
+  it("one member may have 5,000", async () => {
+    const w = await folderWorld();
+    await waiting(w, [w.daveId], 4999, 0);
+    expect((await stage(w.dave, w.folder.id, "a.md", "x")).status).toBe(201);
+    const over = await stage(w.dave, w.folder.id, "a.md", "x");
+    expect([over.status, over.json.code]).toEqual([507, "uploads_waiting"]);
+    expect(over.json.message).toContain("5,000 uploads");
+    expect((await stage(w.as.alice, w.folder.id, "a.md", "x")).status).toBe(201);
+  });
+
+  it("other keys in the queue neither count nor break it, whatever the configured prefix", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const root = `kaiju/teams/${w.team}`;
+    const mine = `projects/${id}/staged/${w.daveId}`;
+    for (const key of [
+      `${root}/${mine}/no-size`,
+      `${root}/${mine}/x.`,
+      `${root}/${mine}/x.12a`,
+      `${root}/${mine}/x.-5`,
+      `${root}/${mine}/x.${"9".repeat(40)}`,
+      `${root}/projects/${id}/blobs/staged.500`,
+      `${root}/threads/${id}/staged/${w.daveId}/x.500`,
+      `other/${root}/${mine}/x.500`,
+    ]) {
+      await fx.admin.query(
+        `INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id)
+         VALUES ($1, $2, $3, $4)`,
+        [w.team, key, id, w.daveId],
+      );
+    }
+    await limitTeam(w, 100, null);
+    expect((await stage(w.dave, id, "a.md", "x".repeat(60))).status).toBe(201);
+    expect((await stage(w.dave, id, "a.md", "x".repeat(41))).status).toBe(507);
+
+    const upload = (size: number) =>
+      stageUpload(
+        {
+          db: fx.db,
+          blobs: { objects, prefix: "a_b/staged/c.1/" },
+          limits: { quotaDefaultBytes: 1e9, maxObjectsDefault: 1e6 },
+          maxWaitingBytes: 1e9,
+          log: silent,
+        },
+        { teamId: w.team, userId: w.daveId },
+        id,
+        { size, body: Readable.from([Buffer.alloc(size)]) },
+      );
+    expect(await upload(60)).toMatchObject({ ok: true });
+    expect(await upload(41)).toMatchObject({ ok: false, error: "quota_exceeded" });
   });
 });

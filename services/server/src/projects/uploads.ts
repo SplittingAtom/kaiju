@@ -26,7 +26,9 @@ import { queueProjectBlobs } from "./tree.js";
  */
 
 const UUID = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
-const STAGED = `/projects/${UUID}/staged/${UUID}/${UUID}\\.[0-9]+$`;
+
+/** Uploads one member may have stored in a Workspace without having saved them. */
+export const MAX_WAITING_UPLOADS = 5_000;
 
 export function stagedKey(
   prefix: string,
@@ -47,23 +49,38 @@ export function stagedKey(
  */
 const SETTLED = sql.raw(`timestamptz '1970-01-01 00:00:00+00'`);
 
-/** Stored uploads that count: of the Workspace, and the bytes of this member's. */
+/**
+ * Stored uploads that count: of the Workspace, and of this member. Runs under the Workspace's
+ * storage lock over its whole deletion queue, so a key is taken apart with plain string functions
+ * (a pattern match cost 50 times as much). Keys of another shape are not uploads.
+ */
 async function stagedTotals(
   tx: KaijuTx,
+  prefix: string,
   { teamId, userId }: WorkspaceOwner,
-): Promise<{ readonly bytes: number; readonly objects: number; readonly ownBytes: number }> {
-  const res = await tx.execute<{ bytes: string; objects: string; own: string }>(sql`
-    SELECT count(*) AS objects, COALESCE(sum(q.size), 0) AS bytes,
-           COALESCE(sum(q.size) FILTER (WHERE q.owner_user_id = ${userId}), 0) AS own
-      FROM (SELECT owner_user_id, substring(key from '\\.([0-9]+)$')::bigint AS size
-              FROM retention_blob_deletions
-             WHERE team_id = ${teamId} AND enqueued_at > ${SETTLED}
-               AND key LIKE '%/staged/%' AND key ~ ${STAGED}) q`);
+): Promise<{ bytes: number; objects: number; ownBytes: number; ownObjects: number }> {
+  const root = `${prefix}teams/${teamId}/projects/`;
+  const size = sql`split_part(q.key, '.', -1)`;
+  const res = await tx.execute<
+    Record<"bytes" | "objects" | "own_bytes" | "own_objects", string>
+  >(sql`
+    SELECT count(u.size) AS objects, COALESCE(sum(u.size), 0) AS bytes,
+           count(u.size) FILTER (WHERE u.own) AS own_objects,
+           COALESCE(sum(u.size) FILTER (WHERE u.own), 0) AS own_bytes
+      FROM (SELECT q.owner_user_id = ${userId} AS own,
+                   CASE WHEN split_part(substr(q.key, ${root.length + 1}::integer), '/', 2) = 'staged'
+                         AND length(${size}) BETWEEN 1 AND 15
+                         AND translate(${size}, '0123456789', '') = ''
+                        THEN ${size}::bigint END AS size
+              FROM retention_blob_deletions q
+             WHERE q.team_id = ${teamId} AND q.enqueued_at > ${SETTLED}
+               AND starts_with(q.key, ${root})) u`);
   const row = res.rows[0];
   return {
     bytes: Number(row?.bytes ?? 0),
     objects: Number(row?.objects ?? 0),
-    ownBytes: Number(row?.own ?? 0),
+    ownBytes: Number(row?.own_bytes ?? 0),
+    ownObjects: Number(row?.own_objects ?? 0),
   };
 }
 
@@ -129,7 +146,7 @@ class ExactMeter extends UploadMeter {
 export type StageResult =
   | { readonly ok: true; readonly upload: ProjectUpload }
   | { readonly ok: false; readonly error: "quota_exceeded"; readonly limit: "bytes" | "objects" }
-  /** The member has too much uploaded and not saved; `maxBytes` is the limit. */
+  /** The member has too much, or too many files, uploaded and not saved. */
   | { readonly ok: false; readonly error: "uploads_waiting"; readonly maxBytes: number }
   | { readonly ok: false; readonly error: "size_mismatch" | "storage_failed" };
 
@@ -158,8 +175,13 @@ export async function stageUpload(
   const over = await withTeam(db, owner.teamId, async (tx) => {
     // Under the team's storage lock: two uploads that fit alone cannot both pass the limit.
     await lockTeamStorage(tx, owner.teamId);
-    const waiting = await stagedTotals(tx, owner);
-    if (waiting.ownBytes + size > deps.maxWaitingBytes) return "own" as const;
+    const waiting = await stagedTotals(tx, blobs.prefix, owner);
+    if (
+      waiting.ownBytes + size > deps.maxWaitingBytes ||
+      waiting.ownObjects >= MAX_WAITING_UPLOADS
+    ) {
+      return "own" as const;
+    }
     const limit = await overLimit(
       tx,
       owner.teamId,

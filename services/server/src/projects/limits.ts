@@ -31,6 +31,6 @@ export function fileTooLargeMessage(maxBytes: number, path?: ProjectFile["path"]
     : `${path} is too large: a file here can be at most ${size(maxBytes)}.`;
 }
 
-export const uploadsWaitingMessage = (maxBytes: number): string =>
-  `You have up to ${size(maxBytes)} of uploads that are not saved, the most one member can have here. ` +
+export const uploadsWaitingMessage = (maxBytes: number, maxUploads: number): string =>
+  `You have too many uploads that are not saved: one member can have at most ${size(maxBytes)} and ${maxUploads.toLocaleString("en-US")} uploads here. ` +
   "Save them first, or try again tomorrow: uploads nobody saves are removed.";

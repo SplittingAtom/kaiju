@@ -291,7 +291,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           "503": json("Error", "`storage_unavailable`."),
           "507": json(
             "ProjectQuotaError",
-            "`quota_exceeded {limit: bytes|objects}`. Or an Error: `uploads_waiting`, over 10 GiB of the caller's uploads in the Workspace are not saved.",
+            "`quota_exceeded {limit: bytes|objects}`. Or an Error: `uploads_waiting`, the caller has 10 GiB or 5,000 uploads in the Workspace that are not saved.",
           ),
         },
         {

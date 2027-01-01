@@ -17,7 +17,7 @@ import {
 } from "../../projects/limits.js";
 import { projectWriteBlock } from "../../projects/repo-state.js";
 import { saveDirectly, type SaveResult } from "../../projects/save.js";
-import { stageUpload } from "../../projects/uploads.js";
+import { MAX_WAITING_UPLOADS, stageUpload } from "../../projects/uploads.js";
 import { DEFAULT_MAX_WAITING_BYTES } from "../../uploads/settings.js";
 import {
   fail,
@@ -162,7 +162,12 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
     if (stored.ok) return c.json(stored.upload, 201);
     if (stored.error === "quota_exceeded") return quota(c, stored.limit);
     if (stored.error === "uploads_waiting") {
-      return fail(c, 507, "uploads_waiting", uploadsWaitingMessage(stored.maxBytes));
+      return fail(
+        c,
+        507,
+        "uploads_waiting",
+        uploadsWaitingMessage(stored.maxBytes, MAX_WAITING_UPLOADS),
+      );
     }
     if (stored.error === "size_mismatch") {
       return invalidRequest(c, "The file did not arrive whole. Upload it again.");
