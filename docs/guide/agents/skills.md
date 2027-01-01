@@ -461,6 +461,19 @@ backup** stops it, as does disconnecting the git connection or deleting the work
 don't see the repository or its skills through this. The audit log records the change and each push by
 id only (`skill.backup.*`).
 
+### Restore skills from the workspace's backup
+
+While the backup is set up, **Restore from the backup** brings skills back, for example one you deleted:
+
+1. Press **Show the skills in the backup**. The list is what the branch holds now: the newest version
+   of each skill.
+2. Tick up to 20 skills and press **Restore as drafts**.
+
+Each one becomes your own private draft in the Workbench, checked like an upload. Nothing is published:
+open the draft and save it as a version, which is scanned and reviewed as usual. A skill whose name the
+workspace already uses can't be restored, so nothing is overwritten; rename or delete that one first. A
+restored skill starts a new history, so give it a version number above the last one in the backup.
+
 ## Related
 
 - [Agents](agents.md)

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,6 +39,7 @@ const envelope = new Envelope("e".repeat(48));
 /** The token of the chart's Secret. */
 let helm: typeof CREDS | null = CREDS;
 
+const MIRROR = "/v1/site/skills/registry/mirror";
 const versionIds: Record<string, string> = {};
 
 async function publish(name: string, semver: string, state = "approved"): Promise<string> {
@@ -144,7 +146,11 @@ beforeAll(async () => {
   git = await startGitServer({ credentials: CREDS, tls: cert, publicRepos: new Set(["open"]) });
   // The app gets a handle that counts kicks (sweeps run explicitly here, for determinism).
   h = await openHarness({ blobs, envelope }, () => ({
-    skillMirror: { kick: () => void (kicks += 1), access: (url) => mirror.access(url) },
+    skillMirror: {
+      kick: () => void (kicks += 1),
+      access: (url) => mirror.access(url),
+      reader: (url, at) => mirror.reader(url, at),
+    },
   }));
   adminId = await h.createUser("admin@mirror.test", "admin");
   await h.createUser("member@mirror.test");
@@ -535,6 +541,67 @@ describe("the catalog's git mirror (KOBE-343)", () => {
     const back = await admin.patch(`/v1/site/skill-repos/${source.id}`, { url });
     expect(back.status).toBe(409);
     expect(back.json).toMatchObject({ code: "is_backup" });
+  });
+
+  it("restores Catalog skills as the Site admin's drafts, also while the backup is off (KOBE-1195)", async () => {
+    await publish("restore-me", "1.0.0");
+    await publish("still-here", "1.0.0");
+    const url = git.repo("restore");
+    await setMirror(url);
+    await mirror.sweep();
+    await admin.put("/v1/site/skills/registry/settings", { mirror: { enabled: false, url } });
+    // As on a new Site, whose Catalog doesn't have it.
+    await h.admin.query(
+      `UPDATE registry_skills SET name = 'renamed-away' WHERE name = 'restore-me'`,
+    );
+    const team = randomUUID();
+    await h.admin.query(`INSERT INTO teams (id, slug, name) VALUES ($1, 'restore', 'Restore')`, [
+      team,
+    ]);
+    await h.admin.query(
+      `INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'member')`,
+      [team, adminId],
+    );
+    const before = admin.team;
+    await admin.put("/v1/me/teams/active", { teamId: team });
+    admin.team = team;
+    try {
+      const list = await admin.get(`${MIRROR}/skills`);
+      expect(list.status, JSON.stringify(list.json)).toBe(200);
+      const named = (n: string) =>
+        (list.json.skills as { name: string }[]).find((s) => s.name === n);
+      expect(named("restore-me")).toMatchObject({ semver: "1.0.0", exists: false, problem: null });
+      expect(named("still-here")).toMatchObject({ exists: true });
+      const back = await admin.post(`${MIRROR}/restore`, { names: ["restore-me", "still-here"] });
+      expect(back.status, JSON.stringify(back.json)).toBe(200);
+      expect(back.json.skills).toMatchObject([
+        { name: "restore-me", draftId: expect.any(String) },
+        { name: "still-here", draftId: null },
+      ]);
+      const drafts = await h.admin.query(
+        `SELECT team_id, owner_user_id, name, started_from, shared FROM skill_drafts WHERE team_id = $1`,
+        [team],
+      );
+      expect(drafts.rows).toEqual([
+        {
+          team_id: team,
+          owner_user_id: adminId,
+          name: "restore-me",
+          started_from: "backup",
+          shared: false,
+        },
+      ]);
+      expect(await audits("registry.mirror.restored")).toMatchObject([
+        { teamId: team, name: "restore-me" },
+      ]);
+      helm = null;
+      expect((await admin.get(`${MIRROR}/skills`)).json.code).toBe("no_backup");
+    } finally {
+      helm = CREDS;
+      admin.team = before;
+    }
+    expect((await member.get(`${MIRROR}/skills`)).status).toBe(403);
+    expect((await member.post(`${MIRROR}/restore`, { names: ["x"] })).status).toBe(403);
   });
 
   it("is for Site admins only", async () => {

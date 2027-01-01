@@ -465,6 +465,13 @@ export const SKILLS_EVENTS = {
   }),
   /** A Site admin said that the backup's repository may be public, before the first push to it. */
   "registry.mirror.public_confirmed": event("site", { url: z.string().max(512) }),
+  /** A Site admin brought a skill back from the Catalog's backup as their own draft (KOBE-1195). */
+  "registry.mirror.restored": event("site", {
+    draftId: id,
+    teamId: id,
+    name: catalogName,
+    commit: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
   /** A Site admin asked the mirror to retry its failed versions now (KOBE-343). */
   "registry.mirror.retried": event("site", { versions: count }),
   /**
@@ -481,6 +488,13 @@ export const SKILLS_EVENTS = {
   "skill.backup.failed": event("team", {
     skillId: id.optional(),
     version: z.number().int().positive().optional(),
+  }),
+  /** A Workspace admin brought a skill back from the backup as their own draft (KOBE-1195). */
+  "skill.backup.restored": event("team", {
+    draftId: id,
+    connectionId: id,
+    hostRepoId: z.string().max(64),
+    commitSha: z.string().regex(/^[0-9a-f]{40}$/),
   }),
   /** A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23). */
   "registry.evals_rerun": event("site", { registryVersionId: id, evalRunId: id, teamId: id }),
@@ -881,7 +895,7 @@ export const SKILLS_EVENTS = {
   "skill.draft.created": event("team", {
     draftId: id,
     name: catalogName,
-    startedFrom: z.enum(["blank", "template", "thread", "fork", "upload", "git"]),
+    startedFrom: z.enum(["blank", "template", "thread", "fork", "upload", "git", "backup"]),
     /** A fork's parent: the version copied (KOBE-322 review N3). */
     parent: z
       .strictObject({

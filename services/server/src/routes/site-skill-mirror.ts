@@ -1,12 +1,13 @@
 import {
   confirmPublicBackupSchema,
   skillBackupUpdateSchema,
+  skillRestoreSchema,
   type SkillMirrorStatus,
 } from "@kaiju/protocol";
-import { decideEgress, loadEgressCeiling } from "@kaiju/db";
+import { decideEgress, loadEgressCeiling, withTeam } from "@kaiju/db";
 import { Hono } from "hono";
 import type { AuthVariables } from "../auth/session.js";
-import { requireSitePermission } from "../authz/middleware.js";
+import { requireSitePermission, requireTeam, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { readRegistrySettings } from "../skills/registry/settings.js";
 import { invalidRequest, parseBody } from "../http/request.js";
@@ -16,8 +17,21 @@ import {
   readBackup,
   setCatalogBackup,
 } from "../skills/mirror/backup.js";
+import { recordAudit } from "../audit/record.js";
+import { teamRoleAllows } from "../authz/permissions.js";
+import { hitRateLimit } from "../rate-limit.js";
+import { IMPORT_DEADLINE_MS } from "../skills/import/service.js";
+import { SKILL_UPLOAD_RATE } from "../skills/limits.js";
+import {
+  catalogSkillNames,
+  listBackup,
+  restoreFromBackup,
+  workspaceSkillNames,
+  type BackupAt,
+} from "../skills/restore/from-backup.js";
+import { answerRead, tooMany } from "./skill-restore-answers.js";
 import { mirrorCounts, retryMirrorNow } from "../skills/mirror/mirror-store.js";
-import type { MirrorAccess } from "../skills/mirror/runner.js";
+import type { MirrorAccess, MirrorReader } from "../skills/mirror/runner.js";
 
 /** What the routes need of the mirror job: a kick, and what this server lacks to push. */
 export interface MirrorKick {
@@ -25,6 +39,7 @@ export interface MirrorKick {
 }
 export interface SkillMirrorHandle extends MirrorKick {
   access(url: string | null): Promise<MirrorAccess>;
+  reader(url: string, deadlineAt: number): Promise<MirrorReader | null>;
 }
 
 /**
@@ -124,6 +139,68 @@ export function siteSkillMirrorRoutes(
     mirror?.kick();
     return c.json({ versions });
   });
+
+  /** The configured backup, whether or not it is on now: a new Site restores before it pushes. */
+  const source = async (): Promise<BackupAt | null> => {
+    const { url, branch } = (await readRegistrySettings(db)).mirror;
+    const reader = url ? await mirror?.reader(url, Date.now() + IMPORT_DEADLINE_MS) : null;
+    if (!url || !reader) return null;
+    return {
+      url,
+      branch: branch ?? "main",
+      http: reader.http,
+      secret: reader.credentials?.token,
+      username: reader.credentials?.username,
+    };
+  };
+  const NO_BACKUP = {
+    code: "no_backup",
+    message: "Set up the backup's address and token first. It doesn't have to be on.",
+  };
+  const mayRead = (userId: string) => hitRateLimit(db, `skill-upload:${userId}`, SKILL_UPLOAD_RATE);
+
+  // The skills in the backup (KOBE-1195).
+  app.get("/skills", async (c) => {
+    if (!(await mayRead(c.get("user").id))) return tooMany(c);
+    const at = await source();
+    if (!at) return c.json(NO_BACKUP, 409);
+    return answerRead(c, async () => c.json(await listBackup(at, () => catalogSkillNames(db))));
+  });
+
+  // The chosen ones, as the Site admin's own drafts in the Workspace they are in.
+  const restore = new Hono<{ Variables: TeamVariables }>();
+  restore.use(requireTeam(deps));
+  restore.post("/", async (c) => {
+    if (!teamRoleAllows(c.get("team").role, "team.personal.create"))
+      return c.json({ code: "forbidden", message: "Your team role doesn't allow drafts." }, 403);
+    const body = await parseBody(c, skillRestoreSchema);
+    if (!body) return invalidRequest(c, "Choose the skills to bring back.");
+    if (!(await mayRead(c.get("user").id))) return tooMany(c);
+    const at = await source();
+    if (!at) return c.json(NO_BACKUP, 409);
+    const teamId = c.get("team").id;
+    const ctx = { db, teamId, viewer: { userId: c.get("user").id, role: c.get("team").role } };
+    return answerRead(c, async () =>
+      c.json({
+        skills: await restoreFromBackup(ctx, at, {
+          names: body.names,
+          taken: async () =>
+            new Set([
+              ...(await catalogSkillNames(db)),
+              ...(await withTeam(db, teamId, (tx) => workspaceSkillNames(tx, teamId))),
+            ]),
+          takenMessage: "The Catalog or your Workspace has a skill with that name.",
+          record: async (tx, draft, commit) => {
+            await recordAudit(tx, {
+              action: "registry.mirror.restored",
+              target: { draftId: draft.id, teamId, name: draft.name, commit },
+            });
+          },
+        }),
+      }),
+    );
+  });
+  app.route("/restore", restore);
 
   return app;
 }

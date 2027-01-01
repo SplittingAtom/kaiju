@@ -6,10 +6,13 @@ import { addCeilingDomain } from "../../../lib/admin/api/site/egress";
 import {
   confirmPublicBackup,
   getSkillMirrorStatus,
+  listCatalogBackupSkills,
   putSkillBackup,
+  restoreCatalogBackupSkills,
   retrySkillMirror,
   type SkillMirrorStatus,
 } from "../../../lib/admin/api/site/skill-registry";
+import { fetchMyTeams, teamToActivate } from "../../../lib/teams";
 import {
   Button,
   Checkbox,
@@ -26,6 +29,7 @@ import {
 } from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
+import { RestoreSkills } from "../restore-skills";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 
 /**
@@ -42,6 +46,22 @@ export const MISSING_TEXT: Readonly<Record<string, string>> = {
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never");
 
+const NO_TEAM = {
+  ok: false,
+  error: {
+    code: "no_team",
+    status: 0,
+    message: "Drafts live in a Workspace, and you are in none. Join one first.",
+  },
+} as const;
+
+/** Drafts live in a Workspace: the one the Site admin is in. */
+async function restoreHere(names: readonly string[]) {
+  const my = await fetchMyTeams().catch(() => null);
+  const teamId = my && (my.activeTeamId ?? teamToActivate(my, null));
+  return teamId ? restoreCatalogBackupSkills(teamId, names) : NO_TEAM;
+}
+
 export function SkillBackup() {
   const { state, reload } = useResource(getSkillMirrorStatus);
   // Outside the form, which starts over on the saved setup: the notice outlives the reload.
@@ -50,7 +70,7 @@ export function SkillBackup() {
     <Section title="Back up to git" className="my-6">
       <p className="m-0 mb-3 max-w-2xl text-sm text-console-muted">
         Kaiju copies every published version of the Catalog&apos;s skills to a git repository. It
-        only adds commits and never reads skills back from there.
+        only adds commits, and reads skills back only when you restore them.
       </p>
       <ResourceView state={state} label="backup status">
         {(s: SkillMirrorStatus) => (
@@ -63,6 +83,7 @@ export function SkillBackup() {
               onSaved={reload}
             />
             <MutationStatus error={mutation.error} notice={mutation.notice} />
+            {s.url && <RestoreSkills load={listCatalogBackupSkills} restore={restoreHere} />}
           </>
         )}
       </ResourceView>

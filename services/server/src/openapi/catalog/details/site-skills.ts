@@ -28,6 +28,7 @@ import { siteSkillsEditDetails } from "./site-skills-edit.js";
 import { siteSkillsQuickSetupDetails } from "./site-skills-quick-setup.js";
 import { siteSkillReposDetails } from "./site-skill-repos.js";
 import { publisher } from "./site-skills-json.js";
+import { listBackupDetail, restoreBackupDetail } from "./skill-restore.js";
 
 /**
  * Request and response schemas of the "Site: skills" catalog area (KOBE-771): the blocklist and
@@ -254,6 +255,8 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
     response: untyped("SkillBackupConfirmed", obj({ confirmed: { const: true } })),
     errors: ["409"],
   },
+  "get /v1/site/skills/registry/mirror/skills": listBackupDetail,
+  "post /v1/site/skills/registry/mirror/restore": restoreBackupDetail,
   "post /v1/site/skills/registry/mirror/retry": {
     body: null,
     response: untyped(

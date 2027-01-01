@@ -9,6 +9,7 @@ import {
   bare,
   forgejo,
   fx,
+  git,
   hostRepo,
   must,
   objects,
@@ -17,6 +18,7 @@ import {
   world,
   type World,
 } from "../../testing/git-conversion-fixture.js";
+import { commitOnHost } from "../../testing/git-host-commits.js";
 import type { Person } from "../../testing/event-stream-fixture.js";
 import { backUpTeam, sweepTeamBackups } from "./runner.js";
 
@@ -333,6 +335,74 @@ describe("a Workspace's skill backup (KOBE-1194)", () => {
     await sweepTeamBackups(deps());
     expect(await pass(d)).toEqual({ ran: false, reason: "off" });
     expect(tags(second)).toEqual([]);
+  });
+
+  it("restores chosen skills as drafts only; a name in use is refused (KOBE-1195)", async () => {
+    const w = await world();
+    const repo = newRepo();
+    expect((await call(w.admin, "GET", "/skills")).json.code).toBe("off");
+    const gone = await skill(w, "gone");
+    await version(w, gone, "gone", 1, "1.0.0");
+    await version(w, gone, "gone", 2, "1.1.0");
+    const here = await skill(w, "here");
+    await version(w, here, "here", 1, "1.0.0");
+    await set(w, repo);
+    await pass(w);
+    await fx.admin.query(
+      `UPDATE team_skills SET archived_at = now(), deleted_at = now() WHERE id = $1`,
+      [gone],
+    );
+    // Someone broke one skill's files on the host: it is listed with the reason.
+    commitOnHost(git.root, `acme/${repo}`, { "skills/broken/notes.txt": "no SKILL.md" }, "Break");
+    const count = async () =>
+      (
+        await fx.admin.query<{ skills: string; versions: string; reviews: string }>(
+          `SELECT (SELECT count(*) FROM team_skills WHERE team_id = $1) AS skills,
+                  (SELECT count(*) FROM team_skill_versions WHERE team_id = $1) AS versions,
+                  (SELECT count(*) FROM team_skill_reviews WHERE team_id = $1) AS reviews`,
+          [w.team],
+        )
+      ).rows[0];
+    const before = await count();
+
+    for (const p of [w.owner, w.member]) {
+      expect((await call(p, "GET", "/skills")).status).toBe(403);
+      expect((await call(p, "POST", "/restore", { names: ["gone"] })).status).toBe(403);
+    }
+    const list = await call(w.admin, "GET", "/skills");
+    expect(list.status, list.text).toBe(200);
+    expect(list.json.skills).toMatchObject([
+      { name: "broken", exists: false, problem: expect.stringMatching(/SKILL\.md/) },
+      { name: "gone", description: "Does it.", exists: false, problem: null },
+      { name: "here", exists: true, problem: null },
+    ]);
+    const back = await call(w.admin, "POST", "/restore", {
+      names: ["gone", "here", "broken", "never-there"],
+    });
+    expect(back.status, back.text).toBe(200);
+    const [restored, ...refused] = back.json.skills;
+    expect(restored).toMatchObject({ name: "gone", draftId: expect.any(String) });
+    expect(refused.map((r: { draftId: unknown }) => r.draftId)).toEqual([null, null, null]);
+    expect(refused[0].message).toBe("The Workspace has a skill with that name.");
+    // ac-1 and ac-3: a private draft of the caller with the newest files; nothing else changed.
+    expect(await count()).toEqual(before);
+    const draft = await w.admin.browser.request("GET", `/v1/skills/drafts/${restored.draftId}`);
+    expect(draft.json.draft).toMatchObject({
+      name: "gone",
+      startedFrom: "backup",
+      shared: false,
+      origin: null,
+    });
+    const script = await w.admin.browser.request(
+      "GET",
+      `/v1/skills/drafts/${restored.draftId}/files/scripts/run.py`,
+    );
+    expect(script.text).toContain("1.1.0");
+    // ac-4, by ids only.
+    const audit = (await audits(w)).filter((a) => a.action === "skill.backup.restored");
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.target).toMatchObject({ draftId: restored.draftId });
+    expect(JSON.stringify(audit)).not.toMatch(/gone|acme/);
   });
 
   it("the sweep visits every Workspace with a backup", async () => {

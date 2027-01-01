@@ -6,7 +6,9 @@ import type {
   RegistrySettings,
   RegistrySettingsUpdate,
   RegistryTeamCreate,
+  BackedUpSkills,
   SkillBackupUpdate,
+  SkillRestoreResult,
   SkillMirrorStatus,
 } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
@@ -54,4 +56,20 @@ export function confirmPublicBackup(url: string): Promise<ApiResult<{ confirmed:
 /** Makes every failed version due now (audited). */
 export function retrySkillMirror(): Promise<ApiResult<{ versions: number }>> {
   return apiRequest(`${MIRROR_PATH}/retry`, { method: "POST", json: {} });
+}
+
+/** The skills in the Catalog's backup, and the chosen ones as the caller's drafts (KOBE-1195). */
+export function listCatalogBackupSkills(): Promise<ApiResult<BackedUpSkills>> {
+  return apiRequest("/v1/site/skills/registry/mirror/skills");
+}
+
+export function restoreCatalogBackupSkills(
+  teamId: string,
+  names: readonly string[],
+): Promise<ApiResult<SkillRestoreResult>> {
+  return apiRequest("/v1/site/skills/registry/mirror/restore", {
+    method: "POST",
+    json: { names },
+    teamId,
+  });
 }

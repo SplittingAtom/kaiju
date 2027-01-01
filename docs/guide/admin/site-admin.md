@@ -351,9 +351,25 @@ If anyone can read the repository, Kaiju pushes nothing until you press **Back u
 repository**: every published skill becomes public, and git history can't take it back.
 
 Each version becomes a commit under `skills/<name>/` and a tag `<name>/v<version>`. Kaiju only adds
-commits: it never rewrites history, never force-pushes and never reads skills back from there. New
+commits: it never rewrites history and never force-pushes. New
 versions are pushed after they are published. A push that fails is tried again by itself, and the page
 shows the reason with **Retry now**. Withdrawn and revoked versions are not pushed.
+
+#### Restore skills from the backup
+
+To get skills back, on this Site or on a new one:
+
+1. Under **Back up to git**, set the repository address, branch and token. The backup doesn't have to
+   be on: on a new Site, restore first and turn it on afterwards.
+2. Under **Restore from the backup**, press **Show the skills in the backup**. The list is what the
+   branch holds now: the newest version of each skill.
+3. Tick up to 20 skills and press **Restore as drafts**.
+
+Each one becomes your own private draft in the workspace you are in, checked like an upload. Nothing is
+published or installed: save the draft, and promote it to the catalog as usual. A skill whose name the
+catalog or the workspace already uses can't be restored, so nothing is overwritten. An older version is
+under its tag `<name>/v<version>` in the repository; download it there and upload it. Each restore is
+in the audit log (`registry.mirror.restored`).
 
 ### Deleting a workspace
 

@@ -14,6 +14,7 @@ import {
 import { skillPackageHashes } from "@kaiju/protocol/node";
 import { signSiteEgressToken, type SessionSigningKey } from "@kaiju/session-token";
 import type { Envelope, KaijuDb } from "@kaiju/db";
+import { IMPORT_FETCH_MAX_BYTES } from "../import/service.js";
 import { logger } from "../../logger.js";
 import type { BlobStore } from "../../retention/blobs.js";
 import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
@@ -89,6 +90,11 @@ export interface MirrorAccess {
   readonly missing: readonly SkillMirrorMissing[];
 }
 
+export interface MirrorReader {
+  readonly credentials: BackupCredentials | null;
+  readonly http: HttpClient;
+}
+
 interface Target {
   readonly url: string;
   readonly branch: string;
@@ -123,6 +129,14 @@ export class SkillMirror {
         ...(this.deps.egress || this.deps.transport ? [] : (["egress_proxy"] as const)),
       ],
     };
+  }
+
+  /** A client that reads the backup at `url` (KOBE-1195); null while this server can't reach it. */
+  async reader(url: string, deadlineAt: number): Promise<MirrorReader | null> {
+    const { credentials, missing } = await this.access(url);
+    return missing.length > 0
+      ? null
+      : { credentials, http: this.http(url, credentials, deadlineAt) };
   }
 
   /** Runs a sweep soon; a kick during a run runs one more after it. */
@@ -181,12 +195,17 @@ export class SkillMirror {
     return this.deps.now?.() ?? new Date();
   }
 
-  private http(url: string, credentials: BackupCredentials | null): HttpClient {
+  private http(
+    url: string,
+    credentials: BackupCredentials | null,
+    deadlineAt?: number,
+  ): HttpClient {
     if (this.deps.transport) return this.deps.transport(url, credentials);
     const egress = this.deps.egress as NonNullable<SkillMirrorDeps["egress"]>;
     return mirrorHttpClient({
       remote: url,
       credentials,
+      ...(deadlineAt === undefined ? {} : { deadlineAt, maxResponseBytes: IMPORT_FETCH_MAX_BYTES }),
       proxy: { url: egress.proxyUrl, token: () => signSiteEgressToken("skill-mirror", egress.key) },
     });
   }

@@ -130,6 +130,7 @@ const START_SUMMARIES: Readonly<Record<SkillDraftStart, string>> = {
   fork: "Copied the draft from a saved skill",
   upload: "Created the draft from an upload",
   git: "Imported the draft from a git repository",
+  backup: "Brought the draft back from a backup",
 };
 
 /** The agent's call behind a save (audit only). */

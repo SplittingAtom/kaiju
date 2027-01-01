@@ -63,6 +63,18 @@ export const egressEntries: readonly CatalogEntry[] = [
   ],
   [
     "post",
+    "/v1/team/skill-backup/restore",
+    "Bring skills back from the backup as drafts",
+    "Workspace admins (`team.git.manage`). Private drafts of the caller; a name in use is refused. Rate limited.",
+  ],
+  [
+    "get",
+    "/v1/team/skill-backup/skills",
+    "List the skills in the backup",
+    "Workspace admins (`team.git.manage`). Rate limited.",
+  ],
+  [
+    "post",
     "/v1/team/skill-backup/retry",
     "Retry failed skill backup pushes now",
     "Workspace admins (`team.git.manage`).",

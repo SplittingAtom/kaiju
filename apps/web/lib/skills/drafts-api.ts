@@ -15,7 +15,7 @@ import type { SkillSaved } from "../admin/api/team/skills";
 const enc = encodeURIComponent;
 const BASE = "/v1/skills/drafts";
 
-export type DraftStart = "blank" | "template" | "fork" | "upload" | "thread" | "git";
+export type DraftStart = "blank" | "template" | "fork" | "upload" | "thread" | "git" | "backup";
 
 export interface DraftSummary {
   readonly id: string;

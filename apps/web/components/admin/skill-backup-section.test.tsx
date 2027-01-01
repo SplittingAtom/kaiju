@@ -93,6 +93,54 @@ describe("a Workspace's skill backup", () => {
     expect(calls.some((c) => c.method === "DELETE" && c.url === PATH)).toBe(true);
   });
 
+  it("restores chosen skills as drafts and says what was refused (KOBE-1195)", async () => {
+    const calls = stubApi({
+      [`GET ${PATH}`]: [200, backup()],
+      [`GET ${GIT_BASE}`]: [200, connections("read_write")],
+      [`GET ${PATH}/skills`]: [
+        200,
+        {
+          commit: "a".repeat(40),
+          skills: [
+            {
+              name: "gone",
+              description: "Does it.",
+              semver: "1.1.0",
+              exists: false,
+              problem: null,
+            },
+            { name: "here", description: "Here.", semver: null, exists: true, problem: null },
+            { name: "late", description: "Late.", semver: null, exists: false, problem: null },
+          ],
+        },
+      ],
+      [`POST ${PATH}/restore`]: [
+        200,
+        {
+          skills: [
+            { name: "gone", draftId: "d-1" },
+            { name: "late", draftId: null, message: "The Workspace has a skill with that name." },
+          ],
+        },
+      ],
+    });
+    renderTeam(<SkillBackupSection />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Show the skills in the backup" }),
+    );
+    expect(
+      ((await screen.findByRole("checkbox", { name: "here" })) as HTMLInputElement).disabled,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "gone" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "late" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restore as drafts" }));
+    const link = await screen.findByRole("link", { name: "open the draft" });
+    expect(link.getAttribute("href")).toBe("/me/skills/drafts/d-1");
+    expect(screen.getByText(/late was not restored: The Workspace has/)).toBeTruthy();
+    const sent = calls.find((c) => c.url === `${PATH}/restore`);
+    expect(JSON.parse(String(sent?.body))).toEqual({ names: ["gone", "late"] });
+  });
+
   it("points to Git when no connection may write", async () => {
     stubApi({
       [`GET ${PATH}`]: [200, { backup: null }],

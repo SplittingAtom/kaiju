@@ -2444,6 +2444,13 @@
       "when": 1798783754209,
       "tag": "0348_team_skill_backups_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1798784925645,
+      "tag": "0349_skill_draft_from_backup",
+      "breakpoints": true
     }
   ]
 }

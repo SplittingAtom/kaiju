@@ -1,6 +1,7 @@
 import { teamSkillBackupSetSchema } from "@kaiju/protocol";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, int, nullable, obj, str, uuid } from "../json.js";
+import { listBackupDetail, restoreBackupDetail } from "./skill-restore.js";
 
 /** Request and response schemas of a Workspace's skill backup (KOBE-1194). */
 const Answer = untyped(
@@ -42,5 +43,7 @@ export const teamSkillBackupDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["409", "429", "502"],
   },
   "delete /v1/team/skill-backup": { status: 204 },
+  "get /v1/team/skill-backup/skills": listBackupDetail,
+  "post /v1/team/skill-backup/restore": restoreBackupDetail,
   "post /v1/team/skill-backup/retry": { body: null, response: Answer, errors: ["409"] },
 };

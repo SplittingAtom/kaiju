@@ -286,6 +286,13 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "/v1/site/skills/registry/mirror/confirm-public",
         "Allow the backup to a public repository",
       ],
+      [
+        "post",
+        "/v1/site/skills/registry/mirror/restore",
+        "Bring skills back from the Catalog's backup as drafts",
+        "Private drafts of the caller in the Workspace named by X-Kaiju-Team; a name in use is refused.",
+      ],
+      ["get", "/v1/site/skills/registry/mirror/skills", "List the skills in the Catalog's backup"],
       ["post", "/v1/site/skills/registry/mirror/retry", "Retry every failed backup push now"],
       ["get", "/v1/site/skills/registry/settings", "Read the Registry settings"],
       ["put", "/v1/site/skills/registry/settings", "Change the Registry settings"],

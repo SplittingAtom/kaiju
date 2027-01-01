@@ -60,6 +60,10 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?`",
     when: "The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29)",
   },
+  "registry.mirror.restored": {
+    fields: "`draftId`, `teamId` (the Workspace of the draft), `name`, `commit`",
+    when: "A Site admin brought a skill back from the Catalog's backup as a private draft (KOBE-1195)",
+  },
   "registry.mirror.retried": {
     fields: "`versions`",
     when: "A Site admin asked the mirror to retry its failed versions now (KOBE-343)",
@@ -124,6 +128,10 @@ export const SKILLS_EVENT_DOCS = {
   "skill.backup.removed": {
     fields: "`connectionId`, `hostRepoId`",
     when: "A Workspace admin turned the Workspace's skill backup off; what was pushed stays in the repository (KOBE-1194)",
+  },
+  "skill.backup.restored": {
+    fields: "`draftId`, `connectionId`, `hostRepoId`, `commitSha`",
+    when: "A Workspace admin brought a skill back from the Workspace's backup as a private draft (KOBE-1195)",
   },
   "skill.backup.set": {
     fields: "`connectionId`, `hostRepoId`",

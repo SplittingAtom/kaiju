@@ -478,6 +478,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `registry.mirror.failed` | site | `registryVersionId`, `name`, `semver`, `error` | The git mirror could not push a version; recorded on the first failure of a streak, retries back off silently; the error never holds the token (system; KOBE-343) |
 | `registry.mirror.public_confirmed` | site | `url` | A Site admin confirmed that the Catalog's backup may go to a repository anyone can read, before the first push (KOBE-1193) |
 | `registry.mirror.pushed` | site | `registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?` | The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29) |
+| `registry.mirror.restored` | site | `draftId`, `teamId` (the Workspace of the draft), `name`, `commit` | A Site admin brought a skill back from the Catalog's backup as a private draft (KOBE-1195) |
 | `registry.mirror.retried` | site | `versions` | A Site admin asked the mirror to retry its failed versions now (KOBE-343) |
 | `registry.mirror.token_changed` | site | `host`, `signIn` (set or removed) | A Site admin stored or removed the token of the Catalog's backup in the console; never the token (KOBE-1193) |
 | `registry.rejected` | site | `registryVersionId`, `blocked` | A reviewer rejected the version; `blocked`: a Site admin also blocklisted its runtime hash (KOBE-334) |
@@ -558,6 +559,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.backup.failed` | team | `skillId?`, `version?` | The Workspace's skill backup could not push a version, or (without one) could not reach the repository; recorded on the first failure of a streak, never with names or the error (system; KOBE-1194) |
 | `skill.backup.pushed` | team | `skillId`, `version`, `commitSha` | The Workspace's skill backup pushed a published version to git (system; KOBE-1194) |
 | `skill.backup.removed` | team | `connectionId`, `hostRepoId` | A Workspace admin turned the Workspace's skill backup off; what was pushed stays in the repository (KOBE-1194) |
+| `skill.backup.restored` | team | `draftId`, `connectionId`, `hostRepoId`, `commitSha` | A Workspace admin brought a skill back from the Workspace's backup as a private draft (KOBE-1195) |
 | `skill.backup.set` | team | `connectionId`, `hostRepoId` | A Workspace admin chose the repository that the Workspace's published skills are backed up to (KOBE-1194) |
 | `skill.blocklist.added` | site | `bundleHash` | Bundle hash put on the site skill blocklist (KOBE-81); the reason is stored with the entry, not here |
 | `skill.blocklist.removed` | site | `bundleHash` | Bundle hash taken off the blocklist (KOBE-81) |

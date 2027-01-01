@@ -9,8 +9,10 @@ import {
 } from "../../../../lib/admin/api/team/git";
 import {
   getTeamSkillBackup,
+  listTeamBackupSkills,
   putTeamSkillBackup,
   removeTeamSkillBackup,
+  restoreTeamBackupSkills,
   retryTeamSkillBackup,
   type TeamSkillBackup,
 } from "../../../../lib/admin/api/team/skill-backup";
@@ -31,6 +33,7 @@ import {
 import { useTeamAccess } from "../../console-context";
 import { MutationStatus } from "../../error-notice";
 import { DateTime, ResourceView } from "../../parts";
+import { RestoreSkills } from "../../restore-skills";
 import { useMutation, useResource, type Mutation } from "../../use-resource";
 
 /**
@@ -66,6 +69,12 @@ export function SkillBackupSection() {
               onSaved={backup.reload}
             />
             <MutationStatus error={mutation.error} notice={mutation.notice} />
+            {b && (
+              <RestoreSkills
+                load={() => listTeamBackupSkills(teamId)}
+                restore={(names) => restoreTeamBackupSkills(teamId, names)}
+              />
+            )}
           </>
         )}
       </ResourceView>

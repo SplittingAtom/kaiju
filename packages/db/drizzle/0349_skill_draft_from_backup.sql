@@ -1,0 +1,2 @@
+ALTER TABLE "skill_drafts" DROP CONSTRAINT "skill_drafts_started_from";--> statement-breakpoint
+ALTER TABLE "skill_drafts" ADD CONSTRAINT "skill_drafts_started_from" CHECK ("skill_drafts"."started_from" IN ('blank', 'template', 'thread', 'fork', 'upload', 'git', 'backup'));
