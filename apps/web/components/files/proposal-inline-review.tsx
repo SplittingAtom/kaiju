@@ -18,7 +18,6 @@ import {
   DIFF_RENDER_MAX_ROWS,
   displayRows,
   lineDiff,
-  type DiffRow,
   type DisplayRow,
 } from "../../lib/files/line-diff";
 import {
