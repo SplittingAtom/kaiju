@@ -28,13 +28,28 @@ export async function withUser<T>(
     );
   }
   return db.transaction(async (tx) => {
-    const current = await tx.execute<{ team: string | null; member: string | null }>(
-      sql`SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team,
-                 NULLIF(current_setting(${USER_ID_SETTING}, true), '') AS member`,
+    // Check and set are one statement (KOBE-1177), as in withTeam(), which explains the shape: the
+    // materialized row holds the settings from before the set, and a refused call sets nothing. In
+    // two statements, another scope started on the same transaction could be set in between.
+    const scope = await tx.execute<{
+      team: string | null;
+      member: string | null;
+      entered: string | null;
+    }>(
+      sql`WITH scope AS MATERIALIZED (
+            SELECT NULLIF(current_setting(${TEAM_ID_SETTING}, true), '') AS team,
+                   NULLIF(current_setting(${USER_ID_SETTING}, true), '') AS member
+          )
+          SELECT team, member,
+                 CASE WHEN team IS NULL AND member IS NULL
+                      THEN set_config(${USER_ID_SETTING}, ${parsed.data}, true) END AS entered
+            FROM scope`,
     );
-    if (current.rows[0]?.team) throw new Error("withUser: not allowed inside withTeam");
-    if (current.rows[0]?.member) throw new Error("withUser: nested withUser is not allowed");
-    await tx.execute(sql`SELECT set_config(${USER_ID_SETTING}, ${parsed.data}, true)`);
+    const row = scope.rows[0];
+    if (row?.team) throw new Error("withUser: not allowed inside withTeam");
+    if (row?.member) throw new Error("withUser: nested withUser is not allowed");
+    // Fail closed: `fn` runs only once Postgres confirms this user is the one in force.
+    if (row?.entered !== parsed.data) throw new Error("withUser: the user was not set");
     return fn(tx);
   });
 }
