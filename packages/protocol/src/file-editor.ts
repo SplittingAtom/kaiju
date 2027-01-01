@@ -192,7 +192,7 @@ export const FILE_EDIT_PROPOSE_ERROR_CODES = [
   "not_allowed",
   "invalid_path",
   "not_found", // no synced file there (not pushed yet, deleted, or agent-internal)
-  "read_only", // thread uploads, other projects, and the conversation's project for a reader
+  "read_only", // thread uploads, projects and folders not of this conversation, and what the member can only read
   "project_full", // a new file in a project already holding the most files it can
   "too_large",
   "storage_failed",
@@ -242,7 +242,8 @@ export type FileEditToolsRequest = z.infer<typeof fileEditToolsRequestSchema>;
  *
  * KOBE-591 (projects-in-conversations PE2/PE3): `proposal_id` names the proposal for Accept
  * (absent on events recorded before it); `base_sha256` is absent for a new file. A proposal for a
- * file of the conversation's project (`path` under `projects/<slug>/`) also carries `project_id`
+ * file of the conversation's project, or of a shared folder attached to the conversation
+ * (KOBE-1213; `path` under `projects/<slug>/`), also carries its id as `project_id`
  * and `base_commit_seq` (the project's head when proposed, 0 before the first commit); Accept
  * commits exactly `content` (`POST /v1/projects/{id}/commits/from-proposal`).
  */

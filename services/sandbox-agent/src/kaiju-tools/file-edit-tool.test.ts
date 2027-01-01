@@ -57,7 +57,7 @@ describe("propose_file_edit (KOBE-462)", () => {
 
   it("tells the model to propose rather than edit the viewed file", () => {
     const tool = proposeFileEditTool(transport(PROPOSED).t);
-    expect(tool.promptGuidelines?.join(" ")).toMatch(/instead of editing that file/);
+    expect(tool.promptGuidelines?.join(" ")).toMatch(/instead of changing that file/);
   });
 
   it("refuses bad input before sending anything", async () => {
@@ -178,7 +178,7 @@ describe("propose_file_edit (KOBE-462)", () => {
     expect(tool.description).toMatch(/the user's own files/);
     expect(tool.description).toMatch(/conversation's project/);
     expect(tool.description).toMatch(/new file/);
-    expect(tool.description).toMatch(/accepting commits it/);
+    expect(tool.description).toMatch(/accepting saves it there/);
     // A new file has no base: the answer omits base_sha256 and still parses.
     const created = {
       ok: true,

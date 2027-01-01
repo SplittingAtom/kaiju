@@ -266,7 +266,8 @@ export type CommitProjectResponse = z.infer<typeof commitProjectResponseSchema>;
 
 /**
  * `POST /v1/projects/:id/commits/from-proposal` (KOBE-591, projects-in-conversations PE4-PE6): the
- * thread's owner accepts an agent's `propose_file_edit` for a file of the conversation's project;
+ * thread's owner accepts an agent's `propose_file_edit` for a file of the conversation's project, or
+ * of a shared folder attached to the conversation (KOBE-1213);
  * the server commits exactly the recorded content (never content from the request) as the head
  * tree with that one file replaced or added. `message` (the edited commit message) defaults to
  * the proposal's summary. Idempotent on `proposal_id`: a second accept answers the same commit.
@@ -295,11 +296,12 @@ export type ProposalStaleError = z.infer<typeof proposalStaleErrorSchema>;
 
 /**
  * Why a proposal can no longer be accepted (PE5): the conversation `moved` to another project (or
- * out of it), the member has `no_edit_access` now, the project is `archived`, or the proposal is
+ * out of it), the shared folder was `detached` from it (KOBE-1213), the member has `no_edit_access` now, the project is `archived`, or the proposal is
  * for the member's own files (`not_a_project_proposal`: accepted with the save route instead).
  */
 export const PROPOSAL_NOT_ALLOWED_REASONS = [
   "moved",
+  "detached",
   "no_edit_access",
   "archived",
   "not_a_project_proposal",

@@ -204,6 +204,18 @@ In a project conversation an editor's agent can propose edits to the project's f
 **Accept** saves the change to the project for everyone, with the agent's summary as its message in
 the History (you can edit it first). A reader's agent cannot propose project edits.
 
+The agent can propose edits to files of a **shared folder** attached to the conversation in the same
+way, when you can change the folder. The card names the folder, and **Accept** saves exactly the
+proposed contents as one new version for everyone who uses it. Accept is refused, and nothing is
+saved, when:
+
+- the file changed after the agent proposed the edit: ask it to propose again;
+- you can no longer change the folder, or it was archived;
+- the folder is no longer attached to the conversation. Attach it again to accept the edit.
+
+Characters you could not see otherwise, such as zero-width or text-reversing ones, are shown as
+codes like `\u200b` in the card and its Diffs.
+
 ### Proposals that build on each other
 
 When the agent proposes another edit to a file while its earlier proposal from the same

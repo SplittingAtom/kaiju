@@ -13,6 +13,7 @@ import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import { verifyingStream, type ObjectStore } from "../workspace-sync/object-store.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { loadAccess, type ProjectRow } from "./access.js";
+import { foldersOfThread } from "./attached-folders.js";
 import { heldContents, type CommitDeps } from "./commits.js";
 import { atVersion, beforeVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
@@ -32,12 +33,13 @@ import { projectWriteBlock, ProjectWriteBlocked, type ProjectWriteBlock } from "
 
 /**
  * Accept commits an agent's proposal (KOBE-591, projects-in-conversations PE4-PE6). The thread's
- * owner accepts a `file.edit_proposed` event for a file of the conversation's project; the server
+ * owner accepts a `file.edit_proposed` event for a file of the conversation's project, or of a
+ * shared folder attached to the conversation (KOBE-1213, Shared Folders SV4); the server
  * commits exactly the recorded content (never bytes from the request) as a new head whose tree is
  * the head tree with that one file replaced or added (CM1 snapshot). Three steps, as CM5, so no
  * transaction is held while bytes move:
  *  1. inspect (read): the thread is the caller's, the proposal is in it, the project is the
- *     proposal's and still the conversation's, the caller may edit it now, the head still has the
+ *     proposal's and still the conversation's (a folder: still attached), the caller may edit it now, the head still has the
  *     proposal's base (`proposal_stale`), the limits;
  *  2. store (no transaction): the content goes to `teams/<t>/projects/<p>/blobs/<sha256>` through a
  *     hash and size check, the key reserved in `retention_blob_deletions` first; skipped when the
@@ -199,7 +201,14 @@ async function inspect(
     proposal.base_sha256,
   );
   if (done) return { status: "committed", ...done };
-  if (t.project_id !== req.projectId) return { status: "not_allowed", reason: "moved" };
+  // Attaching is what let the agent into the folder (AT6), so detaching ends what it proposed there
+  // too; attached again, the proposal can be accepted if the file is still the same.
+  if (access.project.kind === "folder") {
+    const attached = await foldersOfThread(tx, teamId, req.threadId);
+    if (!attached.some(({ folder }) => folder.id === req.projectId)) {
+      return { status: "not_allowed", reason: "detached" };
+    }
+  } else if (t.project_id !== req.projectId) return { status: "not_allowed", reason: "moved" };
   if (!access.can.edit) return { status: "not_allowed", reason: "no_edit_access" };
   if (access.project.archivedAt !== null) return { status: "not_allowed", reason: "archived" };
   const block = await projectWriteBlock(tx, teamId, req.projectId);

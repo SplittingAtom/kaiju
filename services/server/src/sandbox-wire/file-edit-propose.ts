@@ -16,6 +16,7 @@ import { type FileEditProposeFrame, type ServerToSandboxFrame } from "@kaiju/pro
 import type { Logger } from "pino";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { loadAccess } from "../projects/access.js";
+import { agentPlace, type PlaceRefusal } from "../projects/agent-places.js";
 import { tooManyFilesMessage } from "../projects/limits.js";
 import { clashesInTree, isConflictCopy } from "../projects/paths.js";
 import { headOf, loadTree } from "../projects/tree.js";
@@ -146,10 +147,11 @@ export function fileEditProposeSpec(
  * projects-in-conversations PE2):
  * - the member's own files (outside `projects/` and `uploads/`): based on the synced copy, which
  *   the member's editor would load now; a path with no synced file is a new file (no base);
- * - files of the conversation's own project (`projects/<slug>/...`), only while the run's owner
- *   may edit it (PE1, their role now): based on the project's head (`base_commit_seq`) and the
- *   file at that head (`base_sha256`, absent for a new file), within the project path rules and
- *   limits. Other projects and thread uploads stay read-only.
+ * - files of the conversation's own project and of the shared folders attached to it
+ *   (`projects/<slug>/...`; KOBE-1213, Shared Folders SV4), only while the run's owner may edit
+ *   them (their role now): based on the head (`base_commit_seq`) and the file at that head
+ *   (`base_sha256`, absent for a new file), within the path rules and limits. Other projects and
+ *   folders, and thread uploads, stay read-only.
  *
  * KOBE-879 (html-iteration HI11): an edit list is applied here to the proposal's base, the text
  * the review compares against: the pending proposal it builds on (HI10), else the base version
@@ -316,10 +318,16 @@ async function pendingProposal(
     : undefined;
 }
 
-const OTHER_PROJECT = refused(
-  "read_only",
-  "Only files of this conversation's project can be proposed; other projects are read-only.",
-);
+/** No names: a folder's name is other members' text (SE2). */
+const PLACE_REFUSED: Readonly<Record<Exclude<PlaceRefusal, "review_mode">, ProposeOutcome>> = {
+  run_ended: refused("not_allowed", "The run has ended, so the edit was not proposed."),
+  not_attached: refused(
+    "read_only",
+    "Only files of this conversation's project and of the shared folders attached to it can be proposed; everything else under /workspace/projects is read-only.",
+  ),
+  archived: refused("read_only", "It is archived; its files stay as they are."),
+  read_only: refused("read_only", "The user can only read it, so you can't change it either."),
+};
 
 /** My files: the synced copy, or a new file where nothing (no file, no folder) is. */
 async function workspaceBase(
@@ -336,7 +344,10 @@ async function workspaceBase(
   return {};
 }
 
-/** The conversation's project, the owner's role now, and the head (PE1-PE3). */
+/**
+ * A file of an attached shared folder or of the conversation's project: the place and the member's
+ * right to edit it now (`agentPlace`), and the head.
+ */
 async function projectBase(
   tx: KaijuTx,
   target: SandboxTarget,
@@ -346,37 +357,40 @@ async function projectBase(
   const parts = path.split("/");
   const slug = parts[1];
   const rel = parts.slice(2).join("/");
-  if (slug === undefined || rel === "") return OTHER_PROJECT;
-  const res = await tx.execute<{ project_id: string | null }>(sql`
-    SELECT t.project_id FROM runs r
-      JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
-     WHERE r.team_id = ${target.teamId} AND r.id = ${frame.run_id}
-       AND r.thread_id = ${frame.thread_id} AND t.team_id = ${target.teamId}
-       AND t.owner_user_id = ${target.userId}`);
-  const projectId = res.rows[0]?.project_id ?? null;
-  if (projectId === null) return OTHER_PROJECT;
+  if (slug === undefined || rel === "") return PLACE_REFUSED.not_attached;
   const owner = { teamId: target.teamId, userId: target.userId };
-  const access = await loadAccess(tx, owner, projectId);
-  if (!access || access.project.slug !== slug) return OTHER_PROJECT;
-  if (!access.can.edit) {
-    return refused("read_only", `You can read ${access.project.name} but not change it.`);
-  }
-  if (access.project.archivedAt !== null) {
-    return refused("read_only", `${access.project.name} is archived; its files stay as they are.`);
-  }
+  const found = await agentPlace(
+    tx,
+    { owner, threadId: frame.thread_id, runId: frame.run_id },
+    slug,
+  );
+  let projectId: string | undefined;
+  if (found.ok) projectId = found.place.id;
+  // Only the conversation's own project can review changes, and a proposal is one way to do that.
+  else if (found.refusal === "review_mode") {
+    projectId = await projectOf(tx, target.teamId, frame.thread_id);
+  } else return PLACE_REFUSED[found.refusal];
+  const access = projectId === undefined ? undefined : await loadAccess(tx, owner, projectId);
+  if (projectId === undefined || !access) return PLACE_REFUSED.not_attached;
   const head = await headOf(tx, target.teamId, projectId);
   const tree = await loadTree(tx, target.teamId, head?.id ?? null);
   const current = tree.get(rel);
   const base = { project_id: projectId, base_commit_seq: head?.seq ?? 0 };
   if (current) return { ...base, base_sha256: current.sha256 };
   if (isConflictCopy(rel) || clashesInTree(tree, rel)) {
-    return refused("invalid_path", "A project can't take a file with that name there.");
+    return refused("invalid_path", "No file can have that name there.");
   }
   const { kind } = access.project;
   if (tree.size >= projectFilesMax(kind)) {
     return refused("project_full", tooManyFilesMessage(kind, rel));
   }
   return base;
+}
+
+async function projectOf(tx: KaijuTx, teamId: string, threadId: string) {
+  const res = await tx.execute<{ project_id: string | null }>(sql`
+    SELECT project_id FROM threads WHERE team_id = ${teamId} AND id = ${threadId}`);
+  return res.rows[0]?.project_id ?? undefined;
 }
 
 /** A project file's content checks (PE2): a change, and a new file within the file size limit. */

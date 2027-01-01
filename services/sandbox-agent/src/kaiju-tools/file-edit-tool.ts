@@ -62,7 +62,7 @@ const PARAMETERS = {
 };
 
 const NEXT =
-  "Nothing was written: the user sees your proposal as a diff, accepts or rejects each change and commits it. Do not change the file yourself; tell the user what you proposed.";
+  "Nothing was written: the user sees your proposal as a diff, and accepts or rejects it. Do not change the file yourself, and do not save it with save_shared_files; tell the user what you proposed.";
 
 /**
  * `propose_file_edit` (KOBE-462): registered only for an agent that announced `file_edits`. The
@@ -75,11 +75,12 @@ export function proposeFileEditTool(transport: ToolsTransport): ToolDefinitionLi
     name: TOOL_PROPOSE_FILE_EDIT,
     label: "Propose file edit",
     description:
-      "Propose a new content for a file for the user to review as a diff, as the whole content or as edits (exact replacements the server applies to the current content): one of the user's own files in /workspace, or a file of this conversation's project under /workspace/projects/<slug>/ when you can edit the project (accepting commits it to the project). A new file may be proposed too. It writes nothing: the user accepts or rejects it. Other projects and thread uploads are read-only. Returns the proposal, awaiting the user.",
+      "Propose a new content for a file for the user to review as a diff, as the whole content or as edits (exact replacements the server applies to the current content): one of the user's own files in /workspace, or a file under /workspace/projects/<slug>/ of this conversation's project or of a shared folder attached to it, when the user can change it (accepting saves it there for everyone). A new file may be proposed too. It writes nothing and does not wait: the user accepts or rejects it later. Other projects and folders, and thread uploads, are read-only. Returns the proposal, awaiting the user.",
     promptSnippet: "Propose changes to a workspace file for the user to review and commit",
     promptGuidelines: [
-      "When the user has a workspace file open (the viewed-file section) and asks you to change it, use propose_file_edit (with the whole new content, or edits for a small change) instead of editing that file with write, edit or bash; the user reviews and commits the change.",
-      "Propose one file per call, based on its current content; after the user commits, propose further changes against the new content.",
+      "When the user has a workspace file open (the viewed-file section) and asks you to change it, use propose_file_edit (with the whole new content, or edits for a small change) instead of changing that file with write, edit, bash or save_shared_files; the user reviews the change and accepts it.",
+      "In a shared folder, or a project that saves directly, use propose_file_edit for one text file the user has open or wants to review as a diff first, and save_shared_files for several files, files that are not text, or finished results. Never use both for the same change.",
+      "Propose one file per call, based on its current content; after the user accepts, propose further changes against the new content.",
       "For a small change to a large file, send edits ([{old, new}], each old copied exactly and unique in the file) instead of the whole content; the user reviews the same diff. Use content for a new file or a rewrite.",
     ],
     parameters: PARAMETERS,
