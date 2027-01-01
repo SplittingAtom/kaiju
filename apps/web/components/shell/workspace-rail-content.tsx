@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppWindowIcon, BrainIcon, FolderIcon, FolderKanbanIcon } from "lucide-react";
+import { AppWindowIcon, BrainIcon, FolderIcon, FolderKanbanIcon, FoldersIcon } from "lucide-react";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import type { RailApp } from "../../lib/apps/app-cards";
 import { useCanvas } from "../chat/canvas-state";
@@ -24,6 +24,7 @@ import { canCreateProjects } from "../../lib/projects/promote";
 import { WorkspaceConflictNotices } from "../files/workspace-conflict-notices";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import type { MyTeamsState } from "../../app/team-switcher";
+import type { CommandId } from "../../lib/shell/commands";
 import { useRailLayout } from "../../lib/shell/workspace-rail-layout";
 import {
   SECTION_TITLES,
@@ -40,7 +41,8 @@ import { IconAction } from "./icon-action";
 import { RailDropNotice, type DropStatus } from "./rail-drop-zone";
 import { RailKeyHints, railPickers, useRailApps, type RailAppsState } from "./rail-apps";
 import { RailAppSection } from "./rail-pickers";
-import type { RailApi } from "./rail-state";
+import { NEW_FOLDER_HREF, NEW_PROJECT_HREF } from "../projects/use-open-on-new";
+import { FILE_SECTIONS, type RailApi } from "./rail-state";
 import { useBindCommands } from "./command-bindings";
 import { focusSectionHeader, type RailSection } from "./workspace-rail-sections";
 
@@ -176,6 +178,28 @@ function AppActions({
   );
 }
 
+interface SectionLink {
+  readonly command: CommandId;
+  readonly href: string;
+}
+
+/** The + and the gear of Projects and Shared Folders (KOBE-1204, UI4); no + without the right. */
+function SectionLinks({
+  create,
+  manage,
+}: {
+  readonly create: SectionLink | null;
+  readonly manage: SectionLink;
+}) {
+  return (
+    <>
+      {[...(create ? [create] : []), manage].map((link) => (
+        <IconAction key={link.command} {...link} size="sm" side="bottom" variant="ghost" />
+      ))}
+    </>
+  );
+}
+
 /** Per app: a reload counter and the opening result (for Open full). */
 function useAppSectionState() {
   const [reloads, setReloads] = useState<Readonly<Record<string, number>>>({});
@@ -227,11 +251,11 @@ function useReveal(
 }
 
 /**
- * The Workspace Rail's sections (KOBE-1129): Projects, My Files and Memory from the member's
- * workspace, then one per app a Site admin placed in the rail; with the member's layout for this
- * Workspace (open sections, heights), loaded from and saved to the server. The files are listed
- * (and the sandbox woken) the first time Projects or My Files is open in an expanded rail
- * (KOBE-461), never while both are closed or the rail is collapsed; Refresh files, Mod+Shift+F
+ * The Workspace Rail's sections (KOBE-1129): Projects, Shared Folders (KOBE-1204), My Files and
+ * Memory from the member's workspace, then one per app a Site admin placed in the rail; with the
+ * member's layout for this Workspace (open sections, heights), loaded from and saved to the server. The files are listed
+ * (and the sandbox woken) the first time one of the first three is open in an expanded rail
+ * (KOBE-461), never while they are all closed or the rail is collapsed; Refresh files, Mod+Shift+F
  * and `/files` list again.
  */
 export function useWorkspaceRailSections({
@@ -284,7 +308,7 @@ export function useWorkspaceRailSections({
   useReveal(rail, ready, order, openSection);
 
   const open = ready ? shownOpen(layout, order, { single }) : [];
-  const filesOpen = open.includes("projects") || open.includes("my-files");
+  const filesOpen = open.some((id) => FILE_SECTIONS.has(id));
   const { settled, collapsed, filesRequests, requestFiles, setPickerShown, setAppSections } = rail;
   useEffect(() => {
     if (settled && ready && filesOpen && !collapsed && filesRequests === 0) requestFiles();
@@ -308,8 +332,12 @@ export function useWorkspaceRailSections({
   const conversation = useConversationProject();
   const workspaceProjects = useWorkspaceProjects();
   const [projectsEl, projectsRef] = useTarget();
+  const [foldersEl, foldersRef] = useTarget();
   const [actionsEl, actionsRef] = useTarget();
   const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [folderCount, setFolderCount] = useState<number | null>(null);
+  // UI4: a section's + creates its own type; the server refuses members who can't (SF4).
+  const canCreate = canCreateProjects(activeRole(teams));
   const appState = useAppSectionState();
   const refresh = () => {
     drop.clear();
@@ -317,8 +345,10 @@ export function useWorkspaceRailSections({
   };
   const fileSections: FileBrowserSections = {
     projects: projectsEl,
+    folders: foldersEl,
     myFilesActions: actionsEl,
     onProjectCount: setProjectCount,
+    onFolderCount: setFolderCount,
   };
   const projectName =
     conversation.activeProjectId === null
@@ -336,15 +366,27 @@ export function useWorkspaceRailSections({
       keepMounted: true,
       eager: true,
       actions: (
-        <IconAction
-          command="manage-projects"
-          href="/me/projects"
-          size="sm"
-          side="bottom"
-          variant="ghost"
+        <SectionLinks
+          create={canCreate ? { command: "new-project", href: NEW_PROJECT_HREF } : null}
+          manage={{ command: "manage-projects", href: "/me/projects" }}
         />
       ),
       content: <div ref={projectsRef} className="flex flex-col gap-1 px-2 py-1" />,
+    },
+    {
+      id: "shared-folders",
+      title: SECTION_TITLES["shared-folders"],
+      icon: FoldersIcon,
+      count: folderCount,
+      keepMounted: true,
+      eager: true,
+      actions: (
+        <SectionLinks
+          create={canCreate ? { command: "new-shared-folder", href: NEW_FOLDER_HREF } : null}
+          manage={{ command: "manage-folders", href: "/me/folders" }}
+        />
+      ),
+      content: <div ref={foldersRef} className="flex flex-col gap-1 px-2 py-1" />,
     },
     {
       id: "my-files",
@@ -371,7 +413,7 @@ export function useWorkspaceRailSections({
             showEditing={conversation.showEditing}
             onNewConversationIn={conversation.newConversationIn}
             onMoveHere={conversation.moveHere}
-            canCreateProjects={canCreateProjects(activeRole(teams))}
+            canCreateProjects={canCreate}
             onPromoted={conversation.offerProject}
             events={handlers.session?.workspaceEvents}
             fileLinks={handlers.fileLinks}

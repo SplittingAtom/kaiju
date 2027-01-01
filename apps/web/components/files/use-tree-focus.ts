@@ -3,10 +3,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { TreeFocus } from "./file-tree";
 
-type Which = "projects" | "mine";
+type Which = "projects" | "folders" | "mine";
 
 /**
- * Focus across the rail's two trees (Projects, My files). Two trees report focus; only the one
+ * Focus across the rail's trees (Projects, Shared Folders, My files). Trees report focus; only the one
  * holding the focus (DOM focus moved into it last) sets the Upload target and the folder note;
  * the other's reports are kept for when it is entered. `focusRow` asks a tree to focus a row.
  */
@@ -16,6 +16,7 @@ export function useTreeFocus() {
   const focusSource = useRef<Which>("mine");
   const lastFocus = useRef<Record<Which, TreeFocus>>({
     projects: { path: null, folder: "" },
+    folders: { path: null, folder: "" },
     mine: { path: null, folder: "" },
   });
   const focusFrom = useMemo(() => {
@@ -23,7 +24,7 @@ export function useTreeFocus() {
       lastFocus.current[which] = next;
       if (focusSource.current === which) setFocus(next);
     };
-    return { projects: from("projects"), mine: from("mine") };
+    return { projects: from("projects"), folders: from("folders"), mine: from("mine") };
   }, []);
   const enterTree = (which: Which) => () => {
     if (focusSource.current === which) return;

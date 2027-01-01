@@ -55,6 +55,11 @@ test("Add to project: the owner adds an artifact; another member reads it under 
   );
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   projectId = created.json.id;
+  // On Review changes, so the other member reads it whatever their role (KOBE-1203).
+  const reviewed = await pageApi(page, "PATCH", `/v1/projects/${projectId}`, {
+    save_mode: "review",
+  });
+  expect(reviewed.status, JSON.stringify(reviewed.json)).toBe(200);
   const { slug, name: projectName } = created.json;
 
   await chat.send(

@@ -28,9 +28,10 @@ export function isTextPreview(preview: FilePreview): boolean {
 
 /**
  * Why a text file opens read-only, or undefined when it can be edited: thread uploads are
- * read-only (FE2); a project file is read-only unless the member checked the project out, worded
- * by what they may do (`projects`: the chat's projects and checkouts; FP3, CM8); and a read cut at
- * the preview cap cannot be saved whole.
+ * read-only (FE2); a project file is read-only unless the member checked the project out or saves
+ * to it directly, a shared folder's unless they can edit it (KOBE-1204), worded by what they may do
+ * (`projects`: the chat's projects, folders and checkouts; FP3, CM8); and a read cut at the preview
+ * cap cannot be saved whole.
  */
 export function editBlockReason(
   path: string,
@@ -38,12 +39,15 @@ export function editBlockReason(
   projects?: {
     readonly bySlug: ReadonlyMap<string, Project>;
     readonly checkedOut: ReadonlySet<string>;
+    /** The shared folders by slug (KOBE-1204). */
+    readonly folders?: ReadonlyMap<string, Project> | undefined;
   },
 ): string | undefined {
   const access = projectFileAccess(
     path,
     projects?.bySlug ?? new Map(),
     projects?.checkedOut ?? new Set(),
+    projects?.folders,
   );
   if (access.kind !== "none") {
     const reason = projectReadOnlyReason(access);
@@ -56,6 +60,13 @@ export function editBlockReason(
   }
   return undefined;
 }
+
+/**
+ * The note of a file that can't be changed here. With unsaved changes (the member lost the right to
+ * edit, or the file was archived, while they typed) it says what to do with them.
+ */
+export const readOnlyNote = (reason: string, unsaved: boolean): string =>
+  unsaved ? `${reason} Your changes are still here, not saved: use Save As to keep them.` : reason;
 
 export type EditorLanguage =
   | "markdown"

@@ -11,9 +11,9 @@ import { canMoveInto, joinPath } from "../../lib/files/tree";
  * focus when it opens, Escape cancels, and the panel gives the focus back to the row.
  */
 
-const BUTTON = "rounded-md border px-2 py-0.5 text-xs";
+export const BUTTON = "rounded-md border px-2 py-0.5 text-xs";
 
-function Inline({
+export function Inline({
   role,
   labelId,
   onCancel,
@@ -41,13 +41,18 @@ function Inline({
   );
 }
 
+export const deleteText = (entry: FileEntry): string =>
+  entry.type === "dir"
+    ? `Delete the folder ${entry.name} and everything in it? This cannot be undone.`
+    : `Delete ${entry.name}? This cannot be undone.`;
+
 export function ConfirmDelete({
-  entry,
+  text,
   busy,
   onConfirm,
   onCancel,
 }: {
-  readonly entry: FileEntry;
+  readonly text: string;
   readonly busy: boolean;
   onConfirm(): void;
   onCancel(): void;
@@ -67,9 +72,7 @@ export function ConfirmDelete({
       }}
     >
       <p id="kaiju-files-confirm" className="m-0 min-w-0 flex-1">
-        {entry.type === "dir"
-          ? `Delete the folder ${entry.name} and everything in it? This cannot be undone.`
-          : `Delete ${entry.name}? This cannot be undone.`}
+        {text}
       </p>
       <button type="button" ref={cancel} className={BUTTON} onClick={onCancel}>
         Cancel

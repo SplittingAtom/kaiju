@@ -4,18 +4,23 @@
  * A project's History tab (Workspaces CM7, CM8; KOBE-581): commits newest first (seq, author,
  * message, counts, time) with "Show older"; a commit opens its diff to the parent (added,
  * modified, deleted, with sizes) and its files, each downloadable as it was then; Revert writes
- * a new commit equal to that tree (editors and up; history is never rewritten).
+ * a new commit equal to that tree (editors and up; history is never rewritten). A shared folder's
+ * History tab is the same with versions (KOBE-1204): its editors restore one file, only its owners
+ * and Workspace admins revert all of it (SF9).
  */
-import { useState } from "react";
-import type { ApiError } from "../../lib/api/client";
+import { lazy, Suspense, useState } from "react";
+import type { ApiError, ApiResult } from "../../lib/api/client";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
-import { describeProjectError, type Project } from "../../lib/projects/api";
+import type { Project } from "../../lib/projects/api";
 import type {
+  CommitResult,
   ProjectCommit,
   ProjectCommitDetail,
   ProjectDiffEntry,
 } from "../../lib/projects/commits-api";
+import { changeLabel, changeOf, isFolder, wordedFor } from "../../lib/projects/words";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { ErrorNotice, MutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useMutation, useResource } from "../admin/use-resource";
@@ -33,8 +38,12 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
-import { CommitCompare } from "./commit-compare";
 import { useCommitsApi, useRoster } from "./use-projects";
+
+// Brings the file previews (Markdown) with it, so it loads when a comparison opens.
+const CommitCompare = lazy(() =>
+  import("./commit-compare").then((m) => ({ default: m.CommitCompare })),
+);
 
 const CHANGE_LABEL = { added: "Added", modified: "Modified", deleted: "Deleted" } as const;
 
@@ -47,11 +56,15 @@ function sizeOf(entry: ProjectDiffEntry): string {
 export function ProjectHistory({
   project,
   canRevert,
+  canRestoreFile = false,
 }: {
   readonly project: Project;
   readonly canRevert: boolean;
+  /** Shared folders: one file back to an earlier version of it, as a new version (editors). */
+  readonly canRestoreFile?: boolean;
 }) {
   const api = useCommitsApi();
+  const unit = changeOf(project);
   const roster = useRoster();
   const [before, setBefore] = useState<number | null>(null);
   const [older, setOlder] = useState<readonly ProjectCommit[]>([]);
@@ -87,22 +100,29 @@ export function ProjectHistory({
   }
 
   return (
-    <Section title="History" description="Every commit of the project's files, newest first.">
+    <Section
+      title="History"
+      description={
+        isFolder(project)
+          ? "The versions of the folder's files, newest first. Every version is kept for 30 days, then one a day for a year."
+          : `Every ${unit} of the project's files, newest first.`
+      }
+    >
       <ResourceView state={state} label="the history">
         {(page) => {
           const firstIds = new Set(page.commits.map((c) => c.id));
           const commits = [...page.commits, ...older.filter((c) => !firstIds.has(c.id))];
           const next = before === null ? page.nextBefore : before === -1 ? null : before;
-          if (commits.length === 0) return <EmptyState title="No commits yet." />;
+          if (commits.length === 0) return <EmptyState title={`No ${unit}s yet.`} />;
           return (
             <>
-              <Table caption="Commits" hideCaption>
+              <Table caption={`${changeLabel(project)}s`} hideCaption>
                 <TableHead>
                   <TableRow>
                     <TableHeader>
                       <span className="sr-only">Compare</span>
                     </TableHeader>
-                    <TableHeader>Commit</TableHeader>
+                    <TableHeader>{changeLabel(project)}</TableHeader>
                     <TableHeader>Message</TableHeader>
                     <TableHeader>Author</TableHeader>
                     <TableHeader numeric>Files</TableHeader>
@@ -145,26 +165,28 @@ export function ProjectHistory({
               <Button
                 className="mt-2"
                 disabled={chosen.length !== 2}
-                title={chosen.length !== 2 ? "Choose two commits to compare." : undefined}
+                title={chosen.length !== 2 ? `Choose two ${unit}s to compare.` : undefined}
                 onClick={() => {
                   const [a, b] = chosen;
                   if (a !== undefined && b !== undefined) setComparing([a, b]);
                 }}
               >
-                Compare<span className="sr-only"> the chosen commits</span>
+                Compare<span className="sr-only"> the chosen {unit}s</span>
               </Button>
               {comparing !== null && (
-                <CommitCompare
-                  key={comparing.join(":")}
-                  project={project}
-                  seqs={comparing}
-                  onClose={() => setComparing(null)}
-                />
+                <Suspense fallback={<p role="status">Loading the comparison…</p>}>
+                  <CommitCompare
+                    key={comparing.join(":")}
+                    project={project}
+                    seqs={comparing}
+                    onClose={() => setComparing(null)}
+                  />
+                </Suspense>
               )}
               {olderError && <ErrorNotice error={olderError} />}
               {next !== null && (
                 <Button className="mt-2" disabled={loadingOlder} onClick={() => void more(next)}>
-                  Show older commits
+                  Show older {unit}s
                 </Button>
               )}
               {open !== null && (
@@ -172,7 +194,12 @@ export function ProjectHistory({
                   key={open}
                   project={project}
                   seq={open}
+                  headSeq={savesDirectly(project) ? (page.commits[0]?.seq ?? open) : undefined}
                   canRevert={canRevert && project.archivedAt === null}
+                  // The latest version is how the files are now.
+                  canRestoreFile={
+                    canRestoreFile && project.archivedAt === null && open !== commits[0]?.seq
+                  }
                   onReverted={() => {
                     setOpen(null);
                     setOlder([]);
@@ -192,14 +219,21 @@ export function ProjectHistory({
 function CommitView({
   project,
   seq,
+  headSeq,
   canRevert,
+  canRestoreFile,
   onReverted,
 }: {
   readonly project: Project;
   readonly seq: number;
+  /** Where changes are saved directly, the newest version listed: a newer one is never undone unseen. */
+  readonly headSeq: number | undefined;
   readonly canRevert: boolean;
+  readonly canRestoreFile: boolean;
+  /** The project has a new commit: read the list again. */
   onReverted(): void;
 }) {
+  const unit = changeOf(project);
   const api = useCommitsApi();
   const { state } = useResource(() => api.commitDetail(project.id, seq));
   const mutation = useMutation();
@@ -219,35 +253,57 @@ function CommitView({
     const yes = await confirm(
       {
         title: `Revert ${project.name} to #${seq}?`,
-        description: `A new commit makes the files as they were at #${seq}. Nothing in the history is removed.`,
+        description: `A new ${unit} makes the files as they were at #${seq}. Nothing in the history is removed.`,
         confirmLabel: "Revert",
       },
       trigger,
     );
     if (!yes) return;
     const done = await mutation.run(
-      async () => {
-        const res = await api.revert(project.id, seq);
-        return res.ok
-          ? res
-          : {
-              ok: false as const,
-              error: { ...res.error, message: describeProjectError(res.error) },
-            };
-      },
+      async () => wordedFor(project, await api.revert(project.id, seq, headSeq)),
       (r) => (r.status === "committed" ? `Reverted to #${seq} as #${r.seq}.` : "Nothing changed."),
     );
     if (done) onReverted();
   }
 
+  /** Over the file as the newest version listed here has it, so a newer one is never undone unseen. */
+  async function restoreOver(path: string): Promise<ApiResult<CommitResult>> {
+    const now = await api.commitDetail(project.id, headSeq ?? seq);
+    if (!now.ok) return now;
+    const current = now.data.tree.find((f) => f.path === path);
+    return api.restoreFile(project.id, seq, path, current?.sha256 ?? null);
+  }
+
+  async function restore(path: string, trigger: HTMLElement | null) {
+    const yes = await confirm(
+      {
+        title: `Restore ${path} from #${seq}?`,
+        description: `A new version makes this file as it was at #${seq}. Other files stay as they are, and nothing in the history is removed.`,
+        confirmLabel: "Restore file",
+      },
+      trigger,
+    );
+    if (!yes) return;
+    const done = await mutation.run(
+      async () => wordedFor(project, await restoreOver(path)),
+      (r) =>
+        r.status === "nothing_to_commit"
+          ? `${path} is already as it was at #${seq}.`
+          : `Restored ${path} from #${seq}.`,
+    );
+    if (done) onReverted();
+  }
+
   return (
-    <Section title={`Commit #${seq}`} level={3}>
+    <Section title={`${changeLabel(project)} #${seq}`} level={3}>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <ResourceView state={state} label="the commit">
+      <ResourceView state={state} label={`the ${unit}`}>
         {(detail) => (
           <CommitDetailView
             detail={detail}
+            unit={unit}
             pending={mutation.pending}
+            onRestore={canRestoreFile ? (path, trigger) => void restore(path, trigger) : undefined}
             onDownload={(path) => void download(path)}
           />
         )}
@@ -268,20 +324,24 @@ function CommitView({
 
 function CommitDetailView({
   detail,
+  unit,
   pending,
   onDownload,
+  onRestore,
 }: {
   readonly detail: ProjectCommitDetail;
+  readonly unit: "commit" | "version";
   readonly pending: boolean;
   onDownload(path: string): void;
+  readonly onRestore: ((path: string, trigger: HTMLElement | null) => void) | undefined;
 }) {
   return (
     <>
       <p className="m-0 mb-2 text-sm">{detail.commit.message}</p>
       {detail.diff.length === 0 ? (
-        <p className="m-0 text-sm text-console-muted">No file changed in this commit.</p>
+        <p className="m-0 text-sm text-console-muted">No file changed in this {unit}.</p>
       ) : (
-        <Table caption="Changes in this commit">
+        <Table caption={`Changes in this ${unit}`}>
           <TableHead>
             <TableRow>
               <TableHeader>File</TableHeader>
@@ -311,15 +371,30 @@ function CommitDetailView({
         </Table>
       )}
       <details className="mt-2 text-sm">
-        <summary>All {detail.tree.length} files at this commit</summary>
+        <summary>
+          All {detail.tree.length} files at this {unit}
+        </summary>
         <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
           {detail.tree.map((f) => (
             <li key={f.path} className="flex flex-wrap items-center gap-2">
               <span className="break-all">{f.path}</span>
               <span className="text-console-muted">{formatBytes(f.sizeBytes)}</span>
               <Button size="sm" disabled={pending} onClick={() => onDownload(f.path)}>
-                Download<span className="sr-only"> {f.path} at this commit</span>
+                Download
+                <span className="sr-only">
+                  {" "}
+                  {f.path} at this {unit}
+                </span>
               </Button>
+              {onRestore && (
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onClick={(e) => onRestore(f.path, eventTrigger(e))}
+                >
+                  Restore<span className="sr-only"> {f.path} from this version</span>
+                </Button>
+              )}
             </li>
           ))}
         </ul>

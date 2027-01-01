@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { projectPermissions } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
-import { worded, type Project, type ProjectInput } from "../../lib/projects/api";
+import { isFolder } from "../../lib/projects/words";
+import { worded, type Project, type ProjectInput, type SaveMode } from "../../lib/projects/api";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { useTeamAccess } from "../admin/console-context";
 import { MutationStatus } from "../admin/error-notice";
 import { ResourceView } from "../admin/parts";
@@ -30,10 +32,16 @@ import { ProjectMembers } from "./project-members";
 import { ProjectStorage } from "./project-storage";
 import { ProjectThreads } from "./project-threads";
 import { ProjectWorkingCopies } from "./project-working-copies";
+import { SAVE_MODE_LABEL, SaveModeSetting } from "./save-mode-setting";
 import { useCommitsApi, useProjectAgents, useProjectsApi } from "./use-projects";
 import { useNavigate } from "../shell/use-navigate";
 import { SuggestionsReview } from "../memory/suggestions/suggestions-review";
 import { isUuid } from "../../lib/memory/ids";
+
+// Rare here: a folder has a page of its own, so a project's page does not load it.
+const FolderView = lazy(() =>
+  import("../folders/folder-page").then((m) => ({ default: m.FolderView })),
+);
 
 /**
  * One project (`/v1/projects/:id`, KOBE-161/162/163; Workspaces KOBE-581): Overview (settings,
@@ -48,7 +56,16 @@ export function ProjectDetailPage({ projectId }: { readonly projectId: string })
   const back = <Link href="/me/projects">All projects</Link>;
   return (
     <ResourceView state={state} label="the project">
-      {(project) => <ProjectView project={project} back={back} onChanged={reload} />}
+      {(project) =>
+        // A link that names a shared folder as a project still opens the folder (KOBE-1204).
+        isFolder(project) ? (
+          <Suspense fallback={<p role="status">Loading the shared folder…</p>}>
+            <FolderView folder={project} onChanged={reload} />
+          </Suspense>
+        ) : (
+          <ProjectView project={project} back={back} onChanged={reload} />
+        )
+      }
     </ResourceView>
   );
 }
@@ -90,6 +107,7 @@ function ProjectView({
     (checkout.state.status === "ready" && checkout.state.data !== null);
   const archived = project.archivedAt !== null;
   const canEdit = can.manage && !archived;
+  const direct = savesDirectly(project);
 
   async function save(input: ProjectInput) {
     if (
@@ -100,6 +118,15 @@ function ProjectView({
     ) {
       onChanged();
     }
+  }
+
+  /** SV5: a refusal names who still has changes of their own, in the server's words. */
+  async function changeSaveMode(saveMode: SaveMode) {
+    const done = await mutation.run(
+      async () => worded(await api.update(project.id, { saveMode })),
+      () => `Files are now saved with ${SAVE_MODE_LABEL[saveMode]}.`,
+    );
+    if (done) onChanged();
   }
 
   async function archive(value: boolean, trigger: HTMLElement | null) {
@@ -135,6 +162,7 @@ function ProjectView({
 
   /** KOBE-780 (P2-42): members whose working copy holds changes the delete would discard. */
   async function uncommittedCount(): Promise<number> {
+    if (direct) return 0; // no working copies there
     const copies = await commits.workingCopies(project.id);
     return copies.ok ? copies.data.filter((c) => c.changedFiles > 0).length : 0;
   }
@@ -257,6 +285,13 @@ function ProjectView({
               pending={mutation.pending}
               onSubmit={(input) => void save(input)}
             />
+            <SaveModeSetting
+              key={`mode:${project.saveMode}`}
+              project={project}
+              canManage={canEdit}
+              pending={mutation.pending}
+              onSave={(mode) => void changeSaveMode(mode)}
+            />
             {can.manage && (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -276,13 +311,13 @@ function ProjectView({
             )}
           </Section>
           <ProjectMembers project={project} canManage={can.manage_members} />
-          <ProjectFiles project={project} canManage={can.edit} />
+          <ProjectFiles project={project} canManage={can.edit} onOtherSaveMode={onChanged} />
           <ProjectStorage project={project} />
           <ProjectThreads project={project} state={threads.state} />
         </TabsContent>
         <TabsContent value="history">
           <ProjectHistory project={project} canRevert={can.edit} />
-          {can.manage && <ProjectWorkingCopies project={project} />}
+          {can.manage && !direct && <ProjectWorkingCopies project={project} />}
         </TabsContent>
         <TabsContent value="memory">
           <SuggestionsReview teamId={access.team.id} projectId={project.id} focusId={suggestion} />

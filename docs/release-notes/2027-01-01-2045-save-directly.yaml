@@ -1,0 +1,5 @@
+title: Save project files directly, without checking them out
+summary: New projects save changes for everyone at once, with every version in the History. If someone changed a file first, compare, save a copy or replace it. Owners can switch any project, except Repos, under How files are saved.
+guide: files/workspaces-and-projects.md#change-project-files
+audience: member
+icon: folder

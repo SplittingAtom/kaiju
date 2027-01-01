@@ -10,12 +10,8 @@ import type { ProjectRow } from "./access.js";
  * the switch (`switch-save-mode.ts`) ends the ones that exist.
  */
 
-/**
- * The save mode of a project created now. Decision 1 makes it `direct`, but a direct project can
- * only be edited in the web app once the server's direct save (KOBE-1202) and the editor
- * (KOBE-1203) exist: KOBE-1203 changes this line to `direct`.
- */
-export const NEW_PROJECT_SAVE_MODE: ProjectSaveMode = "review";
+/** The save mode of a project created now (spec decision 1); its owner can switch it. */
+export const NEW_PROJECT_SAVE_MODE: ProjectSaveMode = "direct";
 
 /** The mode in force: a folder always saves directly, a Repo always with review. */
 export function saveModeOf(project: Pick<ProjectRow, "kind" | "saveMode">): ProjectSaveMode {
@@ -27,3 +23,7 @@ export function saveModeOf(project: Pick<ProjectRow, "kind" | "saveMode">): Proj
 /** What a member is told when they check out or commit where changes are saved directly. */
 export const SAVES_DIRECTLY_MESSAGE =
   "Changes here are saved directly, so there is nothing to check out or commit.";
+
+/** KOBE-1203, SV2: a delete that names no version could remove a save nobody saw. */
+export const DELETE_WITH_SAVE_MESSAGE =
+  "Changes here are saved directly now. Reload the page, then delete it again. Through the API: POST /v1/projects/{id}/save, which names the version you saw.";

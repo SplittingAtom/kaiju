@@ -6,6 +6,7 @@ import {
   listProjectsQuerySchema,
   updateProjectRequestSchema,
 } from "@kaiju/protocol";
+import { notifyTeamWorkspaces } from "../../event-stream/access.js";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { decide } from "../../projects/access.js";
 import {
@@ -144,6 +145,9 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         );
       }
       if (!updated.ok) return failure(c, updated.error);
+      // KOBE-1203: open pages read the project again, so nobody goes on in the old mode. Sent when
+      // this transaction commits.
+      if (body.save_mode !== undefined) await notifyTeamWorkspaces(tx, access.project.teamId);
       return c.json(await toProject(tx, access.project.teamId, updated.value.row, access.role));
     });
   });

@@ -77,7 +77,7 @@ describe("/v1/team/workspace-rail", () => {
   it("keeps each member's layout their own (cross-member probe)", async () => {
     // Bob, a Workspace admin of the same Workspace, sees only his own (none yet).
     expect((await bob.get(PATH)).json).toEqual({ layout: null });
-    const bobs = { open: ["my-files"], sizes: {} };
+    const bobs = { open: ["shared-folders", "my-files"], sizes: { "shared-folders": 2 } };
     await bob.put(PATH, bobs);
     expect((await bob.get(PATH)).json).toEqual({ layout: bobs });
     // Alice's is untouched by Bob's save.

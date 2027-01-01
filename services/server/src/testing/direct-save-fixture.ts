@@ -119,3 +119,22 @@ export async function queued<T>(
   });
   return Promise.all(running);
 }
+
+/** Deletes a file in one save, naming the version there now. */
+export const removeFile = async (b: TestBrowser, id: string, path: string) =>
+  saveAll(b, id, [{ op: "delete", path, base_sha256: (await filesOf(b, id))[path] ?? sha("") }]);
+
+/** One file back to its version at `seq`, by a member who sees what is there now. */
+export const restoreFile = async (b: TestBrowser, id: string, seq: number, path: string) =>
+  b.post(`/v1/projects/${id}/commits/${seq}/restore`, {
+    path,
+    base_sha256: (await filesOf(b, id))[path] ?? null,
+  });
+
+/** Everything back to `seq`, by a member who sees the newest version. */
+export async function revertAll(b: TestBrowser, id: string, seq: number) {
+  const { commits } = (await b.get(`/v1/projects/${id}/commits`)).json as {
+    commits: { seq: number }[];
+  };
+  return b.post(`/v1/projects/${id}/commits/${seq}/revert`, { head_seq: commits[0]?.seq });
+}

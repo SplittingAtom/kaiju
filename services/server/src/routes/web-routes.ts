@@ -83,6 +83,8 @@ export const WEB_ROUTE_PATTERNS = [
   "/link-sign-in",
   "/me/approvals",
   "/me/connectors",
+  "/me/folders",
+  "/me/folders/[id]",
   "/me/memory",
   "/me/projects",
   "/me/projects/[id]",

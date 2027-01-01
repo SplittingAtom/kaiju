@@ -17,6 +17,7 @@ export type PanelId =
   | "my-connectors"
   | "my-settings"
   | "projects"
+  | "shared-folders"
   | "my-shared-cases"
   | "my-area"
   /** The context viewer (KOBE-471): opened from the context gauge, no address of its own. */
@@ -53,6 +54,7 @@ const PANELS: readonly (Panel & { readonly prefix: string })[] = [
   { prefix: "/me/connectors", id: "my-connectors", title: "My connectors", embedded: true },
   { prefix: "/me/settings", id: "my-settings", title: "My settings", embedded: true },
   { prefix: "/me/projects", id: "projects", title: "Projects", embedded: false },
+  { prefix: "/me/folders", id: "shared-folders", title: "Shared folders", embedded: false },
   { prefix: "/me/shared-cases", id: "my-shared-cases", title: "My shared cases", embedded: false },
   { prefix: "/me", id: "my-area", title: "My area", embedded: false },
   // The guide (KOBE-616); its Markdown (`/docs/<slug>.md`) is a route handler, never a page.

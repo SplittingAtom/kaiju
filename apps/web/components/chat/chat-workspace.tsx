@@ -333,7 +333,11 @@ export function ChatWorkspace({
           <SavedSkillNotice />
           <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />
           <ThreadGroupsProvider fetchFn={fetchFn}>
-            <WorkspaceProjectsProvider teamId={session.teamId} fetchFn={fetchFn}>
+            <WorkspaceProjectsProvider
+              teamId={session.teamId}
+              fetchFn={fetchFn}
+              events={session.workspaceEvents}
+            >
               <ConversationProviders threadId={threadId ?? null} opening={opening}>
                 <RailProvider preferences={layout.preferences} onSave={layout.save}>
                   <DetailProvider preferences={layout.preferences} onSave={layout.save}>

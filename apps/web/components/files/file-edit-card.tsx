@@ -12,6 +12,8 @@
  * reload) starts the review as Review does, once per proposal, without taking focus; it holds back
  * over unsaved changes to the file and says so. Accepting or rejecting stays the member's click.
  */
+import type { Project } from "../../lib/projects/api";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { FilePenIcon } from "lucide-react";
 import { Switch as SwitchPrimitive } from "radix-ui";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
@@ -79,21 +81,21 @@ function useProposal(
 const isInline = (p: ProposalView | undefined): boolean =>
   p !== undefined && (p.projectId !== undefined || p.isNew === true);
 
-/** The name of the project a proposal is for, once the member's project list has it. */
-function useProjectName(projectId: string | undefined): string | undefined {
+/** The project a proposal is for, once the member's project list has it. */
+function useProposalProject(projectId: string | undefined): Project | undefined {
   const session = useChatSession();
-  const [name, setName] = useState<string>();
+  const [project, setProject] = useState<Project>();
   useEffect(() => {
     if (projectId === undefined) return;
     let current = true;
     void session.projects().then((res) => {
-      if (current && res.ok) setName(res.data.find((p) => p.id === projectId)?.name);
+      if (current && res.ok) setProject(res.data.find((p) => p.id === projectId));
     });
     return () => {
       current = false;
     };
   }, [session, projectId]);
-  return name;
+  return project;
 }
 
 const OUTCOME_LABEL = { committed: "Committed", discarded: "Discarded" } as const;
@@ -190,7 +192,10 @@ export function FileEditCard({
   const found = recorded.status === "found" ? recorded.proposal : undefined;
   const inline = isInline(found);
   const [reviewing, setReviewing] = useState(false);
-  const projectName = useProjectName(found?.projectId);
+  const project = useProposalProject(found?.projectId);
+  const projectName = project?.name;
+  // Where changes are saved directly nothing is called a commit (KOBE-1203, UI6).
+  const direct = project !== undefined && savesDirectly(project);
   const threadId = useKaijuExtras()?.state.threadId ?? undefined;
   const held = useAutoReview(
     toolCallId,
@@ -249,10 +254,14 @@ export function FileEditCard({
           <span className={styles.fileMeta}>{proposal.summary}</span>
           <span className={styles.fileMeta}>
             {outcome !== undefined
-              ? OUTCOME_LABEL[outcome]
+              ? direct && outcome === "committed"
+                ? "Saved"
+                : OUTCOME_LABEL[outcome]
               : replaced
                 ? REPLACED_NOTE
-                : "Nothing is changed until you commit it."}
+                : direct
+                  ? "Nothing is changed until you accept it."
+                  : "Nothing is changed until you commit it."}
           </span>
           {held && outcome === undefined && (
             <span className={styles.fileMeta} role="status">
@@ -277,6 +286,7 @@ export function FileEditCard({
           proposal={reviews.startingPoint(proposal)}
           threadId={threadId}
           projectName={projectName}
+          direct={direct}
           onDone={(done) => {
             reviews.record(toolCallId, done);
             if (done === "discarded") setReviewing(false);

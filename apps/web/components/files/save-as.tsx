@@ -13,6 +13,7 @@ import type { FilesApi } from "../../lib/files/api";
 import { describeFileError, formatBytes } from "../../lib/files/format";
 import { TEXT_PREVIEW_MAX_BYTES } from "../../lib/files/preview";
 import { defaultSaveAsPath, saveAsProblem } from "../../lib/files/save-as";
+import { conflictOf } from "../../lib/projects/direct-save";
 import { saveOver } from "../../lib/files/save-over";
 import { ErrorNotice } from "../admin/error-notice";
 import { TOOL_BUTTON } from "./editor-toolbar";
@@ -22,8 +23,24 @@ export const CHANGED_AGAIN_NOTE =
 type Step =
   | { readonly kind: "edit" }
   | { readonly kind: "saving" }
-  | { readonly kind: "exists"; readonly path: string }
+  | { readonly kind: "exists"; readonly path: string; readonly version: string | undefined }
   | { readonly kind: "error"; readonly error: ApiError };
+
+/**
+ * What a refused save leaves to answer. A project that saves directly names the version that is
+ * there (KOBE-1203), also when the member's own files don't show it: Replace is over that one.
+ */
+function afterRefusal(path: string, error: ApiError): Step {
+  if (error.code !== "version_conflict") return { kind: "error", error: describeFileError(error) };
+  const item = conflictOf(error)?.conflicts[0];
+  if (item?.reason === "path_clash") {
+    const message = `There is a folder where ${path} would be, or a file where its folder would be.`;
+    return { kind: "error", error: { ...error, message } };
+  }
+  // Deleted meanwhile: nothing is there to replace any more.
+  const version = item?.reason === "deleted" ? "" : item?.current?.sha256;
+  return { kind: "exists", path, version };
+}
 
 export function SaveAsForm({
   api,
@@ -70,19 +87,22 @@ export function SaveAsForm({
     setStep({ kind: "saving" });
     const res = await api.save(target, "", text);
     if (res.ok) return onSaved(target);
-    setStep(
-      res.error.code === "version_conflict"
-        ? { kind: "exists", path: target }
-        : { kind: "error", error: describeFileError(res.error) },
-    );
+    setStep(afterRefusal(target, res.error));
   };
-  const confirmReplace = async (at: string) => {
+  const confirmReplace = async (at: string, version: string | undefined) => {
     setStep({ kind: "saving" });
     setNote(null);
+    if (version !== undefined) {
+      const res = await api.save(at, version, text);
+      if (res.ok) return onSaved(at);
+      const next = afterRefusal(at, res.error);
+      if (next.kind === "exists") setNote(CHANGED_AGAIN_NOTE);
+      return setStep(next);
+    }
     const result = await saveOver(api, at, text);
     if (result === "conflict") {
       setNote(CHANGED_AGAIN_NOTE);
-      setStep({ kind: "exists", path: at });
+      setStep({ kind: "exists", path: at, version: undefined });
       return;
     }
     if ("saved" in result) return onSaved(at);
@@ -152,7 +172,7 @@ export function SaveAsForm({
               <button
                 type="button"
                 className={`${TOOL_BUTTON} text-destructive border-destructive/40`}
-                onClick={() => void confirmReplace(step.path)}
+                onClick={() => void confirmReplace(step.path, step.version)}
               >
                 Replace
               </button>

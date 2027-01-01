@@ -57,7 +57,11 @@ describe("storage and history settings (GV2, GV3; ac-1)", () => {
     expect(within(row).getByText("4 commits")).toBeTruthy();
     expect(screen.getByText(/1,500 of 2,000,000 objects/)).toBeTruthy();
     expect(await screen.findByRole("rowheader", { name: "Ada" })).toBeTruthy();
-    expect(screen.getByText(/Every commit \(at most 1000 per project\)/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /every version for 30 days and then the last of each day for a year; where changes are reviewed, the newest 1,000 commits per project/,
+      ),
+    ).toBeTruthy();
     expect((screen.getByLabelText("Projects mounted per member") as HTMLInputElement).value).toBe(
       "20",
     );

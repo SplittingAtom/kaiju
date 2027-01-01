@@ -104,7 +104,8 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
   someone else's change by accident.
 - **Save As** saves the editor's text, unsaved changes included, to a new path you type (by default
   `<name>-copy` beside the file). If a file is already there, Kaiju asks "already exists. Replace
-  it?" first. The tab then moves to the copy. Read-only files (a project file you cannot commit, a
+  it?" first. The tab then moves to the copy; if the copy is in a project that is not in your files,
+  the tab stays and says where it was saved. Read-only files (a project file you cannot commit, a
   thread upload) offer Save As but not Save; the copy goes into My files.
 - The **Rendered**/**Raw** switch, an eye and a code icon side by side, shows Markdown and similar
   files rendered, or as raw text to edit.
@@ -200,8 +201,8 @@ same tabs, also opening on Diffs, with **Accept**, **Reject** and **Close** on t
 file has no old version.
 
 In a project conversation an editor's agent can propose edits to the project's files; there
-**Accept** commits the change to the project, with the agent's summary as the commit message (you
-can edit it first). A reader's agent cannot propose project edits.
+**Accept** saves the change to the project for everyone, with the agent's summary as its message in
+the History (you can edit it first). A reader's agent cannot propose project edits.
 
 ### Proposals that build on each other
 
@@ -305,11 +306,32 @@ file has changed; people the conversation is shared with see the copy and its so
   not cover shell commands or Python.
 - **Let the agent write directly** for new files, generated output and bulk changes.
 - Unsaved drafts live in this browser tab: a full page reload loses them (Kaiju warns first).
+- If a file leaves your files while you have unsaved changes in it (someone deleted or renamed it,
+  or its project is no longer in your files), its tab stays open with your text and offers **Save it
+  again** and **Save as a copy**. Without unsaved changes the tab closes and Kaiju says so.
+
+## Save in a project that saves directly
+
+In a project set to **Save directly** (new projects are; see
+[Change project files](workspaces-and-projects.md#change-project-files)), **Save** makes your text the
+file's new version for everyone, and the project's **History** has every version.
+
+If someone changed the file since you opened it, nothing is saved yet and you choose:
+
+- **Compare** shows the current version beside yours. Edits you make there become your text.
+- **Save as a copy** saves your text beside it, for example as `plan-copy.md`, and opens that file.
+- **Replace** saves your text over the current version, which stays in the History. If the file
+  changed once more while you decided, Kaiju asks again.
+- **Take theirs** shows the current version and drops your changes, after asking.
+
+If the file was deleted you can **Save it again** or save a copy; if it was renamed, **Save to**
+offers its new name. Your text stays in the tab until one of these worked. Notebooks save the same
+way. When you run a cell there, its output shows but is not saved into the project's notebook.
 
 ## Read-only places
 
-`projects/` (unless you have the project checked out) and `uploads/` are read-only: Save is
-refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
+`uploads/` is read-only, and so is a project you can only read or, where changes are reviewed, have
+not checked out: Save is refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
 
 Memory notes opened from the **Agent Notes** section of the Workspace Rail use this editor too, but they
 are saved to memory, not to your files. A project's notes are read-only for members who can only

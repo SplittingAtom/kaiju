@@ -69,7 +69,7 @@ async function changeFrom(
   await act(() => fake.workspaceChanges.announce(path, actor));
 }
 
-const badge = () => screen.findByText(/changed this file|updated this project file/);
+const badge = () => screen.findByText(/changed this file|changed this project file/);
 
 describe("someone else's change to a clean tab (ac-1)", () => {
   it("shows who and when with Reload, and replaces nothing until Reload", async () => {
@@ -155,7 +155,7 @@ describe("read-only tabs (ac-5)", () => {
     const { user, view } = await openTab(path, "v1\n", "Edit spec.md");
     await changeFrom({ kind: "sync", name: "Ann" }, "v2\n", path);
     const text = await badge();
-    expect(text.textContent).toBe("Ann updated this project file just now.");
+    expect(text.textContent).toBe("Ann changed this project file just now.");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Reload spec.md" }));
@@ -181,7 +181,7 @@ describe("badge text", () => {
     expect(changedWhen("2026-10-23T11:55:00Z", now)).toBe("5 min ago");
     expect(changedWhen("2026-10-23T09:00:00Z", now)).toMatch(/^at /);
     expect(changedBadgeText({ actor: { kind: "sync", name: null }, at: null })).toBe(
-      "This project file was updated just now.",
+      "This project file was changed just now.",
     );
     expect(changedBadgeText(undefined)).toBe("This file changed outside this tab.");
   });

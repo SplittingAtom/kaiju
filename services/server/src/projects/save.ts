@@ -5,7 +5,6 @@ import {
   type ProjectSaveChange,
   type ProjectSaveConflictItem,
 } from "@kaiju/protocol";
-import { fireAndLog } from "../async-util.js";
 import { resolveMime } from "../uploads/mime.js";
 import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
@@ -468,13 +467,10 @@ export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<Sa
     saved = await attempt(deps, req);
   }
   if (saved.status === "saved") {
-    // CM9: members who have it mounted see the new files; never inside the save's transaction.
-    fireAndLog(
-      deps.log,
-      "project mount reconcile",
-      deps.mounts?.projectChanged(teamId, req.projectId, req.owner.userId),
-      { team_id: teamId, project_id: req.projectId },
-    );
+    // CM9: members who have it mounted see the new files; never inside the save's transaction. The
+    // saver's own are in line before the answer, as for an upload (KOBE-1203): the tree lists them
+    // and a notebook runs from them next. It never throws.
+    await deps.mounts?.projectChanged(teamId, req.projectId, req.owner.userId);
   }
   return saved;
 }

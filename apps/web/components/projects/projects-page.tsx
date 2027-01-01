@@ -25,6 +25,7 @@ import {
   useEntityPanel,
 } from "../ui/console";
 import { EMPTY_PROJECT, PROJECT_AUDIENCE_HINT, ProjectForm } from "./project-form";
+import { useOpenOnNew } from "./use-open-on-new";
 import { useProjectAgents, useProjectsApi } from "./use-projects";
 
 /** The list's heading (focus target). */
@@ -46,6 +47,8 @@ export function ProjectsPage() {
   const ownerless = useOwnerless(access.role === "team_admin");
   // A fresh form each time the panel opens: a discarded draft doesn't come back.
   const [formKey, setFormKey] = useState(0);
+
+  useOpenOnNew(canCreate, () => openCreate(null));
 
   function openCreate(opener: HTMLElement | null) {
     mutation.clear();

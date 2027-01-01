@@ -1,3 +1,4 @@
+import { restoreFile } from "../testing/direct-save-fixture.js";
 import { withTeam } from "@kaiju/db";
 import { describe, expect, it } from "vitest";
 import {
@@ -114,7 +115,7 @@ describe("every version for 30 days (ac-1)", () => {
     ]);
     expect(await prune(w, after(overwritten, KEEP_ALL_DAYS), 1)).toMatchObject({ commits: 0 });
     expect(await seqs(id)).toEqual([1, 2, 3, 4, 5]);
-    const back = await w.as.alice.post(`/v1/projects/${id}/commits/1/restore`, { path: "a.md" });
+    const back = await restoreFile(w.as.alice, id, 1, "a.md");
     expect(back.status, JSON.stringify(back.json)).toBe(200);
     expect(treeOf(await detail(w.as.alice, id, 6))).toEqual({ "a.md": sha("v1") });
   });

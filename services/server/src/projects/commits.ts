@@ -73,6 +73,7 @@ export type CommitRefusal =
   | "checkout_required"
   /** KOBE-1201: changes are saved directly, so there is no working copy to commit. */
   | "saves_directly"
+  | "version_required"
   | "archived"
   | "too_many_files"
   /** KOBE-1208: `limitBytes` is what the folders marked for new conversations hold together. */
@@ -487,6 +488,9 @@ export async function previewCommit(
  * With `path` (KOBE-1201, SF9), only that file goes back to its version at `seq`, or returns when
  * it was deleted since: anyone who may edit, where changes are saved directly. Audited
  * `project.file_restored`, without the name.
+ *
+ * `seen` is what the member saw (KOBE-1203, SV2): the newest version, or the file's content
+ * (`null`: no such file). When that is no longer so, nothing changes (`commit_conflict`).
  */
 export async function revertTo(
   deps: Pick<CommitDeps, "db" | "mounts" | "log">,
@@ -494,6 +498,7 @@ export async function revertTo(
   projectId: string,
   seq: number,
   message: string | undefined,
+  seen: { readonly headSeq?: number | undefined; readonly sha256?: string | null },
   path?: string,
 ): Promise<CommitResult | { readonly status: "commit_not_found" | "file_not_found" }> {
   const result = await withTeam(
@@ -515,6 +520,17 @@ export async function revertTo(
       const then = await loadTree(tx, owner.teamId, id);
       const head = await headOf(tx, owner.teamId, projectId);
       const current = await loadTree(tx, owner.teamId, head?.id ?? null);
+      const headSeq = head?.seq ?? 0;
+      if (path === undefined) {
+        if (seen.headSeq === undefined && access.saveMode === "direct") {
+          return refused("version_required");
+        }
+        if (seen.headSeq !== undefined && seen.headSeq !== headSeq) {
+          return { status: "commit_conflict", headSeq };
+        }
+      } else if ((current.get(path)?.sha256 ?? null) !== (seen.sha256 ?? null)) {
+        return { status: "commit_conflict", headSeq };
+      }
       let tree = then;
       if (path !== undefined) {
         const file = then.get(path);
