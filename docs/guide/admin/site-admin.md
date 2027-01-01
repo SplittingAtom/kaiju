@@ -335,6 +335,26 @@ Under **Settings**, another address, branch or folder has to be confirmed again;
 is set by hand. **Remove** takes the repository off the tag: the skills keep the tag, and you set it by
 hand again. Remove the repository before you retire the tag.
 
+### Back up the catalog to git
+
+Kaiju can copy every published version of the catalog's skills to a git repository, as a backup and a
+public or internal record. In **Skill Registry**, under **Back up to git**:
+
+1. Tick **Back up the Catalog to git** and enter the **Repository address** and **Backup branch**. Use a
+   repository for this only. A repository that Kaiju gets skills from can't also be the backup.
+2. Enter a **Token** that may write to it, then **Save backup**. The token is stored encrypted, never
+   shown again, and removed when you change the address. If whoever installed Kaiju already set a token
+   in the Helm values, it is used until you enter one here.
+3. If the page says the host is not in the Site egress ceiling, press **Allow**.
+
+If anyone can read the repository, Kaiju pushes nothing until you press **Back up to this public
+repository**: every published skill becomes public, and git history can't take it back.
+
+Each version becomes a commit under `skills/<name>/` and a tag `<name>/v<version>`. Kaiju only adds
+commits: it never rewrites history, never force-pushes and never reads skills back from there. New
+versions are pushed after they are published. A push that fails is tried again by itself, and the page
+shows the reason with **Retry now**. Withdrawn and revoked versions are not pushed.
+
 ### Deleting a workspace
 
 Deleting a workspace takes two steps and 30 days. The Site setting

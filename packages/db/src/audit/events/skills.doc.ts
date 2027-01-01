@@ -52,6 +52,10 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`registryVersionId`, `name`, `semver`, `error`",
     when: "The git mirror could not push a version; recorded on the first failure of a streak, retries back off silently; the error never holds the token (system; KOBE-343)",
   },
+  "registry.mirror.public_confirmed": {
+    fields: "`url`",
+    when: "A Site admin confirmed that the Catalog's backup may go to a repository anyone can read, before the first push (KOBE-1193)",
+  },
   "registry.mirror.pushed": {
     fields: "`registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?`",
     when: "The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29)",
@@ -59,6 +63,10 @@ export const SKILLS_EVENT_DOCS = {
   "registry.mirror.retried": {
     fields: "`versions`",
     when: "A Site admin asked the mirror to retry its failed versions now (KOBE-343)",
+  },
+  "registry.mirror.token_changed": {
+    fields: "`host`, `signIn` (set or removed)",
+    when: "A Site admin stored or removed the token of the Catalog's backup in the console; never the token (KOBE-1193)",
   },
   "registry.rejected": {
     fields: "`registryVersionId`, `blocked`",

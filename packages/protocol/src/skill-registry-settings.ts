@@ -65,23 +65,22 @@ export const registryImportAllowlistSchema = z
 /** The optional external scanner (SK32): off unless a Site admin turns it on. */
 export const registryScannerSchema = z.strictObject({ external: z.boolean().default(false) });
 
+export const registryMirrorUrlSchema = z
+  .url({ protocol: /^https$/ })
+  .max(512)
+  // The token is stored apart (KOBE-1193) or in a Kubernetes Secret (SK29), never in the URL (review M1).
+  .refine((u) => {
+    const url = new URL(u);
+    return url.username === "" && url.password === "" && url.search === "" && url.hash === "";
+  }, "no credentials, query or fragment in the URL");
+export const registryMirrorBranchSchema = z.string().regex(/^[A-Za-z0-9._/-]{1,100}$/);
+
 /** The optional one-way git mirror (D1): an HTTPS remote when on; credentials live elsewhere. */
 export const registryMirrorSchema = z
   .strictObject({
     enabled: z.boolean().default(false),
-    url: z
-      .url({ protocol: /^https$/ })
-      .max(512)
-      // The token lives in a Kubernetes Secret (SK29), never in the URL (review M1).
-      .refine((u) => {
-        const url = new URL(u);
-        return url.username === "" && url.password === "" && url.search === "" && url.hash === "";
-      }, "no credentials, query or fragment in the URL")
-      .optional(),
-    branch: z
-      .string()
-      .regex(/^[A-Za-z0-9._/-]{1,100}$/)
-      .optional(),
+    url: registryMirrorUrlSchema.optional(),
+    branch: registryMirrorBranchSchema.optional(),
   })
   .refine((m) => !m.enabled || m.url !== undefined, {
     message: "An enabled mirror needs an https URL.",

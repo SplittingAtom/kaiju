@@ -23,6 +23,7 @@ import { recordAudit } from "../../audit/record.js";
 import { maskHint } from "../../connectors/mask.js";
 import { lockDefaultSet } from "../default-target.js";
 import { compareSemver } from "../semver.js";
+import { isSkillBackup, lockRepoRoles } from "./same-repo.js";
 import { decidesTag } from "./topic.js";
 
 /**
@@ -73,7 +74,8 @@ export async function hostInCeiling(db: KaijuDb | KaijuTx, url: string): Promise
 }
 
 export type UpdateRepoResult =
-  { readonly ok: true } | { readonly ok: false; readonly code: "not_found" | "no_envelope" };
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: "not_found" | "no_envelope" | "is_backup" };
 
 type TokenChange = "none" | "kept" | "set" | "removed" | "dropped";
 
@@ -115,6 +117,10 @@ export async function updateSkillRepo(
       enabled: change.enabled ?? row.enabled,
     };
     const moved = next.url !== row.url;
+    if (moved) {
+      await lockRepoRoles(tx);
+      if (await isSkillBackup(tx, next.url)) return { ok: false, code: "is_backup" };
+    }
     const { columns, token } = tokenColumns(row, next.url, change, envelope);
     const elsewhere = moved || next.branch !== row.branch || next.folder !== row.folder;
     await tx

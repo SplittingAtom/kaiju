@@ -5,15 +5,28 @@ import path from "node:path";
 import { unzipSync } from "fflate";
 import type { HttpClient } from "isomorphic-git";
 import type pg from "pg";
-import { PROVENANCE_PATH, canonicalJsonBytes, provenanceSchema } from "@kaiju/protocol";
+import {
+  PROVENANCE_PATH,
+  canonicalJsonBytes,
+  provenanceSchema,
+  type SkillMirrorMissing,
+} from "@kaiju/protocol";
 import { skillPackageHashes } from "@kaiju/protocol/node";
 import { signSiteEgressToken, type SessionSigningKey } from "@kaiju/session-token";
-import type { KaijuDb } from "@kaiju/db";
+import type { Envelope, KaijuDb } from "@kaiju/db";
 import { logger } from "../../logger.js";
 import type { BlobStore } from "../../retention/blobs.js";
 import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { readPackage } from "../registry/review-diff.js";
 import { readRegistrySettings } from "../registry/settings.js";
+import {
+  isPublicRepo,
+  pushedBefore,
+  readBackup,
+  recordPublic,
+  revealBackupToken,
+  type BackupCredentials,
+} from "./backup.js";
 import { MirrorSession, MirrorVersionError, type MirrorAuthor } from "./git-mirror.js";
 import { mirrorHttpClient } from "./http-client.js";
 import {
@@ -30,8 +43,8 @@ import {
  * The catalog's git mirror job (KOBE-343, SK29): off unless a Site admin turns it on with an
  * https remote. Kicked after every approval and settings change, and swept every few minutes for
  * retries; one server replica at a time (advisory lock). Each run pushes the pending published
- * versions in approval order, through the egress proxy with a site egress token, with the token
- * from the Kubernetes Secret as Basic credentials to the remote only. Failures back off per
+ * versions in approval order, through the egress proxy with a site egress token, with the
+ * console's token, else the Kubernetes Secret's, as Basic credentials to the remote only. Failures back off per
  * version; a remote or transport failure stops the run, a version's own problem (bytes missing,
  * a conflicting tag) only skips that version. Nothing here ever reads the mirror back as a source.
  */
@@ -43,19 +56,20 @@ export interface SkillMirrorDeps {
   readonly db: KaijuDb;
   readonly pool: Pick<pg.Pool, "connect">;
   readonly blobs: BlobStore;
-  readonly credentials: { readonly username: string; readonly token: string } | null;
+  /** The chart's Secret (KOBE-343), used while the console has no token for the repository. */
+  readonly credentials: BackupCredentials | null;
+  /** Opens the console's token (KOBE-1193). */
+  readonly envelope?: Envelope | undefined;
   /** The egress proxy and its signing key (site egress tokens); null: this server can't push. */
   readonly egress: { readonly proxyUrl: string; readonly key: SessionSigningKey } | null;
   readonly author: MirrorAuthor;
   readonly now?: () => Date;
   /** Tests: the HTTP client for a remote (no proxy). */
-  readonly transport?: (remote: string) => HttpClient;
+  readonly transport?: (remote: string, credentials: BackupCredentials | null) => HttpClient;
 }
 
-export type MirrorMissing = "token" | "egress_proxy";
-
 export type SweepResult =
-  | { readonly ran: false; readonly reason: "off" | "not_ready" | "locked" }
+  | { readonly ran: false; readonly reason: "off" | "not_ready" | "public" | "locked" }
   | { readonly ran: true; readonly pushed: number; readonly failed: number };
 
 /** Removes the token (and its Basic encoding) from a message before it is stored or logged. */
@@ -69,19 +83,46 @@ export function redact(message: string, token: string | undefined, username?: st
   return out;
 }
 
+export interface MirrorAccess {
+  readonly credentials: BackupCredentials | null;
+  readonly from: "console" | "helm" | null;
+  readonly missing: readonly SkillMirrorMissing[];
+}
+
+interface Target {
+  readonly url: string;
+  readonly branch: string;
+  readonly credentials: BackupCredentials | null;
+}
+
+/** An error's words without the token. */
+const said = (err: unknown, { credentials }: Target): string =>
+  redact(
+    err instanceof Error ? err.message : String(err),
+    credentials?.token,
+    credentials?.username,
+  );
+
 export class SkillMirror {
   private running: Promise<SweepResult> | null = null;
   private again = false;
 
   constructor(private readonly deps: SkillMirrorDeps) {}
 
-  /** What this server lacks to push (shown in the console). */
-  missing(): MirrorMissing[] {
-    if (this.deps.transport) return [];
-    return [
-      ...(this.deps.credentials ? [] : (["token"] as const)),
-      ...(this.deps.egress ? [] : (["egress_proxy"] as const)),
-    ];
+  /** What this server can push to `url` with, and what it lacks (shown in the console). */
+  async access(url: string | null): Promise<MirrorAccess> {
+    const row = url === null ? null : await readBackup(this.deps.db, url);
+    const own = revealBackupToken(row, this.deps.envelope);
+    const from = own !== null ? "console" : this.deps.credentials ? "helm" : null;
+    return {
+      credentials: own === "unreadable" ? null : (own ?? this.deps.credentials),
+      from,
+      missing: [
+        ...(own === "unreadable" ? (["token_unreadable"] as const) : []),
+        ...(from === null ? (["token"] as const) : []),
+        ...(this.deps.egress || this.deps.transport ? [] : (["egress_proxy"] as const)),
+      ],
+    };
   }
 
   /** Runs a sweep soon; a kick during a run runs one more after it. */
@@ -123,15 +164,16 @@ export class SkillMirror {
   private async sweepLocked(): Promise<SweepResult> {
     const settings = (await readRegistrySettings(this.deps.db)).mirror;
     if (!settings.enabled || !settings.url) return { ran: false, reason: "off" };
-    if (this.missing().length > 0) return { ran: false, reason: "not_ready" };
     const url = settings.url;
+    const { credentials, missing } = await this.access(url);
+    if (missing.length > 0) return { ran: false, reason: "not_ready" };
     const branch = settings.branch ?? "main";
     const lock = createPgReconcileLock(
       this.deps.pool,
       (err) => logger.warn({ err }, "skill mirror lock connection problem"),
       SKILL_MIRROR_LOCK,
     );
-    const r = await lock.runExclusive(() => this.run(url, branch));
+    const r = await lock.runExclusive(() => this.run({ url, branch, credentials }));
     return r.ran ? r.value : { ran: false, reason: "locked" };
   }
 
@@ -139,27 +181,49 @@ export class SkillMirror {
     return this.deps.now?.() ?? new Date();
   }
 
-  private http(url: string): HttpClient {
-    if (this.deps.transport) return this.deps.transport(url);
+  private http(url: string, credentials: BackupCredentials | null): HttpClient {
+    if (this.deps.transport) return this.deps.transport(url, credentials);
     const egress = this.deps.egress as NonNullable<SkillMirrorDeps["egress"]>;
     return mirrorHttpClient({
       remote: url,
-      credentials: this.deps.credentials,
+      credentials,
       proxy: { url: egress.proxyUrl, token: () => signSiteEgressToken("skill-mirror", egress.key) },
     });
   }
 
-  private redact(message: string): string {
-    return redact(message, this.deps.credentials?.token, this.deps.credentials?.username);
+  /**
+   * Whether anyone can read the repository, recorded for the console before anything is pushed
+   * (KOBE-1193). The first push to a public one waits for a Site admin's confirmation; a
+   * repository that already has the Catalog keeps getting it, whatever the answer.
+   */
+  private async mayPush(to: Target): Promise<boolean> {
+    const before = await pushedBefore(this.deps.db, to.url);
+    let open: boolean;
+    try {
+      open = await isPublicRepo(to.url, this.http(to.url, null));
+    } catch (err) {
+      if (before) return true;
+      throw err;
+    }
+    await recordPublic(this.deps.db, to.url, open, this.now());
+    if (!open || before) return true;
+    return ((await readBackup(this.deps.db, to.url))?.publicOkAt ?? null) !== null;
   }
 
-  private async run(url: string, branch: string): Promise<SweepResult> {
+  private async run(to: Target): Promise<SweepResult> {
+    const { url, branch } = to;
     // Withdrawn versions first: never pushed, and dropped from catalog.json even with nothing
     // else to push (P2-10).
     const plan = await planWithdrawals(this.deps.db, url, this.now());
     const pending = await pendingMirrorVersions(this.deps.db, url, this.now(), SKILL_MIRROR_BATCH);
     if (pending.length === 0 && plan.toCommit.length === 0)
       return { ran: true, pushed: 0, failed: 0 };
+    try {
+      if (!(await this.mayPush(to))) return { ran: false, reason: "public" };
+    } catch (err) {
+      if (pending[0]) await this.fail(pending[0], to, err);
+      return { ran: true, pushed: 0, failed: 1 };
+    }
     const dir = await mkdtemp(path.join(tmpdir(), "kaiju-skill-mirror-"));
     try {
       let session: MirrorSession;
@@ -168,7 +232,7 @@ export class SkillMirror {
           {
             url,
             branch,
-            http: this.http(url),
+            http: this.http(url, to.credentials),
             author: this.deps.author,
             now: () => this.now(),
             withdrawn: plan.withdrawn,
@@ -177,12 +241,12 @@ export class SkillMirror {
         );
       } catch (err) {
         // The remote is unreachable or refuses us: shown on the oldest pending version.
-        if (pending[0]) await this.fail(pending[0], url, err);
-        else this.warnWithdraw(err);
+        if (pending[0]) await this.fail(pending[0], to, err);
+        else this.warnWithdraw(err, to);
         return { ran: true, pushed: 0, failed: 1 };
       }
-      if (!(await this.withdraw(session, url, plan))) return { ran: true, pushed: 0, failed: 1 };
-      return await this.pushAll(session, url, pending);
+      if (!(await this.withdraw(session, to, plan))) return { ran: true, pushed: 0, failed: 1 };
+      return await this.pushAll(session, to, pending);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -191,7 +255,7 @@ export class SkillMirror {
   /** The catalog-only commit for newly withdrawn versions, then their records; false: failed. */
   private async withdraw(
     session: MirrorSession,
-    url: string,
+    to: Target,
     plan: WithdrawalPlan,
   ): Promise<boolean> {
     if (plan.toCommit.length === 0) return true;
@@ -199,21 +263,21 @@ export class SkillMirror {
       await session.withdrawFromCatalog();
     } catch (err) {
       // Not recorded: the next sweep tries the commit again.
-      this.warnWithdraw(err);
+      this.warnWithdraw(err, to);
       return false;
     }
-    await markWithdrawn(this.deps.db, url, plan.toCommit, this.now());
+    await markWithdrawn(this.deps.db, to.url, plan.toCommit, this.now());
     return true;
   }
 
-  private warnWithdraw(err: unknown): void {
-    const error = this.redact(err instanceof Error ? err.message : String(err));
+  private warnWithdraw(err: unknown, to: Target): void {
+    const error = said(err, to);
     logger.warn({ error }, "skill mirror catalog withdrawal failed");
   }
 
   private async pushAll(
     session: MirrorSession,
-    url: string,
+    to: Target,
     pending: readonly PendingVersion[],
   ): Promise<SweepResult> {
     let pushed = 0;
@@ -229,10 +293,10 @@ export class SkillMirror {
           packageHash: v.packageHash,
           files,
         });
-        await recordMirrorSuccess(this.deps.db, v, url, result, this.now());
+        await recordMirrorSuccess(this.deps.db, v, to.url, result, this.now());
         pushed += 1;
       } catch (err) {
-        await this.fail(v, url, err);
+        await this.fail(v, to, err);
         failed += 1;
         if (!(err instanceof MirrorVersionError)) break;
       }
@@ -240,13 +304,13 @@ export class SkillMirror {
     return { ran: true, pushed, failed };
   }
 
-  private async fail(v: PendingVersion, url: string, err: unknown): Promise<void> {
-    const message = this.redact(err instanceof Error ? err.message : String(err));
+  private async fail(v: PendingVersion, to: Target, err: unknown): Promise<void> {
+    const message = said(err, to);
     logger.warn(
       { registryVersionId: v.id, name: v.name, semver: v.semver, error: message },
       "skill mirror push failed",
     );
-    await recordMirrorFailure(this.deps.db, v, url, message, this.now());
+    await recordMirrorFailure(this.deps.db, v, to.url, message, this.now());
   }
 
   /**

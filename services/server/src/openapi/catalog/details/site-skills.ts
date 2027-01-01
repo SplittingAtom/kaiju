@@ -1,6 +1,9 @@
 import {
   DEFAULT_SYNC_KINDS,
   DEFAULT_SYNC_STATUSES,
+  SKILL_MIRROR_MISSING,
+  confirmPublicBackupSchema,
+  skillBackupUpdateSchema,
   REGISTRY_SKILL_STATUSES,
   createTopicTagSchema,
   moveDefaultMajorSchema,
@@ -222,7 +225,15 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
         url: nullable(str),
         branch: str,
         ready: bool,
-        missing: arr(oneOfStrings("token", "egress_proxy")),
+        missing: arr(oneOfStrings(...SKILL_MIRROR_MISSING)),
+        token: nullable({
+          anyOf: [
+            obj({ from: { const: "console" }, username: str, hint: str }),
+            obj({ from: { const: "helm" } }),
+          ],
+        }),
+        public: nullable(bool),
+        confirmPublic: bool,
         hostInCeiling: nullable(bool),
         pushed: int,
         withdrawn: int,
@@ -232,6 +243,16 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
         failures: arr(mirrorFailure),
       }),
     ),
+  },
+  "put /v1/site/skills/registry/mirror": {
+    body: named("SkillBackupUpdate", skillBackupUpdateSchema),
+    response: untyped("SkillBackupSaved", obj({ saved: { const: true } })),
+    errors: ["409"],
+  },
+  "post /v1/site/skills/registry/mirror/confirm-public": {
+    body: named("ConfirmPublicBackup", confirmPublicBackupSchema),
+    response: untyped("SkillBackupConfirmed", obj({ confirmed: { const: true } })),
+    errors: ["409"],
   },
   "post /v1/site/skills/registry/mirror/retry": {
     body: null,

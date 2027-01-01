@@ -27,6 +27,12 @@ const NO_STORE = {
   message: "This server has no object storage, so it can't read skill packages.",
 };
 
+const IS_BACKUP = {
+  code: "is_backup",
+  message:
+    "Skills are backed up to this repository (see Skill Registry), so Kaiju can't also get skills from it.",
+};
+
 const NO_ENVELOPE = {
   code: "no_envelope_key",
   message: "This Site has no envelope key, so it can't store a token.",
@@ -94,6 +100,7 @@ export function siteSkillRepoRoutes(
       return c.json({ repo: await repoOf(r.id) }, 201);
     }
     if (r.code === "no_tag") return notFound(c, "not_found", "No active topic tag with that id.");
+    if (r.code === "is_backup") return c.json(IS_BACKUP, 409);
     return r.code === "has_repo"
       ? c.json({ code: "has_repo", message: "This tag already has a repository." }, 409)
       : c.json(NO_ENVELOPE, 409);
@@ -145,6 +152,7 @@ export function siteSkillRepoRoutes(
       );
     const r = await updateSkillRepo(db, deps.envelope, id.data, body, c.get("user").id);
     if (!r.ok && r.code === "no_envelope") return c.json(NO_ENVELOPE, 409);
+    if (!r.ok && r.code === "is_backup") return c.json(IS_BACKUP, 409);
     const repo = r.ok ? await repoOf(id.data) : undefined;
     if (!repo) return notFound(c, "not_found", "No such Skills Repo.");
     checker?.kick();

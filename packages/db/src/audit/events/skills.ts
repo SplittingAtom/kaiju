@@ -458,6 +458,13 @@ export const SKILLS_EVENTS = {
     semver: z.string().max(32),
     error: z.string().max(500),
   }),
+  /** A Site admin stored or removed the backup's token (KOBE-1193); never the token. */
+  "registry.mirror.token_changed": event("site", {
+    host: z.string().max(253),
+    signIn: z.enum(["set", "removed"]),
+  }),
+  /** A Site admin said that the backup's repository may be public, before the first push to it. */
+  "registry.mirror.public_confirmed": event("site", { url: z.string().max(512) }),
   /** A Site admin asked the mirror to retry its failed versions now (KOBE-343). */
   "registry.mirror.retried": event("site", { versions: count }),
   /** A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23). */

@@ -238,3 +238,41 @@ export const skillRepoRejections = pgTable(
     check("skill_repo_rejections_semver", sql`char_length(${t.semver}) BETWEEN 5 AND 32`),
   ],
 );
+
+/**
+ * Site-wide (†), one row: the Catalog's backup to git (KOBE-1193) beside the Registry setting that
+ * turns it on and names the repository. Everything here is about `url`: with another address in the
+ * setting the row counts as empty. The token is sealed for the address; without one the server uses
+ * the chart's Secret (KOBE-343).
+ */
+export const skillBackup = pgTable(
+  "skill_backup",
+  {
+    id: integer().primaryKey().default(1),
+    url: text().notNull(),
+    tokenSealed: text(),
+    tokenUsername: text(),
+    tokenHint: text(),
+    /** Whether anyone can read the repository, as last seen before a push; null: not known yet. */
+    public: boolean(),
+    publicCheckedAt: ts(),
+    /** A Site admin said that a public repository is fine, before the first push to it. */
+    publicOkAt: ts(),
+    publicOkBy: uuid().references(() => users.id),
+    updatedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [
+    check("skill_backup_singleton", sql`${t.id} = 1`),
+    check("skill_backup_url", sql`${t.url} ~ '^https://' AND char_length(${t.url}) <= 512`),
+    check(
+      "skill_backup_token",
+      sql`(${t.tokenSealed} IS NULL) = (${t.tokenHint} IS NULL)
+        AND (${t.tokenSealed} IS NULL) = (${t.tokenUsername} IS NULL)
+        AND (${t.tokenSealed} IS NULL OR (${t.tokenSealed} ~ '^e1\\.[A-Za-z0-9_.-]+$'
+          AND char_length(${t.tokenSealed}) <= ${sql.raw(String(CONNECTOR_GRANT_SEALED_MAX))}))
+        AND (${t.tokenHint} IS NULL OR char_length(${t.tokenHint}) <= ${sql.raw(String(CONNECTOR_GRANT_HINT_MAX))})`,
+    ),
+    check("skill_backup_public", sql`(${t.public} IS NULL) = (${t.publicCheckedAt} IS NULL)`),
+    check("skill_backup_public_ok", sql`(${t.publicOkAt} IS NULL) = (${t.publicOkBy} IS NULL)`),
+  ],
+);

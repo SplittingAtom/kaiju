@@ -476,8 +476,10 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `registry.evals_rerun` | site | `registryVersionId`, `evalRunId`, `teamId` | A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23) |
 | `registry.finding_acknowledged` | site | `registryVersionId`, `finding` (`rule@file:line`) | A reviewer acknowledged one Caution finding; Approve needs all of them (KOBE-334, SK32) |
 | `registry.mirror.failed` | site | `registryVersionId`, `name`, `semver`, `error` | The git mirror could not push a version; recorded on the first failure of a streak, retries back off silently; the error never holds the token (system; KOBE-343) |
+| `registry.mirror.public_confirmed` | site | `url` | A Site admin confirmed that the Catalog's backup may go to a repository anyone can read, before the first push (KOBE-1193) |
 | `registry.mirror.pushed` | site | `registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?` | The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29) |
 | `registry.mirror.retried` | site | `versions` | A Site admin asked the mirror to retry its failed versions now (KOBE-343) |
+| `registry.mirror.token_changed` | site | `host`, `signIn` (set or removed) | A Site admin stored or removed the token of the Catalog's backup in the console; never the token (KOBE-1193) |
 | `registry.rejected` | site | `registryVersionId`, `blocked` | A reviewer rejected the version; `blocked`: a Site admin also blocklisted its runtime hash (KOBE-334) |
 | `registry.rerun_cancelled` | site | `registryVersionId`, `evalRunId` | A reviewer cancelled a re-run; the version's history keeps it (KOBE-335) |
 | `registry.retracted` | site | `registryVersionId`, `reason?` (workspace_deletion) | The submitter took back their submission before a decision (KOBE-334); `reason: workspace_deletion` (system): the Workspace that submitted it was deleted (KOBE-796) |

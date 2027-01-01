@@ -223,7 +223,7 @@ function skillServices(
           })
         : undefined,
     // Pushes through the egress proxy with a site egress token; the remote's token comes from
-    // the chart's Secret.
+    // the console (KOBE-1193), else the chart's Secret.
     skillMirror:
       deps && blobs && mirror
         ? new SkillMirror({
@@ -231,6 +231,7 @@ function skillServices(
             pool: deps.database.pool,
             blobs,
             credentials: mirror.credentials,
+            envelope: deps.envelope,
             egress: sandbox
               ? {
                   proxyUrl: egressProxyUrl(sandbox.settings),

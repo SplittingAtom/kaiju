@@ -6,7 +6,7 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
   {
     tag: "Site: skills",
     description:
-      "Site-wide skill administration: the blocklist and rescans, the catalog and its tags, the Site Registry review queue and the git mirror. Site Owner/Admins unless noted.",
+      "Site-wide skill administration: the blocklist and rescans, the catalog and its tags, the Site Registry review queue and the Catalog's backup to git. Site Owner/Admins unless noted.",
     detailed: true,
     details: siteSkillsDetails,
     entries: [
@@ -279,8 +279,14 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "Cancel one eval re-run",
         "Skill reviewers (`rerun`).",
       ],
-      ["get", "/v1/site/skills/registry/mirror", "Show the git mirror's status"],
-      ["post", "/v1/site/skills/registry/mirror/retry", "Retry every failed mirror push now"],
+      ["get", "/v1/site/skills/registry/mirror", "Show the Catalog backup's status"],
+      ["put", "/v1/site/skills/registry/mirror", "Set up the Catalog's backup to git"],
+      [
+        "post",
+        "/v1/site/skills/registry/mirror/confirm-public",
+        "Allow the backup to a public repository",
+      ],
+      ["post", "/v1/site/skills/registry/mirror/retry", "Retry every failed backup push now"],
       ["get", "/v1/site/skills/registry/settings", "Read the Registry settings"],
       ["put", "/v1/site/skills/registry/settings", "Change the Registry settings"],
       [

@@ -25,6 +25,7 @@ import { recordAudit } from "../../audit/record.js";
 import { logger } from "../../logger.js";
 import { createTeamWithAdmin } from "../../teams/members.js";
 import { joinRegistryTeamInTx, reviewerIds } from "./grants.js";
+import { isSkillSource, lockRepoRoles } from "../repos/same-repo.js";
 import { enableInRegistryTeam } from "./registry-models.js";
 
 /**
@@ -139,7 +140,11 @@ export async function registryReady(db: Db): Promise<boolean> {
 
 export type RegistryUpdateResult =
   | { readonly ok: true; readonly settings: RegistrySettings }
-  | { readonly ok: false; readonly code: "unknown_alias"; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly code: "unknown_alias" | "is_source";
+      readonly message: string;
+    };
 
 /** JSON with sorted keys, to tell a changed document from a re-sent one (review L2). */
 function stable(v: unknown): string {
@@ -153,7 +158,7 @@ function stable(v: unknown): string {
 }
 
 export async function updateRegistrySettings(
-  db: KaijuDb,
+  db: Db,
   update: RegistrySettingsUpdate,
   userId: string,
 ): Promise<RegistryUpdateResult> {
@@ -169,6 +174,16 @@ export async function updateRegistrySettings(
           ok: false,
           code: "unknown_alias",
           message: "No model in the catalog has that alias.",
+        };
+    }
+    if (update.mirror?.enabled && update.mirror.url) {
+      await lockRepoRoles(tx);
+      if (await isSkillSource(tx, update.mirror.url))
+        return {
+          ok: false,
+          code: "is_source",
+          message:
+            "Kaiju gets skills from this repository (see Skills Repos), so it can't be the backup. Use another one.",
         };
     }
     const before = await readRegistrySettings(tx);
