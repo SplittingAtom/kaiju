@@ -112,7 +112,7 @@ describe("run.start.folders (KOBE-1208)", () => {
     }
   });
 
-  it("an agent can't attach, detach or mark for its member, though the route exists (SE4, AT6)", async () => {
+  it("an agent can't attach, detach, mark, share or copy for its member, though the route exists (SE4, AT6)", async () => {
     const w = await f.world();
     const mine = await folder(w, "Research");
     const threadId = await f.thread(w.owner);
@@ -147,6 +147,9 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["PUT", `/v1/projects/${projectId}/folders/${mine.id}`, {}],
       ["DELETE", `/v1/projects/${projectId}/folders/${mine.id}`],
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
+      // KOBE-1205: nor share a folder of My files or copy a project to a shared folder.
+      ["POST", "/v1/projects/from-folder", { path: "docs", name: "X", kind: "folder" }],
+      ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
     ] as const) {
       const res = await asAgent(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(403);

@@ -117,13 +117,16 @@ export function attachRefusal(c: Context, refused: AttachRefusal | MarkRefusal) 
  * SE4, AT6: only the member, in Kaiju. An agent may save only in attached folders, so one that could
  * attach or mark a folder through the member's delegated session would choose its own reach.
  */
-export const memberOnly = (c: Context): Response | null =>
+export const memberOnly = (
+  c: Context,
+  message = "Only a member can change which conversations a shared folder is attached to.",
+): Response | null =>
   delegationOf(c) === undefined
     ? null
     : c.json(
         {
           code: "member_session_required",
-          message: "Only a member can change which conversations a shared folder is attached to.",
+          message,
         },
         403,
       );

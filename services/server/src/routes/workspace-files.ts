@@ -281,7 +281,7 @@ export function workspaceFileRoutes(
       const files = drop ? under.filter((f) => f.path === path) : under;
       if (files.length === 0) return "missing" as const;
       if (files.length > DELETE_MAX_FILES) return "too_many" as const;
-      await deleteWorkspaceFiles(tx, sync, owner, files);
+      await deleteWorkspaceFiles(tx, owner, files);
       return "deleted" as const;
     });
     switch (outcome) {

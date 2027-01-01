@@ -417,11 +417,31 @@ export type ImportProjectFileRequest = z.infer<typeof importProjectFileRequestSc
 export const promoteFolderRequestSchema = z.strictObject({
   path: workspacePathSchema,
   name: nameSchema,
+  /** Share with workspace (KOBE-1205, SF5): a shared folder instead of a project. */
+  kind: z.literal("folder").optional(),
 });
 export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
 
 /** The first commit's message of a promoted folder (PF3). */
 export const promotedFolderMessage = (path: string): string => `Imported from My files/${path}`;
+
+/**
+ * The first version's message of a folder shared from My files. Without the path: the folders above
+ * it stay private, and everyone in the Workspace reads the history.
+ */
+export const SHARED_FOLDER_MESSAGE = "Shared from My files";
+
+/**
+ * `POST /v1/projects/:id/copy-to-folder` -> 201 {@link projectSchema} (KOBE-1205, SF6): a new
+ * shared folder holding the project's current files. The project stays as it was. Refused for a Repo
+ * and for a shared folder. Rights: `view` on the project and `team.projects.create`.
+ */
+export const copyProjectRequestSchema = z.strictObject({ name: nameSchema });
+export type CopyProjectRequest = z.infer<typeof copyProjectRequestSchema>;
+
+/** The first version's message of a folder copied from a project. */
+export const copiedProjectMessage = (name: string, seq: number): string =>
+  `Copied from ${name}, version ${seq}`;
 
 // ----------------------------------------------------------------------------- REST: share and fork
 

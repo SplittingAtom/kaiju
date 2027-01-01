@@ -1,7 +1,7 @@
 import type { KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
-import type { WorkspaceSync } from "../workspace-sync/service.js";
+import { deleteServerFiles } from "../workspace-sync/store.js";
 
 /**
  * The Files panel's Delete (KOBE-148), shared with Promote to project (KOBE-586, PF3): each live
@@ -10,11 +10,14 @@ import type { WorkspaceSync } from "../workspace-sync/service.js";
  */
 export async function deleteWorkspaceFiles(
   tx: KaijuTx,
-  sync: Pick<WorkspaceSync, "deleteServerFile">,
   owner: WorkspaceOwner,
   files: readonly { readonly path: string; readonly size: number }[],
 ): Promise<void> {
-  for (const file of files) await sync.deleteServerFile(tx, owner, file.path);
+  await deleteServerFiles(
+    tx,
+    owner,
+    files.map((f) => f.path),
+  );
   await recordAudit(tx, {
     action: "workspace.file_deleted",
     teamId: owner.teamId,

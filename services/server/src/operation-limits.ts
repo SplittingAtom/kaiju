@@ -71,6 +71,16 @@ export const OPERATION_LIMITS = {
     message: "Too many saves. Wait a few minutes and try again.",
   },
   /**
+   * Copies of a project to a new shared folder (KOBE-1205): each stores up to 1,000 files again.
+   * Share with workspace has no limit of its own, as the files leave My files.
+   */
+  projectCopy: {
+    bucket: "project-copy",
+    windowMs: 10 * MINUTE,
+    max: 20,
+    message: "Too many copies. Wait a few minutes and try again.",
+  },
+  /**
    * The agents' `save_shared_files` and `delete_shared_files` calls (KOBE-1211), all of a member's
    * agents together. Each is a version of up to 100 files that a person reviews; 60 in 10 minutes
    * is more than anyone can, and keeps an agent in a loop from filling the history.
