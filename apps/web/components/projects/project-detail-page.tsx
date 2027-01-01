@@ -6,6 +6,9 @@ import { projectPermissions } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { isFolder } from "../../lib/projects/words";
 import { FolderView } from "../folders/folder-page";
+import { CopyToFolderDialog } from "../folders/new-folder-dialogs";
+import { useFoldersApi } from "../folders/use-folders";
+import { useWorkspaceProjects } from "./workspace-projects";
 import { worded, type Project, type ProjectInput, type SaveMode } from "../../lib/projects/api";
 import { savesDirectly } from "../../lib/projects/workspace";
 import { useTeamAccess } from "../admin/console-context";
@@ -78,6 +81,9 @@ function ProjectView({
   const agents = useProjectAgents(api);
   const mutation = useProjectMutation();
   const navigate = useNavigate();
+  const foldersApi = useFoldersApi();
+  const reloadLists = useWorkspaceProjects()?.reload;
+  const [copying, setCopying] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const can = projectPermissions(access.role, project.myRole ?? undefined);
   // `#history` (the proposal card's "Open History" link) opens the History tab.
@@ -227,6 +233,11 @@ function ProjectView({
             <Button disabled={mutation.pending} onClick={() => void downloadZip()}>
               Download as zip
             </Button>
+            {projectPermissions(access.role, undefined).create && project.kind !== "repo" && (
+              <Button aria-expanded={copying} onClick={() => setCopying(true)}>
+                Copy to a new shared folder…
+              </Button>
+            )}
             {can.view && (
               <Button asChild>
                 <Link href={`/me/memory?project=${project.id}`}>Project memory</Link>
@@ -257,6 +268,17 @@ function ProjectView({
         </p>
       )}
       <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {copying && (
+        <CopyToFolderDialog
+          project={project}
+          api={foldersApi}
+          onDone={(folder) => {
+            reloadLists?.();
+            navigate(`/me/folders/${folder.id}`);
+          }}
+          onCancel={() => setCopying(false)}
+        />
+      )}
       <Tabs value={tab} onValueChange={setTab} className="mt-2">
         <TabsList label="Project">
           <TabsTrigger value="overview">Overview</TabsTrigger>

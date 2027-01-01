@@ -28,6 +28,13 @@ export interface FoldersApi {
   create(input: FolderInput): Promise<ApiResult<Project>>;
   update(id: string, input: Partial<FolderInput>): Promise<ApiResult<Project>>;
   usedIn(id: string): Promise<ApiResult<readonly FolderUse[]>>;
+  /**
+   * Share with workspace (KOBE-1205, SF5): the caller's My files folder becomes a shared folder they
+   * own and leaves My files.
+   */
+  share(path: string, name: string): Promise<ApiResult<Project>>;
+  /** Copy to a new shared folder (SF6): the project's current files; the project stays as it is. */
+  copyProject(projectId: string, name: string): Promise<ApiResult<Project>>;
 }
 
 const enc = encodeURIComponent;
@@ -65,6 +72,10 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
     noOwner: () => folders("/v1/projects/no-owner?kind=folder"),
     create: (input) => call("/v1/projects", "POST", { kind: "folder", ...toBody(input) }),
     update: (id, input) => call(base(id), "PATCH", toBody(input)),
+    share: (path, name) =>
+      call("/v1/projects/from-folder", "POST", { path, name: name.trim(), kind: "folder" }),
+    copyProject: (projectId, name) =>
+      call(`${base(projectId)}/copy-to-folder`, "POST", { name: name.trim() }),
     usedIn: async (id) => {
       const res = await call<{ projects: FolderUse[] }>(`${base(id)}/used-in`);
       return res.ok ? { ...res, data: res.data.projects } : res;

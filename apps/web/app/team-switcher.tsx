@@ -39,6 +39,10 @@ export interface MyTeamsState {
   readonly switchTo: (teamId: string) => Promise<void>;
 }
 
+/** The member's role in the active team, once their teams are read. */
+export const activeRole = ({ my }: MyTeamsState) =>
+  my?.teams.find((t) => t.id === my.activeTeamId)?.role ?? null;
+
 /**
  * The caller's teams (spec D9). With `activate`, a session with no active team gets one on load
  * (the remembered team, else the first) and the views waiting for it are told (ACTIVE_TEAM_EVENT).

@@ -12,6 +12,9 @@ import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi } from "../admi
 import { ProjectDetailPage } from "./project-detail-page";
 import { wireProject } from "./workspace-testing";
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("../shell/use-navigate", () => ({ useNavigate: () => navigate }));
+
 const P = "p-notes";
 const SHA = "a".repeat(64);
 const FILE = {
@@ -79,6 +82,42 @@ const open = (over?: Record<string, unknown>, more: Parameters<typeof stubApi>[0
 const tab = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) =>
   user.click(await screen.findByRole("tab", { name }));
 const setting = () => screen.findByRole("form", { name: "How files are saved" });
+
+const COPY = "Copy to a new shared folder…";
+describe("Copy to a new shared folder (KOBE-1205)", () => {
+  const copyRoute = `POST /v1/projects/${P}/copy-to-folder`;
+  const folder = wireProject("shared", { kind: "folder", save_mode: "direct" });
+  const show = (role: "contributor" | "member", over: Record<string, unknown> = {}) => {
+    const calls = stubApi({
+      ...routes({ my_role: "reader", ...over }),
+      [copyRoute]: [201, folder],
+    });
+    renderTeam(<ProjectDetailPage projectId={P} />, { role });
+    return calls;
+  };
+
+  it("sends the name and opens the folder, from an archived project too", async () => {
+    const calls = show("contributor", { archived_at: "2026-12-01T00:00:00Z" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: COPY }));
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.getByText(/Everyone in this workspace will be able to read/)).toBeTruthy();
+    await user.click(form.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/me/folders/p-shared"));
+    expect(calls.find((c) => c.url.endsWith("/copy-to-folder"))?.body).toBe(
+      '{"name":"Notes plan"}',
+    );
+  });
+
+  it.each([
+    ["a member who can't create one", "member", {}],
+    ["a Repo", "contributor", { kind: "repo", save_mode: "review" }],
+  ] as const)("is not there for %s", async (_who, role, over) => {
+    show(role, over);
+    await screen.findByRole("tab", { name: "Overview" });
+    expect(screen.queryByRole("button", { name: COPY })).toBeNull();
+  });
+});
 
 describe("how files are saved (ac-4)", () => {
   it("an owner switches to Review changes", async () => {
