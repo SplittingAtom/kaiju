@@ -140,6 +140,8 @@ export async function deleteBlobBatchInTx(
   store: BlobStore,
   limit: number,
   record: (tx: KaijuTx, counts: BlobDeletionCounts) => Promise<void>,
+  /** Only these of the queued keys. */
+  only?: readonly string[],
 ): Promise<BlobDeletionCounts & { readonly more: boolean }> {
   await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
   await lockLegalHolds(tx);
@@ -148,6 +150,7 @@ export async function deleteBlobBatchInTx(
     SELECT q.key, q.thread_id FROM retention_blob_deletions q
      WHERE q.team_id = ${teamId}
        AND q.enqueued_at <= now()
+       AND ${only === undefined ? sql`true` : sql`q.key IN ${only}`}
        AND NOT public.legal_hold_covers(q.team_id, q.owner_user_id)
        AND (NOT starts_with(q.key, ${projectRoot})
             OR NOT public.memory_legal_hold_covers(q.team_id, NULL))
@@ -204,6 +207,26 @@ export async function deleteBlobBatchInTx(
   await auditTimeout(tx);
   await record(tx, counts);
   return { ...counts, more: keys.length >= limit };
+}
+
+/**
+ * Deletes these queued keys now instead of with the deleter's next pass, under all its rules
+ * (references, legal holds). Best effort: what fails or is held stays queued for the deleter.
+ */
+export async function deleteQueuedNow(
+  db: KaijuDb,
+  teamId: string,
+  store: BlobStore,
+  keys: readonly string[],
+): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    await withTeamRecovering(db, teamId, (tx) =>
+      deleteBlobBatchInTx(tx, teamId, store, keys.length, async () => {}, keys),
+    );
+  } catch (err) {
+    logger.warn({ err, teamId }, "could not delete released objects now; they stay queued");
+  }
 }
 
 /** Counts a failed attempt on the oldest queued keys (the object store was unreachable). */

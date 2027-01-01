@@ -324,11 +324,15 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
             "ProjectSaveConflict",
             "`save_conflict {head_seq, conflicts}`. Or an Error: `checkout_required` (the project reviews changes), `archived`, `source_changed`, `upload_missing`.",
           ),
-          "413": json("Error", "`file_too_large` (the message names the limit and the file)."),
+          "413": json(
+            "Error",
+            "`file_too_large` (the message names the limit and the file), or `payload_too_large` (a body over 8 MiB).",
+          ),
           "422": json(
             "Error",
-            "`too_many_files` (1,000 in a shared folder, 500 in a project; the message names the file), or `invalid_input`: a path too long.",
+            "`too_many_files` (1,000 in a shared folder, 500 in a project; the message names the file), or `invalid_input`: a path too long, or the name of a conflict copy.",
           ),
+          "429": json("Error", "`rate_limited`."),
           "503": json("Error", "`storage_unavailable`, or `busy` (others kept saving)."),
           "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
         },

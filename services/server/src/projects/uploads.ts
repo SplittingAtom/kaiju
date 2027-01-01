@@ -3,7 +3,7 @@ import { pipeline, type Readable } from "node:stream";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { ProjectUpload } from "@kaiju/protocol";
 import type { Logger } from "pino";
-import type { BlobStore } from "../retention/blobs.js";
+import { deleteQueuedNow, type BlobStore } from "../retention/blobs.js";
 import { UploadMeter } from "../uploads/meter.js";
 import { lockTeamStorage } from "../uploads/quota.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
@@ -14,9 +14,10 @@ import { queueProjectBlobs } from "./tree.js";
  * Content uploaded for a direct save (KOBE-1202), before the save that names it: an upload of many
  * files is many requests and one version. An upload is not in the project. It is an object under
  * the project's own tree, `staged/<user>/<upload>.<size>`, queued for the blob deleter before its
- * first byte (`retention_blob_deletions`, due in hours), so one no save uses always goes. Until then
- * it counts: a new upload must fit the Workspace's quota and object budget together with every
- * other waiting upload, whose size its key carries. Only its uploader's saves can name it, as the
+ * first byte (`retention_blob_deletions`, due in hours), so one no save uses always goes. A save
+ * deletes the ones it used at once. Every upload still stored counts, used, expired or kept by a
+ * legal hold too: a new one must fit the Workspace's quota and object budget together with all of
+ * them, whose sizes their keys carry. Only its uploader's saves can name it, as the
  * key is built from the saver's id.
  */
 
@@ -36,7 +37,7 @@ export function stagedKey(
   return `${prefix}teams/${owner.teamId}/projects/${projectId}/staged/${owner.userId}/${upload.id}.${upload.size}`;
 }
 
-/** Uploads of the Workspace still waiting for a save: how many and how large. */
+/** Uploads of the Workspace still stored, due for deletion or not: how many and how large. */
 export async function stagedTotals(
   tx: KaijuTx,
   teamId: string,
@@ -45,11 +46,11 @@ export async function stagedTotals(
     SELECT count(*) AS objects,
            COALESCE(sum(substring(key from '\\.([0-9]+)$')::bigint), 0) AS bytes
       FROM retention_blob_deletions
-     WHERE team_id = ${teamId} AND enqueued_at > now() AND key ~ ${STAGED}`);
+     WHERE team_id = ${teamId} AND key LIKE '%/staged/%' AND key ~ ${STAGED}`);
   return { bytes: Number(res.rows[0]?.bytes ?? 0), objects: Number(res.rows[0]?.objects ?? 0) };
 }
 
-/** The uploads a save used (or whose bytes never arrived) go with the deleter's next pass. */
+/** The uploads a save used (or whose bytes never arrived) may go: `deleteQueuedNow`, or the deleter. */
 export async function releaseStaged(
   tx: KaijuTx,
   teamId: string,
@@ -116,6 +117,7 @@ export async function stageUpload(
   }
   meter.destroy();
   await withTeam(db, owner.teamId, (tx) => releaseStaged(tx, owner.teamId, [key]));
+  await deleteQueuedNow(db, owner.teamId, blobs, [key]);
   const error = meter.bytes === size ? "storage_failed" : "size_mismatch";
   return fail({ ok: false, error });
 }

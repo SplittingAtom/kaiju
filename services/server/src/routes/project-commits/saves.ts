@@ -1,6 +1,8 @@
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
 import { withTeam } from "@kaiju/db";
 import { projectSaveRequestSchema, workspacePathSchema } from "@kaiju/protocol";
 import { type TeamVariables } from "../../authz/middleware.js";
@@ -21,6 +23,9 @@ import {
   type CommitKit,
   type Ctx,
 } from "./shared.js";
+
+/** 1,000 moves between 1,024-byte paths, with every character escaped (three times the bytes). */
+const SAVE_MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const REVIEW_MODE =
   "This project reviews changes: check it out, edit the files and commit, instead of saving directly.";
@@ -73,6 +78,13 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
         return invalidRequest(c, `The save changes ${at} twice, or moves it to where it is.`);
       case "invalid_path":
         return fail(c, 422, "invalid_input", `${at} can't be used here: its path is too long.`);
+      case "conflict_file":
+        return fail(
+          c,
+          422,
+          "invalid_input",
+          `${at} has the name of a conflict copy: save it under another name.`,
+        );
       case "file_too_large": {
         const message = fileTooLargeMessage(maxFileBytesOf(commitDeps().limits), r.path);
         return fail(c, 413, "file_too_large", message);
@@ -95,6 +107,24 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
     }
   };
 
+  /** Why the caller can't save here now, before any of the request's body is read. */
+  const mayNotSave = (c: Ctx, projectId: string): Promise<Response | undefined> => {
+    const viewer = owner(c);
+    return withTeam(db, viewer.teamId, async (tx) => {
+      const access = await loadAccess(tx, viewer, projectId);
+      if (!access) return notFound(c);
+      if (!access.can.edit) return forbidden(c);
+      if (access.project.archivedAt !== null) {
+        return answer(c, { status: "refused", error: "archived" });
+      }
+      const block = await projectWriteBlock(tx, viewer.teamId, projectId);
+      if (block !== null) return answer(c, { status: "refused", error: block });
+      return access.saveMode === "direct"
+        ? undefined
+        : answer(c, { status: "refused", error: "checkout_required" });
+    });
+  };
+
   /** The raw bytes of one file for a save. The rights are checked again by the save itself. */
   app.post("/:id/uploads", async (c) => {
     const id = param(c, "id", idParam);
@@ -106,20 +136,8 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
       return fail(c, 411, "invalid_input", "Content-Length is required.");
     }
     const viewer = owner(c);
-    const refused = await withTeam(db, viewer.teamId, async (tx) => {
-      const access = await loadAccess(tx, viewer, id.data);
-      if (!access) return notFound(c);
-      if (!access.can.edit) return forbidden(c);
-      if (access.project.archivedAt !== null) {
-        return answer(c, { status: "refused", error: "archived" });
-      }
-      const block = await projectWriteBlock(tx, viewer.teamId, id.data);
-      if (block !== null) return answer(c, { status: "refused", error: block });
-      return access.saveMode === "direct"
-        ? undefined
-        : answer(c, { status: "refused", error: "checkout_required" });
-    });
-    if (refused) return refused;
+    const refusedNow = await mayNotSave(c, id.data);
+    if (refusedNow) return refusedNow;
     const deps = commitDeps();
     if (size > maxFileBytesOf(deps.limits)) {
       return answer(c, { status: "refused", error: "file_too_large", path: path.data });
@@ -140,7 +158,22 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
   });
 
   /** Every change of the request as one version, or none of them. */
-  app.post("/:id/save", async (c) => {
+  const admitSave = createMiddleware<{ Variables: TeamVariables }>(async (c, next) => {
+    const id = param(c, "id", idParam);
+    if (!id.success) return notFound(c);
+    const refusedNow = await mayNotSave(c, id.data);
+    if (refusedNow) return refusedNow;
+    const verdict = await admitOperation(db, OPERATION_LIMITS.projectSave, owner(c).userId);
+    if (!verdict.allowed) return rateLimited(c, OPERATION_LIMITS.projectSave, verdict);
+    await next();
+  });
+  const saveSize = bodyLimit({
+    maxSize: SAVE_MAX_BODY_BYTES,
+    onError: (c) =>
+      c.json({ code: "payload_too_large", message: "That save names too much at once." }, 413),
+  });
+
+  app.post("/:id/save", admitSave, saveSize, async (c) => {
     const id = param(c, "id", idParam);
     if (!id.success) return notFound(c);
     const body = await parseBody(c, projectSaveRequestSchema);

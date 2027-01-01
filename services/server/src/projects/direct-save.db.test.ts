@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { withTeam } from "@kaiju/db";
 import { FOLDER_FILES_MAX, PROJECT_FILES_MAX, type ProjectSaveChange } from "@kaiju/protocol";
 import {
   audits,
@@ -9,6 +10,7 @@ import {
   objects,
   projectUpload,
   seqs,
+  setHold,
   sha,
   silent,
   treeOf,
@@ -26,6 +28,8 @@ import {
   staged,
   type FolderWorld,
 } from "../testing/direct-save-fixture.js";
+import { RawBody } from "../testing/browser.js";
+import { whereabouts } from "./file-versions.js";
 import { saveDirectly, type SaveDeps } from "./save.js";
 
 /** KOBE-1202 (Shared Folders SV1, SV2, section 9): saving without a checkout. */
@@ -413,8 +417,9 @@ describe("quota, leftovers and audit (ac-5)", () => {
     expect((await saveAll(w.dave, id, [change])).status).toBe(409);
     const known = new Map((await queue(w)).map((r) => [r.key, r.due]));
     const mine = stagedObjects(id);
-    expect(mine).toHaveLength(2);
-    for (const key of mine) expect(known.get(key)).toBe(!key.includes(upload.upload_id));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toContain(upload.upload_id);
+    expect(known.get(mine[0] ?? "")).toBe(false);
     // The saved content itself is not queued.
     const blob = [...objects.objects.keys()].find((k) => k.endsWith(`${id}/blobs/${sha("saved")}`));
     expect(blob).toBeDefined();
@@ -577,5 +582,216 @@ describe("the service, as an agent's run uses it (KOBE-1211)", () => {
     });
     expect(saved).toMatchObject({ status: "saved", seq: 1 });
     expect((await detail(w.dave, w.folder.id, 1)).commit.author_kind).toBe("agent");
+  });
+});
+
+/** The independent review of #1187, by its numbers. */
+describe("review findings", () => {
+  const del = (path: string, content: string) =>
+    ({ op: "delete", path, base_sha256: sha(content) }) as const;
+  const mv = (path: string, content: string, to: string) =>
+    ({ op: "move", path, base_sha256: sha(content), to }) as const;
+
+  it("1: a move onto a deleted twin, sent again, keeps the file", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "same");
+    await put(w.dave, id, "b.md", "same");
+    const save = () => saveAll(w.dave, id, [del("b.md", "same"), mv("a.md", "same", "b.md")]);
+    expect((await save()).json.status).toBe("saved");
+    expect((await save()).json.status).toBe("unchanged");
+    expect(await current(w)).toEqual({ "b.md": sha("same") });
+  });
+
+  it("1: so does the same save after someone else deleted the file to move", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "same");
+    await put(w.dave, id, "b.md", "same");
+    await saveAll(w.as.alice, id, [del("a.md", "same")]);
+    await saveAll(w.dave, id, [mv("a.md", "same", "b.md"), del("b.md", "same")]);
+    expect(await current(w)).toEqual({ "b.md": sha("same") });
+    // With b.md moved on as well, the missing file is a conflict.
+    const on = await saveAll(w.dave, id, [mv("a.md", "same", "b.md"), mv("b.md", "same", "c.md")]);
+    expect(on.json.conflicts).toEqual([{ path: "a.md", reason: "deleted" }]);
+  });
+
+  it("2: used uploads go at once; under a legal hold they stay and count", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    // Something else that is due: the deleter's business, not this save's.
+    await fx.admin.query(
+      `INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id, enqueued_at)
+       VALUES ($1, $2, $3, $4, now() - interval '1 day')`,
+      [w.team, `kaiju/teams/${w.team}/projects/${id}/files/other`, id, w.daveId],
+    );
+    await put(w.dave, id, "a.md", "x".repeat(40));
+    expect(stagedObjects(id)).toEqual([]);
+    expect((await queue(w)).map((r) => r.key.split("/").at(-1))).toEqual(["other"]);
+    expect((await queue(w)).filter((r) => r.key.includes("/staged/"))).toEqual([]);
+
+    await setHold(w.team, w.admin.id, true);
+    await put(w.dave, id, "b.md", "y".repeat(40));
+    expect(stagedObjects(id)).toHaveLength(1);
+    await limitTeam(w, 150, null);
+    // 80 stored, 40 of a used upload the hold keeps.
+    expect((await stage(w.dave, id, "c.md", "z".repeat(40))).status).toBe(507);
+    await setHold(w.team, w.admin.id, false);
+  });
+
+  it("2: a retry that meets the deleted upload hears that the save is done", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const content = await staged(w.dave, id, "a.md", "once");
+    const change = [{ op: "put", path: "a.md", base_sha256: null, content }] as const;
+    const key = stagedObjects(id)[0] ?? "";
+    // The retry has planned its copy; the first save lands and deletes the upload before it reads.
+    const get = objects.get.bind(objects);
+    let first: Awaited<ReturnType<typeof saveAll>> | undefined;
+    let met = false;
+    objects.get = async (k, options) => {
+      if (k === key && !met) {
+        met = true;
+        first = await saveAll(w.dave, id, change);
+      }
+      return get(k, options);
+    };
+    try {
+      const retry = await saveAll(w.dave, id, change);
+      expect(first?.json.status).toBe("saved");
+      expect([retry.status, retry.json.status]).toEqual([200, "unchanged"]);
+    } finally {
+      objects.get = get;
+    }
+    expect(await seqs(id)).toEqual([1]);
+  });
+
+  it("3: a new folder and a swap may be repeated", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const folder = () => saveAll(w.dave, id, [{ op: "new_folder", path: "drafts" }]);
+    expect((await folder()).json.status).toBe("saved");
+    expect((await folder()).json.status).toBe("unchanged");
+    await put(w.dave, id, "drafts/a.md", "A");
+    expect((await folder()).json.conflicts[0].reason).toBe("name_taken");
+    await put(w.dave, id, "b.md", "B");
+    const swap = () =>
+      saveAll(w.dave, id, [mv("drafts/a.md", "A", "b.md"), mv("b.md", "B", "drafts/a.md")]);
+    expect((await swap()).json.status).toBe("saved");
+    expect((await swap()).json.status).toBe("unchanged");
+    expect(await current(w)).toMatchObject({ "b.md": sha("A"), "drafts/a.md": sha("B") });
+  });
+
+  it("4: deleting a file that was renamed, then edited, says where it is", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "one");
+    await saveAll(w.as.alice, id, [mv("a.md", "one", "b.md")]);
+    await put(w.as.alice, id, "b.md", "two", "one");
+    await saveAll(w.as.alice, id, [mv("b.md", "two", "c.md")]);
+    expect((await saveAll(w.dave, id, [del("a.md", "one")])).json.conflicts).toEqual([
+      { path: "a.md", reason: "deleted", moved_to: "c.md" },
+    ]);
+    await saveAll(w.as.alice, id, [del("c.md", "two")]);
+    expect((await saveAll(w.dave, id, [del("a.md", "one")])).json.status).toBe("unchanged");
+    // No trace of it: not found, never "done".
+    expect((await saveAll(w.dave, id, [del("never.md", "x")])).json.conflicts).toEqual([
+      { path: "never.md", reason: "deleted" },
+    ]);
+  });
+
+  it("5: refuses the name of a conflict copy, but lets one be renamed or deleted", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const name = "a.conflict-20270101T101010Z.md";
+    const res = await put(w.dave, id, name, "x");
+    expect([res.status, res.json.code]).toEqual([422, "invalid_input"]);
+    await projectUpload(w.dave, id, name, "x");
+    expect((await saveAll(w.dave, id, [mv(name, "x", "a.md")])).status).toBe(200);
+  });
+
+  it("6: checks the right and the size before it reads a save, and limits saves", async () => {
+    const w = await folderWorld();
+    const url = `/v1/projects/${w.folder.id}/save`;
+    const big = new RawBody(Buffer.alloc(9 * 1024 * 1024, " "), "application/json");
+    expect((await w.as.carol.request("POST", url, big)).status).toBe(403);
+    const res = await w.dave.request("POST", url, big);
+    expect([res.status, res.json.code]).toEqual([413, "payload_too_large"]);
+    const long = (i: number, c: string) => `${`${c.repeat(120)}/`.repeat(4)}${i}.md`;
+    const most = Array.from({ length: 1000 }, (_, i) => mv(long(i, "é"), "x", long(i, "ü")));
+    // Read and judged: every file is missing.
+    expect((await saveAll(w.dave, w.folder.id, most)).json.conflicts).toHaveLength(1000);
+    await fx.admin.query(`UPDATE kobe_rate_limits SET count = 100000 WHERE key = $1`, [
+      `kobe:project-save:${w.daveId}`,
+    ]);
+    expect((await saveAll(w.dave, w.folder.id, [del("x", "x")])).status).toBe(429);
+  });
+
+  it("7: asks the database as often for 40 missing files as for one", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const names = Array.from({ length: 40 }, (_, i) => `${i}.md`);
+    await saveAll(
+      w.dave,
+      id,
+      await Promise.all(
+        names.map(async (path) => ({
+          op: "put" as const,
+          path,
+          base_sha256: null,
+          content: await staged(w.dave, id, path, path),
+        })),
+      ),
+    );
+    await saveAll(
+      w.dave,
+      id,
+      names.map((n) => mv(n, n, `to/${n}`)),
+    );
+    const asked = async (some: readonly string[]) => {
+      let n = 0;
+      const save = await withTeam(fx.db, w.team, async (tx) => {
+        const execute = tx.execute.bind(tx);
+        tx.execute = ((q: Parameters<typeof execute>[0]) => {
+          n++;
+          return execute(q);
+        }) as typeof tx.execute;
+        return whereabouts(tx, w.team, id, some);
+      });
+      expect(save.size).toBe(some.length);
+      expect(save.get("0.md")).toEqual({ movedTo: "to/0.md" });
+      return n;
+    };
+    expect(await asked(names)).toBe(await asked(["0.md"]));
+  });
+
+  it("8: a file's type follows its own name, whatever held the content first", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const types = async () => {
+      const { files } = (await w.dave.get(`/v1/projects/${id}/files`)).json as {
+        files: { path: string; mime_type: string }[];
+      };
+      return Object.fromEntries(files.map((f) => [f.path, f.mime_type]));
+    };
+    await put(w.dave, id, "empty.bin", "");
+    await put(w.dave, id, "empty.md", "");
+    const png = "\x89PNG\r\n\x1a\n";
+    const image = await staged(w.dave, id, "x", Buffer.from(png, "latin1"));
+    const text = await staged(w.dave, id, "x", "a,b");
+    await saveAll(w.dave, id, [
+      { op: "put", path: "t.csv", base_sha256: null, content: text },
+      { op: "put", path: "t.md", base_sha256: null, content: text },
+      { op: "put", path: "image.md", base_sha256: null, content: image },
+    ]);
+    expect(await types()).toEqual({
+      "empty.bin": "application/octet-stream",
+      "empty.md": "text/markdown",
+      "t.csv": "text/csv",
+      "t.md": "text/markdown",
+      "image.md": "image/png",
+    });
+    await saveAll(w.dave, id, [mv("t.csv", "a,b", "t.json")]);
+    expect((await types())["t.json"]).toBe("application/json");
   });
 });

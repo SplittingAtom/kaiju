@@ -235,3 +235,65 @@ async function referencedKeys(
      WHERE team_id = ${teamId} AND project_id = ${projectId} AND blob_ref IN ${keys}`);
   return new Set(res.rows.map((r) => r.key));
 }
+
+/** What became of a file that is not there now. */
+export interface Whereabouts {
+  /** Its path now, when it was renamed (also if it was edited or renamed again since). */
+  readonly movedTo?: string;
+}
+
+/** Renames followed for one file; beyond it, where the file went counts as unknown. */
+const MAX_RENAMES = 20;
+
+/**
+ * Where the files that used to be at these paths went (KOBE-1202). A rename is a version that took
+ * a path's content away and brought it at another path. A path is left out when that can't be
+ * known: it never had a file, or the version that removed it was dropped from the history. One
+ * query per step for all paths together.
+ */
+export async function whereabouts(
+  tx: KaijuTx,
+  teamId: string,
+  projectId: string,
+  paths: readonly string[],
+): Promise<Map<string, Whereabouts>> {
+  const found = new Map<string, Whereabouts>();
+  /** Each asked path with the path its file was last seen at. */
+  let trail = new Map([...new Set(paths)].map((p) => [p, p]));
+  for (let step = 0; step <= MAX_RENAMES && trail.size > 0; step++) {
+    const at = [...new Set(trail.values())];
+    const res = await tx.execute<{
+      path: string;
+      here: boolean;
+      known: boolean;
+      moved_to: string | null;
+    }>(sql`
+      WITH last AS MATERIALIZED (
+        SELECT DISTINCT ON (e.path) e.path, e.sha256, e.until_seq FROM project_tree_entries e
+         WHERE e.team_id = ${teamId} AND e.project_id = ${projectId} AND e.path IN ${at}
+         ORDER BY e.path, e.from_seq DESC)
+      SELECT l.path, l.until_seq IS NULL AS here,
+             EXISTS (SELECT 1 FROM project_commits c
+                      WHERE c.team_id = ${teamId} AND c.project_id = ${projectId}
+                        AND c.seq = l.until_seq) AS known,
+             m.moved_to
+        FROM last l
+        LEFT JOIN (
+          SELECT o.path, min(n.path) AS moved_to FROM last o
+            JOIN project_tree_entries n
+              ON n.from_seq = o.until_seq AND n.sha256 = o.sha256 AND n.path <> o.path
+           WHERE n.team_id = ${teamId} AND n.project_id = ${projectId}
+           GROUP BY o.path) m ON m.path = l.path`);
+    const rows = new Map(res.rows.map((r) => [r.path, r]));
+    const further = new Map<string, string>();
+    for (const [asked, path] of trail) {
+      const row = rows.get(path);
+      if (!row) continue;
+      if (row.here) found.set(asked, asked === path ? {} : { movedTo: path });
+      else if (row.moved_to !== null) further.set(asked, row.moved_to);
+      else if (row.known) found.set(asked, {});
+    }
+    trail = further;
+  }
+  return found;
+}

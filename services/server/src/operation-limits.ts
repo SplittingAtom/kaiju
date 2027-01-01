@@ -63,6 +63,13 @@ export const OPERATION_LIMITS = {
     max: 2000,
     message: "Too many uploads. Wait a few minutes and try again.",
   },
+  /** Direct saves (KOBE-1202), each one version whatever it holds. An agent's saves never count. */
+  projectSave: {
+    bucket: "project-save",
+    windowMs: 10 * MINUTE,
+    max: 300,
+    message: "Too many saves. Wait a few minutes and try again.",
+  },
   scheduleCreate: {
     bucket: "schedule-create",
     windowMs: 60 * MINUTE,

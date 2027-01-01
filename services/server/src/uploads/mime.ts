@@ -23,6 +23,17 @@ export function sniffMime(head: Uint8Array): string | undefined {
   return undefined;
 }
 
+/** Types {@link sniffMime} tells from the bytes alone; a zip may be any of many formats. */
+const BY_SIGNATURE = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "application/gzip",
+]);
+export const isSignatureType = (mime: string): boolean => BY_SIGNATURE.has(mime);
+
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/;
 
 /** The mime type to store for a file with first bytes `head` and the client's `declared` type. */

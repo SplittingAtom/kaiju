@@ -1,26 +1,31 @@
-import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { isLegalHoldViolation, sql, withTeam, type KaijuTx } from "@kaiju/db";
 import {
   projectFilesMax,
-  WORKSPACE_FOLDER_PLACEHOLDER,
   type ProjectSaveChange,
   type ProjectSaveConflictItem,
-  type ProjectSaveContent,
 } from "@kaiju/protocol";
 import { fireAndLog } from "../async-util.js";
+import { deleteQueuedNow } from "../retention/blobs.js";
 import { resolveMime } from "../uploads/mime.js";
 import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
-import { currentEntry } from "../workspace-sync/store.js";
+import { currentEntries } from "../workspace-sync/store.js";
 import { loadAccess, type ProjectRow } from "./access.js";
 import { heldContents, sourceCheck, type CommitDeps } from "./commits.js";
 import { copyThenWrite, copyVerified, SourceUnusable, sumSizes, type Copy } from "./copy-loop.js";
-import { atVersion, currentTree, isCurrent } from "./file-versions.js";
-import { mimeForName } from "./import.js";
+import { currentTree, whereabouts } from "./file-versions.js";
+import { mimeAs } from "./import.js";
 import { maxFileBytesOf } from "./limits.js";
-import { clashInTree, fitsMount } from "./paths.js";
+import { fitsMount, isConflictCopy } from "./paths.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
+import {
+  applyChanges,
+  contradiction,
+  missingFiles,
+  type Content,
+  type PlannedFile,
+} from "./save-changes.js";
 import { checkLimitsAfterWrite, OverLimit } from "./storage.js";
 import {
   commitMessage,
@@ -29,7 +34,6 @@ import {
   projectBlobKey,
   writeCommit,
   type CommitAuthor,
-  type Tree,
   type TreeFile,
 } from "./tree.js";
 import { releaseStaged, stagedKey } from "./uploads.js";
@@ -77,6 +81,8 @@ export type SaveRefusal =
   /** Two changes name the same file, or a move ends where it began. */
   | "invalid_changes"
   | "invalid_path"
+  /** The name of a sync conflict copy, as commits refuse. */
+  | "conflict_file"
   | "file_too_large"
   | "too_many_files"
   | "source_missing"
@@ -116,11 +122,8 @@ export type SaveDeps = Pick<CommitDeps, "db" | "blobs" | "limits" | "mounts" | "
 /** Contents stored at the same time: a full folder of small files saves in seconds. */
 const COPIES_AT_ONCE = 8;
 
-const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
 /** `Copy.source` of the empty content: no object to copy. */
 const EMPTY_SOURCE = "";
-
-type PlannedFile = Omit<TreeFile, "mime"> & { readonly mime?: string };
 
 interface Plan {
   readonly kind: ProjectRow["kind"];
@@ -128,7 +131,7 @@ interface Plan {
   /** Paths this save writes. */
   readonly written: readonly string[];
   readonly copies: readonly Copy[];
-  /** One file per new content, for its type and for naming it in a refusal. */
+  /** One file per new content, to name in a refusal. */
   readonly pathOf: ReadonlyMap<string, string>;
   readonly uploads: readonly string[];
 }
@@ -140,36 +143,58 @@ const refused = (
 
 const isPlan = (p: Plan | SaveResult): p is Plan => "written" in p;
 
-interface Content {
-  readonly sha256: string;
-  readonly size: number;
-  readonly source: string;
-  readonly executable: boolean;
-}
-
-/** Where a `put`'s bytes are, or why they can't be used. */
-async function contentOf(
+/** Where each `put`'s bytes are, by the path it writes, or the first that can't be used. */
+async function contentsOf(
   tx: KaijuTx,
   prefix: string,
   req: SaveRequest,
-  content: ProjectSaveContent,
-): Promise<Content | "source_missing" | "source_changed"> {
+  maxBytes: number,
+): Promise<Map<string, Content & { readonly source: string }> | SaveResult> {
   const { owner, projectId } = req;
-  if (content.from === "upload") {
-    const { upload_id: id, sha256, size_bytes: size } = content;
-    const source = stagedKey(prefix, owner, projectId, { id, size });
-    return { sha256, size, source, executable: false };
+  const puts = req.changes.filter((c) => c.op === "put");
+  const mine = puts.flatMap(({ content: c }) =>
+    c.from === "workspace_file" && !isInternalPath(c.path) ? [c.path] : [],
+  );
+  const entries = new Map((await currentEntries(tx, owner, mine)).map((e) => [e.path, e]));
+  const keys = [...entries.values()].flatMap((e) => e.blobKey ?? []);
+  const allowed = await sourceCheck(tx, prefix, owner, keys);
+  const found = new Map<string, Content & { readonly source: string }>();
+  for (const { path, content } of puts) {
+    if (content.from === "upload") {
+      const { upload_id: id, sha256, size_bytes: size } = content;
+      if (size > maxBytes) return refused("file_too_large", { path });
+      const source = stagedKey(prefix, owner, projectId, { id, size });
+      found.set(path, { sha256, size, source, executable: false });
+      continue;
+    }
+    const entry = entries.get(content.path);
+    const source = entry?.blobKey ?? null;
+    if (!entry || entry.deleted || source === null || entry.sha256 === undefined) {
+      return refused("source_missing", { path: content.path });
+    }
+    const { sha256, size, executable } = entry;
+    if (content.sha256 !== undefined && content.sha256 !== sha256) {
+      return refused("source_changed", { path: content.path });
+    }
+    if (!allowed(source)) return refused("source_missing", { path: content.path });
+    if (size > maxBytes) return refused("file_too_large", { path });
+    found.set(path, { sha256, size, source, executable });
   }
-  if (isInternalPath(content.path)) return "source_missing";
-  const entry = await currentEntry(tx, owner, content.path);
-  if (!entry || entry.deleted || entry.blobKey === null || entry.sha256 === undefined) {
-    return "source_missing";
-  }
-  const { sha256, size, blobKey: source, executable } = entry;
-  if (content.sha256 !== undefined && content.sha256 !== sha256) return "source_changed";
-  const allowed = await sourceCheck(tx, prefix, owner, [source]);
-  return allowed(source) ? { sha256, size, source, executable } : "source_missing";
+  return found;
 }
+
+/** The objects of the uploads a save names. */
+const uploadsOf = (prefix: string, { owner, projectId, changes }: SaveRequest): string[] =>
+  changes.flatMap((c) =>
+    c.op === "put" && c.content.from === "upload"
+      ? [
+          stagedKey(prefix, owner, projectId, {
+            id: c.content.upload_id,
+            size: c.content.size_bytes,
+          }),
+        ]
+      : [],
+  );
 
 /** What is at these paths now and who put it there (`project_files` is the head tree). */
 async function describe(
@@ -205,120 +230,6 @@ async function describe(
   );
 }
 
-/** Where a file that is gone went: a current file that got its content after the old path lost it. */
-async function movedTo(
-  tx: KaijuTx,
-  teamId: string,
-  projectId: string,
-  path: string,
-  sha256: string,
-): Promise<string | undefined> {
-  const res = await tx.execute<{ path: string }>(sql`
-    SELECT n.path FROM project_tree_entries n
-     WHERE n.team_id = ${teamId} AND n.project_id = ${projectId} AND n.sha256 = ${sha256}
-       AND ${isCurrent("n")}
-       AND n.from_seq > (
-         SELECT max(k.seq) FROM project_tree_entries o
-           JOIN project_commits k ON ${atVersion("o", "k")}
-          WHERE o.team_id = ${teamId} AND o.project_id = ${projectId}
-            AND o.path = ${path} AND o.sha256 = ${sha256})
-     ORDER BY n.from_seq, n.path LIMIT 1`);
-  return res.rows[0]?.path;
-}
-
-type Conflict = Omit<ProjectSaveConflictItem, "current" | "moved_to"> & {
-  /** `deleted`: the content the caller had, to find where it went. */
-  readonly had?: string;
-};
-
-/** A change named twice, or a move onto itself: the caller's mistake, whatever the files are now. */
-function contradiction(changes: readonly ProjectSaveChange[]): string | undefined {
-  const named = new Set<string>();
-  const written = new Set<string>();
-  for (const c of changes) {
-    if (named.has(c.path) || (c.op === "move" && c.to === c.path)) return c.path;
-    named.add(c.path);
-    if (c.op === "delete") continue;
-    const to = c.op === "move" ? c.to : c.path;
-    if (written.has(to)) return to;
-    written.add(to);
-  }
-  return undefined;
-}
-
-/**
- * The files after the changes, and every reason they can't be made to the files `now`. A change
- * that already happened (a repeated save) is no conflict: same content there, or gone already.
- */
-async function apply(
-  now: Tree,
-  changes: readonly ProjectSaveChange[],
-  content: (c: Extract<ProjectSaveChange, { op: "put" }>) => Content,
-  gone: (path: string, had: string) => Promise<boolean>,
-): Promise<{ next: Map<string, PlannedFile>; written: string[]; conflicts: Conflict[] }> {
-  const next = new Map<string, PlannedFile>(now);
-  const conflicts: Conflict[] = [];
-  const puts: [string, PlannedFile][] = [];
-  const leaving = new Set(
-    changes.filter((c) => c.op === "delete" || c.op === "move").map((c) => c.path),
-  );
-  for (const c of changes) {
-    const at = now.get(c.path);
-    if (c.op === "new_folder") {
-      const inside = [...now.keys()].find((p) => p.startsWith(`${c.path}/`) && !leaving.has(p));
-      if (at || inside !== undefined) {
-        conflicts.push({ path: c.path, reason: "name_taken" });
-        continue;
-      }
-      const path = `${c.path}/${WORKSPACE_FOLDER_PLACEHOLDER}`;
-      puts.push([path, { path, sha256: EMPTY_SHA256, size: 0, blobRef: "", executable: false }]);
-    } else if (c.op === "put") {
-      const { sha256, size, executable } = content(c);
-      if (at?.sha256 === sha256) continue;
-      if (c.base_sha256 === null ? at !== undefined : at?.sha256 !== c.base_sha256) {
-        if (at) {
-          conflicts.push({
-            path: c.path,
-            reason: c.base_sha256 === null ? "name_taken" : "changed",
-          });
-        } else conflicts.push({ path: c.path, reason: "deleted", had: c.base_sha256 ?? "" });
-        continue;
-      }
-      const bit = at?.executable ?? executable;
-      puts.push([c.path, { path: c.path, sha256, size, blobRef: "", executable: bit }]);
-    } else {
-      if (!at) {
-        const done = c.op === "move" && now.get(c.to)?.sha256 === c.base_sha256;
-        // A delete of a file that is gone is done, unless it lives on under another name.
-        if (!done && (c.op === "move" || (await gone(c.path, c.base_sha256)))) {
-          conflicts.push({ path: c.path, reason: "deleted", had: c.base_sha256 });
-        }
-        continue;
-      }
-      if (at.sha256 !== c.base_sha256) {
-        conflicts.push({ path: c.path, reason: "changed" });
-        continue;
-      }
-      if (c.op === "move") {
-        const there = leaving.has(c.to) ? undefined : now.get(c.to);
-        if (there && there.sha256 !== c.replaces_sha256) {
-          const reason = c.replaces_sha256 === undefined ? "name_taken" : "changed";
-          conflicts.push({ path: c.to, reason });
-          continue;
-        }
-        puts.push([c.to, { ...at, path: c.to }]);
-      }
-      next.delete(c.path);
-    }
-  }
-  for (const [path, file] of puts) next.set(path, file);
-  for (const [path] of puts) {
-    const clash = clashInTree(next, path);
-    if (clash !== undefined) conflicts.push({ path, reason: "path_clash", clash });
-  }
-  return { next, written: puts.map(([path]) => path), conflicts };
-}
-
 /** Steps 1 and, with `lock`, 3: see the module header. */
 async function plan(
   tx: KaijuTx,
@@ -340,48 +251,30 @@ async function plan(
   if (twice !== undefined) return refused("invalid_changes", { path: twice });
 
   const prefix = deps.blobs?.prefix ?? "";
-  const contents = new Map<string, Content>();
-  for (const c of changes) {
-    if (c.op !== "put") continue;
-    const found = await contentOf(tx, prefix, req, c.content);
-    if (typeof found === "string") {
-      const path = c.content.from === "workspace_file" ? c.content.path : c.path;
-      return refused(found, { path });
-    }
-    if (found.size > maxFileBytesOf(deps.limits)) {
-      return refused("file_too_large", { kind, path: c.path });
-    }
-    contents.set(c.path, found);
-  }
+  const contents = await contentsOf(tx, prefix, req, maxFileBytesOf(deps.limits));
+  if (!(contents instanceof Map)) return contents;
 
   const now = await currentTree(tx, teamId, projectId);
-  const content = (c: { path: string }) => contents.get(c.path) as Content;
-  const whereTo = (path: string, had: string) => movedTo(tx, teamId, projectId, path, had);
-  const { next, written, conflicts } = await apply(
-    now,
-    changes,
-    content,
-    async (path, had) => (await whereTo(path, had)) !== undefined,
-  );
+  const went = await whereabouts(tx, teamId, projectId, missingFiles(now, changes));
+  const contentOf = (path: string) => contents.get(path) as Content;
+  const { next, written, conflicts } = applyChanges(now, changes, contentOf, went);
   for (const path of written) {
     if (!fitsMount(slug, path)) return refused("invalid_path", { path });
+    if (isConflictCopy(path)) return refused("conflict_file", { path });
   }
   if (conflicts.length > 0) {
     const current = await describe(tx, teamId, projectId, [
       ...new Set(conflicts.map((c) => c.path)),
     ]);
-    const items: ProjectSaveConflictItem[] = [];
-    for (const { had, ...c } of conflicts) {
-      const at = c.reason === "path_clash" ? undefined : current.get(c.path);
-      const moved = c.reason === "deleted" && had ? await whereTo(c.path, had) : undefined;
-      items.push({
-        ...c,
-        ...(at === undefined ? {} : { current: at }),
-        ...(moved === undefined ? {} : { moved_to: moved }),
-      });
-    }
     const head = await headOf(tx, teamId, projectId);
-    return { status: "conflict", headSeq: head?.seq ?? 0, conflicts: items };
+    return {
+      status: "conflict",
+      headSeq: head?.seq ?? 0,
+      conflicts: conflicts.map((c) => {
+        const at = c.reason === "path_clash" ? undefined : current.get(c.path);
+        return at === undefined ? c : { ...c, current: at };
+      }),
+    };
   }
   const over = next.size - projectFilesMax(kind);
   if (over > 0 && next.size > now.size) {
@@ -413,9 +306,7 @@ async function plan(
     copies.set(sha256, { sha256, size, source, key });
     pathOf.set(sha256, path);
   }
-  const uploads = changes.flatMap((c) =>
-    c.op === "put" && c.content.from === "upload" ? [content(c).source] : [],
-  );
+  const uploads = uploadsOf(prefix, req);
   return { kind, files: next, written, copies: [...copies.values()], pathOf, uploads };
 }
 
@@ -451,6 +342,11 @@ async function write(
     for (const [path, f] of planned.files) {
       tree.set(path, { ...f, mime: f.mime ?? mimes.get(f.sha256) ?? "application/octet-stream" });
     }
+    // By each file's own name: the same content may be stored under another one.
+    for (const path of planned.written) {
+      const file = tree.get(path) as TreeFile;
+      tree.set(path, { ...file, mime: mimeAs(baseName(path), file.mime) });
+    }
     try {
       const done = await tx.transaction(async (sp) => {
         const commit = await writeCommit(sp, {
@@ -484,8 +380,30 @@ async function write(
 
 /** Saves the changes as one version, or changes nothing: see the module header. */
 export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
+  const { teamId } = req.owner;
+  let saved = await attempt(deps, req);
+  // The same save may have landed meanwhile (a client that gave up waiting and sent it again) and
+  // deleted the uploads this one was copying. Looked at again, it is done, or the uploads are gone.
+  if (saved.status === "refused" && saved.error === "upload_missing") {
+    saved = await attempt(deps, req);
+  }
+  if (saved.status === "saved") {
+    // CM9: members who have it mounted see the new files; never inside the save's transaction.
+    fireAndLog(
+      deps.log,
+      "project mount reconcile",
+      deps.mounts?.reconcileProject(teamId, req.projectId),
+      { team_id: teamId, project_id: req.projectId },
+    );
+  }
+  return saved;
+}
+
+/** Steps 1 to 3, then the used uploads go (they stay queued for the deleter if that fails). */
+async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
   const { teamId, userId } = req.owner;
-  const objects = deps.blobs?.objects;
+  const { blobs } = deps;
+  const objects = blobs?.objects;
   let unusable: string | undefined;
   const saved = await copyThenWrite<Plan, SaveResult>({
     db: deps.db,
@@ -501,16 +419,16 @@ export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<Sa
     concurrency: COPIES_AT_ONCE,
     store: objects
       ? async (copy, p) => {
-          const path = p.pathOf.get(copy.sha256) ?? "";
-          const declared = mimeForName(baseName(path));
           if (copy.source === EMPTY_SOURCE) {
             await objects.put(copy.key, Readable.from([Buffer.alloc(0)]), 0);
-            return resolveMime(Buffer.alloc(0), declared);
+            return resolveMime(Buffer.alloc(0), undefined);
           }
           try {
-            return resolveMime(await copyVerified(objects, copy), declared);
+            return resolveMime(await copyVerified(objects, copy), undefined);
           } catch (err) {
-            if (err instanceof SourceUnusable && p.uploads.includes(copy.source)) unusable ??= path;
+            if (err instanceof SourceUnusable && p.uploads.includes(copy.source)) {
+              unusable ??= p.pathOf.get(copy.sha256) ?? "";
+            }
             throw err;
           }
         }
@@ -525,14 +443,8 @@ export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<Sa
       changed: () => refused("busy"),
     },
   });
-  if (saved.status === "saved") {
-    // CM9: members who have it mounted see the new files; never inside the save's transaction.
-    fireAndLog(
-      deps.log,
-      "project mount reconcile",
-      deps.mounts?.reconcileProject(teamId, req.projectId),
-      { team_id: teamId, project_id: req.projectId },
-    );
+  if (saved.status === "saved" && blobs) {
+    await deleteQueuedNow(deps.db, teamId, blobs, uploadsOf(blobs.prefix, req));
   }
   return saved;
 }
