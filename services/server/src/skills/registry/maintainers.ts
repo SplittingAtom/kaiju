@@ -275,9 +275,9 @@ export async function submissionRight(
     })
     .from(registrySkills)
     .where(eq(registrySkills.name, name));
-  // Kaiju's names are Kaiju's; only a skill that held a name before Kaiju reserved it (KOBE-620,
+  // Kaiju's names are Kaiju's (the reserved ones, and every skill it published: KOBE-1186); only a skill that held a name before Kaiju reserved it (KOBE-620,
   // `KAIJU_SKILL_NAMES_ADDED_LATER`) keeps working under it.
-  if (isReservedName(name) && (row === undefined || row.publisher === "kaiju"))
+  if (row === undefined ? isReservedName(name) : row.publisher === "kaiju")
     return { ok: false, code: "reserved", message: `${name} is reserved for Kaiju's own skill.` };
   if (!row) return { ok: true, skill: null };
   const skill = { id: row.id, name: row.name, status: row.status };

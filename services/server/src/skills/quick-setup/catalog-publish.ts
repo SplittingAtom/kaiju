@@ -1,10 +1,11 @@
-import { isKaijuSkillName, PROVENANCE_API_VERSION } from "@kaiju/protocol";
+import { PROVENANCE_API_VERSION } from "@kaiju/protocol";
 import type { ScanResult } from "@kaiju/skill-scanner";
 import { sql, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
 import { blockedAmong } from "../blocklist.js";
 import type { ValidBundle } from "../bundle.js";
 import { scanDocument } from "../kaiju-seed.js";
+import { isKaijuOwnedName } from "../registry/names.js";
 import { sha256Hex } from "../storage.js";
 import type { Refusal } from "./types.js";
 
@@ -42,7 +43,7 @@ export interface CatalogPlacement {
 
 /** Why the Catalog can't take `name`, or null. */
 export async function catalogNameRefusal(tx: KaijuTx, name: string): Promise<Refusal | null> {
-  if (isKaijuSkillName(name))
+  if (await isKaijuOwnedName(tx, name))
     return { code: "reserved_name", message: "That name belongs to one of Kaiju's own skills." };
   const { rows } = await tx.execute(sql`SELECT 1 FROM registry_skills WHERE name = ${name}`);
   return rows.length > 0

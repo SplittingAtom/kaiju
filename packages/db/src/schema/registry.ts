@@ -35,8 +35,11 @@ const SUMMARY_MAX = 280;
 /** The code-defined system tags (SK5); mirrors `SYSTEM_TAGS` (@kaiju/protocol, a test ties them). */
 export const SYSTEM_TAG_NAMES = ["default"] as const;
 /**
- * The catalog names Kaiju publishes (KOBE-317, SK4, SK24): reserved for publisher `kaiju`. Mirrors
- * `KAIJU_SKILL_NAMES` (@kaiju/protocol, a server test ties them).
+ * The names Kaiju's first skills had (KOBE-317, SK4, SK24), always reserved for publisher `kaiju`.
+ * Mirrors `KAIJU_SKILL_NAMES` (@kaiju/protocol, a server test ties them). Closed (KOBE-1186): a
+ * later Kaiju skill is Kaiju's because its row says so, and only the code that publishes Kaiju's
+ * own packages can make such a row (trigger `registry_skills_kaiju_publish`), so a new one needs
+ * neither a migration nor a name here.
  */
 export const KAIJU_SKILL_NAMES = [
   "data-analysis",
@@ -68,6 +71,10 @@ export const KAIJU_SKILL_NAMES_ADDED_LATER = [
   "agent-creator",
 ] as const;
 const NOTE_MAX = 4000;
+/** The names no other publisher can hold, whatever a Site had before it upgraded. */
+const ALWAYS_KAIJU = KAIJU_SKILL_NAMES.filter(
+  (n) => !(KAIJU_SKILL_NAMES_ADDED_LATER as readonly string[]).includes(n),
+);
 const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 /**
@@ -173,12 +180,11 @@ export const registrySkills = pgTable(
       sql`char_length(${t.summary}) BETWEEN 1 AND ${sql.raw(String(SUMMARY_MAX))}`,
     ),
     check("registry_skills_replacement_not_self", sql`${t.replacementId} <> ${t.id}`),
-    // Built-in names stay Kaiju's and Kaiju publishes only them (SK4, SK24, review-317 S2): no
-    // maintainer skill takes one, and `kaiju` (approved without a reviewer) can't carry any other
-    // name or be renamed away from one.
+    // The first names stay Kaiju's (SK4, SK24). Who may make a `kaiju` skill at all, or rename one,
+    // is the trigger `registry_skills_kaiju_publish` (KOBE-1186).
     check(
       "registry_skills_kobe_names",
-      sql`(${t.publisher} = 'kaiju') = (${t.name} IN (${quoted([...KAIJU_SKILL_NAMES, ...KAIJU_PRE_RENAME_SKILL_NAMES])})) OR (${t.publisher} <> 'kaiju' AND ${t.name} IN (${quoted(KAIJU_SKILL_NAMES_ADDED_LATER)}))`,
+      sql`${t.publisher} = 'kaiju' OR ${t.name} NOT IN (${quoted(ALWAYS_KAIJU)})`,
     ),
     // All or nothing, and only on a Kaiju skill (KOBE-495).
     check(

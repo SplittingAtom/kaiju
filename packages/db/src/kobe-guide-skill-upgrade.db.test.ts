@@ -71,14 +71,15 @@ describe("kobe-guide on upgrade (KOBE-620)", () => {
         c.query(
           `INSERT INTO registry_skills (name, summary, publisher) VALUES ('my-tool', 'K.', 'kaiju')`,
         ),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+      ).rejects.toMatchObject({ constraint: "registry_skills_kaiju_publish" });
       // The older Kaiju names stay Kaiju's.
       await expect(
         c.query(`INSERT INTO registry_skills (name, summary) VALUES ('xlsx', 'Mine.')`),
       ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
       // Kaiju publishes the guide under its new name (KOBE-833).
       await c.query(
-        `INSERT INTO registry_skills (name, summary, publisher) VALUES ('kaiju-guide', 'K.', 'kaiju')`,
+        `INSERT INTO registry_skills (name, summary, publisher)
+         SELECT 'kaiju-guide', 'K.', 'kaiju' FROM set_config('kaiju.skill_publish', 'on', true)`,
       );
     });
   }, 120_000);

@@ -54,8 +54,8 @@ export type KaijuSeedAction =
   /** A Site admin detached the skill (KOBE-495): the shipped version is only recorded. */
   | "skipped_detached"
   /**
-   * A non-Kaiju catalog skill already has this name (KOBE-620: a name Kaiju added later, which an
-   * upgraded Site may hold; migration 0208 keeps it): nothing is published, a warning is logged.
+   * A non-Kaiju catalog skill already has this name (KOBE-620, KOBE-1186: a skill Kaiju added
+   * later): that skill keeps it, nothing is published, and the conflict is logged and audited.
    */
   | "skipped_name_taken";
 export type KaijuSeedRefusal = "scan_block" | "version_reused" | "version_not_newer";
@@ -160,9 +160,13 @@ async function lockedSkill(tx: KaijuTx, p: KaijuPackage): Promise<SkillRow> {
      WHERE name = ${p.name} AND publisher = 'kaiju' FOR UPDATE`);
   const row0 = found.rows[0];
   if (row0) return { id: row0.id, created: false, detached: row0.detached === true };
+  // Only here may a Catalog skill become Kaiju's (KOBE-1186, `registry_skills_kaiju_publish`): the
+  // setting is this transaction's, and off again after the one insert.
+  await tx.execute(sql`SELECT set_config('kaiju.skill_publish', 'on', true)`);
   const inserted = await tx.execute<{ id: string }>(sql`
     INSERT INTO registry_skills (name, summary, publisher)
     VALUES (${p.name}, ${summary}, 'kaiju') RETURNING id`);
+  await tx.execute(sql`SELECT set_config('kaiju.skill_publish', '', true)`);
   const row = inserted.rows[0];
   if (!row) throw new Error("skills: Kaiju skill insert returned no row");
   return { id: row.id, created: true, detached: false };
@@ -270,16 +274,36 @@ async function held(db: KaijuDb, p: KaijuPackage): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Another publisher's catalog skill holds the name (KOBE-620). */
-async function nameTaken(db: KaijuDb, name: string): Promise<boolean> {
-  const res = await db.execute(sql`
-    SELECT 1 FROM registry_skills WHERE name = ${name} AND publisher <> 'kaiju'`);
-  return res.rows.length > 0;
+/** The other publisher's catalog skill that holds the name (KOBE-620), if any. */
+async function nameHolder(db: KaijuDb, name: string): Promise<string | null> {
+  const res = await db.execute<{ id: string }>(sql`
+    SELECT id FROM registry_skills WHERE name = ${name} AND publisher <> 'kaiju'`);
+  return res.rows[0]?.id ?? null;
+}
+
+/** Audits a name conflict the first time it is met (KOBE-1186); replicas take turns on the row. */
+async function reportNameTaken(db: KaijuDb, p: KaijuPackage, heldBy: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT 1 FROM registry_skills WHERE id = ${heldBy} FOR UPDATE`);
+    const { rows } = await tx.execute(sql`
+      SELECT 1 FROM audit_log
+       WHERE action = 'skill.kaiju.name_taken' AND target ->> 'heldBySkillId' = ${heldBy}
+         AND target ->> 'name' = ${p.name} LIMIT 1`);
+    if (rows.length > 0) return;
+    await recordAudit(tx, {
+      actor: SYSTEM_ACTOR,
+      action: "skill.kaiju.name_taken",
+      teamId: null,
+      target: { name: p.name, semver: p.semver, heldBySkillId: heldBy },
+    });
+  });
 }
 
 async function seedOne(deps: KaijuSeedDeps, p: KaijuPackage): Promise<KaijuSeedResult> {
   const base = { name: p.name, semver: p.semver };
-  if (await nameTaken(deps.db, p.name)) {
+  const holder = await nameHolder(deps.db, p.name);
+  if (holder !== null) {
+    await reportNameTaken(deps.db, p, holder);
     deps.log.warn(
       { name: p.name, semver: p.semver },
       "skills: a Kaiju skill's name is taken by another catalog skill; Kaiju's is not published here",

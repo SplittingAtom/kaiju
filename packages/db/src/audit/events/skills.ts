@@ -506,6 +506,16 @@ export const SKILLS_EVENTS = {
     created: z.boolean(),
   }),
   /**
+   * One of Kaiju's own skills was not published because another Catalog skill already has its name
+   * (KOBE-1186): that skill is left alone. Once per skill, not at every server start.
+   */
+  "skill.kaiju.name_taken": event("site", {
+    name: catalogName,
+    semver: z.string().max(32),
+    /** The Catalog skill that has the name. */
+    heldBySkillId: id,
+  }),
+  /**
    * A Site admin's first edit of a Kaiju-shipped catalog skill detached it (KOBE-495): the Kaiju seed
    * stops publishing it. `fromSemver`: its newest Kaiju version then.
    */

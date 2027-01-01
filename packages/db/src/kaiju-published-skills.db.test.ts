@@ -147,7 +147,8 @@ describe("Kaiju-published rows carry no person", () => {
   it("publishes a Kaiju version with no submitter or reviewer, approved, with its bytes", async () => {
     await withClient(database().appUrl, async (c) => {
       const skill = await c.query<{ id: string }>(
-        `INSERT INTO registry_skills (name, summary, publisher) VALUES ('pdf', 'PDFs.', 'kaiju')
+        `INSERT INTO registry_skills (name, summary, publisher)
+         SELECT 'pdf', 'PDFs.', 'kaiju' FROM set_config('kaiju.skill_publish', 'on', true)
          RETURNING id`,
       );
       kaijuSkill = skill.rows[0]?.id as string;
@@ -205,7 +206,7 @@ describe("Kaiju-published rows carry no person", () => {
     });
   });
 
-  it("keeps built-in names Kaiju's, and Kaiju to them", async () => {
+  it("keeps Kaiju's first names Kaiju's", async () => {
     await withClient(database().appUrl, async (c) => {
       await expect(
         c.query(`INSERT INTO registry_skills (name, summary) VALUES ('xlsx', 'Mine.')`),
@@ -213,15 +214,46 @@ describe("Kaiju-published rows carry no person", () => {
       await expect(
         c.query(`UPDATE registry_skills SET publisher = 'maintainer' WHERE id = $1`, [kaijuSkill]),
       ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
-      // And Kaiju publishes only those (review-317 S2): no other name, no rename away.
+    });
+  });
+
+  it("lets only Kaiju's own publishing make or rename a Kaiju skill, under any name (KOBE-1186)", async () => {
+    await withClient(database().appUrl, async (c) => {
+      const refused = { code: "23514", constraint: "registry_skills_kaiju_publish" };
+      for (const name of ["my-tool", "docx"])
+        await expect(
+          c.query(
+            `INSERT INTO registry_skills (name, summary, publisher) VALUES ($1, 'M.', 'kaiju')`,
+            [name],
+          ),
+        ).rejects.toMatchObject(refused);
       await expect(
-        c.query(
-          `INSERT INTO registry_skills (name, summary, publisher) VALUES ('my-tool', 'M.', 'kaiju')`,
-        ),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+        c.query(`UPDATE registry_skills SET publisher = 'kaiju' WHERE id = $1`, [ids.skill]),
+      ).rejects.toMatchObject(refused);
       await expect(
         c.query(`UPDATE registry_skills SET name = 'pdf-two' WHERE id = $1`, [kaijuSkill]),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+      ).rejects.toMatchObject(refused);
+      // Its other columns still change, and other publishers' skills are not touched by the guard.
+      await c.query(`UPDATE registry_skills SET summary = 'Forms.' WHERE id = $1`, [kaijuSkill]);
+
+      // With the publishing setting, a name no code knows; the setting ends with the statement.
+      await c.query("BEGIN");
+      await c.query(
+        `INSERT INTO registry_skills (name, summary, publisher)
+         SELECT 'tenth-skill', 'New.', 'kaiju' FROM set_config('kaiju.skill_publish', 'on', true)`,
+      );
+      await c.query("COMMIT");
+      await expect(
+        c.query(`UPDATE registry_skills SET publisher = 'maintainer' WHERE name = 'tenth-skill'`),
+      ).rejects.toMatchObject(refused);
+      await expect(
+        c.query(`INSERT INTO registry_skills (name, summary) VALUES ('tenth-skill', 'Mine.')`),
+      ).rejects.toMatchObject({ constraint: "registry_skills_name_unique" });
+      await expect(
+        c.query(
+          `INSERT INTO registry_skills (name, summary, publisher) VALUES ('eleventh', 'M.', 'kaiju')`,
+        ),
+      ).rejects.toMatchObject(refused);
     });
   });
 

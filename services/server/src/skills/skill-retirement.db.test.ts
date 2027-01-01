@@ -575,7 +575,8 @@ describe("Undo a deprecation", () => {
 describe("Kaiju's own skills have no maintainers (KOBE-831 review M1)", () => {
   it("never lets a maintainer row on a Kaiju skill deprecate it or read its usage", async () => {
     const s = await h.admin.query<{ id: string }>(
-      `INSERT INTO registry_skills (name, summary, publisher) VALUES ('docx', 'D.', 'kaiju')
+      `INSERT INTO registry_skills (name, summary, publisher)
+       SELECT 'docx', 'D.', 'kaiju' FROM set_config('kaiju.skill_publish', 'on', true)
        RETURNING id`,
     );
     const kaijuSkill = s.rows[0]?.id as string;

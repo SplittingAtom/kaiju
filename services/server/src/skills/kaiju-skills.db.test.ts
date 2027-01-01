@@ -116,7 +116,7 @@ describe("the seed (ac-1)", () => {
   it("publishes every Kaiju skill (kaiju-guide too, KOBE-620, KOBE-833) as approved Kaiju catalog versions with no person, tagged Default", async () => {
     const results = await seed();
     expect(results.map((r) => [r.name, r.action])).toEqual(
-      KAIJU_SKILL_NAMES.map((n) => [n, "created"]),
+      [...KAIJU_SKILL_NAMES].sort().map((n) => [n, "created"]),
     );
     const { rows } = await f.fx.admin.query(
       `SELECT s.name, s.publisher::text AS sp, v.publisher::text AS vp, v.semver, v.state::text,

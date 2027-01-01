@@ -267,6 +267,10 @@ export const SKILLS_EVENT_DOCS = {
       "`scope` (team, personal, catalog), `skillId`, `registryVersionId?`, `name`, `semver`, `format` (portable, portable_evals, package), `sha256`",
     when: "A version was downloaded as an export: a portable zip (with or without `evals/`) or a catalog version's full package; `sha256` names the exact bytes; team versions in the team view (KOBE-345, SK30)",
   },
+  "skill.kaiju.name_taken": {
+    fields: "`name`, `semver`, `heldBySkillId`",
+    when: "One of Kaiju's own skills was not published because another Catalog skill already has its name, which keeps it (system actor, KOBE-1186); once per skill",
+  },
   "skill.kobe.published": {
     fields: "`skillId`, `name`, `semver`, `runtimeHash`, `created`",
     when: "Kaiju published a version of one of its own catalog skills (the former built-ins) from the package set the server ships, at a server start (system actor, KOBE-317); `created`: new to this Site and tagged Default",

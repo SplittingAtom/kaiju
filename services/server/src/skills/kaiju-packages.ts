@@ -1,7 +1,7 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { KAIJU_SKILL_NAMES, canonicalZip, type KaijuSkillManifest } from "@kaiju/protocol";
+import { canonicalZip, type KaijuSkillManifest } from "@kaiju/protocol";
 import { validateZipBundle, type ValidBundle } from "./bundle.js";
 
 /**
@@ -59,13 +59,14 @@ export async function readKaijuPackage(dir: string, name: string): Promise<Kaiju
   return { name, semver: bundle.manifest.version, manifest: bundle.manifest, bundle };
 }
 
-/** The whole set, in `KAIJU_SKILL_NAMES` order: exactly those directories, nothing else. */
+/**
+ * The whole set, by name: every directory is a package, whatever its name (KOBE-1186). An empty
+ * set is an error (an image built without it), and so is anything that is not a package.
+ */
 export async function loadKaijuPackages(dir: string = KAIJU_PACKAGES_DIR): Promise<KaijuPackage[]> {
-  const present = (await readdir(dir)).filter((n) => !n.startsWith(".")).sort();
-  const expected = [...KAIJU_SKILL_NAMES].sort();
-  if (present.join(",") !== expected.join(","))
-    throw new KaijuPackageError(`expected ${expected.join(", ")}, found ${present.join(", ")}`);
+  const names = (await readdir(dir)).filter((n) => !n.startsWith(".")).sort();
+  if (names.length === 0) throw new KaijuPackageError("it is empty");
   const out: KaijuPackage[] = [];
-  for (const name of KAIJU_SKILL_NAMES) out.push(await readKaijuPackage(dir, name));
+  for (const name of names) out.push(await readKaijuPackage(dir, name));
   return out;
 }

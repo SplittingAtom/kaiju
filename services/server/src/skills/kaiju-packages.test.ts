@@ -129,9 +129,9 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
 };
 
 describe("the Kaiju package set (KOBE-317)", () => {
-  it("holds exactly the former built-ins, kaiju-guide and agent-creator (KOBE-620, KOBE-833, KOBE-1034), each named like its directory", async () => {
+  it("holds the former built-ins, kaiju-guide and agent-creator (KOBE-620, KOBE-833, KOBE-1034), each named like its directory", async () => {
     const set = await loadKaijuPackages();
-    expect(set.map((p) => p.name)).toEqual([...KAIJU_SKILL_NAMES]);
+    expect(set.map((p) => p.name)).toEqual(expect.arrayContaining([...KAIJU_SKILL_NAMES]));
     expect([...DB_KAIJU_SKILL_NAMES]).toEqual([...KAIJU_SKILL_NAMES]);
     for (const p of set) {
       expect(p.manifest).toMatchObject({ name: p.name, license: "Apache-2.0" });
@@ -174,7 +174,7 @@ describe("the Kaiju package set (KOBE-317)", () => {
     }
   });
 
-  it("refuses a missing manifest, a renamed skill, a symlink and a stray directory", async () => {
+  it("refuses a missing manifest, a renamed skill, a symlink and an empty set; any name loads (KOBE-1186)", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "kaiju-packages-"));
     try {
       const skill = (name: string, md: string, manifest?: string) =>
@@ -192,7 +192,13 @@ describe("the Kaiju package set (KOBE-317)", () => {
       await skill("docx", md("docx"), yaml("docx"));
       await symlink("/etc/passwd", path.join(dir, "docx", "link"));
       await expect(readKaijuPackage(dir, "docx")).rejects.toThrow(KaijuPackageError);
-      await expect(loadKaijuPackages(dir)).rejects.toThrow(/expected/);
+      // One directory that is not a package refuses the set.
+      await expect(loadKaijuPackages(dir)).rejects.toThrow(KaijuPackageError);
+      const set = path.join(dir, "set");
+      await mkdir(set);
+      await expect(loadKaijuPackages(set)).rejects.toThrow(/it is empty/);
+      await skill("set/tenth-skill", md("tenth-skill"), yaml("tenth-skill"));
+      expect((await loadKaijuPackages(set)).map((p) => p.name)).toEqual(["tenth-skill"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -72,7 +72,7 @@ beforeAll(async () => {
   objects.objects.set(key, Buffer.from(OLD_RUNTIME));
   const skill = await f.fx.admin.query<{ id: string }>(
     `INSERT INTO registry_skills (name, summary, publisher)
-     VALUES ('kaiju-guide', 'The guide.', 'kaiju') RETURNING id`,
+     SELECT 'kaiju-guide', 'The guide.', 'kaiju' FROM set_config('kaiju.skill_publish', 'on', true) RETURNING id`,
   );
   skillId = skill.rows[0]?.id as string;
   const version = await f.fx.admin.query<{ id: string }>(

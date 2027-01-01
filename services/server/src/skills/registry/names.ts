@@ -1,9 +1,11 @@
-import { KAIJU_RESERVED_SKILL_NAMES } from "@kaiju/protocol";
+import { KAIJU_RESERVED_SKILL_NAMES, isKaijuSkillName } from "@kaiju/protocol";
+import { sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 
 /**
  * The Site's flat skill namespace (KOBE-332, SK24): catalog names are unique (the database's
- * `registry_skills_name_unique`), Kaiju's built-in names and the names they had before the rename
- * (KOBE-833) are reserved for Kaiju (`registry_skills_kobe_names`), and near names are a typosquat
+ * `registry_skills_name_unique`), the names of Kaiju's first skills and those they had before the
+ * rename (KOBE-833) are reserved for Kaiju (`registry_skills_kobe_names`), every later Kaiju skill
+ * holds its name by its Catalog row (KOBE-1186, {@link isKaijuOwnedName}), and near names are a typosquat
  * hint for reviewers, never a block.
  */
 
@@ -11,6 +13,17 @@ const RESERVED: ReadonlySet<string> = new Set(KAIJU_RESERVED_SKILL_NAMES);
 
 export function isReservedName(name: string): boolean {
   return RESERVED.has(name);
+}
+
+/**
+ * Whether `name` belongs to one of Kaiju's own skills: always reserved, or the name of a Catalog
+ * skill Kaiju published. No new Workspace, personal or Catalog skill may take it.
+ */
+export async function isKaijuOwnedName(db: KaijuDb | KaijuTx, name: string): Promise<boolean> {
+  if (isKaijuSkillName(name)) return true;
+  const { rows } = await db.execute(sql`
+    SELECT 1 FROM registry_skills WHERE name = ${name} AND publisher = 'kaiju'`);
+  return rows.length > 0;
 }
 
 /** Levenshtein distance (names are at most 64 characters). */
