@@ -15,6 +15,7 @@ import type { Logger } from "pino";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { listLive, lockWorkspace } from "../workspace-sync/store.js";
 import { viewableBy } from "./access.js";
+import { isCurrent } from "./file-versions.js";
 import { notifyTeamWorkspaces } from "../event-stream/access.js";
 import { fitsMount, mountPathOf } from "./paths.js";
 
@@ -199,8 +200,9 @@ async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<
       projectTreeEntries,
       and(
         eq(projectTreeEntries.teamId, projectFiles.teamId),
-        eq(projectTreeEntries.commitId, projects.headCommitId),
+        eq(projectTreeEntries.projectId, projectFiles.projectId),
         eq(projectTreeEntries.path, projectFiles.path),
+        isCurrent("project_tree_entries"),
       ),
     )
     .where(and(eq(projectFiles.teamId, teamId), inArray(projectFiles.projectId, mounted)));

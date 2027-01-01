@@ -158,8 +158,7 @@ describe("a commit made on the host appears after a refresh (ac-1)", () => {
     // The executable bit is kept.
     const { rows: exec } = await fx.admin.query<{ executable: boolean }>(
       `SELECT e.executable FROM project_tree_entries e
-         JOIN projects p ON p.team_id = e.team_id AND p.head_commit_id = e.commit_id
-        WHERE p.team_id = $1 AND p.id = $2 AND e.path = 'run.sh'`,
+        WHERE e.team_id = $1 AND e.project_id = $2 AND e.until_seq IS NULL AND e.path = 'run.sh'`,
       [c.w.team, c.projectId],
     );
     expect(exec[0]?.executable).toBe(true);
@@ -660,7 +659,9 @@ describe("read-only Repos, relink and detach (ac-3)", () => {
     // Review M3: the old repository's last mirror stays in the project's history.
     const { rows: kept } = await fx.admin.query<{ id: string }>(
       `SELECT c.id FROM project_commits c
-         JOIN project_tree_entries e ON e.team_id = c.team_id AND e.commit_id = c.id
+         JOIN project_tree_entries e
+           ON e.team_id = c.team_id AND e.project_id = c.project_id AND e.from_seq <= c.seq
+          AND (e.until_seq IS NULL OR e.until_seq > c.seq)
         WHERE c.team_id = $1 AND c.id = $2 AND e.path = 'only-here.txt'`,
       [c.w.team, lastMirror],
     );

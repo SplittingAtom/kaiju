@@ -18,6 +18,7 @@ import { recordAudit } from "../../audit/record.js";
 import { assertRepositoryName } from "../../git-hosts/adapter.js";
 import { loadAccess, teamRoleFor } from "../../projects/access.js";
 import { projectCheckouts } from "../../projects/checkouts.js";
+import { firstKeptSeq } from "../../projects/file-versions.js";
 import { checkRateLimit } from "../../rate-limit.js";
 import {
   GIT_CONVERSION_MAX_BYTES,
@@ -117,10 +118,10 @@ async function rejectedFiles(
   const rows = history
     ? (
         await tx.execute<{ path: string; seq: number; size: string }>(sql`
-          SELECT e.path, min(c.seq) AS seq, max(e.size_bytes) AS size FROM project_tree_entries e
-            JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-           WHERE e.team_id = ${teamId} AND c.project_id = ${projectId}
-           GROUP BY e.path ORDER BY min(c.seq), e.path`)
+          SELECT path, min(seq) AS seq, max(size_bytes) AS size FROM (
+            SELECT e.path, e.size_bytes, ${firstKeptSeq("e")} AS seq FROM project_tree_entries e
+             WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}) f
+           GROUP BY path ORDER BY min(seq), path`)
       ).rows
     : (
         await tx.execute<{ path: string; seq: null; size: string }>(sql`
@@ -154,10 +155,10 @@ async function contentPerCommit(
   }
   const res = await tx.execute<{ seq: number; bytes: string }>(sql`
     SELECT seq, sum(size_bytes) AS bytes FROM (
-      SELECT DISTINCT ON (e.sha256) e.sha256, e.size_bytes, c.seq FROM project_tree_entries e
-        JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-       WHERE e.team_id = ${teamId} AND c.project_id = ${projectId}
-       ORDER BY e.sha256, c.seq) f
+      SELECT DISTINCT ON (e.sha256) e.sha256, e.size_bytes, ${firstKeptSeq("e")} AS seq
+        FROM project_tree_entries e
+       WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}
+       ORDER BY e.sha256, e.from_seq) f
      GROUP BY seq ORDER BY seq`);
   return res.rows.map((r) => ({ seq: Number(r.seq), bytes: Number(r.bytes) }));
 }

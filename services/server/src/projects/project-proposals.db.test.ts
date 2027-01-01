@@ -132,11 +132,14 @@ async function fillHead(w: World, n: number): Promise<void> {
        SELECT $1, $2, $3, head_commit_id, $4, 'user', 'fill', $5::int, $5::bigint FROM projects
         WHERE team_id = $1 AND id = $2
        RETURNING id),
+     ended AS (
+       UPDATE project_tree_entries SET until_seq = $3
+        WHERE team_id = $1 AND project_id = $2 AND until_seq IS NULL),
      e AS (
-       INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
-                                         mime_type, executable)
-       SELECT $1, c.id, 'fill/' || g || '.txt', repeat('0', 64), 'kaiju/fill', 1, 'text/plain', false
-         FROM c, generate_series(1, $5::int) g)
+       INSERT INTO project_tree_entries (team_id, project_id, from_seq, path, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       SELECT $1, $2, $3, 'fill/' || g || '.txt', repeat('0', 64), 'kaiju/fill', 1, 'text/plain', false
+         FROM generate_series(1, $5::int) g)
      UPDATE projects SET head_commit_id = (SELECT id FROM c) WHERE team_id = $1 AND id = $2`,
     [w.team, projectId, seq, author, n],
   );

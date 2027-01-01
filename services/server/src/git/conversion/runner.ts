@@ -472,8 +472,7 @@ async function projectBytes(db: KaijuDb, teamId: string, projectId: string): Pro
     tx.execute<{ bytes: string | null }>(sql`
       SELECT sum(size_bytes) AS bytes FROM (
         SELECT DISTINCT ON (e.sha256) e.sha256, e.size_bytes FROM project_tree_entries e
-          JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-         WHERE e.team_id = ${teamId} AND c.project_id = ${projectId}
+         WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}
          ORDER BY e.sha256) f`),
   );
   return Number(res.rows[0]?.bytes ?? 0);

@@ -154,7 +154,7 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   project_members: cascade("projects"),
   project_files: cascade("projects"),
   project_commits: cascade("projects"),
-  project_tree_entries: cascade("project_commits"),
+  project_tree_entries: cascade("projects"),
   project_checkouts: cascade("projects"),
   git_working_copies: cascade("projects"),
 

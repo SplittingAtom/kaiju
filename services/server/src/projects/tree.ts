@@ -9,16 +9,17 @@ import {
 } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { recordLinks } from "../thread-file-links/record.js";
+import { countVersion, currentTree, isCurrent, recordVersion } from "./file-versions.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
 
 /**
- * A project's history as data (KOBE-579, Workspaces CM1): commits with a full snapshot tree each
- * (`project_tree_entries`), `projects.head_commit_id`, and `project_files` as the head tree that
- * mounts, downloads and the API read. Every write of a project's files goes through
- * {@link writeCommit}: a checkout's commit, a revert, and the single-file paths (upload, Add to
- * project, proposal, removal), so `project_files` always equals the head tree. Callers hold the
- * project row lock (`loadAccess(..., { lock: true })`). Paths, names and messages never reach the
- * audit log; ids and counts do.
+ * A project's history as data (KOBE-579, Workspaces CM1): commits, the files of each stored as
+ * changes (`project_tree_entries`, `file-versions.ts`), `projects.head_commit_id`, and
+ * `project_files` as the head tree that mounts, downloads and the API read. Every write of a
+ * project's files goes through {@link writeCommit}: a checkout's commit, a revert, and the
+ * single-file paths (upload, Add to project, proposal, removal), so `project_files` always equals
+ * the head tree. Callers hold the project row lock (`loadAccess(..., { lock: true })`). Paths,
+ * names and messages never reach the audit log; ids and counts do.
  */
 
 export interface TreeFile {
@@ -29,6 +30,8 @@ export interface TreeFile {
   readonly mime: string;
   readonly executable: boolean;
 }
+
+export { loadTree } from "./file-versions.js";
 
 /** A tree by path (relative to the project folder). */
 export type Tree = ReadonlyMap<string, TreeFile>;
@@ -61,24 +64,6 @@ export interface CommitAuthor {
   readonly proposalId?: string | undefined;
 }
 
-type EntryRow = {
-  path: string;
-  sha256: string;
-  blob_ref: string;
-  size_bytes: string | number;
-  mime_type: string;
-  executable: boolean;
-};
-
-const toFile = (r: EntryRow): TreeFile => ({
-  path: r.path,
-  sha256: r.sha256,
-  blobRef: r.blob_ref,
-  size: Number(r.size_bytes),
-  mime: r.mime_type,
-  executable: r.executable,
-});
-
 export const toTreeEntry = (f: TreeFile): ProjectTreeEntry => ({
   path: f.path,
   sha256: f.sha256,
@@ -96,19 +81,6 @@ export async function headOf(tx: KaijuTx, teamId: string, projectId: string): Pr
      WHERE p.team_id = ${teamId} AND p.id = ${projectId}`);
   const row = res.rows[0];
   return row ? { id: row.id, seq: Number(row.seq) } : null;
-}
-
-/** The tree of a commit (empty for null: a project with no commit yet). */
-export async function loadTree(
-  tx: KaijuTx,
-  teamId: string,
-  commitId: string | null,
-): Promise<Tree> {
-  if (commitId === null) return new Map();
-  const res = await tx.execute<EntryRow>(sql`
-    SELECT path, sha256, blob_ref, size_bytes, mime_type, executable FROM project_tree_entries
-     WHERE team_id = ${teamId} AND commit_id = ${commitId} ORDER BY path`);
-  return new Map(res.rows.map((r) => [r.path, toFile(r)]));
 }
 
 const same = (a: Version | undefined, b: Version | undefined): boolean =>
@@ -255,7 +227,8 @@ async function rewriteFiles(
 
 /**
  * Storage attributed to the project (GV2), recomputed from the trees: `live_*` = the distinct
- * objects of the head tree, `history_*` = the distinct objects only older commits reference.
+ * objects of the head tree, `history_*` = the distinct objects only older commits reference. For
+ * use after versions were dropped; a commit counts from its change (`countVersion`).
  */
 export async function refreshProjectStorage(
   tx: KaijuTx,
@@ -264,12 +237,9 @@ export async function refreshProjectStorage(
 ): Promise<void> {
   await tx.execute(sql`
     WITH refs AS (
-      SELECT e.blob_ref, max(e.size_bytes) AS size,
-             bool_or(e.commit_id = p.head_commit_id) AS live
+      SELECT e.blob_ref, max(e.size_bytes) AS size, bool_or(${isCurrent("e")}) AS live
         FROM project_tree_entries e
-        JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-        JOIN projects p ON p.team_id = c.team_id AND p.id = c.project_id
-       WHERE c.team_id = ${teamId} AND c.project_id = ${projectId}
+       WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}
        GROUP BY e.blob_ref)
     UPDATE projects SET
       live_bytes = (SELECT COALESCE(sum(size), 0) FROM refs WHERE live),
@@ -286,10 +256,11 @@ export interface WrittenCommit {
 }
 
 /**
- * Writes a new head: the commit (seq = head + 1, parent = head), its whole tree, `project_files`
- * rewritten to it, the storage counters, and the queued deletion of any key it now references
- * cleared (a pre-copy reservation, {@link reserveKeys}). Audits `project.committed` unless
- * `audit` is false (a revert audits its own event). The caller holds the project row lock.
+ * Writes a new head: the commit (seq = head + 1, parent = head), the files it changed,
+ * `project_files` rewritten to the new tree, the storage counters, and the queued deletion of any
+ * key the tree references cleared (a pre-copy reservation, {@link reserveKeys}). Audits
+ * `project.committed` unless `audit` is false (a revert audits its own event). The caller holds the
+ * project row lock.
  * Throws {@link ProjectWriteBlocked} for a Repo or a project being converted (KOBE-765, G17),
  * except for the Repo mirror's own writes (`mirror`, KOBE-766).
  */
@@ -315,7 +286,7 @@ export async function writeCommit(
     throw new ProjectWriteBlocked(block);
   }
   const head = await headOf(tx, teamId, projectId);
-  const before = await loadTree(tx, teamId, head?.id ?? null);
+  const before = await currentTree(tx, teamId, projectId);
   const changes = diffVersions(before, tree);
   const seq = (head?.seq ?? 0) + 1;
   const files = [...tree.values()];
@@ -330,24 +301,12 @@ export async function writeCommit(
     RETURNING id`);
   const commitId = inserted.rows[0]?.id;
   if (commitId === undefined) throw new Error("project_commits insert returned no row");
-  for (let i = 0; i < files.length; i += 100) {
-    const batch = files.slice(i, i + 100);
-    await tx.execute(sql`
-      INSERT INTO project_tree_entries
-        (team_id, commit_id, path, sha256, blob_ref, size_bytes, mime_type, executable)
-      VALUES ${sql.join(
-        batch.map(
-          (f) =>
-            sql`(${teamId}, ${commitId}, ${f.path}, ${f.sha256}, ${f.blobRef}, ${f.size}, ${f.mime}, ${f.executable})`,
-        ),
-        sql`, `,
-      )}`);
-  }
+  await countVersion(tx, teamId, projectId, before, tree);
+  await recordVersion(tx, teamId, projectId, seq, before, tree);
   await rewriteFiles(tx, teamId, projectId, tree, author.userId);
   await tx.execute(sql`
     UPDATE projects SET head_commit_id = ${commitId}, updated_at = now()
      WHERE team_id = ${teamId} AND id = ${projectId}`);
-  await refreshProjectStorage(tx, teamId, projectId);
   // KOBE-610: a commit from a thread (the agent's commit_project, an accepted proposal) wrote
   // every file it changed, a deleted one included (its link is kept, marked deleted).
   const threadId = author.threadId;
@@ -394,15 +353,29 @@ export async function writeCommit(
  * paths): `project_files` has no executable bit, so it is taken from the head tree.
  */
 export async function filesTree(tx: KaijuTx, teamId: string, projectId: string): Promise<Tree> {
-  const res = await tx.execute<EntryRow>(sql`
-    SELECT f.path, f.sha256, f.blob_ref, f.size_bytes, f.mime_type,
-           COALESCE(e.executable, false) AS executable
-      FROM project_files f
-      JOIN projects p ON p.team_id = f.team_id AND p.id = f.project_id
-      LEFT JOIN project_tree_entries e
-        ON e.team_id = f.team_id AND e.commit_id = p.head_commit_id AND e.path = f.path
-     WHERE f.team_id = ${teamId} AND f.project_id = ${projectId}`);
-  return new Map(res.rows.map((r) => [r.path, toFile(r)]));
+  const res = await tx.execute<{
+    path: string;
+    sha256: string;
+    blob_ref: string;
+    size_bytes: string | number;
+    mime_type: string;
+  }>(sql`
+    SELECT path, sha256, blob_ref, size_bytes, mime_type FROM project_files
+     WHERE team_id = ${teamId} AND project_id = ${projectId}`);
+  const head = await currentTree(tx, teamId, projectId);
+  return new Map(
+    res.rows.map((r) => [
+      r.path,
+      {
+        path: r.path,
+        sha256: r.sha256,
+        blobRef: r.blob_ref,
+        size: Number(r.size_bytes),
+        mime: r.mime_type,
+        executable: head.get(r.path)?.executable ?? false,
+      },
+    ]),
+  );
 }
 
 /** A single-file write (upload, import, proposal, removal) recorded as a commit of the new files. */
@@ -420,24 +393,6 @@ export async function commitFiles(
     author,
     message,
   });
-}
-
-/** Blob keys some tree of the project (or its head files) references, of these. */
-export async function referencedKeys(
-  tx: KaijuTx,
-  teamId: string,
-  projectId: string,
-  keys: readonly string[],
-): Promise<Set<string>> {
-  if (keys.length === 0) return new Set();
-  const res = await tx.execute<{ key: string }>(sql`
-    SELECT e.blob_ref AS key FROM project_tree_entries e
-      JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-     WHERE e.team_id = ${teamId} AND c.project_id = ${projectId} AND e.blob_ref IN ${keys}
-    UNION
-    SELECT blob_ref AS key FROM project_files
-     WHERE team_id = ${teamId} AND project_id = ${projectId} AND blob_ref IN ${keys}`);
-  return new Set(res.rows.map((r) => r.key));
 }
 
 /** How long a queued project object waits before the blob deleter may take it (GV3 grace). */

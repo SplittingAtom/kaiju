@@ -2456,6 +2456,13 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Project history is stored as changes** (KOBE-1199). One migration rewrites
+  `project_tree_entries` from a full file list per commit into one row per file version, in one
+  transaction. Every commit, its files and its history read the same afterwards, held Workspaces
+  included, and the table usually shrinks. It is not expand/contract: from the migration until the
+  new server pods are ready, the previous release's project pages, commits and project mounts fail
+  (nothing is written wrongly), so upgrade in a quiet moment. A `helm rollback` to a release before
+  this one leaves projects unusable there: go back with a backup taken before the upgrade.
 - **Old pods no longer undo a team policy during a rollout (KOBE-1166).** Each release now
   carries a config generation, its Helm revision, in the server's and the scheduler's sandbox
   config and in a new ConfigMap `<release>-config-generation` (which the server and the scheduler

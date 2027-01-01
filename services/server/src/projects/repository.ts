@@ -412,9 +412,8 @@ export async function deleteProject(
       // The history's objects go to the blob deleter (KOBE-579), which deletes each once no row
       // of the team names it any more; queued with the delete, so a refusal queues nothing.
       const refs = await sp.execute<{ key: string }>(sql`
-        SELECT DISTINCT e.blob_ref AS key FROM project_tree_entries e
-          JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-         WHERE c.team_id = ${viewer.teamId} AND c.project_id = ${projectId}`);
+        SELECT DISTINCT blob_ref AS key FROM project_tree_entries
+         WHERE team_id = ${viewer.teamId} AND project_id = ${projectId}`);
       await queueProjectBlobs(
         sp,
         viewer.teamId,

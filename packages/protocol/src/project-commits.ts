@@ -4,8 +4,8 @@ import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 
 /**
  * Project commits contract (KOBE-576, Workspaces WS-1; docs/specs/workspaces.md CM1-CM7, GV2-GV4).
- * Additive and strict. A project's files are a tree with a history of commits: a snapshot tree per
- * commit (`project_tree_entries`), a per-member checkout that records the commit it started from,
+ * Additive and strict. A project's files are a tree with a history of commits: the tree of each
+ * (stored as changes, `project_tree_entries`), a per-member checkout that records the commit it started from,
  * and server-side commit, update, discard and revert. The routes live in WS-4 (KOBE-579); this
  * file only fixes the shapes.
  */

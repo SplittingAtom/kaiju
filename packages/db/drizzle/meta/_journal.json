@@ -2465,6 +2465,13 @@
       "when": 1798808250867,
       "tag": "0351_project_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1798812166996,
+      "tag": "0352_project_versions_as_changes",
+      "breakpoints": true
     }
   ]
 }

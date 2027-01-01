@@ -1,4 +1,5 @@
 import { sql, withTeam, type KaijuDb, type KaijuTx, type ThreadFileAccess } from "@kaiju/db";
+import { atVersion } from "../projects/file-versions.js";
 import { threadAttachmentPaths } from "../uploads/attach-list.js";
 import { LINK_TOOLS, toolCallLink } from "./paths.js";
 import { recordLinks, resolveTarget, type LinkInput, type LinkTarget } from "./record.js";
@@ -219,14 +220,15 @@ async function commitLinks(tx: KaijuTx, teamId: string, threadId: string): Promi
     n: string | number;
   }>(sql`
     WITH c AS (
-      SELECT id, parent_id, project_id, created_at FROM project_commits
+      SELECT team_id, id, parent_id, project_id, seq, created_at FROM project_commits
        WHERE team_id = ${teamId} AND thread_id = ${threadId}),
     n AS (
       SELECT c.id AS cid, e.path, e.sha256 FROM c
-        JOIN project_tree_entries e ON e.team_id = ${teamId} AND e.commit_id = c.id),
+        JOIN project_tree_entries e ON ${atVersion("e", "c")}),
     o AS (
       SELECT c.id AS cid, e.path, e.sha256 FROM c
-        JOIN project_tree_entries e ON e.team_id = ${teamId} AND e.commit_id = c.parent_id),
+        JOIN project_commits p ON p.team_id = c.team_id AND p.id = c.parent_id
+        JOIN project_tree_entries e ON ${atVersion("e", "p")}),
     changed AS (
       SELECT COALESCE(n.cid, o.cid) AS cid, COALESCE(n.path, o.path) AS path
         FROM n FULL JOIN o ON o.cid = n.cid AND o.path = n.path

@@ -230,10 +230,11 @@ Their project threads stay (authors' content, as today) and stop receiving instr
 thread_id null, run_id null, message, file_count, bytes, created_at)`; `seq` is 1, 2, 3… per
   project, unique, assigned under the project row lock; `parent_id` is the previous head (null for
   the first). `message` ≤ 500 chars.
-- `project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes, mime_type,
-executable)`: the **whole tree at that commit** (a snapshot, not a delta). With at most
-  `PROJECT_FILES_MAX` (500) files per project a snapshot is cheap and makes "the tree at the base
-  commit" one query.
+- `project_tree_entries (team_id, project_id, path, from_seq, until_seq, sha256, blob_ref,
+size_bytes, mime_type, executable)`: one row per content a path had, with the range of commits it
+  was there for (`from_seq` inclusive, `until_seq` exclusive, null = in the head). A commit writes
+  rows for the files it changed, and "the tree at commit N" is still one query: the rows whose range
+  holds N. (Until KOBE-1199 each commit stored its whole tree.)
 - `projects.head_commit_id` (null for a project with no commit yet).
 - `project_checkouts (team_id, project_id, user_id, base_commit_id, created_at, updated_at)`,
   one per (project, member).
@@ -434,7 +435,7 @@ per file. New: `PROJECT_HISTORY_MAX_COMMITS` (chart value, default **1000**) is 
 project that applies even under `history_keep: all` (GV3): once a project passes it, the oldest
 commits beyond the cap are pruned on the next sweep. It bounds the worst case (an agent rewriting
 every file on every commit for a thousand commits leaves about half a million objects); typical
-projects never reach it. The cap exists because snapshots are the storage format of this phase;
+projects never reach it. The cap dates from when each commit stored its whole tree (until KOBE-1199);
 CM10 says what changes with git.
 
 **GV3. History retention.** _(Chris, 2026-11-08)_ Workspace setting `projects.history_keep`

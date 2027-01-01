@@ -201,10 +201,11 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
     await insertCommit(tx, teamId);
   },
   project_tree_entries: async (tx, teamId) => {
-    const { projectId, commitId } = await insertCommit(tx, teamId);
+    const { projectId } = await insertCommit(tx, teamId);
     await tx.insert(projectTreeEntries).values({
       teamId,
-      commitId,
+      projectId,
+      fromSeq: 1,
       path: "docs/probe.txt",
       sha256: "0".repeat(64),
       blobRef: `teams/${teamId}/projects/${projectId}/blobs/${"0".repeat(64)}`,
