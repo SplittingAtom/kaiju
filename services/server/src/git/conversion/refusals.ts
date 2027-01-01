@@ -23,6 +23,7 @@ const mib = (n: number) => `${Math.floor(n / (1024 * 1024))} MiB`;
 
 export const REFUSAL_STATUS: Readonly<Record<GitConversionRefusal, 403 | 404 | 409 | 422 | 503>> = {
   already_repo: 409,
+  shared_folder: 409,
   conversion_in_progress: 409,
   archived: 409,
   legal_hold: 409,
@@ -46,6 +47,8 @@ export function refusalMessage(r: StartRefusal): string {
   switch (r.code) {
     case "already_repo":
       return "This project is already a Repo.";
+    case "shared_folder":
+      return "A shared folder can't be converted to a Repo.";
     case "conversion_in_progress":
       return "This project already has a conversion that is running or failed: retry or abandon it first.";
     case "archived":

@@ -396,6 +396,18 @@ describe("project.commit (ac-3)", () => {
     });
   });
 
+  it("is refused in a project that saves directly, even when a rule allows it (KOBE-1201)", async () => {
+    mode = "rule";
+    const w = await world("editor", false);
+    const sb = await started(w);
+    await fx.admin.query(`UPDATE projects SET save_mode = 'direct' WHERE id = $1`, [w.projectId]);
+    await check(sb, w, "s1");
+    const res = await commit(sb, w, "s1");
+    expect(res).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+    expect(JSON.stringify(res)).toContain("propose_file_edit");
+    expect(await commits(w.projectId)).toHaveLength(1);
+  });
+
   it("refuses an auto run and records the skipped action", async () => {
     mode = "rule";
     const w = await world("editor");

@@ -156,6 +156,8 @@ export interface SyncState {
   restoreStarted: number;
   /** Slugs of the member's project checkouts, as the latest pull listed them (CM4). */
   checkouts: Checkouts;
+  /** The same checkouts' slugs by project id, from the latest manifest (KOBE-1201). */
+  checkoutSlugs: ReadonlyMap<string, string>;
 }
 
 /** Read-only here: a server-owned area outside the member's checkouts. */

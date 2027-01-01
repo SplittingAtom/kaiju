@@ -40,6 +40,11 @@ export const ERRORS = {
     "uncommitted_work",
     "Members have uncommitted changes in working copies of this project; confirm again to discard them.",
   ],
+  unsynced_work: [
+    409,
+    "unsynced_work",
+    "Members may have changes in working copies of this project that are not saved yet.",
+  ],
   legal_hold: [409, "forbidden", "The team is under a legal hold: the project's history stays."],
   user_deactivated: [
     422,
@@ -50,6 +55,17 @@ export const ERRORS = {
     409,
     "conversion_in_progress",
     "The project has a conversion to a Repo that is running or failed: wait for it, or abandon it first.",
+  ],
+  not_for_folders: [
+    422,
+    "not_for_folders",
+    "A shared folder has no instructions and no default agent.",
+  ],
+  folders_only: [422, "invalid_input", "edit_access is for shared folders only."],
+  save_mode_fixed: [
+    409,
+    "save_mode_fixed",
+    "Shared folders always save directly and Repos always use Review changes.",
   ],
 } as const satisfies Record<ProjectFailure, readonly [number, string, string]>;
 
@@ -117,11 +133,11 @@ export function projectKit(deps: ServerDeps, sync: WorkspaceSync | undefined) {
   const viewerOf = (c: ProjectContext) => ({ teamId: c.get("team").id, userId: c.get("user").id });
 
   /** Runs `fn` with the caller's access to `:id` (404 if none, 403 if `action` is not allowed). */
-  const withProject = async (
+  const withProject = async <T = Response>(
     c: ProjectContext,
     action: ProjectAction,
-    fn: (tx: KaijuTx, access: ProjectAccess) => Promise<Response>,
-  ): Promise<Response> => {
+    fn: (tx: KaijuTx, access: ProjectAccess) => Promise<T>,
+  ): Promise<T | Response> => {
     const id = param(c, "id", idParam);
     if (!id.success) return failure(c, "not_found");
     const viewer = viewerOf(c);

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { PROJECT_COMMIT_AUTHOR_KINDS } from "../../schema/projects.js";
+import {
+  PROJECT_COMMIT_AUTHOR_KINDS,
+  PROJECT_EDIT_ACCESS_VALUES,
+  PROJECT_SAVE_MODE_VALUES,
+} from "../../schema/projects.js";
 import {
   agentScope,
   count,
@@ -150,7 +154,13 @@ export const THREADS_EVENTS = {
   }),
   // ── project: configuration metadata only, never names, instructions or descriptions (KOBE-161, D23) ──
   /** `visibility` only on rows before KOBE-587 removed it (RV2). */
-  "project.created": event("team", { projectId: id, visibility: projectVisibility.optional() }),
+  "project.created": event("team", {
+    projectId: id,
+    visibility: projectVisibility.optional(),
+    /** KOBE-1201: a shared folder; both absent for a project. */
+    kind: z.enum(["folder"]).optional(),
+    editAccess: z.enum(PROJECT_EDIT_ACCESS_VALUES).optional(),
+  }),
   /** `fields` lists which settings changed (names, not values). */
   "project.updated": event("team", { projectId: id, fields: z.array(z.string().max(40)).max(10) }),
   /**
@@ -201,6 +211,25 @@ export const THREADS_EVENTS = {
     from: projectVisibility,
     to: projectVisibility,
   }),
+  /** KOBE-1201 (SF3): who may edit a shared folder besides its owners. */
+  "project.edit_access_changed": event("team", {
+    projectId: id,
+    from: z.enum(PROJECT_EDIT_ACCESS_VALUES),
+    to: z.enum(PROJECT_EDIT_ACCESS_VALUES),
+  }),
+  /** KOBE-1201 (SV5): an owner or team admin switched it, or a conversion to a Repo did (system). */
+  "project.save_mode_changed": event("team", {
+    projectId: id,
+    from: z.enum(PROJECT_SAVE_MODE_VALUES),
+    to: z.enum(PROJECT_SAVE_MODE_VALUES),
+  }),
+  /** KOBE-1201 (SF9): one file back to its version at `restoredSeq`; never its name. */
+  "project.file_restored": event("team", {
+    projectId: id,
+    commitId: id,
+    seq: version,
+    restoredSeq: version,
+  }),
   /** PR5: an owner or a team admin handed the project to another member (now its owner). */
   "project.owner_transferred": event("team", {
     projectId: id,
@@ -216,7 +245,13 @@ export const THREADS_EVENTS = {
   "project.checkout_discarded": event("team", {
     projectId: id,
     userId: id,
-    reason: z.enum(["discarded", "member_removed", "access_lost", "project_deleted"]),
+    reason: z.enum([
+      "discarded",
+      "member_removed",
+      "access_lost",
+      "project_deleted",
+      "saves_directly",
+    ]),
   }),
   /**
    * CM5/CM6: a new head. `threadId`/`runId` for an agent's commit_project and for an accepted

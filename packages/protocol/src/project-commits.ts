@@ -43,6 +43,7 @@ export const PROJECT_COMMIT_ERROR_CODES = [
   "nothing_to_commit", // 200 as a status, never an error on the REST route; kept for the wire
   "too_many_mounts", // 409 the member's mounted-project cap (MT3)
   "checkout_required", // 409 a write inside a project folder without a checkout
+  "saves_directly", // 409 the project or folder saves directly: no checkout or commit (KOBE-1201)
   "commit_not_found", // 404 no such seq in this project (also once pruned)
   "proposal_not_found", // 404 no such proposal in that thread (or its run was compacted)
   "proposal_stale", // 409 the file changed in the project after the agent proposed the edit
@@ -374,6 +375,18 @@ export type ProjectCommitDetail = z.infer<typeof projectCommitDetailSchema>;
 export const revertProjectRequestSchema = z.strictObject({ message: messageSchema.optional() });
 export type RevertProjectRequest = z.infer<typeof revertProjectRequestSchema>;
 
+/**
+ * `POST /v1/projects/:id/commits/:seq/restore` (KOBE-1201, SF9; anyone who may edit): a new commit
+ * in which `path` is as it was at `seq`, every other file unchanged; also brings back a file
+ * deleted since. Answers as revert does; 404 `not_found` when `seq` has no such file. Only where
+ * changes are saved directly (409 `checkout_required` otherwise).
+ */
+export const restoreProjectFileRequestSchema = z.strictObject({
+  path: workspacePathSchema,
+  message: messageSchema.optional(),
+});
+export type RestoreProjectFileRequest = z.infer<typeof restoreProjectFileRequestSchema>;
+
 // ----------------------------------------------------------------------------- agent commit (CM6)
 
 /**
@@ -444,9 +457,14 @@ export type ProjectCommitToolsRequest = z.infer<typeof projectCommitToolsRequest
 
 // ----------------------------------------------------------------------------- list, owner transfer
 
-/** `GET /v1/projects?role=editor&include_archived=` (PJ2): `role=editor` = only projects the caller may edit. */
+/**
+ * `GET /v1/projects?role=editor&include_archived=&kind=` (PJ2): `role=editor` = only projects the
+ * caller may edit. Shared folders are left out unless asked for: `kind=folder` lists only them
+ * (KOBE-1201), so a client that does not know folders never shows one as a project.
+ */
 export const listProjectsQuerySchema = z.strictObject({
   role: z.literal("editor").optional(),
+  kind: z.literal("folder").optional(),
   include_archived: z
     .enum(["true", "false"])
     .transform((v) => v === "true")

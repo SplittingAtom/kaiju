@@ -77,7 +77,8 @@ export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
  * The projects open for `userId` (MT1): their own threads not in Trash, plus their checkouts,
  * plus the projects they created while they have no thread of their own in them, in Trash or not
  * (PF5, KOBE-586: a new project mounts for its creator at once; their first conversation in it
- * hands the mount over to the thread rule), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
+ * hands the mount over to the thread rule; never a shared folder, which mounts only where it is
+ * attached, KOBE-1201), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
  * thread out (a move asks what stays open without it); `creatorRule: false` leaves the PF5 creator
  * mounts out (the cap, MT3). `checkedOut` = the subset with a checkout.
  */
@@ -106,7 +107,7 @@ export async function openProjects(
             OR EXISTS (SELECT 1 FROM project_checkouts c
                         WHERE c.team_id = p.team_id AND c.project_id = p.id
                           AND c.user_id = ${userId})
-            OR (${creator}::boolean AND p.created_by = ${userId}
+            OR (${creator}::boolean AND p.created_by = ${userId} AND p.kind <> 'folder'
                 AND NOT EXISTS (SELECT 1 FROM threads th
                                  WHERE th.team_id = ${teamId} AND th.project_id = p.id
                                    AND th.owner_user_id = ${userId}

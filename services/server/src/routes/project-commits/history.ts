@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { z } from "zod";
-import { revertProjectRequestSchema, workspacePathSchema } from "@kaiju/protocol";
+import {
+  restoreProjectFileRequestSchema,
+  revertProjectRequestSchema,
+  workspacePathSchema,
+} from "@kaiju/protocol";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { revertTo } from "../../projects/commits.js";
 import { fileAt, headZip, servable } from "../../projects/history.js";
@@ -172,6 +176,30 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
       id.data,
       seq.data,
       body.message,
+    );
+    return commitAnswer(c, result);
+  });
+
+  /** SF9 (KOBE-1201): one file back to its version at `seq`, where changes are saved directly. */
+  app.post("/:id/commits/:seq/restore", async (c) => {
+    const id = param(c, "id", idParam);
+    const seq = param(c, "seq", seqParam);
+    if (!id.success) return notFound(c);
+    if (!seq.success) return commitAnswer(c, { status: "commit_not_found" });
+    const body = await parseBody(c, restoreProjectFileRequestSchema);
+    if (!body) {
+      return invalidRequest(
+        c,
+        "Give the file's path, and optionally a message (1 to 500 characters).",
+      );
+    }
+    const result = await revertTo(
+      { db, mounts: deps.projectMounts, log: logger },
+      owner(c),
+      id.data,
+      seq.data,
+      body.message,
+      body.path,
     );
     return commitAnswer(c, result);
   });

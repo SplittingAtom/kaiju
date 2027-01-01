@@ -46,6 +46,7 @@ describe("roles", () => {
         view: true,
         converse: true,
         edit: false,
+        revert: false,
         manage: false,
         manage_members: false,
       });
@@ -81,9 +82,49 @@ describe("roles", () => {
   });
 
   it("effective role: the explicit row, else reader", () => {
-    expect(effectiveProjectRole(undefined)).toBe("reader");
-    expect(effectiveProjectRole("editor")).toBe("editor");
-    expect(effectiveProjectRole("owner")).toBe("owner");
+    for (const teamRole of ["member", "contributor"] as const) {
+      expect(effectiveProjectRole(teamRole, undefined)).toBe("reader");
+      expect(effectiveProjectRole(teamRole, "editor")).toBe("editor");
+      expect(effectiveProjectRole(teamRole, "owner")).toBe("owner");
+    }
+  });
+
+  it("KOBE-1201: a folder open to contributors makes them editors, nobody else (SF3)", () => {
+    const open = { kind: "folder", edit_access: "contributors" } as const;
+    const chosen = { kind: "folder", edit_access: "chosen" } as const;
+    expect(effectiveProjectRole("contributor", undefined, open)).toBe("editor");
+    expect(effectiveProjectRole("member", undefined, open)).toBe("reader");
+    expect(effectiveProjectRole("member", "editor", open)).toBe("editor");
+    expect(effectiveProjectRole("contributor", "owner", open)).toBe("owner");
+    expect(effectiveProjectRole("contributor", undefined, chosen)).toBe("reader");
+    // Never for a project, even if it said so.
+    const project = { kind: "project", edit_access: "contributors" } as const;
+    expect(effectiveProjectRole("contributor", undefined, project)).toBe("reader");
+  });
+
+  it("KOBE-1201: a folder takes no conversations, and owners and admins revert it (SF2, SF9)", () => {
+    const open = { kind: "folder", edit_access: "contributors" } as const;
+    expect(projectPermissions("contributor", undefined, open)).toEqual({
+      create: true,
+      view: true,
+      converse: false,
+      edit: true,
+      revert: false,
+      manage: false,
+      manage_members: false,
+    });
+    expect(projectPermissions("member", "owner", open)).toMatchObject({
+      converse: false,
+      revert: true,
+      manage: true,
+    });
+    expect(projectPermissions("team_admin", undefined, open)).toMatchObject({
+      converse: false,
+      edit: true,
+      revert: true,
+    });
+    // A project's editors keep reverting it.
+    expect(projectPermissions("member", "editor", { kind: "project" }).revert).toBe(true);
   });
 });
 

@@ -223,10 +223,10 @@ export function hostRepo(name: string) {
   bare(`acme/${name}`, ["config", "receive.fsckObjects", "true"]);
 }
 
-export async function audit(team: string) {
+export async function audit(team: string, actions = "git.project.%") {
   const { rows } = await fx.admin.query<{ action: string; target: Record<string, unknown> }>(
-    `SELECT action, target FROM audit_log WHERE team_id = $1 AND action LIKE 'git.project.%' ORDER BY seq`,
-    [team],
+    `SELECT action, target FROM audit_log WHERE team_id = $1 AND action LIKE $2 ORDER BY seq`,
+    [team, actions],
   );
   return rows;
 }

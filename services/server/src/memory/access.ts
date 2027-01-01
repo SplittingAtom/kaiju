@@ -6,6 +6,7 @@ import { loadAccess } from "../projects/access.js";
  * memory (explicit rows, every workspace member while visibility is `workspace`, team admins);
  * writing it (the memory panel, the agent's `remember`) needs `edit` (editor, owner, team admin).
  * A project the caller may not view, and a missing one, are the same answer (callers reply 404).
+ * A shared folder has no memory (KOBE-1201, SF2): `none` for everyone, as if it did not exist.
  * Personal memory needs no seam.
  */
 export type ProjectMemoryAccess = "none" | "read" | "write";
@@ -17,11 +18,11 @@ export async function projectMemoryAccess(
   projectId: string,
 ): Promise<ProjectMemoryAccess> {
   const access = await loadAccess(tx, { teamId, userId }, projectId);
-  if (!access) return "none";
+  if (!access || access.project.kind === "folder") return "none";
   return access.can.edit ? "write" : "read";
 }
 
-/** The caller may read the project's memory (and its files, threads shared to it). */
+/** The caller may read the project's memory. */
 export async function canAccessProject(
   tx: KaijuTx,
   teamId: string,

@@ -10,8 +10,18 @@ export const projectsAreas: readonly CatalogArea[] = [
     description:
       "Projects: shared instructions, files and members. Team-scoped: send X-Kaiju-Team on changes.",
     entries: [
-      ["get", "/v1/projects", "List the projects the member can see"],
-      ["post", "/v1/projects", "Create a project", "Answers 201."],
+      [
+        "get",
+        "/v1/projects",
+        "List the projects the member can see",
+        "Shared folders are left out; `kind=folder` lists only them.",
+      ],
+      [
+        "post",
+        "/v1/projects",
+        "Create a project or a shared folder",
+        "Answers 201. `kind: folder` makes a shared folder: every contributor may edit it unless `edit_access` is `chosen`; it takes no instructions or default agent (422 `not_for_folders`).",
+      ],
       [
         "delete",
         "/v1/projects/{id}",
@@ -19,7 +29,12 @@ export const projectsAreas: readonly CatalogArea[] = [
         "Answers 204. Query `confirmed_uncommitted` (absent = 0): how many working copies with uncommitted changes the caller agreed to discard; when more hold such changes now, 409 `uncommitted_work` with `uncommitted_working_copies`, to confirm again.",
       ],
       ["get", "/v1/projects/{id}", "Read one project"],
-      ["patch", "/v1/projects/{id}", "Change a project's fields", "Project managers."],
+      [
+        "patch",
+        "/v1/projects/{id}",
+        "Change a project's fields",
+        "Project managers. `save_mode` and, for a shared folder, `edit_access`: switching to `direct` while working copies hold uncommitted changes is 409 `uncommitted_work` (the message names the members, `user_ids` lists them). It first asks their running sandboxes to sync and waits up to 10 seconds; while an edit may not have synced yet it is 409 `unsynced_work`, naming them the same way. A shared folder and a Repo keep their save mode (409 `save_mode_fixed`).",
+      ],
       ["get", "/v1/projects/{id}/files", "List a project's files"],
       [
         "post",
@@ -53,7 +68,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "get",
         "/v1/projects/no-owner",
         "List projects whose only owner left the workspace",
-        "Team admins.",
+        "Team admins. `kind=folder` lists shared folders instead.",
       ],
       [
         "get",

@@ -174,6 +174,11 @@ describe("converting a project with history (ac-1, ac-3)", () => {
       { by: w.member, message: "two", files: { "a.txt": "a", "b.txt": "b" } },
     ]);
     hostRepo(`hist-off-${p.slug}`);
+    // KOBE-1201 (SV5): a project that saves directly goes to review when it becomes a Repo.
+    const direct = await w.owner.browser.request("PATCH", `/v1/projects/${p.id}`, {
+      save_mode: "direct",
+    });
+    expect(direct.json).toMatchObject({ save_mode: "direct" });
     const res = await start(w.admin, p.id, {
       connection_id: w.connectionId,
       repository_name: `hist-off-${p.slug}`,
@@ -188,6 +193,13 @@ describe("converting a project with history (ac-1, ac-3)", () => {
       `${w.admin.email}|Project ${p.slug}: files from Kaiju`,
     );
     expect(bare(repo, ["ls-tree", "-r", "--name-only", "main"]).trim()).toBe("a.txt\nb.txt");
+    const after = await w.owner.browser.request("GET", `/v1/projects/${p.id}`);
+    expect(after.json).toMatchObject({ kind: "repo", save_mode: "review" });
+    const switches = await audit(w.team, "project.save_mode_changed");
+    expect(switches.map((r) => r.target)).toEqual([
+      { projectId: p.id, from: "review", to: "direct" },
+      { projectId: p.id, from: "direct", to: "review" },
+    ]);
   });
 });
 

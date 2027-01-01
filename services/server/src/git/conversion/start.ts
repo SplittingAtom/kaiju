@@ -263,6 +263,7 @@ export async function startConversion(
     if (!access.can.manage) return FORBIDDEN;
     const { project } = access;
     if (project.kind === "repo") return refuse({ code: "already_repo" });
+    if (project.kind === "folder") return refuse({ code: "shared_folder" });
     const active = await activeConversion(tx, viewer.teamId, projectId);
     if (active) return refuse({ code: "conversion_in_progress" }, active);
     if (project.archivedAt !== null) return refuse({ code: "archived" });

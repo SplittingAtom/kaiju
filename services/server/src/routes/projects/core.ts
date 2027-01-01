@@ -16,6 +16,7 @@ import {
   toProject,
   updateProject,
 } from "../../projects/repository.js";
+import { confirmCheckouts } from "../../projects/unsynced-copies.js";
 import { invalidRequest, parseBody } from "../../http/request.js";
 import { ERRORS, failure, isSlugConflict, type ProjectKit } from "./shared.js";
 
@@ -49,13 +50,17 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
   app.get("/", async (c) => {
     const query = listProjectsQuerySchema.safeParse(c.req.query());
     if (!query.success)
-      return invalidRequest(c, "role may only be editor; include_archived true or false.");
+      return invalidRequest(
+        c,
+        "role may only be editor and kind only folder; include_archived true or false.",
+      );
     const viewer = viewerOf(c);
     const list = await withTeam(db, viewer.teamId, (tx) =>
       listProjects(tx, viewer, {
         includeArchived: query.data.include_archived ?? false,
         teamRole: c.get("team").role,
         editorOnly: query.data.role === "editor",
+        foldersOnly: query.data.kind === "folder",
       }),
     );
     return c.json({ projects: list });
@@ -68,11 +73,17 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     }
     const query = listProjectsQuerySchema.safeParse(c.req.query());
     if (!query.success || query.data.role !== undefined) {
-      return invalidRequest(c, "Only include_archived (true or false) is accepted.");
+      return invalidRequest(
+        c,
+        "Only include_archived (true or false) and kind (folder) are accepted.",
+      );
     }
     const teamId = viewerOf(c).teamId;
     const list = await withTeam(db, teamId, (tx) =>
-      listOwnerless(tx, teamId, { includeArchived: query.data.include_archived ?? false }),
+      listOwnerless(tx, teamId, {
+        includeArchived: query.data.include_archived ?? false,
+        foldersOnly: query.data.kind === "folder",
+      }),
     );
     return c.json({ projects: list });
   });
@@ -86,8 +97,52 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
   app.patch("/:id", async (c) => {
     const body = await parseBody(c, updateProjectRequestSchema);
     if (!body) return invalidRequest(c, "Check the project fields (instructions up to 8 KiB).");
+    let confirmed: ReadonlySet<string> | undefined;
+    if (body.save_mode === "direct") {
+      // SV5: the holders' sandboxes push what they still hold. They are asked before the change's
+      // transaction, which holds locks their pushes need, and only for who may switch.
+      const switching = await withProject(c, "manage", (_tx, access) =>
+        Promise.resolve(
+          access.saveMode === "direct" || access.project.kind !== "project"
+            ? undefined
+            : access.project.id,
+        ),
+      );
+      if (switching instanceof Response) return switching;
+      if (switching !== undefined) {
+        confirmed = await confirmCheckouts(
+          db,
+          (target, ms, id) => deps.sandboxWire.syncWorkspace(target, ms, id),
+          viewerOf(c).teamId,
+          switching,
+        );
+      }
+    }
     return withProject(c, "manage", async (tx, access) => {
-      const updated = await updateProject(tx, viewerOf(c), access, body);
+      const updated = await updateProject(
+        tx,
+        deps.projectMounts,
+        viewerOf(c),
+        access,
+        body,
+        confirmed,
+      );
+      if (!updated.ok && updated.people !== undefined) {
+        // SV5: the switch to saving directly names whose changes it would lose.
+        const [status, code, message] =
+          ERRORS[updated.error === "unsynced_work" ? "unsynced_work" : "uncommitted_work"];
+        return c.json(
+          {
+            code,
+            message: updated.detail ?? message,
+            ...(code === "uncommitted_work"
+              ? { uncommitted_working_copies: updated.people.length }
+              : {}),
+            user_ids: updated.people.map((p) => p.id),
+          },
+          status,
+        );
+      }
       if (!updated.ok) return failure(c, updated.error);
       return c.json(await toProject(tx, access.project.teamId, updated.value.row, access.role));
     });
