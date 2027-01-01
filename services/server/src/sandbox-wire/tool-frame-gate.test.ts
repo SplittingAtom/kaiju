@@ -531,7 +531,9 @@ describe.each(KINDS)("tool frame gate: $type", (kind) => {
     const o = outcome(h, kind);
     expect(o.reached).toEqual([]);
     expect(o.answers).toHaveLength(1);
-    expect(o.answers[0]).toMatchObject({ ok: false, error: { code: "storage_failed" } });
+    // The shared file tools wait for a person, so a retry soon is no use (KOBE-1211).
+    const code = kind.type === "shared_files.change" ? "too_many_waiting" : "storage_failed";
+    expect(o.answers[0]).toMatchObject({ ok: false, error: { code } });
     expect(o).toMatchSnapshot();
   });
 });

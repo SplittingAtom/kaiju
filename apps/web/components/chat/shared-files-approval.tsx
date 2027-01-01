@@ -37,6 +37,8 @@ interface Change {
 }
 
 const PLACE_KIND = { folder: "shared folder", project: "project" } as const;
+/** In a name even a line break is shown as an escape. */
+const NEVER = /(?!)/;
 const count = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 /** What the card says, or undefined when the input is not one of these tools'. */
@@ -50,7 +52,12 @@ export function sharedFilesChange(tool: string, input: unknown): Change | undefi
       action: `Save ${count(data.files.length)} to`,
       files: data.files.map((f) => ({
         path: f.path,
-        change: `${f.base_sha256 === null ? "New file" : "Replace"}, ${formatBytes(f.size_bytes)}`,
+        change: [
+          f.base_sha256 === null ? "New file" : "Replace",
+          formatBytes(f.size_bytes),
+          ...(f.executable ? ["executable"] : []),
+          `from ${visible(f.from, NEVER)}`,
+        ].join(", "),
       })),
     };
   }
@@ -71,9 +78,6 @@ export function sharedFilesChange(tool: string, input: unknown): Change | undefi
     })),
   };
 }
-
-/** In a name even a line break is shown as an escape. */
-const NEVER = /(?!)/;
 
 export function SharedFilesChange({
   change,

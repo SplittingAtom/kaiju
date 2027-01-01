@@ -465,6 +465,8 @@ system prompt says that it saves changes directly.
   the folder, merge your changes into what is there now, and call again with the new hash.
 - **`not_attached`, `read_only`, `archived`**: you can't save there. Only the user can attach a
   folder or get access; tell them, and do not try another way.
+- **`too_many_waiting`**: too many of these calls already wait for the user, maybe in another of their
+  conversations. Do not retry; tell the user to answer those cards first.
 
 `delete_shared_files` takes the same `folder` and `message`, and `files` with `path` and
 `base_sha256`. Add `move_to` to rename or move a file to another path in the folder instead of

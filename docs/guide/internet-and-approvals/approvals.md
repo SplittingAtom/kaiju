@@ -165,7 +165,9 @@ See [Git organizations](../admin/git-organizations.md).
 ## Changes to shared files
 
 When the agent wants to save to a shared folder, or to a project that saves changes directly, the
-card says where, shows the agent's message and lists the files: new, replaced, deleted or moved.
+card says where, shows the agent's message and lists the files: new, replaced, deleted or moved. For a
+saved file it also says which of your files it comes from, and whether it is executable (a script or
+program).
 **Compare** shows a file as it is there now beside the agent's version (text files up to 1 MiB; a
 single file is compared at once). The exact input, with a fingerprint of every file, is below.
 

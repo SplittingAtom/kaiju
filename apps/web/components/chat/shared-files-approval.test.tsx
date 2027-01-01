@@ -77,7 +77,9 @@ describe("shared files approval card (KOBE-1211)", () => {
     expect(change?.textContent).toContain("Save 1 file to the shared folder Research.");
     expect(change?.textContent).toContain("Message: Update the plan");
     const table = screen.getByRole("table", { name: "Files in this change" });
-    expect(within(table).getByRole("row", { name: "plan.md Replace, 1.5 KB" })).toBeTruthy();
+    expect(
+      within(table).getByRole("row", { name: "plan.md Replace, 1.5 KB, from drafts/plan.md" }),
+    ).toBeTruthy();
     const diff = await screen.findByLabelText("Changes to plan.md", { selector: "div" });
     expect(diff.textContent).toBe("old => new");
     expect(diff.dataset.readOnly).toBe("true");
@@ -125,6 +127,31 @@ describe("shared files approval card (KOBE-1211)", () => {
     });
     expect(await screen.findByText(/x\\u200by/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/[\u200b\u200d]/);
+  });
+
+  it("shows selectors and fillers in names, contents and the exact input (KOBE-1211)", async () => {
+    const hidden = "hi\ufe00\u{e0100}\u3164there";
+    const { container } = show(requested("save_shared_files", save(saved("plan\u3164.md"))), {
+      path: "plan\u3164.md",
+      before: { status: "none" },
+      after: { status: "text", text: hidden },
+    });
+    expect(await screen.findByText(/hi\\ufe00\\u\{e0100\}\\u3164there/)).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Files in this change" });
+    expect(table.textContent).toContain("plan\\u3164.md");
+    expect(screen.getByLabelText("Input to approve").textContent).toContain("plan\\u3164.md");
+    expect(container.textContent).not.toMatch(/[\ufe00\u3164]|\u{e0100}/u);
+  });
+
+  it("names where a file comes from, and says when it is executable", () => {
+    const script = { ...saved("run.sh"), from: "private/x\u3164.sh", executable: true };
+    show(requested("save_shared_files", save(script, saved("plan.md"))));
+    expect(
+      screen.getByRole("row", {
+        name: /run\.sh Replace, 1\.5 KB, executable, from private\/x\\u3164\.sh/,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("row", { name: /plan\.md/ }).textContent).not.toContain("executable");
   });
 
   it("offers another try when the comparison can't be loaded", async () => {

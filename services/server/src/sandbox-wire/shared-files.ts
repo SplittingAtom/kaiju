@@ -317,8 +317,8 @@ export function sharedFilesSpec(
             c,
             frame,
             failed(
-              "storage_failed",
-              `Other saves are waiting for the user. Wait for them. ${NOTHING}`,
+              "too_many_waiting",
+              `Too many changes to shared files already wait for the user's approval, maybe in another conversation. Do not try again now: tell the user to answer those cards first. ${NOTHING}`,
             ),
           );
           return;

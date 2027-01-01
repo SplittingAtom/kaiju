@@ -54,7 +54,13 @@ export class SharedFilesBroker {
     // Registered before the (slow) push, so a run that ends meanwhile answers it exactly once.
     const requestId = this.#pending.add(threadId, runId, request.id, reply);
     if (requestId === undefined) {
-      reply(toolsError(request.id, "unavailable", "too many shared file changes are waiting"));
+      reply(
+        toolsError(
+          request.id,
+          "too_many_waiting",
+          "Too many changes to shared files already wait for the user's approval, maybe in another conversation. Do not try again now: tell the user to answer those cards first. Nothing was changed.",
+        ),
+      );
       return;
     }
     void this.#run(requestId, threadId, runId, request);

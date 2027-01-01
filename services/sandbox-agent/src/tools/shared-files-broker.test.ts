@@ -121,6 +121,6 @@ describe("SharedFilesBroker (KOBE-1211)", () => {
       t.broker.request(THREAD, RUN, remove(`kt_${i}`), t.reply);
     }
     expect(t.broker.pendingCount).toBe(MAX_PENDING_SHARED_FILES_PER_THREAD);
-    expect(t.replies.at(-1)).toMatchObject({ error: { code: "unavailable" } });
+    expect(t.replies.at(-1)).toMatchObject({ error: { code: "too_many_waiting" } });
   });
 });

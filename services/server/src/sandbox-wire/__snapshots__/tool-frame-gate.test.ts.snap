@@ -2046,8 +2046,8 @@ exports[`tool frame gate: shared_files.change > refuses past the in-flight cap w
   "answers": [
     {
       "error": {
-        "code": "storage_failed",
-        "message": "Other saves are waiting for the user. Wait for them. Nothing was changed.",
+        "code": "too_many_waiting",
+        "message": "Too many changes to shared files already wait for the user's approval, maybe in another conversation. Do not try again now: tell the user to answer those cards first. Nothing was changed.",
       },
       "ok": false,
       "type": "shared_files.result",
