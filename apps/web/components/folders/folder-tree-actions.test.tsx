@@ -191,7 +191,8 @@ it("rows are not moved by dragging yet (KOBE-1206)", async () => {
     effectAllowed: "all",
   };
   fireEvent.dragStart(plan, { dataTransfer });
-  fireEvent.drop(await row("old"), { dataTransfer });
-  await new Promise((r) => setTimeout(r, 20));
-  expect(folder.versions).toEqual([]);
+  // Not accepted: the browser would show "no drop" there.
+  const old = await row("old");
+  expect(fireEvent.dragOver(old, { dataTransfer })).toBe(true);
+  expect(old.hasAttribute("data-drop-target")).toBe(false);
 });

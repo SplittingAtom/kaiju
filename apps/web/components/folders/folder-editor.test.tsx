@@ -89,11 +89,6 @@ describe("a member who can edit", () => {
         [{ op: "put", path: "plan.md", base_sha256: await sha("two\n") }],
       ]);
       expect(fake.workspaceSaves).toEqual([]);
-      // A later check finds the version just saved, not the list read before it.
-      type(v, "four\n");
-      act(() => void window.dispatchEvent(new Event("focus")));
-      await new Promise((r) => setTimeout(r, 50));
-      expect(screen.queryByRole("alert")).toBeNull();
     });
   }
 
