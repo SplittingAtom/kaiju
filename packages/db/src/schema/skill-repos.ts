@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { CONNECTOR_GRANT_HINT_MAX, CONNECTOR_GRANT_SEALED_MAX } from "./connector-grants.js";
-import { registrySkills, registryTags, scanVerdict } from "./registry.js";
+import { registrySkills, registryTags, registryVersions, scanVerdict } from "./registry.js";
 
 /** The closed sets mirror `@kaiju/protocol` skill-repos.ts (a server test keeps them equal). */
 export const SKILL_REPO_KINDS = ["site", "topic"] as const;
@@ -48,6 +48,7 @@ export const SKILL_REPO_ERRORS = [
   "too_large",
   "timed_out",
   "fetch_failed",
+  "push_failed",
 ] as const;
 /** Longest message and repository text kept (repository text is cut, never trusted). */
 export const SKILL_REPO_TEXT_MAX = 500;
@@ -97,7 +98,10 @@ export const skillRepos = pgTable(
     commit: text(),
     errorCode: text().$type<(typeof SKILL_REPO_ERRORS)[number]>(),
     errorMessage: text(),
-    /** Failed checks in a row. */
+    /** `back_up` only: whether anyone can read it, and when a Site admin said that it may be so. */
+    public: boolean(),
+    publicOkAt: ts(),
+    /** Failed checks (or, for `back_up`, passes) in a row. */
     failures: integer().notNull().default(0),
     updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
     createdAt: ts().notNull().defaultNow(),
@@ -141,6 +145,40 @@ export const skillRepos = pgTable(
         AND (${t.errorCode} IS NULL OR ${t.errorCode} IN (${list(SKILL_REPO_ERRORS)}))
         AND (${t.errorMessage} IS NULL OR char_length(${t.errorMessage}) <= ${textMax})
         AND ${t.failures} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Site-wide (†): what Kaiju pushed to a topic tag's repository in the direction `back_up`
+ * (KOBE-1197), or failed to, per Catalog version. `placed`: the one in the skill's folder now. A
+ * skill's rows go once it was removed from the repository, and all of them with the address.
+ */
+export const skillRepoPushes = pgTable(
+  "skill_repo_pushes",
+  {
+    repoId: uuid()
+      .notNull()
+      .references(() => skillRepos.id, { onDelete: "cascade" }),
+    versionId: uuid()
+      .notNull()
+      .references(() => registryVersions.id, { onDelete: "cascade" }),
+    status: text().$type<"pushed" | "failed">().notNull(),
+    placed: boolean().notNull().default(false),
+    commit: text(),
+    tag: text(),
+    pushedAt: ts(),
+    attempts: integer().notNull().default(0),
+    lastError: text(),
+    nextAttemptAt: ts(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repoId, t.versionId] }),
+    index("skill_repo_pushes_version_idx").on(t.versionId),
+    check(
+      "skill_repo_pushes_status",
+      sql`(${t.status} = 'pushed' AND ${t.commit} IS NOT NULL AND ${t.tag} IS NOT NULL AND ${t.pushedAt} IS NOT NULL AND ${t.lastError} IS NULL)
+        OR (${t.status} = 'failed' AND NOT ${t.placed} AND ${t.commit} IS NULL AND ${t.lastError} IS NOT NULL AND char_length(${t.lastError}) <= ${textMax})`,
     ),
   ],
 );

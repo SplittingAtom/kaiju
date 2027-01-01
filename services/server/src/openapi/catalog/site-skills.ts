@@ -168,7 +168,7 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
       [
         "patch",
         "/v1/site/skill-repos/{id}",
-        "Change a Skills Repo's address, branch, folder, token or switch",
+        "Change a Skills Repo's address, branch, folder, direction, token or switch",
         "The token is write-only; a new address drops the old one.",
       ],
       ["post", "/v1/site/skill-repos", "Give a topic tag a repository"],
@@ -184,7 +184,13 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "Let the repository decide which skills have the tag",
         "Refused when the repository or the tag changed since `tag-changes` was read.",
       ],
-      ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now"],
+      [
+        "post",
+        "/v1/site/skill-repos/{id}/confirm-public",
+        "Let a tag's skills go to a repository anyone can read",
+        "Needed once, before the first push to a public repository.",
+      ],
+      ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now, or push to it again"],
       [
         "post",
         "/v1/site/skill-repos/{id}/skills/{skill}/approve",

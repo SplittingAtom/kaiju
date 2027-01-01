@@ -34,7 +34,7 @@ export const SKILL_REPO_MAX_SKILLS = 200;
 /** A check that could not read the repository; `message` is safe to show and holds no token. */
 export class SkillRepoReadError extends Error {
   constructor(
-    readonly code: SkillRepoError,
+    readonly code: Exclude<SkillRepoError, "push_failed">,
     message: string,
   ) {
     super(message);
@@ -131,7 +131,7 @@ async function openFolder(
   }
 }
 
-const IMPORT_CODES: Partial<Record<ImportError["code"], SkillRepoError>> = {
+const IMPORT_CODES: Partial<Record<ImportError["code"], SkillRepoReadError["code"]>> = {
   path_not_found: "folder_not_found",
   too_large: "too_large",
   timed_out: "timed_out",

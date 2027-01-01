@@ -619,6 +619,11 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.repo.added` | site | `repoId`, `tagId`, `tag`, `direction`, `url`, `branch`, `folder`, `signIn` | A Site admin gave a topic tag a repository; `signIn` says whether a token was stored, never the token (KOBE-1191) |
 | `skill.repo.check_failed` | site | `repoId`, `host`, `error` | A check could not read a Skills Repo (`host_not_allowed`: its host is not in the egress ceiling); the first of a streak with that reason (system, KOBE-1188) |
 | `skill.repo.checked` | site | `repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone` | A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188) |
+| `skill.repo.direction_changed` | site | `repoId`, `tagId`, `direction` | A Site admin changed whether a topic tag gets its skills from its repository or is backed up to it (KOBE-1197) |
+| `skill.repo.public_confirmed` | site | `repoId`, `url` | A Site admin confirmed that a topic tag's skills may go to a repository anyone can read, before the first push (KOBE-1197) |
+| `skill.repo.push_failed` | site | `repoId`, `registryVersionId?`, `error` | A push to a topic tag's repository failed, for one version or for all; the first of a streak, and the error never holds the token (system, KOBE-1197) |
+| `skill.repo.push_removed` | site | `repoId`, `name`, `commit` | A skill that lost the topic tag or was withdrawn was removed from the tag's repository in a new commit (system, KOBE-1197) |
+| `skill.repo.pushed` | site | `repoId`, `registryVersionId`, `name`, `semver`, `commit` | An approved Catalog version of a tagged skill was pushed to the topic tag's repository (system, KOBE-1197) |
 | `skill.repo.removed` | site | `repoId`, `tagId`, `tag`, `url` | A Site admin took the repository off a topic tag; its skills keep the tag (KOBE-1191) |
 | `skill.repo.skill_approved` | site | `repoId`, `skillId`, `name`, `semver`, `commit`, `packageHash`, `created` | A Site admin approved a skill or an update from a topic tag's repository; it is published in the Catalog (KOBE-1192) |
 | `skill.repo.skill_refused` | site | `repoId`, `name`, `semver?`, `commit`, `problem` | A check refused a Skills Repo's skill, once per skill, version and reason (system, KOBE-1188) |

@@ -188,6 +188,52 @@ export class MirrorSession {
     return this.commitCatalog(null, "Withdraw versions from catalog.json");
   }
 
+  /**
+   * Makes `skills/<name>/` exactly this version's files (KOBE-1197): after an older version got its
+   * tag, when a version was withdrawn, or when a skill came back whose tags were there already.
+   */
+  async place(v: MirrorVersionInput): Promise<void> {
+    const tree = await this.writeFiles(v.files);
+    if (!this.head || (await this.skillTreeAt(this.head, v.name)) === tree) return;
+    await this.restoreSkill(v.name, tree);
+  }
+
+  /**
+   * Takes skills out of the branch and `catalog.json` in one new commit (KOBE-1197); their older
+   * commits and tags stay. Null: none of them was there.
+   */
+  async remove(names: readonly string[]): Promise<string | null> {
+    if (!this.head) return null;
+    const base = (await git.readCommit({ fs, dir: this.dir, oid: this.head })).commit.tree;
+    const rootEntries = (await git.readTree({ fs, dir: this.dir, oid: base })).tree;
+    const skills = rootEntries.find((e) => e.path === "skills" && e.type === "tree");
+    const entries = skills ? (await git.readTree({ fs, dir: this.dir, oid: skills.oid })).tree : [];
+    const gone = entries.filter((e) => names.includes(e.path)).map((e) => e.path);
+    if (gone.length === 0) return null;
+    const kept = entries.filter((e) => !gone.includes(e.path));
+    const without = await this.setPath(base, ["skills"], {
+      mode: TREE,
+      path: "skills",
+      type: "tree",
+      oid: await git.writeTree({ fs, dir: this.dir, tree: kept }),
+    });
+    const index = readCatalogJson(await this.readCatalog(base));
+    const root = await this.setPath(without, [CATALOG_JSON_PATH], {
+      mode: BLOB,
+      path: CATALOG_JSON_PATH,
+      type: "blob",
+      oid: await git.writeBlob({
+        fs,
+        dir: this.dir,
+        blob: writeCatalogJson(
+          Object.fromEntries(Object.entries(index).filter(([name]) => !gone.includes(name))),
+          null,
+        ),
+      }),
+    });
+    return this.commitTree(root, [`Remove ${gone.join(", ")}`, ""]);
+  }
+
   private catalogEntry(v: MirrorVersionInput, tagName: string): CatalogEntry {
     return {
       name: v.name,

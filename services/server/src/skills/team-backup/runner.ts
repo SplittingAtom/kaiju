@@ -20,7 +20,7 @@ import {
   type MirrorLabels,
 } from "../mirror/git-mirror.js";
 import { redact } from "../mirror/runner.js";
-import { isSkillSource } from "../repos/same-repo.js";
+import { isSkillRepo } from "../repos/same-repo.js";
 import { BackupRefusal, backupHost, type BackupHostDeps } from "./host.js";
 import {
   activeTeamBackup,
@@ -93,7 +93,7 @@ async function run(
   try {
     const host = await backupHost(deps, teamId, row.connectionId, { id: row.hostRepoId });
     // Registered as a source after the backup was set up: a push would come back as an update.
-    if (await deps.db.transaction((tx) => isSkillSource(tx, host.repo.cloneUrl)))
+    if (await deps.db.transaction((tx) => isSkillRepo(tx, host.repo.cloneUrl)))
       throw new BackupRefusal("repository", SOURCE_MESSAGE);
     const wire = await host.open();
     secret = wire.secret;
@@ -120,7 +120,7 @@ async function run(
 }
 
 export const SOURCE_MESSAGE =
-  "This Kaiju gets skills from that repository, so it can't also be a backup. Use another one.";
+  "This Kaiju already uses that repository for skills, so it can't also be a backup. Use another one.";
 
 /** An error for the Workspace's admins, without the credential. */
 function said(err: unknown, secret: string | undefined): string {

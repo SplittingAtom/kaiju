@@ -18,7 +18,7 @@ import { IMPORT_FETCH_MAX_BYTES } from "../import/service.js";
 import { logger } from "../../logger.js";
 import type { BlobStore } from "../../retention/blobs.js";
 import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
-import { readPackage } from "../registry/review-diff.js";
+import { readPackage, type StoredPackage } from "../registry/review-diff.js";
 import { readRegistrySettings } from "../registry/settings.js";
 import {
   isPublicRepo,
@@ -332,36 +332,45 @@ export class SkillMirror {
     await recordMirrorFailure(this.deps.db, v, to.url, message, this.now());
   }
 
-  /**
-   * The version's package files plus Kaiju's provenance.json, checked against both hashes the
-   * version records: what goes under `skills/<name>/` is exactly the reviewed package.
-   */
+  /** The version's package files plus Kaiju's provenance.json. */
   private async packageFiles(v: PendingVersion): Promise<Map<string, Uint8Array>> {
-    let zip: Uint8Array | null;
-    try {
-      zip = await readPackage(this.deps.blobs, v);
-    } catch {
-      throw new MirrorVersionError("the version's stored bytes don't match its hash");
-    }
-    if (!zip) throw new MirrorVersionError("the version's package is not in the object store");
-    const files = new Map<string, Uint8Array>(
-      Object.entries(unzipSync(zip)).filter(([p]) => !p.endsWith("/") && p !== PROVENANCE_PATH),
-    );
-    let hashes: { runtimeHash: string; packageHash: string };
-    try {
-      hashes = skillPackageHashes(files);
-    } catch (err) {
-      // Names the paths and why (git-reserved names, case collisions, …).
-      throw new MirrorVersionError(
-        `the version's files are not a valid package: ${(err as Error).message}`,
-      );
-    }
-    if (hashes.runtimeHash !== v.runtimeHash || hashes.packageHash !== v.packageHash)
-      throw new MirrorVersionError(
-        "the version's files don't hash to its runtime and package hashes",
-      );
+    const files = await reviewedFiles(this.deps.blobs, v);
     const provenance = provenanceSchema.safeParse(v.provenance);
     if (provenance.success) files.set(PROVENANCE_PATH, canonicalJsonBytes(provenance.data));
     return files;
   }
+}
+
+/**
+ * A Catalog version's package files, checked against both hashes the version records: what goes
+ * under `skills/<name>/` is exactly the reviewed package.
+ */
+export async function reviewedFiles(
+  blobs: BlobStore,
+  v: StoredPackage,
+): Promise<Map<string, Uint8Array>> {
+  let zip: Uint8Array | null;
+  try {
+    zip = await readPackage(blobs, v);
+  } catch {
+    throw new MirrorVersionError("the version's stored bytes don't match its hash");
+  }
+  if (!zip) throw new MirrorVersionError("the version's package is not in the object store");
+  const files = new Map<string, Uint8Array>(
+    Object.entries(unzipSync(zip)).filter(([p]) => !p.endsWith("/") && p !== PROVENANCE_PATH),
+  );
+  let hashes: { runtimeHash: string; packageHash: string };
+  try {
+    hashes = skillPackageHashes(files);
+  } catch (err) {
+    // Names the paths and why (git-reserved names, case collisions, …).
+    throw new MirrorVersionError(
+      `the version's files are not a valid package: ${(err as Error).message}`,
+    );
+  }
+  if (hashes.runtimeHash !== v.runtimeHash || hashes.packageHash !== v.packageHash)
+    throw new MirrorVersionError(
+      "the version's files don't hash to its runtime and package hashes",
+    );
+  return files;
 }

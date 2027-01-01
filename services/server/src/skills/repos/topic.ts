@@ -12,7 +12,7 @@ import {
 import type { AddTopicRepo, TopicRepoChanges } from "@kaiju/protocol";
 import { recordAudit } from "../../audit/record.js";
 import { lockDefaultSet } from "../default-target.js";
-import { isSkillBackup, lockRepoRoles } from "./same-repo.js";
+import { addressTaken, lockRepoRoles } from "./same-repo.js";
 import { sealedRepoToken, type SkillRepoRow } from "./store.js";
 
 /**
@@ -55,7 +55,7 @@ export async function addTopicRepo(
     if (!tag) return { ok: false, code: "no_tag" };
     const url = new URL(input.url).href;
     await lockRepoRoles(tx);
-    if (await isSkillBackup(tx, url)) return { ok: false, code: "is_backup" };
+    if (await addressTaken(tx, url, input.direction)) return { ok: false, code: "is_backup" };
     const { direction, branch, folder } = input;
     const [row] = await tx
       .insert(skillRepos)

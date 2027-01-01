@@ -56,6 +56,14 @@ export function checkSkillRepo(repoId: string): Promise<ApiResult<{ repo: SkillR
   return apiRequest(`${repoPath(repoId)}/check`, { method: "POST", json: {} });
 }
 
+/** The tag's skills may go to this address although anyone can read it (KOBE-1197). */
+export function confirmPublicRepo(
+  repoId: string,
+  url: string,
+): Promise<ApiResult<{ repo: SkillRepoView }>> {
+  return apiRequest(`${repoPath(repoId)}/confirm-public`, { method: "POST", json: { url } });
+}
+
 /** Publishes the named packages, by hash: what the page showed, or nothing. */
 export function updateFromSkillRepo(
   repoId: string,

@@ -27,6 +27,7 @@ const repo = (over: Partial<SkillRepoView> = {}): SkillRepoView => ({
   commit: COMMIT,
   error: null,
   skills: [],
+  backup: null,
   ...over,
 });
 const list = (...repos: SkillRepoView[]) => ({ available: true, repos });
@@ -156,6 +157,116 @@ describe("topic tag repositories (KOBE-1191)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Settings of finance" }));
     await userEvent.type(screen.getByLabelText(/^Folder/), "/more");
     expect(screen.getByText(/set by hand until you confirm/)).toBeTruthy();
+  });
+
+  describe("backup (KOBE-1197)", () => {
+    const backup = {
+      pushed: 3,
+      pending: 0,
+      failures: [],
+      lastPushedAt: "2026-12-31T10:00:00.000Z",
+      public: false,
+      confirmPublic: false,
+    };
+    const backedUp = (over: Partial<SkillRepoView> = {}) =>
+      repo({ direction: "back_up", backup, ...over });
+
+    it("adds a repository to back up to, without a folder", async () => {
+      const calls = stubApi({
+        [`GET ${BASE}`]: [
+          [200, list()],
+          [200, list(backedUp())],
+        ],
+        "GET /v1/site/skills/tags": [
+          200,
+          { tags: [{ id: "t-fin", name: "finance", kind: "topic", status: "active" }] },
+        ],
+        [`POST ${BASE}`]: [201, { repo: backedUp() }],
+      });
+      renderSite(<SkillReposPage />);
+      await userEvent.click(await screen.findByRole("button", { name: "Add a repository" }));
+      await userEvent.click(await screen.findByRole("radio", { name: "Back up to the repo" }));
+      expect(screen.queryByLabelText(/^Folder/)).toBeNull();
+      await userEvent.type(
+        screen.getByLabelText(/^Address/),
+        "https://git.example.com/finance.git",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Add and back up" }));
+      expect(await screen.findByText(/pushes the tag's skills to it now/)).toBeTruthy();
+      expect(bodyOf(calls, "POST")).toEqual({
+        tagId: "t-fin",
+        direction: "back_up",
+        url: "https://git.example.com/finance.git",
+        branch: "main",
+        folder: "skills",
+      });
+    });
+
+    it("shows what is pushed and what failed, and asks for no confirmation of the tag", async () => {
+      stubApi({
+        [`GET ${BASE}`]: [
+          200,
+          list(
+            backedUp({
+              backup: {
+                ...backup,
+                pending: 1,
+                failures: [
+                  {
+                    registryVersionId: "v-1",
+                    name: "ours",
+                    semver: "1.2.0",
+                    attempts: 2,
+                    lastError: "no package",
+                    nextAttemptAt: null,
+                  },
+                ],
+              },
+            }),
+          ),
+        ],
+      });
+      const { container } = renderSite(<SkillReposPage />);
+      expect(await screen.findByText(/3 versions pushed · 1 waiting/)).toBeTruthy();
+      expect(screen.getByText("no package")).toBeTruthy();
+      expect(screen.getByText(/^Backed up to the repository/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Let the repository decide/ })).toBeNull();
+      const found = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+      expect(found.violations.map((v) => v.id)).toEqual([]);
+    });
+
+    it("warns before anything goes to a public repository", async () => {
+      const calls = stubApi({
+        [`GET ${BASE}`]: [
+          [200, list(backedUp({ backup: { ...backup, public: true, confirmPublic: true } }))],
+          [200, list(backedUp({ backup: { ...backup, public: true } }))],
+        ],
+        [`POST ${BASE}/r-fin/confirm-public`]: [200, { repo: backedUp() }],
+      });
+      renderSite(<SkillReposPage />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Back up to this public repository" }),
+      );
+      expect(await screen.findByText("Anyone can read this repository.")).toBeTruthy();
+      expect(bodyOf(calls, "POST")).toEqual({ url: "https://git.example.com/finance.git" });
+    });
+
+    it("changes the direction after saying what that does", async () => {
+      const calls = stubApi({
+        [`GET ${BASE}`]: [
+          [200, list(backedUp())],
+          [200, list(repo({ checking: true, commit: null }))],
+        ],
+        [`PATCH ${BASE}/r-fin`]: [200, { repo: repo() }],
+      });
+      renderSite(<SkillReposPage />);
+      await userEvent.click(await screen.findByRole("button", { name: "Settings of finance" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Get skills from the repo" }));
+      expect(screen.getByText(/shows which skills would lose the tag/)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByText("Skills Repo settings saved.")).toBeTruthy();
+      expect(bodyOf(calls, "PATCH")).toEqual({ direction: "get" });
+    });
   });
 
   describe("approval (KOBE-1192)", () => {

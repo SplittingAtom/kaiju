@@ -25,7 +25,7 @@ import { recordAudit } from "../../audit/record.js";
 import { logger } from "../../logger.js";
 import { createTeamWithAdmin } from "../../teams/members.js";
 import { joinRegistryTeamInTx, reviewerIds } from "./grants.js";
-import { isSkillSource, lockRepoRoles } from "../repos/same-repo.js";
+import { isSkillRepo, lockRepoRoles } from "../repos/same-repo.js";
 import { enableInRegistryTeam } from "./registry-models.js";
 
 /**
@@ -178,12 +178,12 @@ export async function updateRegistrySettings(
     }
     if (update.mirror?.enabled && update.mirror.url) {
       await lockRepoRoles(tx);
-      if (await isSkillSource(tx, update.mirror.url))
+      if (await isSkillRepo(tx, update.mirror.url))
         return {
           ok: false,
           code: "is_source",
           message:
-            "Kaiju gets skills from this repository (see Skills Repos), so it can't be the backup. Use another one.",
+            "Kaiju already uses this repository for skills (see Skills Repos), so it can't be the backup. Use another one.",
         };
     }
     const before = await readRegistrySettings(tx);

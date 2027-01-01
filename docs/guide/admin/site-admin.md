@@ -301,10 +301,12 @@ agents follow, so use only a repository whose writers you trust.
 ### Topic tags from a git repository
 
 A topic tag can get its skills from a git repository. The repository alone then decides which skills
-have the tag: nobody can add or remove it by hand. Tags without a repository work as before.
+have the tag: nobody can add or remove it by hand. Tags without a repository work as before. A tag's
+repository has one direction; for the other one, see
+[Back up a topic tag's skills](#back-up-a-topic-tags-skills).
 
-1. In **Skills Repos**, press **Add a repository**, choose the **Topic tag** and enter the address,
-   **Branch** and **Folder**. A private repository needs a **Token** that may read it.
+1. In **Skills Repos**, press **Add a repository**, choose the **Topic tag**, leave **Direction** on
+   **Get skills from the repo** and enter the address, **Branch** and **Folder**. A private repository needs a **Token** that may read it.
 2. Kaiju reads the repository. The tag doesn't change yet: the page lists the skills that keep the tag
    and the skills that lose it because the repository doesn't have them.
 3. Press **Let the repository decide…** and confirm. Skills that lose the tag stay in the catalog and
@@ -335,13 +337,47 @@ Under **Settings**, another address, branch or folder has to be confirmed again;
 is set by hand. **Remove** takes the repository off the tag: the skills keep the tag, and you set it by
 hand again. Remove the repository before you retire the tag.
 
+### Back up a topic tag's skills
+
+The other direction: you set the tag by hand, and Kaiju pushes the skills that have it to a
+repository. Use it to keep a set of skills in git, or to share it with another Kaiju.
+
+1. In **Skills Repos**, press **Add a repository**, choose the **Topic tag**, and under **Direction**
+   choose **Back up to the repo**.
+2. Enter the address, **Branch** and a **Token** that may write to the repository, and press **Add and
+   back up**. Use a repository for this only, best a new and empty one.
+
+Only approved skills of the catalog are pushed. A skill you give the tag goes in with its current
+version, and from then on each new version follows within a few minutes. Each version becomes a commit
+under `skills/<name>/` and a tag `<name>/v<version>`.
+
+When a skill loses the tag, or all its versions are withdrawn, Kaiju removes it from the repository in a
+new commit. History is never rewritten, so older commits and tags still hold it. When only the newest
+version is withdrawn, the version before it comes back.
+
+If anyone can read the repository, Kaiju pushes nothing until you press **Back up to this public
+repository**: the tag's skills become public, and git history can't take it back.
+
+A push that fails is tried again by itself. The page shows why, and **Back up now** tries at once. Each
+push and removal is in the audit log (`skill.repo.pushed`, `skill.repo.push_removed`).
+
+Another Kaiju can use the repository as a source: there, add it to a topic tag with **Get skills from
+the repo** and the **Folder** `skills`. It gets each skill's newest version.
+
+To change the direction, open **Settings**:
+
+- **Get skills from the repo**: Kaiju reads the repository and lists the skills that would lose the
+  tag. Until you confirm, the tag is set by hand, and nothing is pushed any more.
+- **Back up to the repo**: you set the tag by hand from then on, and the skills that came from the
+  repository become ordinary catalog skills. Updates waiting for your approval go.
+
 ### Back up the catalog to git
 
 Kaiju can copy every published version of the catalog's skills to a git repository, as a backup and a
 public or internal record. In **Skill Registry**, under **Back up to git**:
 
 1. Tick **Back up the Catalog to git** and enter the **Repository address** and **Backup branch**. Use a
-   repository for this only. A repository that Kaiju gets skills from can't also be the backup.
+   repository for this only. A repository in **Skills Repos** can't also be the backup.
 2. Enter a **Token** that may write to it, then **Save backup**. The token is stored encrypted, never
    shown again, and removed when you change the address. If whoever installed Kaiju already set a token
    in the Helm values, it is used until you enter one here.

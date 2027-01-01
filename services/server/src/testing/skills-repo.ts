@@ -185,7 +185,11 @@ export class SkillsRepoFixture {
   }
 
   /** A topic tag (made if need be) with this repository of the local server's, read once. */
-  async addTopicRepo(tag: string, repo: string): Promise<SkillRepoView> {
+  async addTopicRepo(
+    tag: string,
+    repo: string,
+    direction: "get" | "back_up" = "get",
+  ): Promise<SkillRepoView> {
     this.git.repo(repo);
     await this.allow(new URL(SKILLS_ORIGIN).hostname);
     await this.admin.post("/v1/site/skills/tags", { name: tag });
@@ -195,7 +199,7 @@ export class SkillsRepoFixture {
     );
     const res = await this.admin.post("/v1/site/skill-repos", {
       tagId: rows[0]?.id,
-      direction: "get",
+      direction,
       url: `${SKILLS_ORIGIN}/${repo}.git`,
       token: SKILLS_TOKEN,
     });

@@ -105,7 +105,7 @@ export function siteSkillMirrorRoutes(
           ? {
               code: r.code,
               message:
-                "Kaiju gets skills from this repository (see Skills Repos), so it can't be the backup. Use another one.",
+                "Kaiju already uses this repository for skills (see Skills Repos), so it can't be the backup. Use another one.",
             }
           : {
               code: "no_envelope_key",

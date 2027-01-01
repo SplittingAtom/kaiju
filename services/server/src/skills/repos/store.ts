@@ -7,6 +7,7 @@ import {
   loadEgressCeiling,
   registryTags,
   skillRepoEntries,
+  skillRepoPushes,
   skillRepoRejections,
   skillRepos,
   sql,
@@ -18,12 +19,15 @@ import type {
   SkillRepoList,
   SkillRepoUpdate,
   SkillRepoView,
+  TopicBackupView,
 } from "@kaiju/protocol";
+import { SKILL_REPO_FOLDER } from "@kaiju/protocol";
 import { recordAudit } from "../../audit/record.js";
 import { maskHint } from "../../connectors/mask.js";
 import { lockDefaultSet } from "../default-target.js";
 import { compareSemver } from "../semver.js";
-import { isSkillBackup, lockRepoRoles } from "./same-repo.js";
+import { addressTaken, lockRepoRoles } from "./same-repo.js";
+import { topicBackupView } from "./push-store.js";
 import { decidesTag } from "./topic.js";
 
 /**
@@ -75,7 +79,7 @@ export async function hostInCeiling(db: KaijuDb | KaijuTx, url: string): Promise
 
 export type UpdateRepoResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly code: "not_found" | "no_envelope" | "is_backup" };
+  | { readonly ok: false; readonly code: "not_found" | "no_envelope" | "is_backup" | "not_topic" };
 
 type TokenChange = "none" | "kept" | "set" | "removed" | "dropped";
 
@@ -110,26 +114,32 @@ export async function updateSkillRepo(
     const [row] = await tx.select().from(skillRepos).where(eq(skillRepos.id, id)).for("update");
     if (!row) return { ok: false, code: "not_found" };
     if (typeof change.token === "string" && !envelope) return { ok: false, code: "no_envelope" };
+    const { tagId } = row;
+    if (change.direction !== undefined && tagId === null) return { ok: false, code: "not_topic" };
+    const direction = change.direction ?? row.direction;
+    const turned = direction !== row.direction;
     const next = {
       url: change.url === undefined ? row.url : new URL(change.url).href,
       branch: change.branch ?? row.branch,
-      folder: change.folder ?? row.folder,
+      folder: direction === "back_up" ? SKILL_REPO_FOLDER : (change.folder ?? row.folder),
       enabled: change.enabled ?? row.enabled,
     };
     const moved = next.url !== row.url;
-    if (moved) {
+    if (moved || turned) {
       await lockRepoRoles(tx);
-      if (await isSkillBackup(tx, next.url)) return { ok: false, code: "is_backup" };
+      if (await addressTaken(tx, next.url, direction, id)) return { ok: false, code: "is_backup" };
     }
     const { columns, token } = tokenColumns(row, next.url, change, envelope);
-    const elsewhere = moved || next.branch !== row.branch || next.folder !== row.folder;
+    const elsewhere = turned || moved || next.branch !== row.branch || next.folder !== row.folder;
     await tx
       .update(skillRepos)
       .set({
         ...next,
+        direction,
         ...columns,
         // What the old address said is not this one's.
-        ...(elsewhere ? { commit: null, lastCheckedAt: null, activeAt: null } : {}),
+        ...(elsewhere ? { commit: null, lastCheckedAt: null, activeAt: null, public: null } : {}),
+        ...(moved ? { publicOkAt: null } : {}),
         errorCode: null,
         errorMessage: null,
         failures: 0,
@@ -141,12 +151,22 @@ export async function updateSkillRepo(
       })
       .where(eq(skillRepos.id, id));
     // A rejection is about the old repository's skill of that name.
-    if (moved) await tx.delete(skillRepoRejections).where(eq(skillRepoRejections.repoId, id));
-    // A skill that came from here stays bound to this repository; what was only offered goes.
+    if (moved || turned)
+      await tx.delete(skillRepoRejections).where(eq(skillRepoRejections.repoId, id));
+    // What was pushed is a record of the old place.
+    if (elsewhere) await tx.delete(skillRepoPushes).where(eq(skillRepoPushes.repoId, id));
+    // A skill that came from here stays bound to this repository, unless it is now backed up to it;
+    // what was only offered goes.
     if (elsewhere)
       await tx.execute(
-        sql`DELETE FROM skill_repo_entries WHERE repo_id = ${id} AND skill_id IS NULL`,
+        sql`DELETE FROM skill_repo_entries
+             WHERE repo_id = ${id} AND (skill_id IS NULL OR ${direction === "back_up"})`,
       );
+    if (turned && tagId !== null && direction !== null)
+      await recordAudit(tx, {
+        action: "skill.repo.direction_changed",
+        target: { repoId: id, tagId, direction },
+      });
     await recordAudit(tx, {
       action: "skill.repo.updated",
       target: { repoId: id, kind: row.kind, ...next, signIn: token },
@@ -177,6 +197,8 @@ export type RequestCheckResult = "requested" | "not_found" | "off";
 
 /** Check now: due at once, also while a failed check backs off. */
 export async function requestRepoCheck(db: KaijuDb, id: string): Promise<RequestCheckResult> {
+  await db.execute(sql`
+    UPDATE skill_repo_pushes SET next_attempt_at = NULL WHERE repo_id = ${id} AND status = 'failed'`);
   const res = await db.execute<{ enabled: boolean }>(sql`
     UPDATE skill_repos SET
            check_requested_at = CASE WHEN enabled THEN now() ELSE check_requested_at END,
@@ -233,6 +255,9 @@ export async function listSkillRepos(db: KaijuDb, available: boolean): Promise<S
     .orderBy(asc(skillRepos.kind), asc(registryTags.name));
   const entries = await db.select().from(skillRepoEntries).orderBy(asc(skillRepoEntries.name));
   const installed = await installedVersions(db);
+  const backups = new Map<string, TopicBackupView>();
+  for (const { repo } of rows)
+    if (repo.direction === "back_up") backups.set(repo.id, await topicBackupView(db, repo));
   const ceiling = new Set(await loadEgressCeiling(db));
   const entryView = (e: (typeof entries)[number]): SkillRepoEntryView => ({
     id: e.id,
@@ -276,6 +301,7 @@ export async function listSkillRepos(db: KaijuDb, available: boolean): Promise<S
           ? { code: r.errorCode, message: r.errorMessage }
           : null,
       skills: entries.filter((e) => e.repoId === r.id).map(entryView),
+      backup: backups.get(r.id) ?? null,
     };
   });
   return { available, repos };

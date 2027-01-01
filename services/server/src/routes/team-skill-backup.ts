@@ -9,7 +9,7 @@ import { GIT_HOST_CALL_RATE } from "../git/connections.js";
 import { invalidRequest, parseBody } from "../http/request.js";
 import { logger } from "../logger.js";
 import { hitRateLimit } from "../rate-limit.js";
-import { isSkillSource } from "../skills/repos/same-repo.js";
+import { isSkillRepo } from "../skills/repos/same-repo.js";
 import {
   listBackup,
   restoreFromBackup,
@@ -76,7 +76,7 @@ export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     }
     const { repo, connection } = host;
     const refused = await withTeam(db, teamId, async (tx) => {
-      if (await isSkillSource(tx, repo.cloneUrl))
+      if (await isSkillRepo(tx, repo.cloneUrl))
         return { code: "is_source", message: SOURCE_MESSAGE };
       const project = await tx.execute(sql`
         SELECT 1 FROM git_repositories

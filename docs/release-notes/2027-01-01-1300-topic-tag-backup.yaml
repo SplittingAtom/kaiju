@@ -1,0 +1,5 @@
+title: Back up a topic tag's skills to git
+summary: Site admins can back up the skills that have a topic tag to a git repository. New versions follow by themselves, a skill that loses the tag is removed, and another Kaiju can get the skills from there.
+guide: admin/site-admin.md#back-up-a-topic-tags-skills
+audience: admin
+icon: wand

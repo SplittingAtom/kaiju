@@ -383,6 +383,26 @@ export const SKILLS_EVENT_DOCS = {
       "`repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone`",
     when: "A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188)",
   },
+  "skill.repo.direction_changed": {
+    fields: "`repoId`, `tagId`, `direction`",
+    when: "A Site admin changed whether a topic tag gets its skills from its repository or is backed up to it (KOBE-1197)",
+  },
+  "skill.repo.public_confirmed": {
+    fields: "`repoId`, `url`",
+    when: "A Site admin confirmed that a topic tag's skills may go to a repository anyone can read, before the first push (KOBE-1197)",
+  },
+  "skill.repo.push_failed": {
+    fields: "`repoId`, `registryVersionId?`, `error`",
+    when: "A push to a topic tag's repository failed, for one version or for all; the first of a streak, and the error never holds the token (system, KOBE-1197)",
+  },
+  "skill.repo.push_removed": {
+    fields: "`repoId`, `name`, `commit`",
+    when: "A skill that lost the topic tag or was withdrawn was removed from the tag's repository in a new commit (system, KOBE-1197)",
+  },
+  "skill.repo.pushed": {
+    fields: "`repoId`, `registryVersionId`, `name`, `semver`, `commit`",
+    when: "An approved Catalog version of a tagged skill was pushed to the topic tag's repository (system, KOBE-1197)",
+  },
   "skill.repo.removed": {
     fields: "`repoId`, `tagId`, `tag`, `url`",
     when: "A Site admin took the repository off a topic tag; its skills keep the tag (KOBE-1191)",

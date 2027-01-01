@@ -1,6 +1,7 @@
 import {
   activateTopicRepoSchema,
   addTopicRepoSchema,
+  confirmPublicRepoSchema,
   reviewRepoSkillSchema,
   skillRepoUpdateSchema,
   updateFromRepoSchema,
@@ -19,6 +20,7 @@ import {
   removeTopicRepo,
   topicRepoChanges,
 } from "../skills/repos/topic.js";
+import { confirmPublicRepo } from "../skills/repos/push-store.js";
 import { approveRepoSkill, rejectRepoSkill, type ReviewRefusal } from "../skills/repos/approve.js";
 import { listSkillRepos, requestRepoCheck, updateSkillRepo } from "../skills/repos/store.js";
 
@@ -30,7 +32,7 @@ const NO_STORE = {
 const IS_BACKUP = {
   code: "is_backup",
   message:
-    "Skills are backed up to this repository (see Skill Registry), so Kaiju can't also get skills from it.",
+    "Kaiju already uses this repository for skills. A repository it backs skills up to can have no other use.",
 };
 
 const NO_ENVELOPE = {
@@ -153,10 +155,26 @@ export function siteSkillRepoRoutes(
     const r = await updateSkillRepo(db, deps.envelope, id.data, body, c.get("user").id);
     if (!r.ok && r.code === "no_envelope") return c.json(NO_ENVELOPE, 409);
     if (!r.ok && r.code === "is_backup") return c.json(IS_BACKUP, 409);
+    if (!r.ok && r.code === "not_topic") return notTopic(c, "not_topic");
     const repo = r.ok ? await repoOf(id.data) : undefined;
     if (!repo) return notFound(c, "not_found", "No such Skills Repo.");
     checker?.kick();
     return c.json({ repo });
+  });
+
+  // Anyone can read the repository, and the Site admin wants the tag's skills there (KOBE-1197).
+  app.post("/:id/confirm-public", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const body = await parseBody(c, confirmPublicRepoSchema);
+    if (!id.success) return notFound(c, "not_found", "No such Skills Repo.");
+    if (!body) return invalidRequest(c, "Send the repository's address.");
+    if (!(await confirmPublicRepo(db, id.data, body.url)))
+      return c.json(
+        { code: "changed", message: "The repository changed since you looked. Look again." },
+        409,
+      );
+    checker?.kick();
+    return c.json({ repo: await repoOf(id.data) });
   });
 
   app.post("/:id/check", async (c) => {

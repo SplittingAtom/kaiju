@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { TopicRepoChanges } from "@kaiju/protocol";
+import { SKILL_REPO_FOLDER, type SkillRepoDirection, type TopicRepoChanges } from "@kaiju/protocol";
 import {
   activateTopicRepo,
   addTopicRepo,
@@ -26,6 +26,7 @@ import {
 import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
+import { DirectionChoice, TopicBackup } from "./skill-repo-backup";
 import { SkillRepoSettings } from "./skill-repo-settings";
 import { SkillRepoSkills } from "./skill-repo-skills";
 import { RepoFacts, RepoProblem } from "./skill-repo-status";
@@ -33,6 +34,7 @@ import { RepoFacts, RepoProblem } from "./skill-repo-status";
 /**
  * Topic tags that get their skills from a repository (KOBE-1191). A new address is read first; the
  * page then shows which skills lose the tag, and only a confirmation lets the repository decide.
+ * Or the other way: the tag's skills are backed up to the repository (KOBE-1197).
  */
 export function TopicSkillRepos({
   repos,
@@ -50,7 +52,7 @@ export function TopicSkillRepos({
     <>
       <Section
         title="Topic tags with a repository"
-        description="A topic tag can get its skills from a git repository. The repository then decides which skills have the tag, and nobody can add or remove it by hand."
+        description="A topic tag can get its skills from a git repository, which then decides which skills have the tag. Or you set the tag by hand, and Kaiju backs its skills up to the repository."
         actions={
           <Button
             aria-expanded={adding}
@@ -135,6 +137,7 @@ function AddForm({
 }) {
   const [draft, setDraft] = useState({
     tagId: tags[0]?.id ?? "",
+    direction: "get" as SkillRepoDirection,
     url: "",
     branch: "main",
     folder: "skills",
@@ -142,6 +145,7 @@ function AddForm({
     tokenUsername: "",
   });
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const backUp = draft.direction === "back_up";
   const token = draft.token.trim();
   const user = draft.tokenUsername.trim();
 
@@ -151,13 +155,16 @@ function AddForm({
       () =>
         addTopicRepo({
           tagId: draft.tagId,
-          direction: "get",
+          direction: draft.direction,
           url: draft.url.trim(),
           branch: draft.branch.trim(),
-          folder: draft.folder.trim(),
+          folder: backUp ? SKILL_REPO_FOLDER : draft.folder.trim(),
           ...(token === "" ? {} : { token, ...(user === "" ? {} : { tokenUsername: user }) }),
         }),
-      () => "Repository added. Kaiju reads it now; the tag changes only when you confirm.",
+      () =>
+        backUp
+          ? "Repository added. Kaiju pushes the tag's skills to it now."
+          : "Repository added. Kaiju reads it now; the tag changes only when you confirm.",
     );
     if (done) onAdded();
   }
@@ -177,10 +184,19 @@ function AddForm({
           ))}
         </Select>
       </Field>
+      <DirectionChoice
+        name="new-repo-direction"
+        value={draft.direction}
+        onChange={(direction) => set({ direction })}
+      />
       <Field
         label="Address (https)"
         required
-        hint="Skills are instructions and scripts agents follow: use a repository only people you trust can change."
+        hint={
+          backUp
+            ? "Use a repository for this only, best a new and empty one."
+            : "Skills are instructions and scripts agents follow: use a repository only people you trust can change."
+        }
       >
         <TextInput
           value={draft.url}
@@ -197,16 +213,22 @@ function AddForm({
           onChange={(e) => set({ branch: e.target.value })}
         />
       </Field>
-      <Field label="Folder" hint="The folder that holds one folder per skill; empty for the top.">
-        <TextInput
-          value={draft.folder}
-          spellCheck={false}
-          onChange={(e) => set({ folder: e.target.value })}
-        />
-      </Field>
+      {!backUp && (
+        <Field label="Folder" hint="The folder that holds one folder per skill; empty for the top.">
+          <TextInput
+            value={draft.folder}
+            spellCheck={false}
+            onChange={(e) => set({ folder: e.target.value })}
+          />
+        </Field>
+      )}
       <Field
         label="Token"
-        hint="Only for a private repository: a token that may read it. It is stored encrypted and never shown again."
+        hint={
+          backUp
+            ? "A token that may write to the repository. It is stored encrypted and never shown again."
+            : "Only for a private repository: a token that may read it. It is stored encrypted and never shown again."
+        }
       >
         <TextInput
           type="password"
@@ -234,7 +256,7 @@ function AddForm({
           variant="primary"
           disabled={mutation.pending || draft.url.trim() === ""}
         >
-          Add and read it
+          {backUp ? "Add and back up" : "Add and read it"}
         </Button>
       </div>
     </form>
@@ -256,6 +278,7 @@ function TopicSkillRepo({
   const [confirm, confirmDialog] = useConfirm();
   const [open, setOpen] = useState(false);
   const tag = repo.tag?.name ?? "";
+  const backUp = repo.direction === "back_up";
 
   async function checkNow(): Promise<void> {
     if (await check.run(() => checkSkillRepo(repo.id))) onChanged();
@@ -265,7 +288,9 @@ function TopicSkillRepo({
     const yes = await confirm(
       {
         title: `Remove the repository of ${tag}?`,
-        description: `The skills that have ${tag} keep it, and you set the tag by hand again. Their updates no longer come from the repository. Nothing in the repository changes.`,
+        description: backUp
+          ? `Kaiju stops backing the skills of ${tag} up. The skills keep the tag, and what was pushed stays in the repository.`
+          : `The skills that have ${tag} keep it, and you set the tag by hand again. Their updates no longer come from the repository. Nothing in the repository changes.`,
         confirmLabel: "Remove",
       },
       trigger,
@@ -273,7 +298,10 @@ function TopicSkillRepo({
     if (!yes) return;
     const done = await mutation.run(
       () => removeTopicRepo(repo.id),
-      () => `Removed the repository of ${tag}. The tag is set by hand again.`,
+      () =>
+        backUp
+          ? `Removed the repository of ${tag}. Its skills are no longer backed up.`
+          : `Removed the repository of ${tag}. The tag is set by hand again.`,
     );
     if (done) onChanged();
   }
@@ -287,7 +315,13 @@ function TopicSkillRepo({
             disabled={check.pending || repo.checking || !repo.enabled || !available}
             onClick={() => void checkNow()}
           >
-            {repo.checking ? "Checking…" : "Check now"}
+            {backUp
+              ? repo.checking
+                ? "Backing up…"
+                : "Back up now"
+              : repo.checking
+                ? "Checking…"
+                : "Check now"}
             <span className="sr-only"> for {tag}</span>
           </Button>
           <Button aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -304,7 +338,9 @@ function TopicSkillRepo({
       }
     >
       <p className="m-0 mb-1">
-        {repo.active ? (
+        {backUp ? (
+          <Badge tone="accent">Backed up to the repository; you set the tag by hand</Badge>
+        ) : repo.active ? (
           <Badge tone="accent">The repository decides the tag</Badge>
         ) : (
           <Badge tone="attention">Not confirmed: the tag is still set by hand</Badge>
@@ -313,7 +349,8 @@ function TopicSkillRepo({
       <RepoFacts repo={repo} />
       <MutationStatus error={check.error} notice={null} />
       <RepoProblem repo={repo} onAllowed={() => void checkNow()} />
-      {!repo.active && repo.commit && !repo.error && !repo.checking && (
+      {backUp && <TopicBackup repo={repo} onChanged={onChanged} />}
+      {!backUp && !repo.active && repo.commit && !repo.error && !repo.checking && (
         <ConfirmTag
           key={`${repo.commit} ${repo.lastCheckedAt ?? ""}`}
           repo={repo}
@@ -324,7 +361,7 @@ function TopicSkillRepo({
       {repo.skills.length > 0 && <SkillRepoSkills repo={repo} onUpdated={onChanged} />}
       {open && (
         <SkillRepoSettings
-          key={`${repo.url} ${repo.branch} ${repo.folder} ${repo.enabled} ${repo.token?.hint ?? ""}`}
+          key={`${repo.url} ${repo.branch} ${repo.folder} ${repo.direction} ${repo.enabled} ${repo.token?.hint ?? ""}`}
           repo={repo}
           mutation={mutation}
           onSaved={onChanged}

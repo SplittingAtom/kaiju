@@ -23,20 +23,53 @@ export async function lockRepoRoles(tx: KaijuTx): Promise<void> {
   );
 }
 
-/** Whether a Skills Repo that Kaiju gets skills from has this address. */
-export async function isSkillSource(tx: KaijuTx, address: string): Promise<boolean> {
+type Role = "source" | "backup";
+
+/** Every Skills Repo with this address but `except`, as what Kaiju does with it. */
+async function rolesOf(tx: KaijuTx, address: string, except?: string): Promise<Set<Role>> {
   const rows = await tx
-    .select({ url: skillRepos.url })
-    .from(skillRepos)
-    .where(sql`${skillRepos.direction} IS DISTINCT FROM 'back_up'`);
-  const id = repoIdentity(address);
-  return rows.some((r) => repoIdentity(r.url) === id);
+    .select({ id: skillRepos.id, url: skillRepos.url, direction: skillRepos.direction })
+    .from(skillRepos);
+  const same = repoIdentity(address);
+  return new Set(
+    rows
+      .filter((r) => r.id !== except && repoIdentity(r.url) === same)
+      .map((r) => (r.direction === "back_up" ? "backup" : "source")),
+  );
 }
 
-/** Whether skills are backed up to this address. */
-export async function isSkillBackup(tx: KaijuTx, address: string): Promise<boolean> {
+/** Whether a Skills Repo, in either direction, has this address: no other backup may. */
+export async function isSkillRepo(tx: KaijuTx, address: string, except?: string): Promise<boolean> {
+  return (await rolesOf(tx, address, except)).size > 0;
+}
+
+/** Whether the Catalog, or a topic tag (KOBE-1197), is backed up to this address. */
+export async function isSkillBackup(
+  tx: KaijuTx,
+  address: string,
+  except?: string,
+): Promise<boolean> {
   const { mirror } = await readRegistrySettings(tx);
   return (
-    mirror.enabled && mirror.url !== undefined && repoIdentity(mirror.url) === repoIdentity(address)
+    (mirror.enabled &&
+      mirror.url !== undefined &&
+      repoIdentity(mirror.url) === repoIdentity(address)) ||
+    (await rolesOf(tx, address, except)).has("backup")
+  );
+}
+
+/**
+ * Whether a Skills Repo may not have this address in this direction. Two tags may get skills from one
+ * repository; one that Kaiju pushes to has one use only.
+ */
+export async function addressTaken(
+  tx: KaijuTx,
+  address: string,
+  direction: "get" | "back_up" | null,
+  except?: string,
+): Promise<boolean> {
+  return (
+    (await isSkillBackup(tx, address, except)) ||
+    (direction === "back_up" && (await isSkillRepo(tx, address, except)))
   );
 }

@@ -234,6 +234,34 @@ export const SKILLS_EVENTS = {
     kept: count,
     lost: count,
   }),
+  /** A Site admin changed the direction of a tag's repository (KOBE-1197); `get` decides nothing yet. */
+  "skill.repo.direction_changed": event("site", {
+    repoId: id,
+    tagId: id,
+    direction: z.enum(["get", "back_up"]),
+  }),
+  /** A Site admin said that the tag's skills may go to a repository anyone can read. */
+  "skill.repo.public_confirmed": event("site", { repoId: id, url: z.string().max(2048) }),
+  /** A Catalog version of a tagged skill was pushed to the tag's repository (system, KOBE-1197). */
+  "skill.repo.pushed": event("site", {
+    repoId: id,
+    registryVersionId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  }),
+  /** A skill without the tag, or withdrawn, was removed from the repository in a new commit (system). */
+  "skill.repo.push_removed": event("site", {
+    repoId: id,
+    name: catalogName,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  }),
+  /** A push failed: a version's, or without one the whole repository's; the first of a streak (system). */
+  "skill.repo.push_failed": event("site", {
+    repoId: id,
+    registryVersionId: id.optional(),
+    error: z.string().max(500),
+  }),
   /** A Site admin took the repository off the tag; its skills keep the tag. */
   "skill.repo.removed": event("site", {
     repoId: id,

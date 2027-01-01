@@ -48,6 +48,7 @@ const repo = (over: Partial<SkillRepoView> = {}): SkillRepoView => ({
   commit: "c".repeat(40),
   error: null,
   skills: [],
+  backup: null,
   ...over,
 });
 const list = (over: Partial<SkillRepoView> = {}): SkillRepoList => ({
