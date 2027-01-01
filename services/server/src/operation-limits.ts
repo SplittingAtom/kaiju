@@ -53,6 +53,16 @@ export const OPERATION_LIMITS = {
     max: 120,
     message: "Too many uploads. Wait a few minutes and try again.",
   },
+  /**
+   * Contents uploaded for direct saves (KOBE-1202): one request per file and one version for all,
+   * so a full shared folder (1,000 files) fits twice. Their bytes count against the quota.
+   */
+  projectUpload: {
+    bucket: "project-upload",
+    windowMs: 10 * MINUTE,
+    max: 2000,
+    message: "Too many uploads. Wait a few minutes and try again.",
+  },
   scheduleCreate: {
     bucket: "schedule-create",
     windowMs: 60 * MINUTE,

@@ -2,16 +2,14 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { isLegalHoldViolation, withTeam } from "@kaiju/db";
-import {
-  importProjectFileRequestSchema,
-  PROJECT_FILE_MAX_BYTES,
-  projectFileUploadFieldsSchema,
-} from "@kaiju/protocol";
+import { importProjectFileRequestSchema, projectFileUploadFieldsSchema } from "@kaiju/protocol";
 import { type TeamVariables } from "../../authz/middleware.js";
-import { loadAccess } from "../../projects/access.js";
+import { loadAccess, type ProjectRow } from "../../projects/access.js";
+import { fileTooLargeMessage, maxFileBytesOf, tooManyFilesMessage } from "../../projects/limits.js";
 import { importProjectFile, type ImportRefusal } from "../../projects/import.js";
 import {
   listProjectFiles,
+  projectFilePath,
   removeProjectFile,
   uploadProjectFile,
   type ProjectFileFailure,
@@ -38,8 +36,19 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
 
   // ------------------------------------------------------------------ files (KOBE-162)
 
-  const fileFailure = (c: ProjectContext, error: ProjectFileFailure) => {
-    const [status, code, message] = FILE_ERRORS[error];
+  /** `about`: the file and where it was going, so a limit refusal names both (KOBE-1202). */
+  const fileFailure = (
+    c: ProjectContext,
+    error: ProjectFileFailure,
+    about?: { readonly kind: ProjectRow["kind"]; readonly path: string | undefined },
+  ) => {
+    const [status, code, plain] = FILE_ERRORS[error];
+    const message =
+      error === "file_too_large"
+        ? fileTooLargeMessage(maxFileBytesOf(deps.uploads ?? DEFAULT_UPLOAD_SETTINGS), about?.path)
+        : error === "project_full" && about
+          ? tooManyFilesMessage(about.kind, about.path)
+          : plain;
     // GV2: a quota refusal names the limit (bytes or objects).
     const limit =
       error === "quota_exceeded" ? "bytes" : error === "object_budget" ? "objects" : undefined;
@@ -57,7 +66,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       return c.json({ code: "invalid_input", message: "Send multipart/form-data." }, 415);
     }
     const settings = deps.uploads ?? DEFAULT_UPLOAD_SETTINGS;
-    const maxBytes = Math.min(PROJECT_FILE_MAX_BYTES, settings.maxFileBytes);
+    const maxBytes = maxFileBytesOf(settings);
     const length = Number(c.req.header("content-length") ?? "NaN");
     if (!Number.isSafeInteger(length) || length < 0) {
       return c.json({ code: "invalid_input", message: "Content-Length is required." }, 411);
@@ -100,7 +109,10 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         body: upload.file,
       },
     );
-    if (!result.ok) return fileFailure(c, result.error);
+    if (!result.ok) {
+      const path = projectFilePath(upload.fields.path, upload.name);
+      return fileFailure(c, result.error, { kind: access.project.kind, path });
+    }
     await deps.projectMounts.reconcileProject(viewer.teamId, access.project.id);
     return c.json(result.file, 201);
   });
@@ -136,7 +148,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         const [status, code, message] = IMPORT_ERRORS[result.error as ImportRefusal];
         return c.json({ code, message }, status);
       }
-      return fileFailure(c, result.error as ProjectFileFailure);
+      return fileFailure(c, result.error as ProjectFileFailure, result.about);
     }
     await deps.projectMounts.reconcileProject(viewer.teamId, id.data);
     return c.json(result.file, 201);

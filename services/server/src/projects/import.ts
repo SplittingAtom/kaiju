@@ -17,8 +17,9 @@ import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import { reportMissingContent } from "../workspace-sync/lost.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { currentEntry } from "../workspace-sync/store.js";
-import { loadAccess } from "./access.js";
+import { loadAccess, type ProjectRow } from "./access.js";
 import {
+  projectFilePath,
   uploadProjectFile,
   type ImportedFrom,
   type ProjectFileDeps,
@@ -61,7 +62,12 @@ export type ImportRefusal =
 
 export type ImportOutcome =
   | { readonly ok: true; readonly file: ProjectFile }
-  | { readonly ok: false; readonly error: ImportRefusal | ProjectFileFailure };
+  | {
+      readonly ok: false;
+      readonly error: ImportRefusal | ProjectFileFailure;
+      /** The file as it would be named in the project, once that is known. */
+      readonly about?: { readonly kind: ProjectRow["kind"]; readonly path: string | undefined };
+    };
 
 type Opened = Readable | ImportRefusal | "file_too_large";
 
@@ -199,7 +205,7 @@ export async function importProjectFile(
   if (!projectFileNameSchema.safeParse(name).success) return { ok: false, error: "invalid_name" };
   const body = await source.open();
   if (typeof body === "string") return { ok: false, error: body };
-  return uploadProjectFile(
+  const stored = await uploadProjectFile(
     deps,
     { teamId: who.teamId, projectId: access.project.id, userId: who.userId },
     {
@@ -211,4 +217,6 @@ export async function importProjectFile(
       importedFrom: source.importedFrom,
     },
   );
+  const about = { kind: access.project.kind, path: projectFilePath(request.folder, name) };
+  return stored.ok ? stored : { ...stored, about };
 }

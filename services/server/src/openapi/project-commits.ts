@@ -13,7 +13,11 @@ import {
   projectDiffEntrySchema,
   projectHistoryResponseSchema,
   projectQuotaErrorSchema,
+  projectSaveConflictSchema,
+  projectSaveRequestSchema,
+  projectSaveResponseSchema,
   projectSchema,
+  projectUploadSchema,
   promoteFolderRequestSchema,
   restoreProjectFileRequestSchema,
   revertProjectRequestSchema,
@@ -89,7 +93,10 @@ const commitAnswers = {
   ),
   "413": json("Error", "`file_too_large`."),
   "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
-  "422": json("Error", "`invalid_input`: more than 500 files, a bad name, or a `.conflict-` copy."),
+  "422": json(
+    "Error",
+    "`invalid_input`: more files than the project (500) or shared folder (1,000) holds, a bad name, or a `.conflict-` copy.",
+  ),
   "503": json("Error", "`storage_unavailable`, or `busy` (the working copy kept changing)."),
 };
 
@@ -269,6 +276,65 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         [id, seq],
       ),
     },
+    "/v1/projects/{id}/uploads": {
+      post: op(
+        "uploadForProjectSave",
+        "Upload one file's content for a direct save (editor+)",
+        "The raw bytes, `Content-Length` required. Nothing is in the project until `saveProjectFiles` names the upload; one no save uses is deleted after some hours and counts against the storage quota until then. Only the uploader's saves can use it.",
+        {
+          "201": json("ProjectUpload", "The upload, as a save names it."),
+          "400": json("Error", "`invalid_request`: a bad path, or the bytes did not arrive whole."),
+          "409": json("Error", "`checkout_required` (the project reviews changes) or `archived`."),
+          "411": json("Error", "No `Content-Length`."),
+          "413": json("Error", "`file_too_large` (the message names the limit and the file)."),
+          "429": json("Error", "`rate_limited`."),
+          "503": json("Error", "`storage_unavailable`."),
+          "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
+        },
+        {
+          requestBody: {
+            required: true,
+            content: {
+              "application/octet-stream": { schema: { type: "string", format: "binary" } },
+            },
+          },
+        },
+        [
+          id,
+          {
+            name: "path",
+            in: "query",
+            required: true,
+            description: "The file's path in the project (a refusal names it).",
+            schema: { type: "string" },
+          },
+        ],
+      ),
+    },
+    "/v1/projects/{id}/save": {
+      post: op(
+        "saveProjectFiles",
+        "Save changes directly, as one version (editor+)",
+        "For shared folders and projects that save directly. Adds, replaces, moves and deletes files and adds empty folders: all of them in one version, or none. Every change to an existing file names the content it started from; if any file is another by now, nothing is saved and the 409 lists each with what is there now. Changes to different files never conflict. Audited `project.committed`, without names.",
+        {
+          "200": json("ProjectSaveResult", "`saved {seq, commit_id, files}` or `unchanged`."),
+          "400": json("Error", "`invalid_request`, also when one file is changed twice."),
+          "404": json("Error", "`not_found`, or `source_missing` (no such file in My files)."),
+          "409": json(
+            "ProjectSaveConflict",
+            "`save_conflict {head_seq, conflicts}`. Or an Error: `checkout_required` (the project reviews changes), `archived`, `source_changed`, `upload_missing`.",
+          ),
+          "413": json("Error", "`file_too_large` (the message names the limit and the file)."),
+          "422": json(
+            "Error",
+            "`too_many_files` (1,000 in a shared folder, 500 in a project; the message names the file), or `invalid_input`: a path too long.",
+          ),
+          "503": json("Error", "`storage_unavailable`, or `busy` (others kept saving)."),
+          "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
+        },
+        { requestBody: body("ProjectSaveBody") },
+      ),
+    },
     "/v1/projects/{id}/download": {
       get: op(
         "downloadProjectHead",
@@ -385,6 +451,10 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     ProjectCommitDetail: schema(projectCommitDetailSchema),
     RevertProjectBody: schema(revertProjectRequestSchema, "input"),
     RestoreProjectFileBody: schema(restoreProjectFileRequestSchema, "input"),
+    ProjectUpload: schema(projectUploadSchema),
+    ProjectSaveBody: schema(projectSaveRequestSchema, "input"),
+    ProjectSaveResult: schema(projectSaveResponseSchema),
+    ProjectSaveConflict: schema(projectSaveConflictSchema),
     CommitFromProposalBody: schema(commitFromProposalRequestSchema, "input"),
     CommitFromProposalResult: schema(commitFromProposalResponseSchema),
     ProposalStale: schema(proposalStaleErrorSchema),

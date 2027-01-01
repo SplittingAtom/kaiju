@@ -99,6 +99,8 @@ export const FILE_ERRORS = {
   ],
   project_full: [507, "quota_exceeded", "The project already holds the most files it can."],
   archived: [409, "archived", "The project is archived."],
+  not_found: ERRORS.not_found,
+  forbidden: ERRORS.forbidden,
   storage_failed: [503, "storage_unavailable", "File storage is not available. Try again."],
   repo: [409, PROJECT_WRITE_BLOCK_CODES.repo, PROJECT_WRITE_BLOCK_MESSAGES.repo],
   converting: [409, PROJECT_WRITE_BLOCK_CODES.converting, PROJECT_WRITE_BLOCK_MESSAGES.converting],

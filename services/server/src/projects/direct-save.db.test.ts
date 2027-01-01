@@ -1,0 +1,581 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { FOLDER_FILES_MAX, PROJECT_FILES_MAX, type ProjectSaveChange } from "@kaiju/protocol";
+import {
+  audits,
+  detail,
+  fx,
+  multipart,
+  objects,
+  projectUpload,
+  seqs,
+  sha,
+  silent,
+  treeOf,
+  workspaceUpload,
+  world,
+} from "../testing/project-commits-fixture.js";
+import {
+  filesOf,
+  folderWorld,
+  put,
+  queued,
+  saveAll,
+  setRole,
+  stage,
+  staged,
+  type FolderWorld,
+} from "../testing/direct-save-fixture.js";
+import { saveDirectly, type SaveDeps } from "./save.js";
+
+/** KOBE-1202 (Shared Folders SV1, SV2, section 9): saving without a checkout. */
+
+const NOBODY = "0".repeat(64);
+const current = (w: FolderWorld) => filesOf(w.as.alice, w.folder.id);
+
+/** Files that exist only as rows, as many as a limit test needs. */
+async function fill(w: FolderWorld, projectId: string, n: number): Promise<void> {
+  await fx.admin.query(
+    `INSERT INTO project_files (team_id, id, project_id, path, size_bytes, sha256, mime_type,
+                                blob_ref, source, added_by)
+     SELECT $1, gen_random_uuid(), $2, 'fill/' || g || '.txt', 1, repeat('0', 64), 'text/plain',
+            'kaiju/fill', 'upload', $3 FROM generate_series(1, $4::int) g`,
+    [w.team, projectId, w.people.alice.id, n],
+  );
+  const next = ((await seqs(projectId)).at(-1) ?? 0) + 1;
+  await fx.admin.query(
+    `WITH c AS (
+       INSERT INTO project_commits (team_id, project_id, seq, parent_id, author_user_id, author_kind,
+                                    message, file_count, bytes)
+       SELECT $1, $2, $3, head_commit_id, $4, 'user', 'fill', $5::int, $5::bigint FROM projects
+        WHERE team_id = $1 AND id = $2 RETURNING id),
+     e AS (
+       INSERT INTO project_tree_entries (team_id, project_id, from_seq, path, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       SELECT $1, $2, $3, 'fill/' || g || '.txt', repeat('0', 64), 'kaiju/fill', 1, 'text/plain',
+              false FROM generate_series(1, $5::int) g)
+     UPDATE projects SET head_commit_id = (SELECT id FROM c) WHERE team_id = $1 AND id = $2`,
+    [w.team, projectId, next, w.people.alice.id, n],
+  );
+}
+
+const limitTeam = (w: FolderWorld, bytes: number | null, count: number | null) =>
+  fx.admin.query(
+    `INSERT INTO team_storage_quotas (team_id, max_bytes, max_objects, updated_by)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (team_id) DO UPDATE SET max_bytes = $2, max_objects = $3`,
+    [w.team, bytes, count, w.admin.id],
+  );
+
+const stagedObjects = (id: string) =>
+  [...objects.objects.keys()].filter((k) => k.includes(`/projects/${id}/staged/`));
+const queue = async (w: FolderWorld) =>
+  (
+    await fx.admin.query<{ key: string; due: boolean }>(
+      `SELECT key, enqueued_at <= now() AS due FROM retention_blob_deletions WHERE team_id = $1`,
+      [w.team],
+    )
+  ).rows;
+
+describe("one action is one version (ac-1)", () => {
+  it("an upload of many files, a folder rename, a new folder and a delete", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const names = Array.from({ length: 25 }, (_, i) => `in/${i}.md`);
+    const changes: ProjectSaveChange[] = [];
+    for (const path of names) {
+      const content = await staged(w.dave, id, path, path);
+      changes.push({ op: "put", path, base_sha256: null, content });
+    }
+    expect(await seqs(id)).toEqual([]);
+    const saved = await saveAll(w.dave, id, changes);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect(saved.json).toMatchObject({ status: "saved", seq: 1 });
+    expect(saved.json.files).toHaveLength(25);
+    expect(Object.keys(await current(w))).toHaveLength(25);
+
+    const moved = await saveAll(
+      w.as.alice,
+      id,
+      names.map((path) => ({
+        op: "move" as const,
+        path,
+        base_sha256: sha(path),
+        to: path.replace("in/", "out/"),
+      })),
+      "Rename the folder",
+    );
+    expect(moved.json).toMatchObject({ status: "saved", seq: 2 });
+    expect(await current(w)).toHaveProperty(["out/3.md"], sha("in/3.md"));
+    expect((await saveAll(w.dave, id, [{ op: "new_folder", path: "drafts" }])).json.seq).toBe(3);
+    expect(Object.keys(await current(w)).some((p) => p.startsWith("drafts/"))).toBe(true);
+    const gone = await saveAll(w.dave, id, [
+      { op: "delete", path: "out/0.md", base_sha256: sha("in/0.md") },
+      { op: "delete", path: "out/1.md", base_sha256: sha("in/1.md") },
+    ]);
+    expect(gone.json).toMatchObject({ status: "saved", seq: 4, files: [] });
+    expect(await seqs(id)).toEqual([1, 2, 3, 4]);
+    // The list and the version agree, and the old versions still read as they were.
+    expect(treeOf(await detail(w.dave, id, 4))).toEqual(await current(w));
+    expect(treeOf(await detail(w.dave, id, 1))).toHaveProperty(["in/0.md"], sha("in/0.md"));
+  });
+
+  it("works in a direct-mode project, swaps two names, and writes nothing when nothing changes", async () => {
+    const w = await folderWorld();
+    const id = w.project.id;
+    const mode = await w.as.alice.patch(`/v1/projects/${id}`, { save_mode: "direct" });
+    expect(mode.status, JSON.stringify(mode.json)).toBe(200);
+    expect((await put(w.as.bob, id, "a.md", "A")).status).toBe(200);
+    expect((await put(w.as.bob, id, "b.md", "B")).status).toBe(200);
+    const swap = await saveAll(w.as.bob, id, [
+      { op: "move", path: "a.md", base_sha256: sha("A"), to: "b.md" },
+      { op: "move", path: "b.md", base_sha256: sha("B"), to: "a.md" },
+    ]);
+    expect(swap.status, JSON.stringify(swap.json)).toBe(200);
+    expect(await filesOf(w.as.bob, id)).toEqual({ "a.md": sha("B"), "b.md": sha("A") });
+    // The same save sent again (its answer was lost) is no conflict and no version.
+    expect((await put(w.as.bob, id, "a.md", "B", "something older")).json).toEqual({
+      status: "unchanged",
+    });
+    expect(await seqs(id)).toEqual([1, 2, 3]);
+  });
+
+  it("copies the saver's own My files, never another member's", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    expect((await workspaceUpload(w.dave, "work", "plan.md", "the plan")).status).toBe(201);
+    const from = (sha256?: string): ProjectSaveChange => ({
+      op: "put",
+      path: "plan.md",
+      base_sha256: null,
+      content: {
+        from: "workspace_file",
+        path: "work/plan.md",
+        ...(sha256 === undefined ? {} : { sha256 }),
+      },
+    });
+    expect((await saveAll(w.as.alice, id, [from()])).json.code).toBe("source_missing");
+    expect((await saveAll(w.dave, id, [from(NOBODY)])).json.code).toBe("source_changed");
+    expect((await saveAll(w.dave, id, [from(sha("the plan"))])).status).toBe(200);
+    const read = await w.as.carol.get(`/v1/projects/${id}/commits/1/files/plan.md`);
+    expect(read.text).toBe("the plan");
+  });
+});
+
+describe("saves of different files (ac-2)", () => {
+  it("both succeed, also when both started before either wrote", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "a1");
+    await put(w.dave, id, "b.md", "b1");
+    const a = await staged(w.as.alice, id, "a.md", "a2");
+    const b = await staged(w.dave, id, "b.md", "b2");
+    const done = await queued(w.team, id, [
+      () =>
+        saveAll(w.as.alice, id, [{ op: "put", path: "a.md", base_sha256: sha("a1"), content: a }]),
+      () => saveAll(w.dave, id, [{ op: "put", path: "b.md", base_sha256: sha("b1"), content: b }]),
+    ]);
+    expect(done.map((r) => r.json.status)).toEqual(["saved", "saved"]);
+    expect(await current(w)).toEqual({ "a.md": sha("a2"), "b.md": sha("b2") });
+    expect(await seqs(id)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("the file changed since it was opened (ac-3)", () => {
+  it("the second of two racing saves is refused with what is there now", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "a1");
+    const mine = await staged(w.as.alice, id, "a.md", "mine");
+    const theirs = await staged(w.dave, id, "a.md", "theirs");
+    const change = (content: typeof mine, base: string): ProjectSaveChange[] => [
+      { op: "put", path: "a.md", base_sha256: base, content },
+    ];
+    const [first, second] = await queued(w.team, id, [
+      () => saveAll(w.dave, id, change(theirs, sha("a1"))),
+      () => saveAll(w.as.alice, id, change(mine, sha("a1"))),
+    ]);
+    expect(first?.json.status).toBe("saved");
+    expect(second?.status).toBe(409);
+    expect(second?.json).toMatchObject({
+      code: "save_conflict",
+      head_seq: 2,
+      conflicts: [
+        {
+          path: "a.md",
+          reason: "changed",
+          current: { sha256: sha("theirs"), size_bytes: 6, changed_by: w.daveId },
+        },
+      ],
+    });
+    expect(await current(w)).toEqual({ "a.md": sha("theirs") });
+    // Compare: the current content, by the version the refusal names.
+    const now = await w.as.alice.get(`/v1/projects/${id}/commits/2/files/a.md`);
+    expect(now.text).toBe("theirs");
+    // Save as a copy, then Replace, with the same upload each time.
+    const copy = { op: "put", path: "a (copy).md", base_sha256: null, content: mine } as const;
+    expect((await saveAll(w.as.alice, id, [copy])).status).toBe(200);
+  });
+
+  it("Replace names the version it replaces, so it is checked too", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "a1");
+    await put(w.dave, id, "a.md", "a2", "a1");
+    const mine = await staged(w.as.alice, id, "a.md", "mine");
+    const replace = (base_sha256: string) =>
+      saveAll(w.as.alice, id, [{ op: "put", path: "a.md", base_sha256, content: mine }]);
+    const refused = await replace(sha("a1"));
+    const seen = refused.json.conflicts[0].current.sha256 as string;
+    await put(w.dave, id, "a.md", "a3", "a2");
+    expect((await replace(seen)).json.conflicts[0].current.sha256).toBe(sha("a3"));
+    expect((await replace(sha("a3"))).json.status).toBe("saved");
+    expect(await current(w)).toEqual({ "a.md": sha("mine") });
+  });
+
+  it("deleted, renamed, name taken and path clashes, all listed and nothing written", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    for (const n of ["gone", "renamed", "kept", "taken", "file"]) {
+      await put(w.dave, id, `${n}.md`, n);
+    }
+    await saveAll(w.dave, id, [
+      { op: "delete", path: "gone.md", base_sha256: sha("gone") },
+      { op: "move", path: "renamed.md", base_sha256: sha("renamed"), to: "new/name.md" },
+    ]);
+    const before = await current(w);
+    const content = await staged(w.as.alice, id, "x", "mine");
+    const res = await saveAll(w.as.alice, id, [
+      { op: "put", path: "gone.md", base_sha256: sha("gone"), content },
+      { op: "put", path: "renamed.md", base_sha256: sha("renamed"), content },
+      { op: "put", path: "taken.md", base_sha256: null, content },
+      { op: "move", path: "kept.md", base_sha256: sha("kept"), to: "file.md" },
+      { op: "put", path: "file.md/inside.md", base_sha256: null, content },
+      { op: "put", path: "new", base_sha256: null, content },
+      { op: "put", path: "fine.md", base_sha256: null, content },
+    ]);
+    expect(res.status).toBe(409);
+    const found = (res.json.conflicts as { path: string }[]).sort((a, b) =>
+      a.path.localeCompare(b.path),
+    );
+    expect(found).toMatchObject(
+      [
+        { path: "gone.md", reason: "deleted" },
+        { path: "renamed.md", reason: "deleted", moved_to: "new/name.md" },
+        { path: "taken.md", reason: "name_taken", current: { sha256: sha("taken") } },
+        { path: "file.md", reason: "name_taken", current: { sha256: sha("file") } },
+        { path: "file.md/inside.md", reason: "path_clash", clash: "file.md" },
+        { path: "new", reason: "path_clash", clash: "new/name.md" },
+      ].sort((a, b) => a.path.localeCompare(b.path)),
+    );
+    expect(found[0]).not.toHaveProperty("moved_to");
+    expect(await current(w)).toEqual(before);
+    // A move over a file names it, as Replace does; a stale delete or move is refused.
+    const over = (replaces_sha256: string) =>
+      saveAll(w.as.alice, id, [
+        {
+          op: "move",
+          path: "kept.md",
+          base_sha256: sha("kept"),
+          to: "file.md",
+          replaces_sha256,
+        },
+      ]);
+    expect((await over(NOBODY)).json.conflicts[0].reason).toBe("changed");
+    expect((await over(sha("file"))).status).toBe(200);
+    const stale = { op: "delete", path: "taken.md", base_sha256: NOBODY } as const;
+    expect((await saveAll(w.dave, id, [stale])).json.conflicts[0].reason).toBe("changed");
+    // Deleting what is gone already is done; deleting what was renamed is not.
+    const again = { op: "delete", path: "gone.md", base_sha256: sha("gone") } as const;
+    expect((await saveAll(w.dave, id, [again])).json.status).toBe("unchanged");
+    const lost = { op: "delete", path: "renamed.md", base_sha256: sha("renamed") } as const;
+    expect((await saveAll(w.dave, id, [lost])).json.conflicts[0].moved_to).toBe("new/name.md");
+    expect((await saveAll(w.dave, id, [{ op: "new_folder", path: "new" }])).json).toMatchObject({
+      conflicts: [{ path: "new", reason: "name_taken" }],
+    });
+  });
+
+  it("a save that names a file twice is a bad request", async () => {
+    const w = await folderWorld();
+    await put(w.dave, w.folder.id, "a.md", "a");
+    const a = { path: "a.md", base_sha256: sha("a") };
+    const twice = [
+      [
+        { op: "delete", ...a },
+        { op: "move", ...a, to: "b.md" },
+      ],
+      [{ op: "move", ...a, to: "a.md" }],
+    ] as ProjectSaveChange[][];
+    for (const changes of twice) {
+      expect((await saveAll(w.dave, w.folder.id, changes)).status).toBe(400);
+    }
+  });
+});
+
+describe("limits (ac-4)", () => {
+  it("1,000 files in a folder, 500 in a project; the refusal names the limit and the file", async () => {
+    const w = await folderWorld();
+    await w.as.alice.patch(`/v1/projects/${w.project.id}`, { save_mode: "direct" });
+    for (const [id, max, words] of [
+      [w.folder.id, FOLDER_FILES_MAX, "A shared folder holds at most 1,000 files"],
+      [w.project.id, PROJECT_FILES_MAX, "A project holds at most 500 files"],
+    ] as const) {
+      await fill(w, id, max - 1);
+      expect((await put(w.as.alice, id, "last.md", "fits")).status).toBe(200);
+      const over = await put(w.as.alice, id, "over.md", "does not");
+      expect([over.status, over.json.code]).toEqual([422, "too_many_files"]);
+      expect(over.json.message).toBe(`${words}, so over.md can't be added.`);
+      // The older upload has the same limit, and a full folder still lists, edits and renames.
+      const { body, bytes } = multipart("old-way.md", "x");
+      const old = await w.as.alice.request("POST", `/v1/projects/${id}/files`, body, {
+        "content-length": String(bytes.length),
+      });
+      expect([old.status, old.json.code]).toEqual([507, "quota_exceeded"]);
+      expect(old.json.message).toBe(`${words}, so old-way.md can't be added.`);
+      expect(Object.keys(await filesOf(w.as.alice, id))).toHaveLength(max);
+      expect((await put(w.as.alice, id, "last.md", "edited", "fits")).status).toBe(200);
+      const head = (await seqs(id)).at(-1) ?? 0;
+      expect((await detail(w.as.alice, id, head)).tree).toHaveLength(max);
+    }
+  });
+
+  it("50 MiB per file, by name, before a byte is stored", async () => {
+    const w = await folderWorld();
+    const before = objects.objects.size;
+    const res = await w.dave.request(
+      "POST",
+      `/v1/projects/${w.folder.id}/uploads?path=films%2Fbig.mov`,
+      undefined,
+      { "content-length": String(50 * 1024 * 1024 + 1) },
+    );
+    expect([res.status, res.json.code]).toEqual([413, "file_too_large"]);
+    expect(res.json.message).toBe("films/big.mov is too large: a file here can be at most 50 MiB.");
+    expect(objects.objects.size).toBe(before);
+    // A claimed size does not get past it either.
+    const content = {
+      from: "upload" as const,
+      upload_id: randomUUID(),
+      sha256: NOBODY,
+      size_bytes: 50 * 1024 * 1024 + 1,
+    };
+    const change = { op: "put", path: "big.mov", base_sha256: null, content } as const;
+    expect((await saveAll(w.dave, w.folder.id, [change])).status).toBe(413);
+  });
+});
+
+describe("quota, leftovers and audit (ac-5)", () => {
+  it("waiting uploads count against the quota and the object budget", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await limitTeam(w, 100, null);
+    const first = await staged(w.dave, id, "a", "x".repeat(60));
+    const second = await stage(w.as.alice, id, "b", "y".repeat(60));
+    expect([second.status, second.json.code, second.json.limit]).toEqual([
+      507,
+      "quota_exceeded",
+      "bytes",
+    ]);
+    const used = await saveAll(w.dave, id, [
+      { op: "put", path: "a", base_sha256: null, content: first },
+    ]);
+    expect(used.status, JSON.stringify(used.json)).toBe(200);
+    expect((await stage(w.as.alice, id, "b", "y".repeat(40))).status).toBe(201);
+    // The save itself: 60 stored and 40 waiting, but the limit is lower by now.
+    await limitTeam(w, 90, null);
+    const late = await saveAll(w.dave, id, [
+      {
+        op: "put",
+        path: "b",
+        base_sha256: null,
+        content: { ...(await smallerLimit(w, id)), from: "upload" },
+      },
+    ]);
+    expect([late.status, late.json.code]).toEqual([507, "quota_exceeded"]);
+    await limitTeam(w, null, 2);
+    const many = await stage(w.as.alice, id, "c", "c");
+    expect([many.status, many.json.limit]).toEqual([507, "objects"]);
+  });
+
+  /** An upload made while there was room. */
+  async function smallerLimit(w: FolderWorld, id: string) {
+    await limitTeam(w, 1000, null);
+    const upload = await staged(w.dave, id, "b", "z".repeat(40));
+    await limitTeam(w, 90, null);
+    return upload;
+  }
+
+  it("leaves nothing the blob deleter does not know: used uploads at once, others when due", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await put(w.dave, id, "a.md", "saved");
+    const upload = await staged(w.dave, id, "a.md", "refused");
+    const change = { op: "put", path: "a.md", base_sha256: NOBODY, content: upload } as const;
+    expect((await saveAll(w.dave, id, [change])).status).toBe(409);
+    const known = new Map((await queue(w)).map((r) => [r.key, r.due]));
+    const mine = stagedObjects(id);
+    expect(mine).toHaveLength(2);
+    for (const key of mine) expect(known.get(key)).toBe(!key.includes(upload.upload_id));
+    // The saved content itself is not queued.
+    const blob = [...objects.objects.keys()].find((k) => k.endsWith(`${id}/blobs/${sha("saved")}`));
+    expect(blob).toBeDefined();
+    expect(known.has(blob ?? "")).toBe(false);
+  });
+
+  it("an upload that is gone, someone else's or not what it says saves nothing", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const mine = await staged(w.dave, id, "a.md", "hello");
+    const save = (b: typeof w.dave, content: typeof mine) =>
+      saveAll(b, id, [{ op: "put", path: "a.md", base_sha256: null, content }]);
+    for (const res of [
+      await save(w.as.alice, mine),
+      await save(w.dave, { ...mine, upload_id: randomUUID() }),
+      await save(w.dave, { ...mine, sha256: NOBODY }),
+      await save(w.dave, { ...mine, size_bytes: 4 }),
+    ]) {
+      expect([res.status, res.json.code]).toEqual([409, "upload_missing"]);
+    }
+    expect(await seqs(id)).toEqual([]);
+    // Two files with the same new content: the second one's claim is not what is recorded.
+    const same = { ...mine, upload_id: randomUUID(), size_bytes: 999 };
+    const both = await saveAll(w.dave, id, [
+      { op: "put", path: "a.md", base_sha256: null, content: mine },
+      { op: "put", path: "same.md", base_sha256: null, content: same },
+    ]);
+    expect(both.json.files.map((f: { size_bytes: number }) => f.size_bytes)).toEqual([5, 5]);
+    // Content the folder holds already needs no copy; its size is the stored one, not the claim.
+    const claim = { ...mine, upload_id: randomUUID(), size_bytes: 999 };
+    const again = await saveAll(w.dave, id, [
+      { op: "put", path: "b.md", base_sha256: null, content: claim },
+    ]);
+    expect(again.json.files).toEqual([{ path: "b.md", sha256: sha("hello"), size_bytes: 5 }]);
+  });
+
+  it("audits one save as one event, with counts and no names", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const secret = "merger-with-acme";
+    const res = await saveAll(w.dave, id, [
+      {
+        op: "put",
+        path: `${secret}.md`,
+        base_sha256: null,
+        content: await staged(w.dave, id, "a", secret),
+      },
+      { op: "new_folder", path: `${secret}-drafts` },
+    ]);
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    const events = await audits(w.team, "project.committed");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ projectId: id, seq: 1 });
+    const all = await fx.admin.query(`SELECT target::text AS t FROM audit_log WHERE team_id = $1`, [
+      w.team,
+    ]);
+    expect(JSON.stringify(all.rows)).not.toContain(secret);
+  });
+});
+
+describe("who may save, and where", () => {
+  it("readers and other Workspaces may not; an archived folder takes nothing", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const change = [{ op: "new_folder", path: "x" }] as const;
+    expect((await stage(w.as.carol, id, "a", "a")).status).toBe(403);
+    expect((await saveAll(w.as.carol, id, change)).status).toBe(403);
+    const other = await world();
+    expect((await stage(other.as.admin, id, "a", "a")).status).toBe(404);
+    expect((await saveAll(other.as.admin, id, change)).status).toBe(404);
+    await w.as.alice.patch(`/v1/projects/${id}`, { archived: true });
+    expect((await stage(w.dave, id, "a", "a")).json.code).toBe("archived");
+    expect((await saveAll(w.dave, id, change)).json.code).toBe("archived");
+    expect(stagedObjects(id)).toEqual([]);
+  });
+
+  it("a review-mode project keeps its checkout: nothing is saved directly", async () => {
+    const w = await folderWorld();
+    const id = w.project.id;
+    await projectUpload(w.as.alice, id, "a.md", "a");
+    for (const res of [
+      await stage(w.as.alice, id, "b.md", "b"),
+      await saveAll(w.as.alice, id, [{ op: "delete", path: "a.md", base_sha256: sha("a") }]),
+    ]) {
+      expect([res.status, res.json.code]).toEqual([409, "checkout_required"]);
+    }
+    expect(await seqs(id)).toEqual([1]);
+  });
+
+  it("rights, the save mode and archiving are checked again when the save writes", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    const save = async (name: string) => {
+      const content = await staged(w.dave, id, name, name);
+      return () => saveAll(w.dave, id, [{ op: "put", path: name, base_sha256: null, content }]);
+    };
+    const one = await save("one.md");
+    const [demoted] = await queued(w.team, id, [one], () => setRole(w.team, w.daveId, "member"));
+    expect(demoted?.status).toBe(403);
+    await setRole(w.team, w.daveId, "contributor");
+
+    const pid = w.project.id;
+    await w.as.alice.patch(`/v1/projects/${pid}`, { save_mode: "direct" });
+    const content = await staged(w.as.bob, pid, "b.md", "b");
+    const change = [{ op: "put", path: "b.md", base_sha256: null, content }] as const;
+    await w.as.alice.patch(`/v1/projects/${pid}`, { save_mode: "review" });
+    expect((await saveAll(w.as.bob, pid, change)).json.code).toBe("checkout_required");
+    expect(await seqs(pid)).toEqual([]);
+    expect(await seqs(id)).toEqual([]);
+  });
+
+  it("the older upload and Add to project check the right again too", async () => {
+    const w = await folderWorld();
+    const id = w.folder.id;
+    await workspaceUpload(w.dave, "", "mine.md", "mine");
+    const { body, bytes } = multipart("late.md", "late");
+    const upload = () =>
+      w.dave.request("POST", `/v1/projects/${id}/files`, body, {
+        "content-length": String(bytes.length),
+      });
+    const add = () =>
+      w.dave.post(`/v1/projects/${id}/files/import`, {
+        source: { kind: "workspace_file", path: "mine.md" },
+      });
+    const done = await queued(w.team, id, [upload, add], () => setRole(w.team, w.daveId, "member"));
+    expect(done.map((r) => [r.status, r.json.code])).toEqual([
+      [403, "forbidden"],
+      [403, "forbidden"],
+    ]);
+    expect(await seqs(id)).toEqual([]);
+    expect([...objects.objects.keys()].filter((k) => k.includes(`/projects/${id}/files/`))).toEqual(
+      [],
+    );
+  });
+});
+
+describe("the service, as an agent's run uses it (KOBE-1211)", () => {
+  it("records the agent as the author", async () => {
+    const w = await folderWorld();
+    await workspaceUpload(w.dave, "", "report.md", "by the agent");
+    const deps: SaveDeps = {
+      db: fx.db,
+      blobs: fx.replica(0).deps.blobs,
+      mounts: undefined,
+      limits: { quotaDefaultBytes: 1e9, maxObjectsDefault: 1e6, maxFileBytes: 1e6 },
+      log: silent as unknown as SaveDeps["log"],
+    };
+    const saved = await saveDirectly(deps, {
+      owner: { teamId: w.team, userId: w.daveId },
+      projectId: w.folder.id,
+      changes: [
+        {
+          op: "put",
+          path: "report.md",
+          base_sha256: null,
+          content: { from: "workspace_file", path: "report.md" },
+        },
+      ],
+      author: { userId: w.daveId, kind: "agent" },
+    });
+    expect(saved).toMatchObject({ status: "saved", seq: 1 });
+    expect((await detail(w.dave, w.folder.id, 1)).commit.author_kind).toBe("agent");
+  });
+});

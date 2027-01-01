@@ -15,6 +15,7 @@ export * from "./artifacts.js";
 export * from "./memory.js";
 export * from "./semantic-memory/index.js";
 export * from "./project-commits.js";
+export * from "./project-saves.js";
 export * from "./projects.js";
 export * from "./uploads.js";
 export * from "./files.js";
