@@ -1,13 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  getFileDiff,
-  getRawFile,
-  type FileDiff,
-  type RawFile,
-  type VersionDiff,
-} from "../../../lib/admin/api/site/skill-review";
+import type { ApiResult } from "../../../lib/api/client";
+import type { FileDiff, RawFile, VersionDiff } from "../../../lib/admin/api/site/skill-review";
 import { visibleParts } from "../../../lib/admin/visible-text";
 import { Badge, Button, EmptyState, Notice, type BadgeTone } from "../../ui/console";
 
@@ -83,6 +78,12 @@ function Hunks({ file }: { readonly file: FileDiff }) {
   );
 }
 
+/** Loads one file's own diff, and a file whole. */
+export interface DiffFiles {
+  readonly diff: (path: string) => Promise<ApiResult<FileDiff>>;
+  readonly raw: (path: string) => Promise<ApiResult<RawFile>>;
+}
+
 type Extra =
   | { readonly kind: "diff"; readonly file: FileDiff }
   | { readonly kind: "raw"; readonly file: RawFile }
@@ -94,23 +95,20 @@ type Extra =
  */
 function FilePatch({
   file,
-  versionId,
+  files,
 }: {
   readonly file: FileDiff;
-  /** The Registry version, for Load diff and View (reviewers); absent: the diff alone. */
-  readonly versionId?: string | undefined;
+  /** For Load diff and View; absent: the diff alone. */
+  readonly files?: DiffFiles | undefined;
 }) {
   const status = STATUS[file.status];
   const [extra, setExtra] = useState<Extra | null>(null);
   const [busy, setBusy] = useState(false);
   const load = async (kind: "diff" | "raw") => {
-    if (!versionId) return;
+    if (!files) return;
     setBusy(true);
     try {
-      const res =
-        kind === "diff"
-          ? await getFileDiff(versionId, file.path)
-          : await getRawFile(versionId, file.path);
+      const res = await files[kind](file.path);
       if (!res.ok) setExtra({ kind: "error", message: res.error.message });
       else if (kind === "diff") setExtra({ kind: "diff", file: res.data as FileDiff });
       else setExtra({ kind: "raw", file: res.data as RawFile });
@@ -120,7 +118,7 @@ function FilePatch({
   };
   const shown = extra?.kind === "diff" ? extra.file : file;
   // Every changed file can be read whole: text, escaped bytes or a hex dump (review-336 M1).
-  const canRead = !!versionId && file.status !== "removed" && file.status !== "unchanged";
+  const canRead = !!files && file.status !== "removed" && file.status !== "unchanged";
   const code = /^(scripts|bin)\//.test(file.path) || CODE.test(file.path);
   return (
     <details open={file.status !== "unchanged"} className="mt-3">
@@ -142,7 +140,7 @@ function FilePatch({
           <span className="ms-2 text-console-muted">{NOT_DIFFED[shown.notDiffed]}</span>
         )}
       </summary>
-      {versionId && file.notDiffed === "skipped" && extra === null && (
+      {files && file.notDiffed === "skipped" && extra === null && (
         <Button size="sm" className="mt-2" disabled={busy} onClick={() => void load("diff")}>
           Load diff of {file.path}
         </Button>
@@ -187,10 +185,10 @@ function FilePatch({
  */
 export function ReviewDiff({
   diff,
-  versionId,
+  files,
 }: {
   readonly diff: VersionDiff;
-  readonly versionId?: string | undefined;
+  readonly files?: DiffFiles | undefined;
 }) {
   const changed = diff.files.filter((f) => f.status !== "unchanged");
   const same = diff.files.filter((f) => f.status === "unchanged");
@@ -209,7 +207,7 @@ export function ReviewDiff({
       {changed.length === 0 ? (
         <EmptyState title="No file changed." />
       ) : (
-        changed.map((f) => <FilePatch key={f.path} file={f} versionId={versionId} />)
+        changed.map((f) => <FilePatch key={f.path} file={f} files={files} />)
       )}
       {same.length > 0 && (
         <details className="mt-3">

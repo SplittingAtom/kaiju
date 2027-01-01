@@ -143,6 +143,8 @@ export interface SkillRepoEntryView {
   readonly installedSemver: string | null;
   /** A Site admin edited the Catalog's copy (KOBE-495): it stays as edited. */
   readonly editedHere: boolean;
+  /** The Catalog skill it is (Kaiju's own, or one that came from here); null when there is none. */
+  readonly catalogSkillId: string | null;
   readonly summary: string | null;
   readonly changelog: string | null;
   readonly verdict: "pass" | "caution" | "block" | null;

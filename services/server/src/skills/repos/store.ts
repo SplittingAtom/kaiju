@@ -165,24 +165,33 @@ interface InstalledRow extends Record<string, unknown> {
   entry_id: string;
   semver: string | null;
   edited: boolean;
+  skill_id: string;
+}
+
+interface Installed {
+  readonly semver: string | null;
+  readonly edited: boolean;
+  readonly skillId: string;
 }
 
 /** The newest approved Catalog version of each entry's skill, when it came from the repository. */
-async function installedVersions(
-  db: KaijuDb,
-): Promise<Map<string, { semver: string | null; edited: boolean }>> {
+async function installedVersions(db: KaijuDb): Promise<Map<string, Installed>> {
   const { rows } = await db.execute<InstalledRow>(sql`
-    SELECT e.id AS entry_id, v.semver, s.detached_at IS NOT NULL AS edited
+    SELECT e.id AS entry_id, s.id AS skill_id, v.semver, s.detached_at IS NOT NULL AS edited
       FROM skill_repo_entries e
       JOIN skill_repos r ON r.id = e.repo_id
       JOIN registry_skills s ON (r.kind = 'site' AND s.publisher = 'kaiju' AND s.name = e.name)
                              OR s.id = e.skill_id
       LEFT JOIN registry_versions v ON v.skill_id = s.id AND v.state = 'approved'`);
-  const out = new Map<string, { semver: string | null; edited: boolean }>();
+  const out = new Map<string, Installed>();
   for (const r of rows) {
     const best = out.get(r.entry_id)?.semver ?? null;
     const newer = r.semver !== null && (best === null || compareSemver(r.semver, best) > 0);
-    out.set(r.entry_id, { semver: newer ? r.semver : best, edited: r.edited });
+    out.set(r.entry_id, {
+      semver: newer ? r.semver : best,
+      edited: r.edited,
+      skillId: r.skill_id,
+    });
   }
   return out;
 }
@@ -210,6 +219,7 @@ export async function listSkillRepos(db: KaijuDb, available: boolean): Promise<S
     semver: e.semver,
     installedSemver: installed.get(e.id)?.semver ?? null,
     editedHere: installed.get(e.id)?.edited ?? false,
+    catalogSkillId: installed.get(e.id)?.skillId ?? null,
     summary: textOf(e.manifest?.summary),
     changelog: textOf(e.manifest?.changelog),
     verdict: e.verdict,

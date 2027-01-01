@@ -21,6 +21,7 @@ const entry = obj({
   semver: nullable(str),
   installedSemver: nullable(str),
   editedHere: bool,
+  catalogSkillId: nullable(uuid),
   summary: nullable(str),
   changelog: nullable(str),
   verdict: nullable(oneOfStrings("pass", "caution", "block")),

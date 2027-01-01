@@ -31,6 +31,7 @@ export const WEB_ROUTE_PATTERNS = [
   "/admin/site/settings",
   "/admin/site/skill-blocklist",
   "/admin/site/skill-registry",
+  "/admin/site/skill-repos",
   "/admin/site/skill-review",
   "/admin/site/skill-review/[id]",
   "/admin/site/skill-tags",

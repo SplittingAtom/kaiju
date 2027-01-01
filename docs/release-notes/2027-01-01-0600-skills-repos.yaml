@@ -1,0 +1,5 @@
+title: Update Kaiju's own skills without an upgrade
+summary: Skills Repos in the Site console lists new versions of Kaiju's own skills from a public git repository. Compare the files, then press Update. Nothing changes by itself, and you can use your own copy or turn it off.
+guide: admin/site-admin.md#updates-of-kaijus-own-skills
+audience: admin
+icon: wand
