@@ -114,6 +114,11 @@ export const projects = pgTable(
     /** Only a folder may be open to every contributor (`projects_edit_access_kind`). */
     editAccess: text().$type<ProjectEditAccess>().notNull().default("chosen"),
     /**
+     * Attach to new conversations (KOBE-1208, AT9): only an active folder
+     * (`projects_attach_to_new`), at most 5 per Workspace (a server rule).
+     */
+    attachToNew: boolean().notNull().default(false),
+    /**
      * The current commit (CM1): `project_files` is its tree. Null until the first commit. The
      * SQL-only key (team_id, id, head_commit_id) -> project_commits (team_id, project_id, id) refuses deleting the head (GV3
      * pruning never may).
@@ -141,6 +146,10 @@ export const projects = pgTable(
     index("projects_team_active_idx")
       .on(t.teamId, t.name)
       .where(sql`${t.archivedAt} IS NULL`),
+    // Read each time a conversation starts.
+    index("projects_attach_to_new_idx")
+      .on(t.teamId)
+      .where(sql`${t.attachToNew}`),
     check(
       "projects_slug",
       sql`char_length(${t.slug}) <= 40 AND ${t.slug} ~ '^[a-z0-9][a-z0-9-]*$'`,
@@ -164,6 +173,11 @@ export const projects = pgTable(
       sql`${t.editAccess} IN (${sql.raw(PROJECT_EDIT_ACCESS_VALUES.map((a) => `'${a}'`).join(", "))})`,
     ),
     check("projects_edit_access_kind", sql`${t.kind} = 'folder' OR ${t.editAccess} = 'chosen'`),
+    // AT9, SF7: only a folder is marked, and archiving it ends the mark.
+    check(
+      "projects_attach_to_new",
+      sql`NOT ${t.attachToNew} OR (${t.kind} = 'folder' AND ${t.archivedAt} IS NULL)`,
+    ),
     // SF2: a folder has no instructions and no default agent.
     check(
       "projects_folder_plain",
