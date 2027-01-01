@@ -118,6 +118,15 @@ function unsupportedFeature(scanned: Extract<BodyModel, { ok: true }>): Prepared
         "speed and inference_geo.",
     );
   }
+  // KOBE-1185: the catalog has one cache write price, the shortest lifetime's.
+  if (scanned.longCache) {
+    return refuse(
+      400,
+      "cache_lifetime_not_supported",
+      "The model gateway supports the provider's shortest prompt cache lifetime only: leave out " +
+        "ttl in cache_control, prompt_cache_options and prompt_cache_breakpoint.",
+    );
+  }
   return undefined;
 }
 
