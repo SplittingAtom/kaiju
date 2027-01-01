@@ -13,13 +13,20 @@ import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import type { FakeDirectProject } from "../../lib/chat/testing/fake/direct-saves";
 import { sha256Hex } from "../../lib/files/editor";
 import { must } from "../../lib/testing/must";
-import { openApp } from "../chat/testing";
+import { openApp, openThreads } from "../chat/testing";
+import { wireCheckout } from "../projects/workspace-testing";
 
 let fake: FakeKaiju;
-let project: FakeDirectProject;
+let project: { readonly id: string } & FakeDirectProject;
 const enc = (s: string) => new TextEncoder().encode(s);
 const sha = (s: string) => sha256Hex(enc(s));
 const ROOT = "projects/notes/";
+/** The member's own files have no copy of the project's (no conversation of theirs is in it). */
+let notMounted = false;
+const fetchFn: typeof fetch = async (input, init) =>
+  notMounted && /^\/v1\/workspace\/files?\?path=projects/.test(String(input))
+    ? Response.json({ code: "not_found", message: "not there" }, { status: 404 })
+    : fake.fetch(input, init);
 const live = (path: string) => {
   const bytes = fake.workspaceFiles.get(ROOT + path);
   return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
@@ -29,7 +36,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();
-  vi.stubGlobal("fetch", fake.fetch);
+  notMounted = false;
+  vi.stubGlobal("fetch", fetchFn);
   Object.defineProperty(window, "confirm", {
     value: () => true,
     configurable: true,
@@ -49,20 +57,38 @@ async function view(name: string): Promise<EditorView> {
 }
 const type = (v: EditorView, text: string) =>
   act(() => v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }));
-const button = (name: string) => screen.findByRole("button", { name });
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
 
-/** A conversation whose canvas has the project's file open. */
-async function openFile(path: string, text: string) {
-  fake.workspaceFiles.set(ROOT + path, enc(text));
-  const thread = fake.addThread("Notes");
+/** A conversation whose canvas has the file at this workspace path open. */
+async function openPath(path: string, text: string) {
+  fake.workspaceFiles.set(path, enc(text));
+  fake.addThread("Other");
+  const thread = fake.addThread("Notes talk");
   const u = fake.addEntry(thread, null, { role: "user", content: "hi" });
   fake.addEntry(thread, u, { role: "assistant", content: [{ type: "text", text: "done" }] });
-  const tab = `file:${ROOT}${path}`;
+  const tab = `file:${path}`;
   localStorage.setItem(tabsKey(fake.teamId, thread), JSON.stringify({ open: [tab], active: tab }));
-  openApp(fake, thread);
-  const user = userEvent.setup();
+  openApp({ fetch: fetchFn, eventSource: fake.eventSource } as unknown as FakeKaiju, thread);
+  return { user: userEvent.setup() };
+}
+
+/** The same for a file of the project. */
+async function openFile(path: string, text: string) {
+  const { user } = await openPath(ROOT + path, text);
   await screen.findByRole("region", { name: "Project Notes" });
   return { user };
+}
+
+/** To the other conversation and back, with `meanwhile` in between. */
+async function awayAndBack(user: ReturnType<typeof userEvent.setup>, meanwhile: () => void) {
+  const go = async (name: string) =>
+    user.click(await within(await openThreads()).findByRole("button", { name }));
+  await go("Other");
+  await waitFor(() =>
+    expect(document.querySelector("[data-kaiju-file-editor], [data-kaiju-notebook]")).toBeNull(),
+  );
+  meanwhile();
+  await go("Notes talk");
 }
 
 /** The file open in Raw with `mine` typed over `text`. */
@@ -168,6 +194,27 @@ describe("the file moved on (ac-2)", () => {
     await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
   });
 
+  it("a later conflict starts afresh after a save that went through", async () => {
+    const { user, save } = await editing("plan.md", "one\n", "mine\n");
+    const others = (text: string) => fake.workspaceFiles.set(`${ROOT}plan.md`, enc(text));
+    others("theirs\n");
+    await save();
+    others("theirs again\n");
+    await user.click(await button("Replace"));
+    await screen.findByText(/It changed once more while you decided/);
+    await user.click(await button("Compare"));
+    await waitFor(() => expect(document.body.textContent).toContain("theirs again"));
+    others("one\n"); // put back: Save goes through
+    await save();
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    type(await view("plan.md"), "mine 2\n");
+    others("theirs, later\n");
+    await save();
+    await screen.findByText(/Someone else changed plan.md since you opened it/);
+    expect(screen.queryByText(/It changed once more/)).toBeNull();
+    expect((await button("Compare")).getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("Save as a copy leaves theirs alone and opens the copy", async () => {
     const { user, save } = await editing("plan.md", "one\n", "mine\n");
     fake.workspaceFiles.set(`${ROOT}plan.md`, enc("theirs\n"));
@@ -271,5 +318,201 @@ describe("the file moved on (ac-2)", () => {
     await save();
     await waitFor(() => expect(live("plan.md")).toBe("mine\nand more\n"));
     expect(project.versions).toHaveLength(2);
+  });
+});
+
+describe("the file is gone and there is unsaved text", () => {
+  const GONE = /plan\.md is no longer in your files/;
+  const kept = async (name = "plan.md", text = "mine\n") =>
+    expect((await view(name)).state.doc.toString()).toBe(text);
+  const gone = () => fake.workspaceFiles.delete(`${ROOT}plan.md`);
+
+  it("deleted while another conversation was open: the text stays, and is saved again", async () => {
+    const { user } = await editing("plan.md", "one\n", "mine\n");
+    await awayAndBack(user, gone);
+    expect(await screen.findByText(GONE)).toBeTruthy();
+    await kept();
+    await user.click(await button("Save it again"));
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    expect(project.versions).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText(GONE)).toBeNull());
+    await kept();
+  });
+
+  it("or is saved as a copy, which opens", async () => {
+    const { user } = await editing("plan.md", "one\n", "mine\n");
+    await awayAndBack(user, gone);
+    await screen.findByText(GONE);
+    await user.click(await button("Save as a copy"));
+    await waitFor(() => expect(live("plan-copy.md")).toBe("mine\n"));
+    expect(live("plan.md")).toBeUndefined();
+    expect(await screen.findByRole("tab", { name: /plan-copy\.md/ })).toBeTruthy();
+  });
+
+  it("renamed: Save it again names the new name instead of bringing the old one back", async () => {
+    const { user } = await editing("plan.md", "one\n", "mine\n");
+    await awayAndBack(user, () => {
+      gone();
+      fake.workspaceFiles.set(`${ROOT}roadmap.md`, enc("one\n"));
+      project.movedTo.set("plan.md", "roadmap.md");
+    });
+    await user.click(await button("Save it again"));
+    await user.click(await button("Save to roadmap.md"));
+    await waitFor(() => expect(live("roadmap.md")).toBe("mine\n"));
+    expect(live("plan.md")).toBeUndefined();
+  });
+
+  it("the project is no longer in the member's files: the text can still be saved there", async () => {
+    const { user } = await editing("plan.md", "one\n", "mine\n");
+    await awayAndBack(user, () => {
+      notMounted = true;
+    });
+    await screen.findByText(GONE);
+    await kept();
+    await user.click(await button("Save as a copy"));
+    expect(await screen.findByText(/Saved a copy as projects\/notes\/plan-copy\.md/)).toBeTruthy();
+    await kept();
+    await user.click(await button("Save"));
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    expect(project.versions.at(-1)).toMatchObject([{ base_sha256: await sha("one\n") }]);
+  });
+
+  it("a click on its row, still listed here, keeps the text too", async () => {
+    fake.workspaceDirs.add("projects").add("projects/notes");
+    const { user } = await editing("plan.md", "one\n", "mine\n");
+    const tree = within(await screen.findByRole("tree", { name: "Projects" }));
+    await user.click(await tree.findByRole("treeitem", { name: "Notes" }));
+    const row = await tree.findByRole("treeitem", { name: "plan.md" });
+    gone();
+    await user.click(row);
+    expect(await screen.findByText(GONE)).toBeTruthy();
+    await kept();
+  });
+
+  it("a file of My files the same, and it closes when there is nothing unsaved", async () => {
+    const { user } = await openPath("todo.md", "one\n");
+    await user.click(await button("Raw"));
+    type(await view("todo.md"), "mine\n");
+    await awayAndBack(user, () => fake.workspaceFiles.delete("todo.md"));
+    await screen.findByText(/todo\.md is no longer in your files/);
+    await kept("todo.md");
+    await user.click(await button("Save it again"));
+    await waitFor(() =>
+      expect(new TextDecoder().decode(fake.workspaceFiles.get("todo.md"))).toBe("mine\n"),
+    );
+    await screen.findByText("Saved.");
+    await awayAndBack(user, () => fake.workspaceFiles.delete("todo.md"));
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /todo\.md/ })).toBeNull());
+  });
+
+  it("a notebook keeps its cells", async () => {
+    const book = (source: string) =>
+      JSON.stringify({
+        nbformat: 4,
+        nbformat_minor: 5,
+        metadata: {},
+        cells: [
+          { cell_type: "code", id: "c1", metadata: {}, execution_count: null, source, outputs: [] },
+        ],
+      });
+    const { user } = await openFile("book.ipynb", book("x = 1"));
+    const cell = async () =>
+      must(EditorView.findFromDOM((await screen.findByLabelText("Code of cell 1")) as HTMLElement));
+    type(await cell(), "x = 2");
+    await awayAndBack(user, () => fake.workspaceFiles.delete(`${ROOT}book.ipynb`));
+    await screen.findByText(/book\.ipynb is no longer in your files/);
+    expect((await cell()).state.doc.toString()).toBe("x = 2");
+    await user.click(await button("Save it again"));
+    await waitFor(() => expect(live("book.ipynb")).toContain("x = 2"));
+  });
+});
+
+describe("Save As into a project that is not in the member's files", () => {
+  async function saveAs(to: string) {
+    notMounted = true;
+    const { user } = await openPath("todo.md", "mine\n");
+    await user.click(await button("Save As"));
+    const form = within(await screen.findByRole("dialog", { name: "Save as" }));
+    await user.clear(form.getByRole("textbox"));
+    await user.type(form.getByRole("textbox"), to);
+    await user.click(form.getByRole("button", { name: "Save copy" }));
+    return { user, form };
+  }
+
+  it("keeps the tab and says where the copy is", async () => {
+    await saveAs(`${ROOT}todo.md`);
+    expect(await screen.findByText("Saved a copy as projects/notes/todo.md.")).toBeTruthy();
+    expect(live("todo.md")).toBe("mine\n");
+    expect(screen.getByRole("tab", { name: /todo\.md/ })).toBeTruthy();
+    expect(screen.queryByText(/its tab was closed/)).toBeNull();
+  });
+
+  it("Replace saves over the version the answer named, never a later one", async () => {
+    fake.workspaceFiles.set(`${ROOT}plan.md`, enc("theirs\n"));
+    const { user, form } = await saveAs(`${ROOT}plan.md`);
+    const replace = () => form.findByRole("button", { name: "Replace" });
+    const first = await replace();
+    fake.workspaceFiles.set(`${ROOT}plan.md`, enc("theirs again\n"));
+    await user.click(first);
+    await form.findByText(/changed again while you decided/);
+    expect(live("plan.md")).toBe("theirs again\n");
+    await user.click(await replace());
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    expect(await screen.findByText("Saved a copy as projects/notes/plan.md.")).toBeTruthy();
+  });
+});
+
+describe("the project now reviews changes", () => {
+  it("a refused save reads the project again and keeps the text", async () => {
+    const { v, save } = await editing("plan.md", "one\n", "mine\n");
+    must(fake.projects[0])["save_mode"] = "review";
+    project.refusals.push(
+      Response.json(
+        { code: "checkout_required", message: "This project reviews changes." },
+        { status: 409 },
+      ),
+    );
+    await save();
+    const bar = await screen.findByRole("region", { name: "Project Notes" });
+    expect(await within(bar).findByRole("button", { name: /Check out/ })).toBeTruthy();
+    expect(v.state.doc.toString()).toBe("mine\n");
+  });
+
+  it("a save into a working copy that ended with the switch reads it again and keeps the text", async () => {
+    must(fake.projects[0])["save_mode"] = "review";
+    fake.checkouts.push({ ...wireCheckout("notes"), project_id: project.id });
+    const { user } = await openFile("plan.md", "one\n");
+    await user.click(await button("Raw"));
+    await button("Save");
+    type(await view("plan.md"), "mine\n");
+    must(fake.projects[0])["save_mode"] = "direct";
+    fake.checkouts.length = 0;
+    fake.failNext.set(
+      "PUT /v1/workspace/file",
+      Response.json({ code: "read_only", message: "Read-only." }, { status: 403 }),
+    );
+    await user.click(await button("Save"));
+    const bar = await screen.findByRole("region", { name: "Project Notes" });
+    await waitFor(() => expect(bar.textContent).not.toMatch(/check ?out|commit/i));
+    await user.click(await button("Save"));
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    expect(project.versions).toHaveLength(1);
+  });
+
+  it("a checkout refused because changes are saved directly now reads it again too", async () => {
+    must(fake.projects[0])["save_mode"] = "review";
+    const { user } = await openFile("plan.md", "one\n");
+    const checkOut = await button(/^Check out/);
+    must(fake.projects[0])["save_mode"] = "direct";
+    fake.failNext.set(
+      `POST /v1/projects/${project.id}/checkout`,
+      Response.json({ code: "saves_directly", message: "Saved directly." }, { status: 409 }),
+    );
+    await user.click(checkOut);
+    const bar = await screen.findByRole("region", { name: "Project Notes" });
+    await within(bar).findByRole("link", { name: "History" });
+    expect(within(bar).queryByRole("button", { name: /^Check out/ })).toBeNull();
+    await user.click(await button("Raw"));
+    expect((await view("plan.md")).state.readOnly).toBe(false);
   });
 });

@@ -5,7 +5,13 @@ import type { WorkspaceFileError } from "@kaiju/protocol";
 import { logger } from "../logger.js";
 import { recordAudit } from "../audit/record.js";
 import { UploadMeter, UploadTooLargeError } from "../uploads/meter.js";
-import { lockTeamStorage, storageLimit, storageUsed, teamObjectsAllow } from "../uploads/quota.js";
+import {
+  StorageFull,
+  checkTeamStorage,
+  storageLimit,
+  storageUsed,
+  teamObjectsAllow,
+} from "../uploads/quota.js";
 import { workspaceBlobKey, workspacePrefix, type WorkspaceOwner } from "../workspace-sync/keys.js";
 import { checkoutsHold } from "../workspace-sync/checkouts.js";
 import { resolveLimits } from "../workspace-sync/quota.js";
@@ -141,8 +147,9 @@ function uploadAudit(owner: WorkspaceOwner, size: number, incoming: IncomingFile
  *     object with `putStream`: bounded memory, whatever the file's size;
  *  3. reserve the workspace's room for the now-known size, server-side copy staging to the
  *     content-addressed key (skipped when the workspace already holds that content), record the blob;
- *  4. in one team transaction with its audit event: workspace quota, then the team's storage
- *     quota under KOBE-143's per-team lock, then `putServerFile` (origin `server`).
+ *  4. in one team transaction: workspace quota, `putServerFile` (origin `server`), its audit event,
+ *     then the team's storage quota under KOBE-143's per-team lock (last: KOBE-1219); over it, all
+ *     of it rolls back.
  * The staging object is always deleted. The sandbox pulls the file before its next run; an edit
  * based on an older revision becomes a conflict copy on its side. Never overwrites.
  */
@@ -198,6 +205,12 @@ export async function uploadToWorkspace(
     await discard(sync, staging, kind);
   }
 }
+
+/** A write rolled back by {@link StorageFull} is answered; any other error goes on. */
+export const quotaAnswer = (err: unknown): Failure => {
+  if (err instanceof StorageFull) return QUOTA;
+  throw err;
+};
 
 async function discard(sync: WorkspaceSync, key: string, kind: WriteKind): Promise<void> {
   try {
@@ -262,18 +275,13 @@ async function commitUpload(
       const target = await freePath(tx, owner, path, ancestors, copyNaming(incoming));
       if (target === undefined) return TAKEN;
       if (!(await checkoutsHold(tx, owner, [target]))) return READ_ONLY;
-      const decision = await sync.quota(tx, {
+      const decision = await sync.memberQuota(tx, {
         owner,
         fileBytes: size,
         liveFiles: state.liveFiles + 1,
         liveBytes: state.liveBytes + size,
       });
       if (!decision.ok) return QUOTA;
-      // The team's storage quota (KOBE-143): check and write under its lock, so uploads racing
-      // across the team's members cannot jointly pass the limit.
-      await lockWaitSpan(kind, "team_storage", () => lockTeamStorage(tx, owner.teamId));
-      const limit = await storageLimit(tx, owner.teamId, incoming.teamQuotaDefaultBytes);
-      if ((await storageUsed(tx, owner.teamId)) + size > limit) return QUOTA;
       const entry = await sync.putServerFile(
         tx,
         owner,
@@ -285,8 +293,13 @@ async function commitUpload(
         teamId: owner.teamId,
         target: uploadAudit(owner, size, incoming),
       });
+      // The team's storage quota (KOBE-143): checked under its lock, held to the commit, so uploads
+      // racing across the team's members cannot jointly pass the limit.
+      await lockWaitSpan(kind, "team_storage", () =>
+        checkTeamStorage(tx, owner.teamId, incoming.teamQuotaDefaultBytes),
+      );
       return { ok: true, entry };
-    });
+    }).catch(quotaAnswer);
   return writeTxSpan(WRITE_SPAN.manifestTx, kind, manifest, resultOutcome);
 }
 

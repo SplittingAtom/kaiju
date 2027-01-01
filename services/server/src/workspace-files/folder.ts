@@ -100,7 +100,8 @@ async function writePlaceholder(
   if (!(await checkoutsHold(tx, owner, [placeholder]))) return READ_ONLY;
   // Under the workspace lock: the clash check is atomic with the write.
   if (await pathIsTaken(tx, owner, folder, ancestorsOf(folder))) return TAKEN;
-  const decision = await sync.quota(tx, {
+  // Adds no bytes, so the team's storage is not asked (nor locked: the audit row comes after).
+  const decision = await sync.memberQuota(tx, {
     owner,
     fileBytes: 0,
     liveFiles: state.liveFiles + 1,

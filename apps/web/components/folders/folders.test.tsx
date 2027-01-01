@@ -220,27 +220,28 @@ describe("a folder's page (ac-3)", () => {
 
   /** The answers of adding docs/a.md and docs/b.md, where a.md is taken by version `c…`. */
   const THEIRS = "c".repeat(64);
+  const THEIR_FILE = {
+    file_id: "x",
+    sha256: THEIRS,
+    size_bytes: 1,
+    mime_type: "text/plain",
+    changed_by: "u-bob",
+    changed_at: "2026-10-02T10:00:00Z",
+  };
   const save = `POST /v1/projects/${F}/save`;
-  const uploadTwo = async () => {
+  const uploadTwo = async (then: readonly (readonly [number, unknown])[] = []) => {
     const upload = (n: string) =>
       [
         `POST /v1/projects/${F}/uploads?path=docs%2F${n}.md`,
         [201, { upload_id: `up-${n}`, sha256: SHA, size_bytes: 1 }],
       ] as const;
-    const current = {
-      file_id: "x",
-      sha256: THEIRS,
-      size_bytes: 1,
-      mime_type: "text/plain",
-      changed_by: "u-bob",
-      changed_at: "2026-10-02T10:00:00Z",
-    };
-    const conflicts = [{ path: "docs/a.md", reason: "name_taken", current }];
+    const conflicts = [{ path: "docs/a.md", reason: "name_taken", current: THEIR_FILE }];
     const calls = stubApi({
       ...base(),
       ...Object.fromEntries([upload("a"), upload("b")]),
       [save]: [
         [409, { code: "save_conflict", message: "Changed.", head_seq: 2, conflicts }],
+        ...then,
         [200, { status: "saved", seq: 3, files: [] }],
       ],
     });
@@ -290,6 +291,33 @@ describe("a folder's page (ac-3)", () => {
     expect(saves()[1]).toEqual([
       ["docs/a-copy.md", null],
       ["docs/b.md", null],
+    ]);
+  });
+
+  it("a Replace that failed can be tried again, and one that moved on is asked again", async () => {
+    const { user, question, saves } = await uploadTwo([
+      [507, { code: "quota_exceeded", message: "Try later." }],
+      [
+        409,
+        {
+          code: "save_conflict",
+          message: "Changed.",
+          head_seq: 3,
+          conflicts: [{ path: "docs/b.md", reason: "name_taken", current: THEIR_FILE }],
+        },
+      ],
+    ]);
+    await user.click(question.getByRole("button", { name: "Replace" }));
+    expect(await screen.findByText(/Try later\./)).toBeTruthy();
+    await user.click(question.getByRole("button", { name: "Replace" }));
+    expect(await question.findByText(/b\.md changed once more while you decided/)).toBeTruthy();
+    await user.click(question.getByRole("button", { name: "Replace" }));
+    expect(await screen.findByText("Added 2 files.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // The version of a.md agreed to before is still named.
+    expect(saves().at(-1)).toEqual([
+      ["docs/a.md", THEIRS],
+      ["docs/b.md", THEIRS],
     ]);
   });
 

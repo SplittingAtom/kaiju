@@ -127,6 +127,8 @@ describe("save mode (ac-6)", () => {
 
     const removed = await w.as.alice.delete(`${url(w)}/files/${first.id}`);
     expect([removed.status, removed.json.code]).toEqual([409, "saves_directly"]);
+    // A page from before the switch (or an older one) shows this answer as it is.
+    expect(removed.json.message).toMatch(/Reload the page/);
     const stale = (path: string, body: object) =>
       w.as.alice.post(`${url(w)}/commits/1/${path}`, body);
     for (const base_sha256 of [sha("one"), null]) {

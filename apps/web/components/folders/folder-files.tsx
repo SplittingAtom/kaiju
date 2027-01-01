@@ -93,7 +93,7 @@ export function FolderFiles({
   async function saveFiles(work: () => Promise<UploadResult>) {
     let pending: PendingUpload | null = null;
     let saved: readonly string[] = [];
-    await mutation.run(
+    const answered = await mutation.run(
       async (): Promise<ApiResult<unknown>> => {
         const res = await work();
         if (res.status === "error") {
@@ -118,8 +118,9 @@ export function FolderFiles({
             ? `Added ${baseName(saved[0] ?? "")}.`
             : `Added ${saved.length} files.`,
     );
+    if (!answered) return; // the form or the question stays, to try again
     setTaken(pending);
-    if (pending !== null || saved.length > 0) panel.close();
+    panel.close();
     if (saved.length > 0) reload();
   }
 

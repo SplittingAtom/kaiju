@@ -35,11 +35,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 let mountedHere = true;
+/** The list of the project's files answers after this. */
+let filesGate: Promise<void> | undefined;
+afterEach(() => {
+  filesGate = undefined;
+});
 /** The fake server; while the project is not mounted the member's own files have no `projects/`. */
-const fetchFn: typeof fetch = async (input, init) =>
-  !mountedHere && /^\/v1\/workspace\/files\?path=projects/.test(String(input))
+const fetchFn: typeof fetch = async (input, init) => {
+  if (/^\/v1\/projects\/[^/]+\/files$/.test(String(input))) await filesGate;
+  return !mountedHere && /^\/v1\/workspace\/files\?path=projects/.test(String(input))
     ? Response.json({ code: "not_found", message: "not there" }, { status: 404 })
     : fake.fetch(input, init);
+};
 
 const put = (path: string, text: string) => fake.workspaceFiles.set(`${ROOT}/${path}`, enc(text));
 const live = (path: string) => {
@@ -71,7 +78,7 @@ const row = (name: string) =>
 async function mount() {
   render(
     <IconActionProvider>
-      <WorkspaceProjectsProvider teamId={fake.teamId} fetchFn={fake.fetch}>
+      <WorkspaceProjectsProvider teamId={fake.teamId} fetchFn={fetchFn}>
         <Harness />
       </WorkspaceProjectsProvider>
     </IconActionProvider>,
@@ -178,6 +185,41 @@ describe("nothing of someone else's is lost", () => {
     expect(live("plan.md")).toBe("plan, by someone else");
   });
 
+  it("Delete on another row while the question is open deletes what the question names", async () => {
+    put("other.md", "other");
+    const user = await mount();
+    await choose("plan.md", "Delete");
+    await screen.findByText(/^Delete plan\.md from Notes/);
+    await choose("other.md", "Delete");
+    const confirm = await screen.findByRole("alertdialog");
+    await within(confirm).findByText(/^Delete other\.md from Notes/);
+    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(project.versions).toHaveLength(1));
+    expect([live("plan.md"), live("other.md")]).toEqual(["plan", undefined]);
+  });
+
+  it("and on a folder next: Delete waits for the folder's own list", async () => {
+    const user = await mount();
+    await choose("plan.md", "Delete");
+    await screen.findByText(/^Delete plan\.md from Notes/);
+    let arrive = () => {};
+    filesGate = new Promise((resolve) => (arrive = resolve));
+    await choose("old", "Delete");
+    const confirm = await screen.findByRole("alertdialog");
+    await within(confirm).findByText(/^Delete the folder old from Notes/);
+    const button = within(confirm).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    arrive();
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await user.click(button);
+    await waitFor(() => expect(project.versions).toHaveLength(1));
+    expect([live("plan.md"), live("old/a.md"), live("old/b.md")]).toEqual([
+      "plan",
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("taken names: nothing is uploaded until the member chooses Keep both or Replace", async () => {
     const user = await mount();
     const drop = async () =>
@@ -190,6 +232,7 @@ describe("nothing of someone else's is lost", () => {
     expect(live("new.md")).toBeUndefined();
     await user.click(within(question).getByRole("button", { name: "Keep both" }));
     await waitFor(() => expect(live("plan-copy.md")).toBe("mine"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect([live("plan.md"), live("new.md")]).toEqual(["plan", "new"]);
     expect(project.versions).toHaveLength(1);
 
@@ -198,7 +241,51 @@ describe("nothing of someone else's is lost", () => {
     expect(question.textContent).toContain("plan.md, new.md are there already");
     await user.click(within(question).getByRole("button", { name: "Replace" }));
     await waitFor(() => expect(live("plan.md")).toBe("mine"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(project.versions).toHaveLength(2);
+  });
+
+  it("the question gives the focus back: to the row on Escape, to itself when it asks again", async () => {
+    const user = await mount();
+    const notes = await row("Notes");
+    const ask = async () => {
+      fireEvent.drop(notes, { dataTransfer: dropped(file("plan.md", "mine")) });
+      return screen.findByRole("alertdialog");
+    };
+    await ask();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(notes));
+
+    const question = await ask();
+    put("plan.md", "changed again");
+    await user.click(within(question).getByRole("button", { name: "Replace" }));
+    expect(
+      await within(question).findByText(/plan\.md changed once more while you decided/),
+    ).toBeTruthy();
+    expect(live("plan.md")).toBe("changed again");
+    await waitFor(() => expect(question.contains(document.activeElement)).toBe(true));
+  });
+
+  it("a file moved in that can't be deleted here says it is in both places, and shows both", async () => {
+    fake.workspaceFiles.set("todo.md", enc("mine"));
+    const user = await mount();
+    fake.failNext.set(
+      "DELETE /v1/workspace/files",
+      Response.json({ code: "internal", message: "Something went wrong." }, { status: 500 }),
+    );
+    const mine = within(screen.getByRole("tree", { name: "My files" }));
+    const todo = await mine.findByRole("treeitem", { name: "todo.md" });
+    await user.click(within(todo).getByRole("button", { name: "Actions for todo.md" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to…" }));
+    const dialog = await screen.findByRole("dialog", { name: /Move todo\.md/ });
+    await user.click(within(dialog).getByRole("radio", { name: ROOT }));
+    await user.click(within(dialog).getByRole("button", { name: "Move here" }));
+    expect(
+      await screen.findByText(/todo\.md was copied there, but .*so it also stays here/),
+    ).toBeTruthy();
+    expect(await row("todo.md")).toBeTruthy();
+    expect([live("todo.md"), fake.workspaceFiles.has("todo.md")]).toEqual(["mine", true]);
   });
 
   it("a rename onto a taken name says so and changes nothing", async () => {

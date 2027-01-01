@@ -170,21 +170,23 @@ export function FileBrowser({
   const reloadProjects = workspaceProjects?.reload;
   const projectsLoaded = workspaceProjects !== null && workspaceProjects.status !== "idle";
   /** Everything on screen again: folders (open ones stay open), project heads and rows. */
+  const live = workspaceProjects?.live === true;
   const relist = useCallback(
-    (projects = true) => {
+    (projects = true, heard = false) => {
       if (projects) {
         heads.forget();
-        if (projectsLoaded) reloadProjects?.();
+        // A change that was heard: the projects heard it too.
+        if (projectsLoaded && !(heard && live)) reloadProjects?.();
       }
       reloadAll();
     },
-    [heads, reloadAll, reloadProjects, projectsLoaded],
+    [heads, reloadAll, reloadProjects, projectsLoaded, live],
   );
   const relistRef = useRef(relist);
   relistRef.current = relist;
   const stableRelist = useCallback(() => relistRef.current(), []);
   const { waking, syncing, limited } = useWake(api, stableRelist, refreshAfterWakeMs, wakeKey);
-  useWorkspaceEvents(events, (moved) => relistRef.current(moved.projects));
+  useWorkspaceEvents(events, (moved) => relistRef.current(moved.projects, true));
   const { focus, focusRequest, focusFrom, enterTree, focusRow } = useTreeFocus();
   const shownSeq = useRef(showFolder?.seq ?? 0);
   const { reveal } = tree;

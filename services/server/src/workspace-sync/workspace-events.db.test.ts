@@ -302,6 +302,22 @@ describe("GET /v1/workspace/events (KOBE-599)", () => {
     }
   });
 
+  it("moves for every member when a project's save mode is switched, either way (KOBE-1203)", async () => {
+    const w = await world();
+    await fx.activate(w.alice, w.team);
+    const alice = browserFor(w.alice, w.team);
+    const made = await alice.post("/v1/projects", { name: "Plan" });
+    expect(made.status, JSON.stringify(made.json)).toBe(201);
+    const panel = await events(w.bob, w.team);
+    expect(await panel.within()).toMatchObject({ event: "workspace.state" });
+    for (const mode of ["review", "direct"]) {
+      const res = await alice.patch(`/v1/projects/${made.json.id as string}`, { save_mode: mode });
+      expect([res.status, res.json.save_mode]).toEqual([200, mode]);
+      expect(await panel.within()).toMatchObject({ event: "workspace.changed" });
+    }
+    await panel.reader.cancel();
+  });
+
   it("refuses another team than the active one and a malformed query", async () => {
     const w = await world();
     const other = await fx.team(`wx-${randomBytes(3).toString("hex")}`, w.bob);

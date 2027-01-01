@@ -165,7 +165,7 @@ its owners (and team admins) can change it there:
 - **Review changes**: editors check the project out, change files on their own and commit when they
   are done. Projects made before this choice existed work this way, and Repos always do.
 
-Changing to **Save directly** is refused while someone has changes they have not committed; Kaiju
+Open pages follow a change of this setting by themselves. Changing to **Save directly** is refused while someone has changes they have not committed; Kaiju
 names them, so you can ask them to commit or discard first.
 
 ### Save directly
@@ -187,6 +187,7 @@ one that is there, nothing is uploaded until you choose: **Keep both** (yours be
 renamed it, Kaiju says so and leaves it. What was replaced or deleted stays in the History.
 
 You can move a single file between My files and such a project. Folders move only inside one project.
+If the file was copied but could not be removed where it was, Kaiju says it is in both places.
 An empty folder holds a file named `.keep`, as in My files.
 
 The agent sees these files read-only and proposes its changes; see

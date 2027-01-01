@@ -12,6 +12,7 @@ import {
 import type { AppCallRequest } from "./app-caller.js";
 import { appIdOf } from "./app-id.js";
 import { enableConnector, registerConnector } from "../testing/mcp-fixtures.js";
+import { storageLast, waitingFor } from "../testing/storage-lock-order.js";
 import { logger } from "../logger.js";
 import { sweepRuns } from "../runs/sweeper.js";
 import { RunFixture, type RunWorld } from "../testing/run-fixture.js";
@@ -28,6 +29,8 @@ const URI = "ui://c/explorer";
 const SHA = "e".repeat(64);
 const STRUCTURED = { namespaces: ["secret-structure"] };
 const calls: AppCallRequest[] = [];
+/** Runs while the app is being called. */
+let onCall: (() => Promise<void>) | undefined;
 let answer: Record<string, unknown> = {
   content: [{ type: "text", text: "3 namespaces: a, b, c" }],
   structuredContent: STRUCTURED,
@@ -40,6 +43,7 @@ beforeAll(() =>
     appCaller: {
       call: async (request) => {
         calls.push(request);
+        await onCall?.();
         return { ok: true, result: answer };
       },
     },
@@ -207,6 +211,44 @@ describe("rail launch inserts an app card (KOBE-440)", () => {
       await save.end();
     }
   });
+
+  it("waits for the thread before it takes the storage lock (KOBE-1219)", async () => {
+    const w = await f.world();
+    const { appId } = await app(w);
+    const threadId = await f.thread(w.owner);
+    // Held from the app's answer on: a launch also locks the thread before it calls the app.
+    const other = new pg.Client({ connectionString: f.fx.database.adminUrl });
+    await other.connect();
+    let first: Awaited<ReturnType<typeof launch>>;
+    try {
+      const held = new Promise<void>((resolve) => {
+        onCall = async () => {
+          onCall = undefined;
+          await other.query("BEGIN");
+          await other.query(`SELECT 1 FROM threads WHERE id = $1 FOR UPDATE`, [threadId]);
+          resolve();
+        };
+      });
+      const launching = launch(w, threadId, appId);
+      await held;
+      await waitingFor(other);
+      await storageLast(other, w.team);
+      first = await launching;
+    } finally {
+      await other.end();
+    }
+    expect(first.status, JSON.stringify(first.json)).toBe(201);
+    // A card left waiting too long is dropped, audited, before the next one goes in.
+    await f.fx.admin.query(
+      `UPDATE thread_app_results
+          SET queued_at = now() - interval '11 minutes', card_text = 'x', entry_id = 'late'
+        WHERE id = $1`,
+      [first.json.result_ref],
+    );
+    const second = await launch(w, threadId, appId);
+    expect(second.status, JSON.stringify(second.json)).toBe(201);
+    expect(await dropped(w.team)).toEqual(["expired"]);
+  }, 20_000);
 
   it("gives the next run the card, fenced and untrusted, without the structured result (ac-3)", async () => {
     const w = await f.world();

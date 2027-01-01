@@ -29,6 +29,8 @@ export interface SeenFile {
 export interface PendingUpload {
   readonly files: readonly { readonly path: string; readonly content: Staged }[];
   readonly conflict: SaveConflict;
+  /** The versions the member agreed to replace so far, by path. */
+  readonly accepted?: ReadonlyMap<string, string> | undefined;
 }
 
 export type UploadResult =
@@ -162,7 +164,7 @@ export function createDirectFiles(
     const conflict = conflictOf(res.error);
     return conflict === undefined
       ? { status: "error", error: res.error }
-      : { status: "taken", pending: { files, conflict } };
+      : { status: "taken", pending: { files, conflict, accepted: bases } };
   };
 
   return {
@@ -193,17 +195,21 @@ export function createDirectFiles(
         new Map(),
       );
     },
-    finishUpload: async (id, { files, conflict }, how) => {
+    finishUpload: async (id, { files, conflict, accepted = new Map<string, string>() }, how) => {
       if (how === "replace") {
-        const now = conflict.conflicts.flatMap((c) =>
-          c.current === undefined ? [] : [[c.path, c.current.sha256] as const],
-        );
-        return put(id, files, new Map(now));
+        // Every version the member was told of, also in an earlier answer; one that is gone by now
+        // is a new file.
+        const versions = new Map(accepted);
+        for (const { path, current } of conflict.conflicts) {
+          if (current === undefined) versions.delete(path);
+          else versions.set(path, current.sha256);
+        }
+        return put(id, files, versions);
       }
       const listed = await listFiles(id);
       if (!listed.ok) return { status: "error", error: listed.error };
       const taken = new Set([...listed.data.map((f) => f.path), ...files.map((f) => f.path)]);
-      const inTheWay = new Set(conflict.conflicts.map((c) => c.path));
+      const inTheWay = new Set([...accepted.keys(), ...conflict.conflicts.map((c) => c.path)]);
       const renamed = files.map((f) => {
         if (!inTheWay.has(f.path)) return f;
         const path = freeCopyName(f.path, taken);

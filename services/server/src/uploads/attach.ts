@@ -14,11 +14,11 @@ import {
 import { recordLinks } from "../thread-file-links/record.js";
 import { threadAttachmentPaths } from "./attach-list.js";
 import { uploadBlobKey } from "./keys.js";
-import { lockTeamStorage, storageLimit, storageUsed } from "./quota.js";
+import { StorageFull, checkTeamStorage } from "./quota.js";
 import type { UploadSettings } from "./settings.js";
 
 /**
- * Attaching uploads to a message (KOBE-144), in three steps around the submit transaction:
+ * Attaching uploads to a message (KOBE-144), in four steps around the submit transaction:
  *
  * 1. `inspect` (inside a short transaction): the files are the caller's own uploads of this team,
  *    unattached, not in another thread, scanned clean or unscanned, and their sum fits the
@@ -29,7 +29,8 @@ import type { UploadSettings } from "./settings.js";
  *    workspace blob, the same bookkeeping as a browser upload (reservation, blob row).
  * 3. `commit` (inside the submit transaction): the `files` rows get thread, run and the new key;
  *    each file is written into the workspace manifest at `uploads/<thread>/<name>` with
- *    `putServerFile`, after the team and workspace quotas. The sandbox pulls it before the run.
+ *    `putServerFile`, after the workspace quota. The sandbox pulls it before the run.
+ * 4. `checkStorage` (the submit transaction's last step): the team quota; over it, all rolls back.
  *
  * On any failure the caller `discard`s what `stage` copied; after a commit it `finalize`s (deletes
  * the old user-tree objects). Workspace blobs are content-addressed and collected by workspace sync.
@@ -75,6 +76,11 @@ export interface AttachmentStager {
     runId: string,
     staged: readonly StagedFile[],
   ): Promise<void>;
+  /**
+   * The team's storage quota, with what `commit` wrote: the last step of the submit transaction,
+   * as it takes the team's storage lock (KOBE-1219). Throws `quota_exceeded`.
+   */
+  checkStorage(tx: KaijuTx, teamId: string): Promise<void>;
   /** After a failed submit: delete the objects `stage` copied. */
   discard(staged: readonly StagedFile[]): Promise<void>;
   /** After a committed submit: delete the user-tree objects that were copied into the thread. */
@@ -243,12 +249,6 @@ export function createAttachmentStager(options: AttachmentStagerOptions): Attach
         );
       }
     }
-    await lockTeamStorage(tx, caller.teamId);
-    const added = staged.reduce((sum, f) => sum + f.sizeBytes, 0);
-    const limit = await storageLimit(tx, caller.teamId, settings.defaultQuotaBytes);
-    if ((await storageUsed(tx, caller.teamId)) + added > limit)
-      throw new RunError("quota_exceeded");
-
     const paths = await threadAttachmentPaths(tx, caller.teamId, threadId);
     let state = await lockWorkspace(tx, owner);
     for (const file of staged) {
@@ -259,7 +259,7 @@ export function createAttachmentStager(options: AttachmentStagerOptions): Attach
         liveFiles: state.liveFiles + 1,
         liveBytes: state.liveBytes + file.sizeBytes,
       };
-      const decision = await sync.quota(tx, {
+      const decision = await sync.memberQuota(tx, {
         owner,
         fileBytes: file.sizeBytes,
         liveFiles: state.liveFiles,
@@ -291,6 +291,15 @@ export function createAttachmentStager(options: AttachmentStagerOptions): Attach
     );
   }
 
+  async function checkStorage(tx: KaijuTx, teamId: string): Promise<void> {
+    try {
+      await checkTeamStorage(tx, teamId, settings.defaultQuotaBytes);
+    } catch (err) {
+      if (err instanceof StorageFull) throw new RunError("quota_exceeded");
+      throw err;
+    }
+  }
+
   async function remove(keys: readonly string[], what: string): Promise<void> {
     if (keys.length === 0) return;
     try {
@@ -311,5 +320,5 @@ export function createAttachmentStager(options: AttachmentStagerOptions): Attach
       "user-tree uploads",
     );
 
-  return { inspect, stage, commit, discard, finalize };
+  return { inspect, stage, commit, checkStorage, discard, finalize };
 }

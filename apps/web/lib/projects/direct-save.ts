@@ -84,17 +84,18 @@ const LOST_ACCESS: Readonly<Record<string, string>> = {
 };
 
 /**
- * `saves`, where a refusal because the member may not change the files any more (their right to edit
- * went, or an owner archived them) says so and calls `onLost`. A legal hold is a 409 `forbidden`, in
- * its own words.
+ * `saves`, where a refusal that says this page's lists of projects and folders are old calls
+ * `onOld`: the member may not change the files any more (their right to edit went, or an owner
+ * archived them), which is put in plain words, or the project is saved the other way by now. A legal
+ * hold is a 409 `forbidden`, in its own words.
  */
-export function reportingLostAccess(saves: DirectSaveApi, onLost: () => void): DirectSaveApi {
+export function reportingOldLists(saves: DirectSaveApi, onOld: () => void): DirectSaveApi {
   const told = <T>(res: ApiResult<T>): ApiResult<T> => {
     if (res.ok || (res.error.code === "forbidden" && res.error.status !== 403)) return res;
     const message = LOST_ACCESS[res.error.code];
-    if (message === undefined) return res;
-    onLost();
-    return { ok: false, error: { ...res.error, message } };
+    if (message === undefined && !isOtherSaveMode(res.error)) return res;
+    onOld();
+    return message === undefined ? res : { ok: false, error: { ...res.error, message } };
   };
   return {
     stage: async (id, path, body) => told(await saves.stage(id, path, body)),
@@ -150,3 +151,10 @@ export function createDirectSaveApi(
     },
   };
 }
+
+/**
+ * The project is saved the other way by now (its owner switched it): this page's list of projects
+ * is old, and is read again.
+ */
+export const isOtherSaveMode = (error: ApiError): boolean =>
+  error.code === "checkout_required" || error.code === "saves_directly";

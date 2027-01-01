@@ -12,11 +12,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import { createProjectsApi, type Project, type ProjectsApi } from "../../lib/projects/api";
 import {
   createCommitsApi,
@@ -25,7 +27,7 @@ import {
 } from "../../lib/projects/commits-api";
 import { createFoldersApi, type FoldersApi } from "../../lib/folders/api";
 import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
-import { createDirectSaveApi, reportingLostAccess } from "../../lib/projects/direct-save";
+import { createDirectSaveApi, reportingOldLists } from "../../lib/projects/direct-save";
 import { editsDirectly } from "../../lib/projects/workspace";
 import type { RepoApi } from "../../lib/projects/repo-api";
 import {
@@ -72,6 +74,8 @@ export interface WorkspaceProjects {
   reloadGit(): void;
   ensure(): void;
   reload(): void;
+  /** Reloads by itself when the Workspace's projects change. */
+  readonly live: boolean;
 }
 
 const Context = createContext<WorkspaceProjects | null>(null);
@@ -95,10 +99,13 @@ interface LoadedFolders {
 export function WorkspaceProjectsProvider({
   teamId,
   fetchFn,
+  events,
   conversionPollMs,
   children,
 }: {
   readonly teamId: string;
+  /** Once read, the projects are read again when the Workspace's change (a save mode, KOBE-1203). */
+  readonly events?: WorkspaceEventFeed | undefined;
   readonly fetchFn?: typeof fetch | undefined;
   /** How often a running conversion is read at first (tests shorten it). */
   readonly conversionPollMs?: number | undefined;
@@ -147,16 +154,26 @@ export function WorkspaceProjectsProvider({
     );
   }, [projects, commits, foldersApi, setBoth]);
 
-  // A refused save (no longer an editor, archived meanwhile) reads the lists again, so that the
-  // rail and the open editors show what the member may do now.
+  // A refused save (no longer an editor, archived meanwhile, or saved the other way by now) reads
+  // the lists again, so that the rail and the open editors show what the member may do now.
   const direct = useMemo(
     () =>
       createDirectFiles(
-        reportingLostAccess(createDirectSaveApi(teamId, fetchFn), reload),
+        reportingOldLists(createDirectSaveApi(teamId, fetchFn), reload),
         projects.files,
       ),
     [teamId, fetchFn, projects, reload],
   );
+
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const idle = status === "idle";
+  useEffect(() => {
+    if (idle) return;
+    return events?.subscribe((moved) => {
+      if (moved.projects) reloadRef.current();
+    });
+  }, [events, idle]);
 
   const ensure = useCallback(() => {
     if (current.current === "idle" || current.current === "error") reload();
@@ -185,6 +202,7 @@ export function WorkspaceProjectsProvider({
     return {
       writable: all.length === 0 ? EMPTY_SET : new Set(all),
       direct,
+      live: events !== undefined,
       status,
       bySlug,
       checkouts,
@@ -199,7 +217,19 @@ export function WorkspaceProjectsProvider({
       ensure,
       reload,
     };
-  }, [status, loaded, folders, foldersApi, projects, commits, direct, repoState, ensure, reload]);
+  }, [
+    status,
+    loaded,
+    folders,
+    foldersApi,
+    projects,
+    commits,
+    direct,
+    events,
+    repoState,
+    ensure,
+    reload,
+  ]);
 
   return <Context value={value}>{children}</Context>;
 }

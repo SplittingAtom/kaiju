@@ -5,6 +5,9 @@ import { withTeam } from "@kaiju/db";
 import { storageUsed } from "../uploads/quota.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 import { RawBody } from "../testing/browser.js";
+import { appIdOf } from "../apps/app-id.js";
+import { registerConnector } from "../testing/mcp-fixtures.js";
+import { againstStorageLast } from "../testing/storage-lock-order.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import { blobRecorder } from "../retention/job.js";
@@ -170,6 +173,71 @@ describe("message with file_ids", () => {
     expect(res.status, JSON.stringify(res.json)).toBe(201);
     // The files row is attached now; the workspace copy is what counts, so still +X, not +2X.
     expect(await used()).toBe(before + text.length);
+  });
+
+  it("takes the storage lock last: after the workspace and the audit log (KOBE-1219)", async () => {
+    const w = await f.world();
+    const threadId = await f.thread(w.owner);
+    const send = async (text: string, held?: string) => {
+      const id = await upload(w.owner, text);
+      const res = await againstStorageLast(
+        f.fx.database.adminUrl,
+        w.team,
+        () => f.send(w.owner, threadId, "look", 0, { file_ids: [id] }),
+        held,
+      );
+      expect(res.status, JSON.stringify(res.json)).toBe(201);
+      return res.json.run_id as string;
+    };
+    // An app card that waited too long is dropped, audited, in the transaction of the send.
+    const connector = await registerConnector(f.fx.admin, { tools: [] });
+    await f.fx.admin.query(
+      `INSERT INTO thread_app_results
+         (team_id, id, thread_id, entry_id, connector_id, tool, template_uri, template_sha256,
+          app_id, input, storage, bytes, opened_by, card_text, queued_at)
+       VALUES ($1, $2, $3, 'late', $4, 'open', 'ui://c/x', $5, $6, '{}', 'too_large', 0, $7, 'x',
+               now() - interval '11 minutes')`,
+      [
+        w.team,
+        randomUUID(),
+        threadId,
+        connector.id,
+        "e".repeat(64),
+        appIdOf(connector.id, "ui://c/x"),
+        w.owner.id,
+      ],
+    );
+    await send("one");
+    const { rows } = await f.fx.admin.query(
+      `SELECT 1 FROM audit_log WHERE team_id = $1 AND action = 'mcp.app_card_dropped'`,
+      [w.team],
+    );
+    expect(rows).toHaveLength(1);
+    await send(
+      "two",
+      `SELECT 1 FROM workspace_sync WHERE team_id = '${w.team}' AND user_id = '${w.owner.id}' FOR UPDATE`,
+    );
+  }, 20_000);
+
+  it("refuses over the team's quota: no run, the upload can be sent again", async () => {
+    const w = await f.world();
+    const threadId = await f.thread(w.owner);
+    const id = await upload(w.owner, "12345678");
+    const quota = (bytes: number) =>
+      f.fx.admin.query(
+        `INSERT INTO team_storage_quotas (team_id, max_bytes, updated_by) VALUES ($1, $2, $3)
+         ON CONFLICT (team_id) DO UPDATE SET max_bytes = $2`,
+        [w.team, bytes, w.owner.id],
+      );
+    await quota(7);
+    const over = await f.send(w.owner, threadId, "look", 0, { file_ids: [id] });
+    expect(over.json.code).toBe("quota_exceeded");
+    expect(await fileRow(w.team, id)).toMatchObject({ thread_id: null, run_id: null });
+    expect(await manifest(w.team, w.owner.id)).toEqual([]);
+    const { rows } = await f.fx.admin.query(`SELECT 1 FROM runs WHERE thread_id = $1`, [threadId]);
+    expect(rows).toEqual([]);
+    await quota(8);
+    expect((await f.send(w.owner, threadId, "look", 0, { file_ids: [id] })).status).toBe(201);
   });
 
   it("syncs the upload into the workspace, moves it into the thread tree and sends the attachment", async () => {

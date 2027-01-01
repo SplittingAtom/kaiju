@@ -126,8 +126,9 @@ export type ResultRowWriter<T> = (
 ) => Promise<{ readonly stored: boolean; readonly value: T }>;
 
 /**
- * Runs first in the writing transaction, before the team's storage lock: for what takes locks that
- * others hold when they ask for that one. An answer ends it there, with nothing stored.
+ * Runs first in the writing transaction, before the team's storage lock: everything that waits for
+ * a row others hold, or audits (KOBE-1219; the order is at `lockMarkedSizes`). The writer after it
+ * only adds rows. An answer ends it there, with nothing stored.
  */
 export type ResultRowPrepare<T> = (
   tx: KaijuTx,
@@ -213,14 +214,17 @@ export async function storeCapturedResult(
     place,
     result,
     async (tx, storage, content, bytes) => {
+      await tx.insert(threadAppResults).values(rowFor(claims, id, storage, bytes, input, content));
+      return { stored: true, value: { ok: true, id, storage } };
+    },
+    async (tx) => {
       if (!(await runActive(tx, claims))) {
         return { stored: false, value: { ok: false, code: "run_not_active" } };
       }
       if ((await unclaimed(tx, claims)) >= MAX_UNCLAIMED_PER_RUN) {
         return { stored: false, value: { ok: false, code: "too_many_unclaimed" } };
       }
-      await tx.insert(threadAppResults).values(rowFor(claims, id, storage, bytes, input, content));
-      return { stored: true, value: { ok: true, id, storage } };
+      return undefined;
     },
   );
 }

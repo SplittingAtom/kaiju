@@ -11,6 +11,7 @@ import { saveBytes } from "../../lib/files/save";
 import { baseName } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/direct-files";
+import { COPIED } from "../../lib/projects/direct-files-api";
 import { conflictOf } from "../../lib/projects/direct-save";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
 import { toast } from "../../lib/ui/toast";
@@ -138,6 +139,10 @@ export function useFileActions({
     setBusy(false);
     setDialog(null);
     if (!res.ok) {
+      if (res.error.code === COPIED) {
+        reveal(parentPath(from));
+        reveal(parentPath(to));
+      }
       focusRow(from);
       return setActionError(describeFileError(res.error));
     }
@@ -170,14 +175,22 @@ export function useFileActions({
       return;
     }
     if (res.status !== "saved") return;
+    if (taken !== null) closeTaken();
     setNotice(`Uploaded ${res.paths.map(baseName).join(", ")}`);
     reveal(folder);
+  };
+
+  /** The question goes, and the folder it was about has the focus again. */
+  const closeTaken = () => {
+    if (taken !== null) focusRow(taken.folder);
+    setTaken(null);
   };
 
   const finishUpload = async (how: "replace" | "copy") => {
     const direct = api.direct;
     if (taken === null || direct === undefined) return;
     setBusy(true);
+    setActionError(null);
     uploaded(taken.folder, await direct.files.finishUpload(taken.projectId, taken.pending, how));
   };
 
@@ -262,7 +275,7 @@ export function useFileActions({
   return {
     taken,
     finishUpload,
-    cancelUpload: () => setTaken(null),
+    cancelUpload: closeTaken,
     dialog,
     setDialog,
     busy,

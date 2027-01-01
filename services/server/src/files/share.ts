@@ -6,7 +6,7 @@ import { recordAudit } from "../audit/record.js";
 import { AppendError, appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { logger } from "../logger.js";
 import { threadKey, type BlobStore } from "../retention/blobs.js";
-import { lockTeamStorage, storageLimit, storageUsed } from "../uploads/quota.js";
+import { StorageFull, checkTeamStorage } from "../uploads/quota.js";
 import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import type { UploadScanner } from "../uploads/store.js";
 import type { UploadSettings } from "../uploads/settings.js";
@@ -95,7 +95,6 @@ const NOT_FOUND = fail("not_found", "No such file in the workspace copy.", "not_
 const STORAGE_FAILED = fail("storage_failed", "The file could not be shared. Try again.");
 
 class RunEndedError extends Error {}
-class QuotaError extends Error {}
 
 const PENDING_GRACE = sql.raw(`interval '1 hour'`);
 const WORKSPACE_ROOT = "/workspace/";
@@ -249,9 +248,6 @@ async function commit(
   const { size, sha256 } = frame.workspace;
   return withAppendTx(deps.db, teamId, async (tx) => {
     if (!(await runActive(tx, target, frame))) throw new RunEndedError();
-    await lockTeamStorage(tx, teamId);
-    const limit = await storageLimit(tx, teamId, deps.settings.defaultQuotaBytes);
-    if ((await storageUsed(tx, teamId)) + size > limit) throw new QuotaError();
     const [row] = await tx
       .insert(files)
       .values({
@@ -274,13 +270,17 @@ async function commit(
     await tx.execute(
       sql`DELETE FROM retention_blob_deletions WHERE team_id = ${teamId} AND key = ${s.key}`,
     );
+    // Locks the run, which a run's end holds when it audits: so before the audit row (KOBE-1219).
+    await appendShared(tx, deps, teamId, frame, s, row.createdAt);
     await recordAudit(tx, {
       action: "workspace.file_shared",
       actor: { kind: "user", id: userId },
       teamId,
       target: { userId, sharedId: s.fileId, bytes: size },
     });
-    await appendShared(tx, deps, teamId, frame, s, row.createdAt);
+    // Last, under the team's storage lock. Shared files are not in the team's usage, so this one's
+    // bytes are added.
+    await checkTeamStorage(tx, teamId, deps.settings.defaultQuotaBytes, size);
     return toShared(
       { id: s.fileId, name: s.name, mimeType: s.mime, sizeBytes: size, sha256, scanStatus: s.scan },
       row.createdAt,
@@ -434,9 +434,10 @@ async function afterFailure(
   // Only an error raised inside the transaction is a definite rollback; anything else (a failed
   // or ambiguous COMMIT) may have committed the row, so the object stays (retention keeps a
   // referenced one).
-  if (runEnded || err instanceof QuotaError || pgCodeOf(err) === "23505") await discard(blobs, key);
+  if (runEnded || err instanceof StorageFull || pgCodeOf(err) === "23505")
+    await discard(blobs, key);
   if (runEnded) return RUN_ENDED;
-  if (err instanceof QuotaError) {
+  if (err instanceof StorageFull) {
     return fail(
       "quota_exceeded",
       "Your team has no storage left. Delete files or ask a team admin for more.",

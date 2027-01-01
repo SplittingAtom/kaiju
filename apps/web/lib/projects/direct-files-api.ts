@@ -8,7 +8,7 @@ import type { ApiError, ApiResult } from "../api/client";
 import type { FileEntry, FilesApi } from "../files/api";
 import { fileVersion } from "../files/outside-change";
 import { sha256Hex } from "../files/editor";
-import { parentPath } from "../files/format";
+import { describeFileError, parentPath } from "../files/format";
 import { baseName } from "../files/tree";
 import type { ProjectCommitsApi } from "./commits-api";
 import type { DirectFiles, SeenFile } from "./direct-files";
@@ -42,6 +42,15 @@ const clientError = (code: string, message: string): { ok: false; error: ApiErro
 
 const FOLDER_ACROSS =
   "A folder can't be moved into or out of a project that saves directly. Move its files one at a time.";
+
+/** A move between places that copied the file and could not take it away where it was. */
+export const COPIED = "copied";
+
+const UNKNOWN_VERSION: ApiError = {
+  status: 409,
+  code: "version_conflict",
+  message: "Could not read whether it is still the same file.",
+};
 
 const nameOf = (path: string) => baseName(path);
 
@@ -126,15 +135,24 @@ export function withDirectSaving(api: FilesApi, direct: DirectAccess): FilesApi 
           );
     if (!added.ok) return added;
     const sha256 = await sha256Hex(read.data);
-    const left = `${baseName(from)} was copied there, but it changed here meanwhile, so it also stays here.`;
+    /** Whatever kept it here, the member hears that it is in both places now. */
+    const copied = (why: string, error?: ApiError) =>
+      clientError(
+        COPIED,
+        `${baseName(from)} was copied there, but it ${why} here${error === undefined ? " meanwhile" : ""}, so it also stays here.${
+          error === undefined ? "" : ` ${describeFileError(error).message}`
+        }`,
+      );
+    const notDeleted = (error: ApiError) => copied("could not be deleted", error);
     if (source !== undefined) {
       const gone = await files.remove(source.id, [{ path: source.path, sha256 }]);
-      if (!gone.ok) return conflictOf(gone.error) ? clientError("copied", left) : gone;
+      if (!gone.ok) return conflictOf(gone.error) ? copied("changed") : notDeleted(gone.error);
     } else {
       const now = await fileVersion(api, from);
-      if (now.kind !== "version" || now.sha256 !== sha256) return clientError("copied", left);
-      const gone = await api.remove(from);
-      if (!gone.ok) return gone;
+      if (now.kind === "version" && now.sha256 !== sha256) return copied("changed");
+      if (now.kind === "unknown") return notDeleted(UNKNOWN_VERSION);
+      const gone = now.kind === "gone" ? undefined : await api.remove(from);
+      if (gone?.ok === false && gone.error.status !== 404) return notDeleted(gone.error);
     }
     return { ok: true, status: 200, data: { from, to, type: "file", files: 1 } };
   };

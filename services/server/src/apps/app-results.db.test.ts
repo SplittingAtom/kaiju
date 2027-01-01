@@ -7,6 +7,7 @@ import { claimAppResultsInTx } from "./claim.js";
 import { approvalKeyring } from "../approvals/index.js";
 import { inputDigest } from "../mcp/decide.js";
 import { createInternalApp } from "../routes/internal.js";
+import { againstStorageLast } from "../testing/storage-lock-order.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { strFromU8, unzipSync } from "fflate";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
@@ -250,6 +251,18 @@ describe("capture (ac-1)", () => {
     expect((await report(w, ticket, RESULT)).json).toEqual({ storage: "too_large" });
     expect((await rows(w.team)).map((r) => r.result)).toEqual([null, null]);
   });
+
+  it("waits for the run before it takes the storage lock (KOBE-1219)", async () => {
+    const w = await world();
+    const ticket = (await decide(w)).json.app_capture.ticket as string;
+    const stored = await againstStorageLast(
+      fx.database.adminUrl,
+      w.team,
+      () => report(w, ticket, RESULT),
+      `SELECT 1 FROM runs WHERE id = '${w.runId}' FOR UPDATE`,
+    );
+    expect(stored).toEqual({ status: 201, json: { storage: "inline" } });
+  }, 20_000);
 
   it("refuses a report once the run has ended", async () => {
     const w = await world();
