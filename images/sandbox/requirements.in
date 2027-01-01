@@ -4,7 +4,7 @@
 #     --python-version 3.12 --python-platform x86_64-manylinux_2_28 --no-header --exclude-newer <date>
 # (-o keeps the existing pins; add -P <pkg> to move one). Last run: --exclude-newer 2026-12-23 (KOBE-1071).
 pandas==3.1.2
-numpy==2.5.5
+numpy==2.6.0
 duckdb==2.0.1
 pyarrow==27.0.0
 matplotlib==3.11.2
