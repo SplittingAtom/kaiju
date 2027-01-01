@@ -109,6 +109,15 @@ function unsupportedFeature(scanned: Extract<BodyModel, { ok: true }>): Prepared
         "the whole request.",
     );
   }
+  // KOBE-1181: a call is reserved, recorded and budgeted at the standard tier's prices.
+  if (scanned.otherTier) {
+    return refuse(
+      400,
+      "service_tier_not_supported",
+      "The model gateway uses the provider's standard service only: leave out service_tier, " +
+        "speed and inference_geo.",
+    );
+  }
   return undefined;
 }
 

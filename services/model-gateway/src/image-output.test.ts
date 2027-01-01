@@ -334,6 +334,7 @@ describe("the image output scan", () => {
       cachedContent: false,
       remoteInput: false,
       storedReference: false,
+      otherTier: false,
     });
   });
 

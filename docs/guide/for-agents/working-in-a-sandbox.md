@@ -98,6 +98,10 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   (`cached_content_not_supported`) and a message that changes the reasoning effort
   (`reasoning_update_not_supported`).
 
+- **Model calls use the provider's standard service.** Leave out `service_tier`, `speed` and
+  `inference_geo`. A value that asks for another tier, a faster mode or a set region gets
+  `400 service_tier_not_supported`. Do not retry with another value: remove the field.
+
 - **File paths.** Give `read`, `write`, `edit`, `ls`, `grep` and `find` a plain path, absolute or
   relative to `/workspace`: the server refuses a path that starts with `~`, `@` or `file:` or holds
   special spaces (non-breaking, narrow or ideographic), because it cannot check where it leads; use

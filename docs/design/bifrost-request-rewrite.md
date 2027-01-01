@@ -220,6 +220,19 @@ Content stored at the provider gets 400 `stored_reference_not_supported`, since 
 see what it holds: Responses `prompt`, `previous_response_id` and `conversation` unless `null`, and an
 input item that only names a stored one (`item_reference`, or neither a type nor a role).
 
+**The provider's standard service only (KOBE-1181).** A call is priced, reserved and budgeted at the
+standard rates, so a top-level field that chooses another service gets 400
+`service_tier_not_supported`. The accepted values are an allow list, in any letter case:
+
+| Field (also in camel case) | Accepted                                               |
+| -------------------------- | ------------------------------------------------------ |
+| `service_tier`             | `null`, `auto`, `default`, `standard`, `standard_only` |
+| `speed`                    | `null`, `standard`                                     |
+| `inference_geo`            | `null`, `global`                                       |
+
+`auto` means what leaving the field out means: the default of the provider account. An account whose
+default is a premium tier is the operator's choice, and the gateway does not see it.
+
 **Request headers.** The gateway forwards `content-type`, `accept` and `anthropic-version`, and sets
 its own `user-agent` (`kaiju-model-gateway`) on sandbox and server calls alike. Bifrost picks some
 behaviour by user agent (Claude Code, Claude Desktop, Codex, Cursor, OpenCode, Gemini CLI, Qwen Code),
