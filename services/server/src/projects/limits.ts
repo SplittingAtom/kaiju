@@ -6,13 +6,18 @@ import type { ProjectRow } from "./access.js";
 type Kind = ProjectRow["kind"];
 
 const MIB = 1024 * 1024;
+const GIB = 1024 * MIB;
 
 /** The largest file: 50 MiB, or the site's upload limit when lower. */
 export const maxFileBytesOf = (limits: { readonly maxFileBytes: number }): number =>
   Math.min(PROJECT_FILE_MAX_BYTES, limits.maxFileBytes);
 
 const size = (bytes: number): string =>
-  bytes % MIB === 0 ? `${bytes / MIB} MiB` : `${bytes.toLocaleString("en-US")} bytes`;
+  bytes >= GIB && bytes % GIB === 0
+    ? `${bytes / GIB} GiB`
+    : bytes % MIB === 0
+      ? `${bytes / MIB} MiB`
+      : `${bytes.toLocaleString("en-US")} bytes`;
 
 export function tooManyFilesMessage(kind: Kind, path?: ProjectFile["path"]): string {
   const what = kind === "folder" ? "shared folder" : "project";
@@ -25,3 +30,7 @@ export function fileTooLargeMessage(maxBytes: number, path?: ProjectFile["path"]
     ? `A file here can be at most ${size(maxBytes)}.`
     : `${path} is too large: a file here can be at most ${size(maxBytes)}.`;
 }
+
+export const uploadsWaitingMessage = (maxBytes: number): string =>
+  `You have up to ${size(maxBytes)} of uploads that are not saved, the most one member can have here. ` +
+  "Save them first, or try again tomorrow: uploads nobody saves are removed.";

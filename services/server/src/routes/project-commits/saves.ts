@@ -9,10 +9,16 @@ import { type TeamVariables } from "../../authz/middleware.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import { admitOperation, OPERATION_LIMITS, rateLimited } from "../../operation-limits.js";
 import { loadAccess } from "../../projects/access.js";
-import { fileTooLargeMessage, maxFileBytesOf, tooManyFilesMessage } from "../../projects/limits.js";
+import {
+  fileTooLargeMessage,
+  maxFileBytesOf,
+  tooManyFilesMessage,
+  uploadsWaitingMessage,
+} from "../../projects/limits.js";
 import { projectWriteBlock } from "../../projects/repo-state.js";
 import { saveDirectly, type SaveResult } from "../../projects/save.js";
 import { stageUpload } from "../../projects/uploads.js";
+import { DEFAULT_MAX_WAITING_BYTES } from "../../uploads/settings.js";
 import {
   fail,
   forbidden,
@@ -148,9 +154,16 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
     const body = raw
       ? Readable.fromWeb(raw as WebReadableStream<Uint8Array>)
       : Readable.from([Buffer.alloc(0)]);
-    const stored = await stageUpload(deps, viewer, id.data, { size, body });
+    const maxWaitingBytes = kit.settings().maxWaitingBytes ?? DEFAULT_MAX_WAITING_BYTES;
+    const stored = await stageUpload({ ...deps, maxWaitingBytes }, viewer, id.data, {
+      size,
+      body,
+    });
     if (stored.ok) return c.json(stored.upload, 201);
     if (stored.error === "quota_exceeded") return quota(c, stored.limit);
+    if (stored.error === "uploads_waiting") {
+      return fail(c, 507, "uploads_waiting", uploadsWaitingMessage(stored.maxBytes));
+    }
     if (stored.error === "size_mismatch") {
       return invalidRequest(c, "The file did not arrive whole. Upload it again.");
     }

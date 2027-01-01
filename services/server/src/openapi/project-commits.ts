@@ -289,7 +289,10 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           "413": json("Error", "`file_too_large` (the message names the limit and the file)."),
           "429": json("Error", "`rate_limited`."),
           "503": json("Error", "`storage_unavailable`."),
-          "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
+          "507": json(
+            "ProjectQuotaError",
+            "`quota_exceeded {limit: bytes|objects}`. Or an Error: `uploads_waiting`, over 10 GiB of the caller's uploads in the Workspace are not saved.",
+          ),
         },
         {
           requestBody: {

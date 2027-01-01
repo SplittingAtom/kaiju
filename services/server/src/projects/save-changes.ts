@@ -97,7 +97,10 @@ export function applyChanges(
     const to = went.get(path)?.movedTo;
     conflicts.push({ path, reason: "deleted", ...(to === undefined ? {} : { moved_to: to }) });
   };
-  /** Deleted already; not when it lives on under another name, or nobody knows. */
+  /**
+   * Gone for good, or to where this save (sent before) moved it; not when it lives on under another
+   * name, or nobody knows.
+   */
   const isDeleted = (path: string) => {
     const known = went.get(path);
     return known !== undefined && (known.movedTo === undefined || targets.has(known.movedTo));
@@ -126,7 +129,10 @@ export function applyChanges(
       case "new_folder":
         return hasPlaceholder(c.path) && folderIsFree(c.path, true);
       case "move":
-        return holds(c.to, c.base_sha256) && (targets.has(c.path) || !now.has(c.path));
+        return (
+          holds(c.to, c.base_sha256) &&
+          (targets.has(c.path) || (!now.has(c.path) && isDeleted(c.path)))
+        );
       case "delete":
         return targets.has(c.path) || (!now.has(c.path) && isDeleted(c.path));
     }
@@ -154,9 +160,9 @@ export function applyChanges(
         puts.set(c.path, { path: c.path, sha256, size, blobRef: "", executable: bit });
       }
     } else if (at === undefined) {
-      const done =
-        c.op === "move" ? holds(c.to, c.base_sha256) && !leaving.has(c.to) : isDeleted(c.path);
-      if (!done) gone(c.path);
+      // A move is done only if its content is where it goes, and stays there.
+      const arrived = c.op === "delete" || (holds(c.to, c.base_sha256) && !leaving.has(c.to));
+      if (!arrived || !isDeleted(c.path)) gone(c.path);
     } else if (at.sha256 !== c.base_sha256) {
       conflicts.push({ path: c.path, reason: "changed" });
     } else {

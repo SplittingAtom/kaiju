@@ -148,6 +148,23 @@ describe("direct saves as a whole (KOBE-1202)", () => {
     expect(interrupted).toBeGreaterThan(1_000);
   });
 
+  it("never hides where a file went: a missing source is done only if deleted or moved here", () => {
+    const now: Files = new Map([["b", file("b", "1")]]);
+    const move: ProjectSaveChange = { op: "move", path: "a", base_sha256: "1", to: "b" };
+    const more: ProjectSaveChange = { op: "new_folder", path: "d" };
+    const none = () => ({ sha256: "", size: 0, executable: false });
+    const conflicts = (changes: ProjectSaveChange[], went: Whereabouts | undefined) =>
+      applyChanges(now, changes, none, new Map(went ? [["a", went]] : [])).conflicts;
+    for (const changes of [[move], [move, more]]) {
+      expect(conflicts(changes, {})).toEqual([]);
+      expect(conflicts(changes, { movedTo: "b" })).toEqual([]);
+      expect(conflicts(changes, { movedTo: "c" })).toEqual([
+        { path: "a", reason: "deleted", moved_to: "c" },
+      ]);
+      expect(conflicts(changes, undefined)).toEqual([{ path: "a", reason: "deleted" }]);
+    }
+  });
+
   it("a new folder's placeholder is a file of the save like any other", () => {
     const content = { from: "workspace_file" as const, path: "x" };
     expect(

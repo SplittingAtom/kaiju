@@ -493,6 +493,7 @@ export const PROJECT_ERROR_CODES = [
   "source_changed", // 409 a My files file is no longer the content the save names (KOBE-1202)
   "source_missing", // 404 no such file in My files (KOBE-1202)
   "upload_missing", // 409 an upload the save names is gone or is not what it says: upload again (KOBE-1202)
+  "uploads_waiting", // 507 the member has too much uploaded and not saved (KOBE-1202)
   "too_many_files", // 422 the save would pass the file limit (KOBE-1202)
   "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
   ...PROJECT_COMMIT_ERROR_CODES,

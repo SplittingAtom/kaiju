@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { pipeline, type Readable } from "node:stream";
+import { pipeline, type Readable, type TransformCallback } from "node:stream";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { ProjectUpload } from "@kaiju/protocol";
 import type { Logger } from "pino";
@@ -14,11 +14,15 @@ import { queueProjectBlobs } from "./tree.js";
  * Content uploaded for a direct save (KOBE-1202), before the save that names it: an upload of many
  * files is many requests and one version. An upload is not in the project. It is an object under
  * the project's own tree, `staged/<user>/<upload>.<size>`, queued for the blob deleter before its
- * first byte (`retention_blob_deletions`, due in hours), so one no save uses always goes. A save
- * deletes the ones it used at once. Every upload still stored counts, used, expired or kept by a
- * legal hold too: a new one must fit the Workspace's quota and object budget together with all of
- * them, whose sizes their keys carry. Only its uploader's saves can name it, as the
- * key is built from the saver's id.
+ * first byte (`retention_blob_deletions`, due in hours), so one no save uses always goes. Only its
+ * uploader's saves can name it, as the key is built from the saver's id.
+ *
+ * **What counts.** A new upload must fit the Workspace's quota and object budget together with
+ * every stored upload, due for deletion or not (its key carries its size), and its member's own
+ * limit of unsaved uploads. Two kinds are {@link SETTLED} and don't count: one whose content a save
+ * copied, hash checked, into a version, where it counts already; and one that broke off, of which
+ * nothing was stored. A save deletes its uploads at once, in the background. A legal hold keeps
+ * them, so there the settled ones stay stored without counting twice.
  */
 
 const UUID = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
@@ -37,20 +41,33 @@ export function stagedKey(
   return `${prefix}teams/${owner.teamId}/projects/${projectId}/staged/${owner.userId}/${upload.id}.${upload.size}`;
 }
 
-/** Uploads of the Workspace still stored, due for deletion or not: how many and how large. */
-export async function stagedTotals(
+/**
+ * The queue time of a settled upload: long due, and a time no clock writes. Only the blob deleter
+ * reads `enqueued_at` (due or not, and oldest first).
+ */
+const SETTLED = sql.raw(`timestamptz '1970-01-01 00:00:00+00'`);
+
+/** Stored uploads that count: of the Workspace, and the bytes of this member's. */
+async function stagedTotals(
   tx: KaijuTx,
-  teamId: string,
-): Promise<{ readonly bytes: number; readonly objects: number }> {
-  const res = await tx.execute<{ bytes: string; objects: string }>(sql`
-    SELECT count(*) AS objects,
-           COALESCE(sum(substring(key from '\\.([0-9]+)$')::bigint), 0) AS bytes
-      FROM retention_blob_deletions
-     WHERE team_id = ${teamId} AND key LIKE '%/staged/%' AND key ~ ${STAGED}`);
-  return { bytes: Number(res.rows[0]?.bytes ?? 0), objects: Number(res.rows[0]?.objects ?? 0) };
+  { teamId, userId }: WorkspaceOwner,
+): Promise<{ readonly bytes: number; readonly objects: number; readonly ownBytes: number }> {
+  const res = await tx.execute<{ bytes: string; objects: string; own: string }>(sql`
+    SELECT count(*) AS objects, COALESCE(sum(q.size), 0) AS bytes,
+           COALESCE(sum(q.size) FILTER (WHERE q.owner_user_id = ${userId}), 0) AS own
+      FROM (SELECT owner_user_id, substring(key from '\\.([0-9]+)$')::bigint AS size
+              FROM retention_blob_deletions
+             WHERE team_id = ${teamId} AND enqueued_at > ${SETTLED}
+               AND key LIKE '%/staged/%' AND key ~ ${STAGED}) q`);
+  const row = res.rows[0];
+  return {
+    bytes: Number(row?.bytes ?? 0),
+    objects: Number(row?.objects ?? 0),
+    ownBytes: Number(row?.own ?? 0),
+  };
 }
 
-/** The uploads a save used (or whose bytes never arrived) may go: `deleteQueuedNow`, or the deleter. */
+/** These uploads may go (a settled one stays settled): then {@link deleteSoon}, or the deleter. */
 export async function releaseStaged(
   tx: KaijuTx,
   teamId: string,
@@ -58,13 +75,62 @@ export async function releaseStaged(
 ): Promise<void> {
   if (keys.length === 0) return;
   await tx.execute(sql`
-    UPDATE retention_blob_deletions SET enqueued_at = now()
+    UPDATE retention_blob_deletions SET enqueued_at = LEAST(enqueued_at, now())
      WHERE team_id = ${teamId} AND key IN ${keys}`);
+}
+
+/** These uploads may go and no longer count: see the module header. */
+export async function settleStaged(
+  tx: KaijuTx,
+  teamId: string,
+  keys: readonly string[],
+): Promise<void> {
+  if (keys.length === 0) return;
+  await tx.execute(sql`
+    UPDATE retention_blob_deletions SET enqueued_at = ${SETTLED}
+     WHERE team_id = ${teamId} AND key IN ${keys}`);
+}
+
+/** Deletions waiting in this process; beyond it they are left to the nightly deleter. */
+const MAX_PENDING_DELETES = 100;
+let pendingDeletes = 0;
+let lastDelete = Promise.resolve();
+
+/**
+ * Deletes released uploads in the background, one batch at a time: each holds a connection and the
+ * legal-hold lock for as long as the object store takes. What does not get deleted stays queued.
+ */
+export function deleteSoon(
+  db: KaijuDb,
+  teamId: string,
+  blobs: BlobStore,
+  keys: readonly string[],
+): void {
+  if (keys.length === 0 || pendingDeletes >= MAX_PENDING_DELETES) return;
+  pendingDeletes++;
+  lastDelete = lastDelete
+    .then(() => deleteQueuedNow(db, teamId, blobs, keys))
+    .finally(() => {
+      pendingDeletes--;
+    });
+}
+
+/** An {@link UploadMeter} that fails when fewer than `size` bytes came: then nothing is stored. */
+class ExactMeter extends UploadMeter {
+  constructor(private readonly size: number) {
+    super(size);
+  }
+
+  override _flush(done: TransformCallback): void {
+    done(this.bytes === this.size ? null : new Error("the upload ended early"));
+  }
 }
 
 export type StageResult =
   | { readonly ok: true; readonly upload: ProjectUpload }
   | { readonly ok: false; readonly error: "quota_exceeded"; readonly limit: "bytes" | "objects" }
+  /** The member has too much uploaded and not saved; `maxBytes` is the limit. */
+  | { readonly ok: false; readonly error: "uploads_waiting"; readonly maxBytes: number }
   | { readonly ok: false; readonly error: "size_mismatch" | "storage_failed" };
 
 /** Stores `size` bytes (the caller checked access and the file size limit). */
@@ -73,6 +139,7 @@ export async function stageUpload(
     readonly db: KaijuDb;
     readonly blobs: BlobStore | undefined;
     readonly limits: TeamLimits;
+    readonly maxWaitingBytes: number;
     readonly log: Pick<Logger, "error">;
   },
   owner: WorkspaceOwner,
@@ -91,7 +158,8 @@ export async function stageUpload(
   const over = await withTeam(db, owner.teamId, async (tx) => {
     // Under the team's storage lock: two uploads that fit alone cannot both pass the limit.
     await lockTeamStorage(tx, owner.teamId);
-    const waiting = await stagedTotals(tx, owner.teamId);
+    const waiting = await stagedTotals(tx, owner);
+    if (waiting.ownBytes + size > deps.maxWaitingBytes) return "own" as const;
     const limit = await overLimit(
       tx,
       owner.teamId,
@@ -104,20 +172,24 @@ export async function stageUpload(
     }
     return limit;
   });
+  if (over === "own") {
+    return fail({ ok: false, error: "uploads_waiting", maxBytes: deps.maxWaitingBytes });
+  }
   if (over !== undefined) return fail({ ok: false, error: "quota_exceeded", limit: over });
-  const meter = new UploadMeter(size);
+  const meter = new ExactMeter(size);
   try {
     pipeline(body, meter, () => undefined);
     await blobs.objects.putStream(key, meter);
-    if (meter.bytes === size) {
-      return { ok: true, upload: { upload_id: id, sha256: meter.digest(), size_bytes: size } };
-    }
+    return { ok: true, upload: { upload_id: id, sha256: meter.digest(), size_bytes: size } };
   } catch (err) {
-    if (meter.bytes <= size) deps.log.error({ err, teamId: owner.teamId }, "staged upload failed");
+    if (meter.bytes === size) deps.log.error({ err, teamId: owner.teamId }, "staged upload failed");
   }
   meter.destroy();
-  await withTeam(db, owner.teamId, (tx) => releaseStaged(tx, owner.teamId, [key]));
-  await deleteQueuedNow(db, owner.teamId, blobs, [key]);
-  const error = meter.bytes === size ? "storage_failed" : "size_mismatch";
-  return fail({ ok: false, error });
+  // Without all its bytes the store completed nothing. With them it may have, whatever it answered.
+  const whole = meter.bytes === size;
+  await withTeam(db, owner.teamId, (tx) =>
+    (whole ? releaseStaged : settleStaged)(tx, owner.teamId, [key]),
+  );
+  deleteSoon(db, owner.teamId, blobs, [key]);
+  return fail({ ok: false, error: whole ? "storage_failed" : "size_mismatch" });
 }

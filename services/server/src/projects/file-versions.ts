@@ -248,8 +248,11 @@ const MAX_RENAMES = 20;
 /**
  * Where the files that used to be at these paths went (KOBE-1202). A rename is a version that took
  * a path's content away and brought it at another path. A path is left out when that can't be
- * known: it never had a file, or the version that removed it was dropped from the history. One
- * query per step for all paths together.
+ * known: it never had a file, or the version that removed it was dropped from the history.
+ *
+ * A few queries per step for all paths together, each reading one table, and matched here: as a
+ * join, the planner's guess right after a large rename (statistics still of the time before it)
+ * made it compare every file with every other, for minutes and under the project's lock.
  */
 export async function whereabouts(
   tx: KaijuTx,
@@ -261,39 +264,85 @@ export async function whereabouts(
   /** Each asked path with the path its file was last seen at. */
   let trail = new Map([...new Set(paths)].map((p) => [p, p]));
   for (let step = 0; step <= MAX_RENAMES && trail.size > 0; step++) {
-    const at = [...new Set(trail.values())];
-    const res = await tx.execute<{
-      path: string;
-      here: boolean;
-      known: boolean;
-      moved_to: string | null;
-    }>(sql`
-      WITH last AS MATERIALIZED (
-        SELECT DISTINCT ON (e.path) e.path, e.sha256, e.until_seq FROM project_tree_entries e
-         WHERE e.team_id = ${teamId} AND e.project_id = ${projectId} AND e.path IN ${at}
-         ORDER BY e.path, e.from_seq DESC)
-      SELECT l.path, l.until_seq IS NULL AS here,
-             EXISTS (SELECT 1 FROM project_commits c
-                      WHERE c.team_id = ${teamId} AND c.project_id = ${projectId}
-                        AND c.seq = l.until_seq) AS known,
-             m.moved_to
-        FROM last l
-        LEFT JOIN (
-          SELECT o.path, min(n.path) AS moved_to FROM last o
-            JOIN project_tree_entries n
-              ON n.from_seq = o.until_seq AND n.sha256 = o.sha256 AND n.path <> o.path
-           WHERE n.team_id = ${teamId} AND n.project_id = ${projectId}
-           GROUP BY o.path) m ON m.path = l.path`);
-    const rows = new Map(res.rows.map((r) => [r.path, r]));
+    const last = await lastRows(tx, teamId, projectId, [...new Set(trail.values())]);
+    const ended = [...last.values()].flatMap((r) =>
+      r.until === null ? [] : [{ ...r, until: r.until }],
+    );
+    const cameTo = await startedAt(tx, teamId, projectId, ended);
+    const kept = await keptSeqs(tx, teamId, projectId, [...new Set(ended.map((r) => r.until))]);
     const further = new Map<string, string>();
     for (const [asked, path] of trail) {
-      const row = rows.get(path);
+      const row = last.get(path);
       if (!row) continue;
-      if (row.here) found.set(asked, asked === path ? {} : { movedTo: path });
-      else if (row.moved_to !== null) further.set(asked, row.moved_to);
-      else if (row.known) found.set(asked, {});
+      if (row.until === null) {
+        found.set(asked, asked === path ? {} : { movedTo: path });
+        continue;
+      }
+      const to = cameTo.get(contentAt(row.until, row.sha256))?.find((p) => p !== path);
+      if (to !== undefined) further.set(asked, to);
+      else if (kept.has(row.until)) found.set(asked, {});
     }
     trail = further;
   }
   return found;
+}
+
+const contentAt = (seq: number, sha256: string) => `${seq} ${sha256}`;
+
+/** The newest row of each path, with the version that ended it (null: it is there now). */
+async function lastRows(
+  tx: KaijuTx,
+  teamId: string,
+  projectId: string,
+  paths: readonly string[],
+): Promise<Map<string, { readonly sha256: string; readonly until: number | null }>> {
+  const res = await tx.execute<{ path: string; sha256: string; until_seq: number | null }>(sql`
+    SELECT DISTINCT ON (e.path) e.path, e.sha256, e.until_seq FROM project_tree_entries e
+     WHERE e.team_id = ${teamId} AND e.project_id = ${projectId} AND e.path IN ${paths}
+     ORDER BY e.path, e.from_seq DESC`);
+  return new Map(
+    res.rows.map((r) => [
+      r.path,
+      { sha256: r.sha256, until: r.until_seq === null ? null : Number(r.until_seq) },
+    ]),
+  );
+}
+
+/**
+ * By {@link contentAt}: paths where a version brought a content that it took from elsewhere. At most
+ * two each, in path order: one of them is not the path it left.
+ */
+async function startedAt(
+  tx: KaijuTx,
+  teamId: string,
+  projectId: string,
+  ended: readonly { readonly sha256: string; readonly until: number }[],
+): Promise<Map<string, string[]>> {
+  const at = new Map<string, string[]>(ended.map((r) => [contentAt(r.until, r.sha256), []]));
+  if (ended.length === 0) return at;
+  const res = await tx.execute<{ path: string; sha256: string; from_seq: number }>(sql`
+    SELECT e.path, e.sha256, e.from_seq FROM project_tree_entries e
+     WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}
+       AND e.from_seq IN ${[...new Set(ended.map((r) => r.until))]}
+       AND e.sha256 IN ${[...new Set(ended.map((r) => r.sha256))]}
+     ORDER BY e.path`);
+  for (const r of res.rows) {
+    const paths = at.get(contentAt(Number(r.from_seq), r.sha256));
+    if (paths && paths.length < 2) paths.push(r.path);
+  }
+  return at;
+}
+
+/** Which of these versions the history still has. */
+async function keptSeqs(
+  tx: KaijuTx,
+  teamId: string,
+  projectId: string,
+  seqs: readonly number[],
+): Promise<Set<number>> {
+  if (seqs.length === 0) return new Set();
+  const res = await tx.execute<{ seq: number }>(sql`
+    SELECT seq FROM project_commits
+     WHERE team_id = ${teamId} AND project_id = ${projectId} AND seq IN ${seqs}`);
+  return new Set(res.rows.map((r) => Number(r.seq)));
 }

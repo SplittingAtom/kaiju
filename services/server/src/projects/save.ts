@@ -6,7 +6,6 @@ import {
   type ProjectSaveConflictItem,
 } from "@kaiju/protocol";
 import { fireAndLog } from "../async-util.js";
-import { deleteQueuedNow } from "../retention/blobs.js";
 import { resolveMime } from "../uploads/mime.js";
 import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
@@ -36,7 +35,7 @@ import {
   type CommitAuthor,
   type TreeFile,
 } from "./tree.js";
-import { releaseStaged, stagedKey } from "./uploads.js";
+import { deleteSoon, releaseStaged, settleStaged, stagedKey } from "./uploads.js";
 
 /**
  * Direct save (KOBE-1202, Shared Folders SV1, SV2): changes to a shared folder, or to a project that
@@ -331,6 +330,7 @@ async function write(
   deps: SaveDeps,
   req: SaveRequest,
   mimes: ReadonlyMap<string, string>,
+  copied: ReadonlySet<string>,
 ): Promise<SaveResult | "again"> {
   const { owner, projectId } = req;
   const { teamId } = owner;
@@ -361,6 +361,12 @@ async function write(
           bytes: sumSizes(planned.copies),
           objects: planned.copies.length,
         });
+        // Only what was read and hash checked is known to be in the version, and counted there.
+        await settleStaged(
+          sp,
+          teamId,
+          planned.uploads.filter((key) => copied.has(key)),
+        );
         await releaseStaged(sp, teamId, planned.uploads);
         return commit;
       });
@@ -399,12 +405,17 @@ export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<Sa
   return saved;
 }
 
-/** Steps 1 to 3, then the used uploads go (they stay queued for the deleter if that fails). */
+/**
+ * Steps 1 to 3, then the uploads go (they stay queued for the deleter if that fails). After a
+ * conflict or refusal they stay: Replace and Save as a copy name them again.
+ */
 async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
   const { teamId, userId } = req.owner;
   const { blobs } = deps;
   const objects = blobs?.objects;
   let unusable: string | undefined;
+  /** Uploads whose content was copied for this save. */
+  const copied = new Set<string>();
   const saved = await copyThenWrite<Plan, SaveResult>({
     db: deps.db,
     teamId,
@@ -424,7 +435,9 @@ async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
             return resolveMime(Buffer.alloc(0), undefined);
           }
           try {
-            return resolveMime(await copyVerified(objects, copy), undefined);
+            const head = await copyVerified(objects, copy);
+            copied.add(copy.source);
+            return resolveMime(head, undefined);
           } catch (err) {
             if (err instanceof SourceUnusable && p.uploads.includes(copy.source)) {
               unusable ??= p.pathOf.get(copy.sha256) ?? "";
@@ -433,7 +446,7 @@ async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
           }
         }
       : undefined,
-    write: (mimes) => write(deps, req, mimes),
+    write: (mimes) => write(deps, req, mimes, copied),
     refuse: {
       quota: (limit) => refused("quota_exceeded", { limit }),
       storage: () =>
@@ -443,8 +456,12 @@ async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
       changed: () => refused("busy"),
     },
   });
-  if (saved.status === "saved" && blobs) {
-    await deleteQueuedNow(deps.db, teamId, blobs, uploadsOf(blobs.prefix, req));
+  if (blobs && (saved.status === "saved" || saved.status === "unchanged")) {
+    const uploads = uploadsOf(blobs.prefix, req);
+    if (saved.status === "unchanged" && uploads.length > 0) {
+      await withTeam(deps.db, teamId, (tx) => releaseStaged(tx, teamId, uploads));
+    }
+    deleteSoon(deps.db, teamId, blobs, uploads);
   }
   return saved;
 }
