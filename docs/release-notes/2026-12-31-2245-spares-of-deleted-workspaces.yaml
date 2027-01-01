@@ -1,0 +1,5 @@
+title: No spare sandboxes in workspaces waiting for deletion
+summary: Once a workspace's deletion is approved, the spare sandbox kept ready for its members is removed, which frees its memory and storage. If the deletion is cancelled, the spare comes back on next use.
+guide: admin/site-admin.md
+audience: admin
+icon: bot

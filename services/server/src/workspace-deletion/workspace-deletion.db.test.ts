@@ -277,12 +277,13 @@ const passDeps = (now?: number) => ({
 });
 
 const hibernated: string[] = [];
+const sparesStopped: unknown[] = [];
 
 describe("approval (ac-2, ac-4, ac-5)", () => {
   it("stops runs, schedules, sandboxes, run tokens, invitations, approvals and egress requests", async () => {
     await seedWork(teamIds.x);
-    h.deps.teamHibernator.set({
-      hibernate: async (target) => {
+    const lifecycle = {
+      hibernate: async (target: { teamId: string; userId: string }) => {
         hibernated.push(`${target.teamId}/${target.userId}`);
         await h.admin.query(
           `UPDATE sandboxes SET state = 'hibernated' WHERE team_id = $1 AND user_id = $2`,
@@ -290,7 +291,16 @@ describe("approval (ac-2, ac-4, ac-5)", () => {
         );
         return true;
       },
+    };
+    h.deps.teamHibernator.set(lifecycle, {
+      stopSpares: async (team) => {
+        sparesStopped.push(team);
+        return 1;
+      },
     });
+    // An active Workspace keeps its pre-started sandboxes (KOBE-1164).
+    expect(await h.deps.teamHibernator.stopSpares(teamIds.x)).toBe(0);
+    expect(sparesStopped).toEqual([]);
     const { rows: before } = await h.admin.query<{ v: string }>(
       `SELECT desired_version::text AS v FROM model_gateway_state`,
     );
@@ -309,11 +319,13 @@ describe("approval (ac-2, ac-4, ac-5)", () => {
         runs: 3,
         schedules: 1,
         sandboxes: 1,
+        spares: 1,
         invitations: 1,
         egress_requests: 1,
         runs_again: 0,
       },
     });
+    expect(sparesStopped).toEqual([{ id: teamIds.x, slug: "dw-x" }]);
     const row = await teamRow(teamIds.x);
     const days = (deleteAfterOf(row) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(29.9);

@@ -295,6 +295,7 @@ nothing to change; their audit log and records are kept).
    slug once more. **Deny** clears someone else's request; **Withdraw request** clears your own.
 3. After the approval the workspace is read-only for 30 days: runs stop, schedules pause (shown as
    "Paused: workspace scheduled for deletion"), sandboxes are put to sleep (their files stay),
+   the spare sandbox kept ready for new members is removed,
    open invitations are revoked, waiting approvals and internet access requests close, and its
    models are switched off. Members see a banner with the date and can still read everything and
    download their own data with **Export my data**; the workspace's admins see the banner in the

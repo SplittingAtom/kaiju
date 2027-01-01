@@ -28,7 +28,7 @@ import type { TeamHibernator } from "./hibernate.js";
  * reads the state from then on is refused, so nothing new starts while these run. In order:
  * in-flight runs are cancelled through the existing cancel path; active schedules are paused with
  * `paused_by = workspace_deletion`; sandboxes are hibernated (pods stop, claims and volumes
- * stay); run tokens revoked; open invitations revoked; open approvals and egress requests
+ * stay) and the idle pre-started ones removed (KOBE-1164); run tokens revoked; open invitations revoked; open approvals and egress requests
  * expire. Then runs are swept once more, for a run a request started in the window between its
  * state check and the approval's commit. The model sync was told in the approval's transaction.
  * Every step is idempotent and checks that the Workspace is still pending (a cancel may have
@@ -41,6 +41,7 @@ export const APPROVAL_STEPS = [
   "runs",
   "schedules",
   "sandboxes",
+  "spares",
   "run_tokens",
   "invitations",
   "approvals",
@@ -52,7 +53,7 @@ export type ApprovalStep = (typeof APPROVAL_STEPS)[number];
 export interface DeletionEffectsDeps {
   readonly db: KaijuDb;
   readonly runs: Pick<ServerRunOrchestrator, "cancelTeamRuns">;
-  readonly hibernator: Pick<TeamHibernator, "hibernateTeam">;
+  readonly hibernator: Pick<TeamHibernator, "hibernateTeam" | "stopSpares">;
   readonly log: Pick<Logger, "error" | "info">;
 }
 
@@ -83,6 +84,7 @@ export async function applyApprovalEffects(
       sandboxesLeft = r.left;
       return r.hibernated;
     },
+    spares: () => d.hibernator.stopSpares(teamId),
     run_tokens: () => revokeRunTokens(d.db, teamId),
     invitations: () => revokeInvitations(d.db, teamId),
     approvals: () => expireApprovals(d.db, teamId),
@@ -234,7 +236,7 @@ export interface CancelEffects {
  * occurrence), then the agent schedules are synced again (a lent agent that left during the grace
  * period pauses its schedules here now; the walker skipped the Workspace then). The deletion
  * notices are removed; the members' cancel notice (KOBE-862) was written by the cancel itself.
- * Sandboxes wake on next use; the model sync re-creates the virtual keys (told in the cancel's
+ * Sandboxes wake on next use, which also brings the pre-started ones back; the model sync re-creates the virtual keys (told in the cancel's
  * transaction). Invitations and expired approvals stay revoked and expired.
  */
 export async function applyCancelEffects(
