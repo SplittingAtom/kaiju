@@ -161,6 +161,60 @@ describe("projects", () => {
     ).toBe(0);
   });
 
+  /** The name of the constraint an insert of these columns breaks, or undefined when it is taken. */
+  const broken = async (columns: Record<string, string>): Promise<string | undefined> => {
+    const t = await team();
+    const names = Object.keys(columns);
+    try {
+      await admin.query(
+        `INSERT INTO projects (team_id, slug, name, created_by${names.map((n) => `, ${n}`).join("")})
+         VALUES ($1, 's', 'P', $2${names.map((_, i) => `, $${i + 3}`).join("")})`,
+        [t, owner, ...Object.values(columns)],
+      );
+    } catch (err) {
+      return (err as { constraint?: string }).constraint;
+    }
+    return undefined;
+  };
+
+  it("KOBE-1201: saves with review and chosen editors unless told otherwise", async () => {
+    const t = await team();
+    const id = await project(t);
+    const { rows } = await admin.query(
+      `SELECT kind, save_mode, edit_access FROM projects WHERE team_id = $1 AND id = $2`,
+      [t, id],
+    );
+    expect(rows).toEqual([{ kind: "project", save_mode: "review", edit_access: "chosen" }]);
+    expect(await broken({ save_mode: "direct" })).toBeUndefined();
+    expect(await broken({ save_mode: "later" })).toBe("projects_save_mode");
+    expect(await broken({ kind: "other" })).toBe("projects_kind");
+  });
+
+  it("KOBE-1201: a folder always saves directly, a Repo always with review", async () => {
+    for (const edit_access of ["contributors", "chosen"]) {
+      expect(await broken({ kind: "folder", save_mode: "direct", edit_access })).toBeUndefined();
+    }
+    expect(await broken({ kind: "folder", save_mode: "review" })).toBe("projects_save_mode_kind");
+    expect(await broken({ kind: "repo", save_mode: "review" })).toBeUndefined();
+    expect(await broken({ kind: "repo", save_mode: "direct" })).toBe("projects_save_mode_kind");
+  });
+
+  it("KOBE-1201: only a folder is open to every contributor", async () => {
+    expect(await broken({ edit_access: "contributors" })).toBe("projects_edit_access_kind");
+    expect(await broken({ kind: "repo", edit_access: "contributors" })).toBe(
+      "projects_edit_access_kind",
+    );
+    expect(await broken({ edit_access: "everyone" })).toMatch(/^projects_edit_access/);
+  });
+
+  it("KOBE-1201: a folder has no instructions and no default agent (SF2)", async () => {
+    const folder = { kind: "folder", save_mode: "direct" };
+    expect(await broken({ ...folder, instructions: "Be brief" })).toBe("projects_folder_plain");
+    expect(await broken({ ...folder, default_agent_id: randomUUID() })).toBe(
+      "projects_folder_plain",
+    );
+  });
+
   it("refuses negative storage counters", async () => {
     const t = await team();
     const p = await project(t);

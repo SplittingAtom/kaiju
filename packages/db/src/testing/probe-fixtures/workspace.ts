@@ -166,7 +166,17 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
     await tx.insert(teamMemorySettings).values({ teamId, updatedBy: userId });
   },
   projects: async (tx, teamId) => {
-    await insertProject(tx, teamId);
+    const { userId } = await insertProject(tx, teamId);
+    // KOBE-1201: a shared folder is a project row too.
+    await tx.insert(projects).values({
+      teamId,
+      slug: `folder-${userId.slice(0, 8)}`,
+      name: "Probe folder",
+      kind: "folder",
+      saveMode: "direct",
+      editAccess: "contributors",
+      createdBy: userId,
+    });
   },
   project_members: async (tx, teamId) => {
     const { projectId, userId } = await insertProject(tx, teamId);

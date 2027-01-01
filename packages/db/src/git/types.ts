@@ -56,8 +56,11 @@ export const GIT_REPOSITORY_HOST_STATE_VALUES = [
 ] as const;
 export type GitRepositoryHostState = (typeof GIT_REPOSITORY_HOST_STATE_VALUES)[number];
 
-/** A project's kind (G15, §8): an ordinary Kaiju project, or a Repo whose record is on the host. */
-export const PROJECT_KIND_VALUES = ["project", "repo"] as const;
+/**
+ * A project's kind (G15, §8): an ordinary Kaiju project, a Repo whose record is on the host, or a
+ * shared folder (KOBE-1201, SF1): files only, without conversations, instructions or memory.
+ */
+export const PROJECT_KIND_VALUES = ["project", "repo", "folder"] as const;
 export type ProjectKind = (typeof PROJECT_KIND_VALUES)[number];
 
 /** Connections per Workspace (G2, GQ1). The connection routes (GIT-4) enforce it. */
