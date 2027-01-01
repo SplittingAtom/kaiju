@@ -1,0 +1,195 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { users } from "./auth.js";
+import { CONNECTOR_GRANT_HINT_MAX, CONNECTOR_GRANT_SEALED_MAX } from "./connector-grants.js";
+import { registrySkills, registryTags, scanVerdict } from "./registry.js";
+
+/** The closed sets mirror `@kaiju/protocol` skill-repos.ts (a server test keeps them equal). */
+export const SKILL_REPO_KINDS = ["site", "topic"] as const;
+export const SKILL_REPO_ENTRY_STATES = [
+  "new",
+  "newer",
+  "unchanged",
+  "conflicting",
+  "invalid",
+  "held_back",
+  "gone",
+] as const;
+export const SKILL_REPO_PROBLEMS = [
+  "name_taken",
+  "package_rules",
+  "scan_block",
+  "version_reused",
+  "version_not_newer",
+  "needs_skill_level",
+] as const;
+export const SKILL_REPO_ERRORS = [
+  "host_not_allowed",
+  "token_unreadable",
+  "sign_in_refused",
+  "branch_not_found",
+  "folder_not_found",
+  "no_skills",
+  "too_large",
+  "timed_out",
+  "fetch_failed",
+] as const;
+/** Longest message and repository text kept (repository text is cut, never trusted). */
+export const SKILL_REPO_TEXT_MAX = 500;
+export const SKILL_REPO_NAME_MAX = 100;
+
+const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+const ts = () => timestamp({ withTimezone: true });
+const COMMIT = "^([0-9a-f]{40}|[0-9a-f]{64})$";
+const textMax = sql.raw(String(SKILL_REPO_TEXT_MAX));
+
+/**
+ * Site-wide (†): a git repository this Site gets skills from (KOBE-1188). One row is built in, the
+ * Site Skills Repo (made by the migration, never added or removed); a topic tag may have one. The
+ * token is KOBE-107 envelope text bound to the row and its address, so another address never gets
+ * it; no API returns it. `revision` rises with every change, so a check that read the old address
+ * writes nothing. No team data, no person but the Site admin who last changed it.
+ */
+export const skillRepos = pgTable(
+  "skill_repos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: text().$type<(typeof SKILL_REPO_KINDS)[number]>().notNull(),
+    tagId: uuid().references(() => registryTags.id),
+    url: text().notNull(),
+    branch: text().notNull().default("main"),
+    /** The folder holding one directory per skill; empty: the root. */
+    folder: text().notNull().default("skills"),
+    enabled: boolean().notNull().default(true),
+    tokenSealed: text(),
+    tokenUsername: text(),
+    /** Masked display hint (last four characters of a long token at most). */
+    tokenHint: text(),
+    revision: integer().notNull().default(1),
+    /** When the next check is due; null: now. */
+    nextCheckAt: ts(),
+    /** Someone pressed Check now; cleared by the check. */
+    checkRequestedAt: ts(),
+    lastCheckedAt: ts(),
+    /** The commit the entries were read at (the last check that could read the repository). */
+    commit: text(),
+    errorCode: text().$type<(typeof SKILL_REPO_ERRORS)[number]>(),
+    errorMessage: text(),
+    /** Failed checks in a row. */
+    failures: integer().notNull().default(0),
+    updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: ts().notNull().defaultNow(),
+    updatedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [
+    unique("skill_repos_tag").on(t.tagId),
+    uniqueIndex("skill_repos_one_site")
+      .on(t.kind)
+      .where(sql`${t.kind} = 'site'`),
+    check("skill_repos_kind", sql`${t.kind} IN (${list(SKILL_REPO_KINDS)})`),
+    check("skill_repos_tag_kind", sql`(${t.kind} = 'topic') = (${t.tagId} IS NOT NULL)`),
+    check(
+      "skill_repos_url",
+      sql`${t.url} ~ '^https://[^/?#@[:space:]]+/[^?#[:space:]]*$' AND char_length(${t.url}) <= 2048`,
+    ),
+    check("skill_repos_branch", sql`char_length(${t.branch}) BETWEEN 1 AND 100`),
+    check("skill_repos_folder", sql`char_length(${t.folder}) <= 200`),
+    check(
+      "skill_repos_token",
+      sql`(${t.tokenSealed} IS NULL) = (${t.tokenHint} IS NULL)
+        AND (${t.tokenSealed} IS NULL) = (${t.tokenUsername} IS NULL)
+        AND (${t.tokenSealed} IS NULL OR (${t.tokenSealed} ~ '^e1\\.[A-Za-z0-9_.-]+$'
+          AND char_length(${t.tokenSealed}) <= ${sql.raw(String(CONNECTOR_GRANT_SEALED_MAX))}))
+        AND (${t.tokenHint} IS NULL OR char_length(${t.tokenHint}) <= ${sql.raw(String(CONNECTOR_GRANT_HINT_MAX))})`,
+    ),
+    check(
+      "skill_repos_commit",
+      sql`${t.commit} IS NULL OR ${t.commit} ~ ${sql.raw(`'${COMMIT}'`)}`,
+    ),
+    check(
+      "skill_repos_error",
+      sql`(${t.errorCode} IS NULL) = (${t.errorMessage} IS NULL)
+        AND (${t.errorCode} IS NULL) = (${t.failures} = 0)
+        AND (${t.errorCode} IS NULL OR ${t.errorCode} IN (${list(SKILL_REPO_ERRORS)}))
+        AND (${t.errorMessage} IS NULL OR char_length(${t.errorMessage}) <= ${textMax})
+        AND ${t.failures} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Site-wide (†): what each skill of a Skills Repo is to this Site, as the last check that could
+ * read the repository found it. The package's bytes are in the object store under their hash, so
+ * what a Site admin is shown is what is later published, whatever the repository says by then.
+ * `skill_id` is the Catalog skill a topic repository's skill became once approved; the Site Skills
+ * Repo's are Kaiju's own by publisher and leave it empty.
+ */
+export const skillRepoEntries = pgTable(
+  "skill_repo_entries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    repoId: uuid()
+      .notNull()
+      .references(() => skillRepos.id, { onDelete: "cascade" }),
+    /** The skill's directory name (repository text, made printable and cut). */
+    name: text().notNull(),
+    state: text().$type<(typeof SKILL_REPO_ENTRY_STATES)[number]>().notNull(),
+    problem: text().$type<(typeof SKILL_REPO_PROBLEMS)[number]>(),
+    problemMessage: text(),
+    skillId: uuid().references(() => registrySkills.id),
+    /** The commit this was read at. */
+    commit: text().notNull(),
+    semver: text(),
+    /** The package's hash, its bytes' key in the object store, and its parsed manifest. */
+    packageHash: text(),
+    packageStorageKey: text(),
+    packageSizeBytes: integer(),
+    manifest: jsonb().$type<Record<string, unknown>>(),
+    verdict: scanVerdict(),
+    scan: jsonb().$type<Record<string, unknown>>(),
+    createdAt: ts().notNull().defaultNow(),
+    updatedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [
+    unique("skill_repo_entries_name").on(t.repoId, t.name),
+    unique("skill_repo_entries_skill").on(t.skillId),
+    index("skill_repo_entries_state_idx").on(t.repoId, t.state),
+    check(
+      "skill_repo_entries_name_size",
+      sql`char_length(${t.name}) BETWEEN 1 AND ${sql.raw(String(SKILL_REPO_NAME_MAX))}`,
+    ),
+    check("skill_repo_entries_state", sql`${t.state} IN (${list(SKILL_REPO_ENTRY_STATES)})`),
+    check(
+      "skill_repo_entries_problem",
+      sql`(${t.problem} IS NOT NULL) = (${t.state} IN ('conflicting', 'invalid', 'held_back'))
+        AND (${t.problem} IS NULL) = (${t.problemMessage} IS NULL)
+        AND (${t.problem} IS NULL OR ${t.problem} IN (${list(SKILL_REPO_PROBLEMS)}))
+        AND (${t.problemMessage} IS NULL OR char_length(${t.problemMessage}) <= ${textMax})`,
+    ),
+    check("skill_repo_entries_commit", sql`${t.commit} ~ ${sql.raw(`'${COMMIT}'`)}`),
+    check(
+      "skill_repo_entries_package",
+      sql`(${t.packageHash} IS NULL OR ${t.packageHash} ~ '^[0-9a-f]{64}$')
+        AND (${t.packageStorageKey} IS NULL) = (${t.packageSizeBytes} IS NULL)
+        AND (${t.packageStorageKey} IS NULL OR (${t.packageHash} IS NOT NULL
+          AND ${t.semver} IS NOT NULL AND ${t.manifest} IS NOT NULL AND ${t.scan} IS NOT NULL))
+        AND (${t.verdict} IS NULL) = (${t.scan} IS NULL)`,
+    ),
+    check(
+      "skill_repo_entries_offered",
+      sql`${t.state} NOT IN ('new', 'newer') OR ${t.packageStorageKey} IS NOT NULL`,
+    ),
+  ],
+);

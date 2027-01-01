@@ -333,6 +333,23 @@ export const SKILLS_EVENT_DOCS = {
       "`changed` (registryTeamId, judgeAlias, submissionRules, evalLimits, importAllowlist, scanner, mirror), `registryTeamId?`, `judgeAlias?`",
     when: "A Site admin changed the Registry settings (KOBE-330, SK20, SK21); never URLs or rule values",
   },
+  "skill.repo.check_failed": {
+    fields: "`repoId`, `host`, `error`",
+    when: "A check could not read a Skills Repo (`host_not_allowed`: its host is not in the egress ceiling); the first of a streak with that reason (system, KOBE-1188)",
+  },
+  "skill.repo.checked": {
+    fields:
+      "`repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone`",
+    when: "A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188)",
+  },
+  "skill.repo.skill_refused": {
+    fields: "`repoId`, `name`, `semver?`, `commit`, `problem`",
+    when: "A check refused a Skills Repo's skill, once per skill, version and reason (system, KOBE-1188)",
+  },
+  "skill.repo.updated": {
+    fields: "`repoId`, `kind`, `url`, `branch`, `folder`, `enabled`, `signIn`",
+    when: "A Site admin changed a Skills Repo's address, branch, folder, sign-in or switch; `signIn` says what happened to the stored token (none, kept, set, removed, dropped with the old address), never the token (KOBE-1188)",
+  },
   "skill.rescan.suspended": {
     fields:
       "`skillId`, `slug`, `version`, `scope` (team, personal, catalog), `registryVersionId`?, `ruleSetVersion`, `reason`?",

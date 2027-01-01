@@ -164,6 +164,14 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "Act on a published version (such as withdraw or revoke)",
         "Site admins and the skill's maintainers.",
       ],
+      ["get", "/v1/site/skill-repos", "List the Skills Repos and what the last check found"],
+      [
+        "patch",
+        "/v1/site/skill-repos/{id}",
+        "Change a Skills Repo's address, branch, folder, token or switch",
+        "The token is write-only; a new address drops the old one.",
+      ],
+      ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now"],
       ["get", "/v1/site/skills/default-syncs", "List Default sync jobs and their progress"],
       [
         "get",

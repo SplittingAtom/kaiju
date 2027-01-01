@@ -156,6 +156,7 @@ keys and aliases are refused (`MANIFEST_YAML_OPTIONS` for eemeli/yaml). Unknown 
 | `capabilities.packages.pip` / `.npm` | ≤ 50 requirement strings each, no whitespace                                                                                                                      |
 | `compatibility.kaiju` / `.pi`        | short version ranges, informational; `.kobe`, the pre-rename key, is still read, and when both `.kaiju` and `.kobe` are present they must be equal (else refused) |
 | `changelog`                          | 1–1024 characters                                                                                                                                                 |
+| `skillLevel`                         | the lowest skill level it works on (1; `KAIJU_SKILL_LEVEL`): a higher one than this Kaiju has is refused, or held back in a Skills Repo (KOBE-1188)               |
 
 Nothing in it grants anything: capabilities and any frontmatter never pre-approve tools.
 

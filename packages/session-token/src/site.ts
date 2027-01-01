@@ -12,7 +12,12 @@ import type { SessionSigningKey, SessionVerifyKeys } from "./keys.js";
  * Only the server holds the private key; the token is minted per job and lives five minutes.
  */
 export const SITE_EGRESS_AUDIENCE = "kobe.egress-proxy.site";
-export const SITE_EGRESS_PURPOSES = ["skill-mirror", "skill-import", "model-prices"] as const;
+export const SITE_EGRESS_PURPOSES = [
+  "skill-mirror",
+  "skill-import",
+  "skill-repos",
+  "model-prices",
+] as const;
 export type SiteEgressPurpose = (typeof SITE_EGRESS_PURPOSES)[number];
 export const SITE_EGRESS_TOKEN_TTL_SECONDS = 5 * 60;
 

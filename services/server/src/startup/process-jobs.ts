@@ -25,6 +25,7 @@ import { sweepOnLease } from "../pass-lease.js";
 import { LateScanner, SKILL_LATE_SCAN_LOCK, SKILL_LATE_SCAN_MS } from "../skills/late-scan.js";
 import { SKILL_EVAL_SWEEP_LEASE_KEY, type SkillEvalRunner } from "../skills/evals/runner.js";
 import { SKILL_MIRROR_SWEEP_MS, type SkillMirror } from "../skills/mirror/runner.js";
+import { SKILL_REPO_SWEEP_MS, type SkillRepoChecker } from "../skills/repos/checker.js";
 import type { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
 import type { S3Settings } from "../workspace-sync/s3.js";
@@ -71,6 +72,7 @@ export interface ProcessJobsContext {
   readonly evalRunner: EvalRunner | undefined;
   readonly externalScan: ExternalScanRunner | undefined;
   readonly skillMirror: SkillMirror | undefined;
+  readonly skillRepos: SkillRepoChecker | undefined;
   readonly skillEvalHub: SkillEvalHub | undefined;
   readonly skillEvalRunner: SkillEvalRunner | undefined;
   /** Agent scenario runs (KOBE-1032); swept with skill evals (`kickSkillEvals`). */
@@ -193,7 +195,7 @@ function lateScanJobs(c: ProcessJobsContext): ProcessJob[] {
 /** Skills: external scans (KOBE-341), the catalog mirror (KOBE-343), skill evals (KOBE-325). */
 function skillJobs(c: ProcessJobsContext): ProcessJob[] {
   const jobs: ProcessJob[] = [...lateScanJobs(c)];
-  const { externalScan, skillMirror, skillEvalHub, skillEvalRunner } = c;
+  const { externalScan, skillMirror, skillRepos, skillEvalHub, skillEvalRunner } = c;
   if (externalScan) {
     jobs.push(
       every("external-scan-sweep", EVAL_SWEEP_MS, c.log, "external skill scan sweep", () =>
@@ -211,6 +213,20 @@ function skillJobs(c: ProcessJobsContext): ProcessJob[] {
         return () => {
           clearInterval(timer);
           return skillMirror.idle();
+        };
+      }),
+    );
+  }
+  if (skillRepos) {
+    // Daily per repository, when due; kicked by Check now and a changed address.
+    jobs.push(
+      job("skill-repo-check", () => {
+        const timer = setInterval(() => skillRepos.kick(), SKILL_REPO_SWEEP_MS);
+        timer.unref();
+        skillRepos.kick();
+        return () => {
+          clearInterval(timer);
+          return skillRepos.idle();
         };
       }),
     );

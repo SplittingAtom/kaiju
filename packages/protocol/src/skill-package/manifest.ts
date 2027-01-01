@@ -24,6 +24,14 @@ export const MANIFEST_YAML_OPTIONS = {
   prettyErrors: false,
 } as const;
 
+/**
+ * The skill level of this Kaiju (KOBE-1188): raised by one when skills gain a new ability (a new
+ * manifest field, a new tool every skill may count on). A manifest that needs a higher one is
+ * refused, and a Skills Repo's skill is held back: the install keeps the version it has. Kaiju has
+ * no release numbers a skill could name instead. What each level added: docs/skill-package.md.
+ */
+export const KAIJU_SKILL_LEVEL = 1;
+
 /** Mirrors the server's changelog limit (KOBE-308) and the `*_changelog_size` checks. */
 export const CHANGELOG_MAX_CHARS = 1024;
 export const SUMMARY_MAX_CHARS = 280;
@@ -90,6 +98,8 @@ export const kaijuSkillManifestSchema = z.strictObject({
     })
     .optional(),
   changelog: z.string().trim().min(1).max(CHANGELOG_MAX_CHARS).optional(),
+  /** The lowest {@link KAIJU_SKILL_LEVEL} the skill works on; left out: any. */
+  skillLevel: z.int().min(1).max(KAIJU_SKILL_LEVEL).optional(),
 });
 
 export type KaijuSkillManifest = z.infer<typeof kaijuSkillManifestSchema>;

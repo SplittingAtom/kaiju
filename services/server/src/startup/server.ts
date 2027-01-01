@@ -27,8 +27,12 @@ import {
 import { withPassLease } from "../pass-lease.js";
 import { SkillEvalRunner } from "../skills/evals/runner.js";
 import { AgentScenarioRunner } from "../agents/scenarios/runner.js";
+import { signSiteEgressToken } from "@kaiju/session-token";
 import { egressProxyUrl, loadSkillMirrorConfig } from "../skills/mirror/config.js";
+import { mirrorHttpClient } from "../skills/mirror/http-client.js";
 import { SkillMirror } from "../skills/mirror/runner.js";
+import { IMPORT_FETCH_MAX_BYTES } from "../skills/import/service.js";
+import { SkillRepoChecker } from "../skills/repos/checker.js";
 import { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import { createAttachmentStager } from "../uploads/attach.js";
 import { createViewingReader } from "../workspace-files/viewing.js";
@@ -163,6 +167,8 @@ interface SkillServices {
   readonly evalRunner: EvalRunner | undefined;
   readonly externalScan: ExternalScanRunner | undefined;
   readonly skillMirror: SkillMirror | undefined;
+  /** Skills Repo checks (KOBE-1188). */
+  readonly skillRepos: SkillRepoChecker | undefined;
   readonly skillEvalHub: SkillEvalHub | undefined;
   readonly skillEvalRunner: SkillEvalRunner | undefined;
   /** Agent scenario runs (KOBE-1032): eval sandboxes like skill evals. */
@@ -173,6 +179,7 @@ const NO_SKILL_SERVICES: SkillServices = {
   evalRunner: undefined,
   externalScan: undefined,
   skillMirror: undefined,
+  skillRepos: undefined,
   skillEvalHub: undefined,
   skillEvalRunner: undefined,
   agentScenarioRunner: undefined,
@@ -231,6 +238,28 @@ function skillServices(
                 }
               : null,
             author: mirror.author,
+          })
+        : undefined,
+    // Reads through the egress proxy with a site egress token; nothing can be read without it.
+    skillRepos:
+      deps && blobs && sandbox
+        ? new SkillRepoChecker({
+            db: deps.database.db,
+            pool: deps.database.pool,
+            blobs,
+            envelope: deps.envelope,
+            http: ({ url, credentials, deadlineAt }) =>
+              mirrorHttpClient({
+                remote: url,
+                credentials,
+                deadlineAt,
+                proxy: {
+                  url: egressProxyUrl(sandbox.settings),
+                  token: () =>
+                    signSiteEgressToken("skill-repos", sandbox.sessionKeys["kobe.egress-proxy"]),
+                },
+                maxResponseBytes: IMPORT_FETCH_MAX_BYTES,
+              }),
           })
         : undefined,
     skillEvalHub: deps ? new SkillEvalHub(deps.listen) : undefined,
@@ -502,6 +531,7 @@ export async function startServer(
     ...(skills.evalRunner ? { evals: skills.evalRunner } : {}),
     ...(skills.externalScan ? { externalScan: skills.externalScan } : {}),
     ...(skills.skillMirror ? { skillMirror: skills.skillMirror } : {}),
+    ...(skills.skillRepos ? { skillRepos: skills.skillRepos } : {}),
     ...(workspaceSync ? { workspaceFiles: { sync: workspaceSync, waker } } : {}),
     skillEvals: {
       ...(skills.skillEvalHub ? { hub: skills.skillEvalHub } : {}),

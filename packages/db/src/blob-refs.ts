@@ -48,6 +48,8 @@ export const BLOB_REF_COLUMNS: readonly BlobRefColumn[] = [
   { table: "registry_versions", column: "package_storage_key", site: true }, // its package zip (KOBE-317)
   // A connector skill review's package zip (KOBE-1018); its files are catalog objects by digest.
   { table: "connector_skill_reviews", column: "package_storage_key", site: true },
+  // What a Skills Repo offers, kept as it was shown (KOBE-1188).
+  { table: "skill_repo_entries", column: "package_storage_key", site: true },
   { table: "skill_eval_runs", column: "bundle_key" }, // an eval's runtime zip (KOBE-325); its own tree
   { table: "skill_eval_runs", column: "fixtures_key" }, // its fixtures zip, same tree (KOBE-325)
 ];

@@ -5,6 +5,7 @@ import {
   canonicalZip,
   checkPackagePaths,
   hashedPackageFiles,
+  KAIJU_SKILL_LEVEL,
   kaijuSkillManifestSchema,
   MANIFEST_MAX_BYTES,
   LEGACY_MANIFEST_PATH,
@@ -177,6 +178,15 @@ function checkContract(names: readonly string[]): Result<never> | null {
   return fail(code, why);
 }
 
+/** The skill level a parsed manifest asks for (KOBE-1188); 1 when it names none or no number. */
+export function neededSkillLevel(manifest: unknown): number {
+  const level = (manifest as { skillLevel?: unknown } | null | undefined)?.skillLevel;
+  return Number.isSafeInteger(level) && (level as number) > 1 ? (level as number) : 1;
+}
+
+export const skillLevelMessage = (level: number): string =>
+  `it needs skill level ${level} and this Kaiju has ${KAIJU_SKILL_LEVEL}. Upgrade Kaiju to use it.`;
+
 /**
  * The manifest of a file set under either name (KOBE-825), read by {@link readManifest}; refused
  * when the set holds both names.
@@ -211,6 +221,8 @@ export function readManifest(
   } catch {
     return bad("not valid UTF-8 YAML (one document, unique keys, no aliases).");
   }
+  const level = neededSkillLevel(value);
+  if (level > KAIJU_SKILL_LEVEL) return bad(skillLevelMessage(level));
   const parsed = kaijuSkillManifestSchema.safeParse(value);
   if (!parsed.success) {
     const where = parsed.error.issues[0]?.path.join(".") || "(root)";

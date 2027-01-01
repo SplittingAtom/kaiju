@@ -224,6 +224,7 @@ describe("startServer (KOBE-709)", () => {
         "external-scan-sweep",
         "skill-late-scan",
         "skill-mirror-sweep",
+        "skill-repo-check",
         "skill-eval-hub",
         "skill-eval-sweep",
         "skill-eval-reaper",

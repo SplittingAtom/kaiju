@@ -200,6 +200,70 @@ export const SKILLS_EVENTS = {
   /** A site admin took a bundle hash off the blocklist (KOBE-81). */
   "skill.blocklist.removed": event("site", { bundleHash: z.string().regex(/^[0-9a-f]{64}$/) }),
 
+  // ── skill: Skills Repos (KOBE-1188); the address, ids, names, counts and codes, never a token ──
+  /**
+   * A Site admin changed a Skills Repo: the address, branch and folder Kaiju now reads and whether
+   * it reads at all. `signIn`: what happened to the stored token (`dropped`: the address changed).
+   */
+  "skill.repo.updated": event("site", {
+    repoId: id,
+    kind: z.enum(["site", "topic"]),
+    url: z.string().max(2048),
+    branch: z.string().max(100),
+    folder: z.string().max(200),
+    enabled: z.boolean(),
+    signIn: z.enum(["none", "kept", "set", "removed", "dropped"]),
+  }),
+  /**
+   * A check found something else than the one before it (system): how many of the repository's
+   * skills are in each state at that commit. A check that finds the same is not recorded.
+   */
+  "skill.repo.checked": event("site", {
+    repoId: id,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    new: count,
+    newer: count,
+    unchanged: count,
+    conflicting: count,
+    invalid: count,
+    heldBack: count,
+    gone: count,
+  }),
+  /**
+   * A check refused a skill of the repository (system), once per skill and reason: its name
+   * there, the version if it has one, and why.
+   */
+  "skill.repo.skill_refused": event("site", {
+    repoId: id,
+    name: z.string().max(100),
+    semver: z.string().max(32).optional(),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    problem: z.enum([
+      "name_taken",
+      "package_rules",
+      "scan_block",
+      "version_reused",
+      "version_not_newer",
+      "needs_skill_level",
+    ]),
+  }),
+  /** A check could not read the repository (system); the first of a streak with that reason. */
+  "skill.repo.check_failed": event("site", {
+    repoId: id,
+    host: z.string().max(253),
+    error: z.enum([
+      "host_not_allowed",
+      "token_unreadable",
+      "sign_in_refused",
+      "branch_not_found",
+      "folder_not_found",
+      "no_skills",
+      "too_large",
+      "timed_out",
+      "fetch_failed",
+    ]),
+  }),
+
   // ── skill: catalog tags and the Default sync (KOBE-314, SK5–SK8); ids, names and counts ──
   // ── promotion to the Site Registry (KOBE-333, SK19): ids, names and counts, never content ──
   /** A Builder asked to promote a team version; it waits for a Team admin (team log). */
