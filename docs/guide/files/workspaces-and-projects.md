@@ -155,6 +155,10 @@ commits it at once, with no checkout. The agent can commit a checkout itself wit
 `commit_project` tool, after your approval or a team rule allows it. See
 [Editing files](file-editor.md).
 
+In a project that saves changes directly, and in a shared folder attached to the conversation, there
+is no checkout: the agent prepares its files in My files and asks you before each save. See
+[Changes to shared files](../internet-and-approvals/approvals.md#changes-to-shared-files).
+
 Deleting a project is possible only once it has no files, conversations or project memory left.
 Members may still have working copies of it: the confirmation names how many hold uncommitted
 changes, and deleting the project discards them. If someone starts more uncommitted work before

@@ -132,6 +132,7 @@ export class Agent {
       execExtension: deps.exec?.extension,
       shareFiles: this.#caps().files,
       projectTools: this.#caps().projects,
+      sharedFileTools: this.#caps().sharedFileTools,
       skillDraftTools: this.#caps().skillDrafts,
       skillDraftAgentTools: this.#caps().skillDraftTools,
       agentDraftTools: this.#caps().agentDraftTools,
@@ -176,6 +177,7 @@ export class Agent {
           this.#tools.artifacts.failRun(runId, "run ended");
           this.#tools.shares.failRun(runId, "run ended");
           this.#tools.commits.failRun(runId, "run ended");
+          this.#tools.sharedFiles.failRun(runId, "run ended");
           this.#projectWriteRuns.delete(runId);
           this.#tools.skillDrafts.failRun(runId, "run ended");
           this.#tools.draftTools.failRun(runId, "run ended");
@@ -232,6 +234,7 @@ export class Agent {
           this.#tools.artifacts.failThread(threadId, reason);
           this.#tools.shares.failThread(threadId, reason);
           this.#tools.commits.failThread(threadId, reason);
+          this.#tools.sharedFiles.failThread(threadId, reason);
           this.#tools.skillDrafts.failThread(threadId, reason);
           this.#tools.draftTools.failThread(threadId, reason);
           this.#tools.agentDraftTools.failThread(threadId, reason);
@@ -260,6 +263,7 @@ export class Agent {
         this.#tools.artifacts.failAll("connection to Kaiju server lost");
         this.#tools.shares.failAll("connection to Kaiju server lost");
         this.#tools.commits.failAll("connection to Kaiju server lost");
+        this.#tools.sharedFiles.failAll("connection to Kaiju server lost");
         this.#tools.skillDrafts.failAll("connection to Kaiju server lost");
         this.#tools.draftTools.failAll("connection to Kaiju server lost");
         this.#tools.agentDraftTools.failAll("connection to Kaiju server lost");

@@ -63,6 +63,23 @@ export interface SaveRequest {
   readonly message?: string | undefined;
   /** `kind: "agent"` with the thread and run for a run's save; default: the owner, a user. */
   readonly author?: CommitAuthor;
+  /**
+   * The caller's own condition (KOBE-1211), asked in every planning step, the last time under the
+   * project's lock right before the version is written. `written`: what this save puts where. It
+   * throws {@link SaveStopped} to save nothing, and must take no locks.
+   */
+  readonly check?: (tx: KaijuTx, written: readonly PlannedWrite[]) => Promise<void>;
+}
+
+/** Thrown by {@link SaveRequest.check}; passes through {@link saveDirectly}. */
+export class SaveStopped extends Error {}
+
+/** One file a save writes. */
+export interface PlannedWrite {
+  readonly path: string;
+  readonly sha256: string;
+  readonly size: number;
+  readonly executable: boolean;
 }
 
 export interface SavedFile {
@@ -333,7 +350,35 @@ async function plan(
     pathOf.set(sha256, path);
   }
   const uploads = uploadsOf(prefix, req);
-  return { kind, files: next, written, copies: [...copies.values()], pathOf, uploads };
+  const planned = { kind, files: next, written, copies: [...copies.values()], pathOf, uploads };
+  await req.check?.(tx, writesOf(planned));
+  return planned;
+}
+
+const writesOf = (p: Pick<Plan, "files" | "written">): PlannedWrite[] =>
+  p.written.map((path) => {
+    const { sha256, size, executable } = p.files.get(path) as PlannedFile;
+    return { path, sha256, size, executable };
+  });
+
+export type SavePreview =
+  | {
+      readonly status: "changes";
+      /** The version the changes were judged against; 0: none yet. */
+      readonly headSeq: number;
+      readonly written: readonly PlannedWrite[];
+    }
+  | Exclude<SaveResult, { status: "saved" }>;
+
+/** What {@link saveDirectly} would do now: step 1 alone, without a lock. Changes nothing. */
+export async function previewSave(deps: SaveDeps, req: SaveRequest): Promise<SavePreview> {
+  const { teamId } = req.owner;
+  return withTeam(deps.db, teamId, async (tx) => {
+    const planned = await plan(tx, deps, req, false);
+    if (!isPlan(planned)) return planned as Exclude<SaveResult, { status: "saved" }>;
+    const head = await headOf(tx, teamId, req.projectId);
+    return { status: "changes", headSeq: head?.seq ?? 0, written: writesOf(planned) };
+  });
 }
 
 /** The version's message when the caller gave none. Names the file of a one-file save. */

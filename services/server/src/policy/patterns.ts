@@ -1,4 +1,5 @@
 import {
+  ALWAYS_ASK_TOOLS,
   BUILTIN_TOOLS,
   canonicalJson,
   GLOB_MAX_LENGTH,
@@ -168,12 +169,16 @@ export function isLiteralGlob(glob: string): boolean {
   return true;
 }
 
+export const ALWAYS_ASKS_MESSAGE = "Changes to shared files are approved each time.";
+
 /**
  * Allow rules (team and user) must name what they allow: exactly one built-in, or tools of one
  * connector (literal `mcp__<server>__` prefix). No blanket allow (`*`, `mcp__*`, `*_issue`): that
- * would turn every prompt off at once, which D29's "no bypass mode" rules out.
+ * would turn every prompt off at once, which D29's "no bypass mode" rules out. Nor a tool that asks
+ * every time (KOBE-1211): such a rule can't be made, and one in the database is not loaded.
  */
 export function allowGlobScoped(glob: string): boolean {
+  if (ALWAYS_ASK_TOOLS.includes(glob)) return false;
   if (Object.hasOwn(BUILTIN_TOOLS, glob)) return true;
   return MCP_CONNECTOR_PREFIX.test(literalPrefix(glob));
 }

@@ -3,6 +3,8 @@ import { neutralizeMemoryMarkers } from "./memory-fence.js";
 import { sanitizeRememberInput } from "./memory-tools.js";
 import {
   TOOL_COMMIT_PROJECT,
+  TOOL_DELETE_SHARED_FILES,
+  TOOL_SAVE_SHARED_FILES,
   TOOL_RECALL,
   TOOL_REMEMBER,
   TOOL_SHOW_MEMORY_ITEM,
@@ -27,6 +29,8 @@ import {
  *    the user has open, added the same way;
  *  - `project_write` (KOBE-580): the viewer may edit the run's project (`run.start.project.access`
  *    is `write`); `commit_project` is active only then (registerProjectHooks).
+ *  - `shared_files_write` (KOBE-1211): the run has a shared folder or project the member may save
+ *    to; `save_shared_files` and `delete_shared_files` are active only then.
  * An unreadable or malformed file means no tools and no text (fail closed).
  */
 export interface MemoryRunFile {
@@ -50,6 +54,8 @@ export interface MemoryRunFile {
   readonly conflictsLive: string;
   /** The viewer may edit the run's project (KOBE-580): `commit_project` is listed. */
   readonly projectWrite: boolean;
+  /** The run has a place the shared file tools may save to (KOBE-1211): they are listed. */
+  readonly sharedFilesWrite: boolean;
   /**
    * The notes of the thread's earlier messages (KOBE-662), by their user message's timestamp: the
    * agent keeps them across Pi restarts (the server restarts Pi for every message), so each
@@ -72,6 +78,7 @@ const OFF: MemoryRunFile = {
   conflicts: "",
   conflictsLive: "",
   projectWrite: false,
+  sharedFilesWrite: false,
   picksNotes: new Map(),
 };
 
@@ -140,6 +147,8 @@ export function readMemoryRunFile(
     // Absent in files from an older agent: no write access (fail closed).
     const projectWrite = record.project_write ?? false;
     if (typeof projectWrite !== "boolean") return OFF;
+    const sharedFilesWrite = record.shared_files_write ?? false;
+    if (typeof sharedFilesWrite !== "boolean") return OFF;
     // Absent in files from an older agent: no earlier notes.
     const picksNotes = readPicksNotes(record.picks_notes);
     if (picksNotes === undefined) return OFF;
@@ -155,6 +164,7 @@ export function readMemoryRunFile(
       conflicts: conflicts || "",
       conflictsLive: conflictsLive || "",
       projectWrite,
+      sharedFilesWrite,
       picksNotes,
     };
   } catch {
@@ -356,11 +366,28 @@ export function registerProjectHooks(
   read?: (path: string) => string,
 ): void {
   const syncTools = () => {
-    const active = pi.getActiveTools().filter((name) => name !== TOOL_COMMIT_PROJECT);
     const write = readMemoryRunFile(file, read).projectWrite;
-    pi.setActiveTools(write ? [...active, TOOL_COMMIT_PROJECT] : active);
+    listTools(pi, [TOOL_COMMIT_PROJECT], write);
   };
   pi.on("input", syncTools as never);
+}
+
+/** The same for the shared file tools (KOBE-1211): only in runs with a place to save to. */
+export function registerSharedFilesHooks(
+  pi: MemoryHooksApi,
+  file: string | undefined,
+  read?: (path: string) => string,
+): void {
+  const syncTools = () => {
+    const write = readMemoryRunFile(file, read).sharedFilesWrite;
+    listTools(pi, [TOOL_SAVE_SHARED_FILES, TOOL_DELETE_SHARED_FILES], write);
+  };
+  pi.on("input", syncTools as never);
+}
+
+function listTools(pi: MemoryHooksApi, tools: readonly string[], listed: boolean): void {
+  const others = pi.getActiveTools().filter((name) => !tools.includes(name));
+  pi.setActiveTools(listed ? [...others, ...tools] : others);
 }
 
 /** `customType` of the mid-run sync conflict note (KOBE-492). */

@@ -115,6 +115,14 @@ describe("buildPiLaunch kaiju-tools (KOBE-128)", () => {
     ).toBeUndefined();
   });
 
+  it("tells the extension to register the shared file tools only with both (KOBE-1211)", () => {
+    const envOf = (over: object) =>
+      buildPiLaunch({ ...base, parentEnv, ...over }).env.KAIJU_TOOLS_SHARED_FILES;
+    expect(envOf({ toolsExtension: TOOLS, toolsSharedFiles: true })).toBe("1");
+    expect(envOf({ toolsExtension: TOOLS })).toBeUndefined();
+    expect(envOf({ toolsSharedFiles: true })).toBeUndefined();
+  });
+
   it("tells the extension to register save_skill_draft only with the extension and the skill drafts flag (KOBE-442)", () => {
     expect(
       buildPiLaunch({ ...base, parentEnv, toolsExtension: TOOLS, toolsSkillDrafts: true }).env

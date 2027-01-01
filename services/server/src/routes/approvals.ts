@@ -1,13 +1,20 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { z } from "zod";
 import { approvalResolutionBodySchema, approveAllBodySchema } from "@kaiju/protocol";
 import { ApprovalError } from "../approvals/index.js";
+import { compareSharedFile } from "../approvals/shared-file-comparison.js";
 import { approvalListQuerySchema } from "../approvals/view.js";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { actorOf } from "../authz/actor.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
+
+const fileIndex = z
+  .string()
+  .regex(/^\d{1,3}$/)
+  .transform(Number);
 
 async function answer(c: Context, fn: () => Promise<Response>): Promise<Response> {
   try {
@@ -29,6 +36,8 @@ async function answer(c: Context, fn: () => Promise<Response>): Promise<Response
  * - `GET /v1/approvals/{id}/remember` — what the card may offer for it (KOBE-289): the remember
  *   scopes the team's limits allow with the expiry each would get, the exact-action pattern, and
  *   whether "Approve all waiting" is offered for its run.
+ * - `GET /v1/approvals/{id}/files/{index}` — one file of a shared files approval before and after
+ *   (KOBE-1211).
  * - `POST /v1/approvals/{id}` `{decision: allow|deny, remember?: {tool_glob, scope, exact?}}` —
  *   decide a pending approval; answers the decided approval.
  * - `POST /v1/approvals/approve-all` `{run_id, approval_ids}` — allow every listed pending
@@ -63,6 +72,20 @@ export function approvalRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariable
     if (!body) return invalidRequest(c, "Give run_id and 2 to 100 approval_ids of that run.");
     return answer(c, async () =>
       c.json({ approvals: await deps.approvals.approveAll(actorOf(c), body) }),
+    );
+  });
+
+  app.get("/:id/files/:index", async (c) => {
+    const id = param(c, "id", uuidSchema);
+    const index = param(c, "index", fileIndex);
+    if (!id.success || !index.success) return invalidRequest(c);
+    const { team_id: teamId, user_id: userId } = actorOf(c);
+    const files = { db: deps.database.db, blobs: deps.blobs };
+    const file = await compareSharedFile(files, { teamId, userId }, id.data, index.data);
+    if (file) return c.json(file);
+    return c.json(
+      { code: "approval_not_found", message: "There is no such file to compare." },
+      404,
     );
   });
 

@@ -142,6 +142,8 @@ describe("server-side tool registry", () => {
       [
         "bash",
         "commit_project",
+        "save_shared_files",
+        "delete_shared_files",
         "codemode",
         "create_artifact",
         "edit",

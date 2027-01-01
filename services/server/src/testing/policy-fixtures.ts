@@ -134,6 +134,16 @@ export const SAMPLE_INPUTS: Readonly<Record<string, JsonObject>> = {
   create_artifact: { kind: "markdown", title: "Notes", content: "# Notes" },
   update_artifact: { artifact_id: "5b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44", content: "# Notes v2" },
   commit_project: { message: "Update the report" },
+  save_shared_files: {
+    folder: "/workspace/projects/research",
+    message: "Update the plan",
+    files: [{ path: "plan.md", from: "/workspace/drafts/plan.md" }],
+  },
+  delete_shared_files: {
+    folder: "/workspace/projects/research",
+    message: "Tidy up",
+    files: [{ path: "old.md", base_sha256: "a".repeat(64) }],
+  },
   save_skill_draft: { folder: "weekly-report" },
   read_skill_draft: { draft_id: "7a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7" },
   edit_skill_draft: {

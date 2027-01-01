@@ -1,4 +1,4 @@
-import { ASK_USER_TOOL } from "@kaiju/protocol";
+import { ASK_USER_TOOL, isSharedFileTool } from "@kaiju/protocol";
 import type { PiEventFrame, PolicyCheckFrame } from "@kaiju/protocol/sandbox-wire";
 import { remember } from "./connection-limits.js";
 
@@ -32,6 +32,9 @@ export interface EndedAsk {
   readonly toolCallId: string;
 }
 
+/** Calls inside scripts whose approval the server asks after the check, kept per connection. */
+const NESTED_SERVER_APPROVED_MAX = 256;
+
 const key = (runId: string, callId: string) => `${runId}:${callId}`;
 
 export class NestedChecks {
@@ -42,6 +45,17 @@ export class NestedChecks {
   #asks: (EndedAsk & { readonly parent: string })[] = [];
   /** `ask_user` calls whose script ended, by `run_id:tool_call_id`. */
   readonly #endedAsks = new Set<string>();
+
+  /** Shared file calls inside scripts (KOBE-1211), by `run_id:tool_call_id`, oldest first. */
+  readonly #serverApproved = new Map<string, Waiting>();
+
+  /**
+   * Aborts when the script of this shared file call ends, so its card doesn't outlive it; undefined
+   * for a call outside a script.
+   */
+  scriptSignal(runId: string, toolCallId: string): AbortSignal | undefined {
+    return this.#serverApproved.get(key(runId, toolCallId))?.abort.signal;
+  }
 
   /** Whether the check's script has already ended: the call can't run, so it is refused. */
   parentEnded(frame: PolicyCheckFrame): boolean {
@@ -59,6 +73,9 @@ export class NestedChecks {
     if (frame.parent_tool_call_id === undefined) return;
     const parent = key(frame.run_id, frame.parent_tool_call_id);
     this.#waiting.set(key(frame.run_id, frame.request_id), { parent, abort });
+    if (isSharedFileTool(frame.tool)) {
+      this.#holdServerApproved(key(frame.run_id, frame.tool_call_id), parent);
+    }
     if (frame.tool !== ASK_USER_TOOL) return;
     this.#asks.push({
       parent,
@@ -67,6 +84,16 @@ export class NestedChecks {
       toolCallId: frame.tool_call_id,
     });
     if (this.#asks.length > NESTED_ASKS_MAX) this.#asks.shift();
+  }
+
+  #holdServerApproved(call: string, parent: string): void {
+    if (this.#serverApproved.has(call)) return;
+    this.#serverApproved.set(call, { parent, abort: new AbortController() });
+    if (this.#serverApproved.size <= NESTED_SERVER_APPROVED_MAX) return;
+    const oldest = this.#serverApproved.entries().next().value;
+    if (oldest === undefined) return;
+    oldest[1].abort.abort();
+    this.#serverApproved.delete(oldest[0]);
   }
 
   /** The check was answered. */
@@ -84,6 +111,9 @@ export class NestedChecks {
     const call = key(frame.run_id, event.toolCallId);
     remember(this.#ended, call, ENDED_CALLS_MAX);
     for (const waiting of this.#waiting.values()) {
+      if (waiting.parent === call) waiting.abort.abort();
+    }
+    for (const waiting of this.#serverApproved.values()) {
       if (waiting.parent === call) waiting.abort.abort();
     }
     const asks = this.#asks.filter((a) => a.parent === call);

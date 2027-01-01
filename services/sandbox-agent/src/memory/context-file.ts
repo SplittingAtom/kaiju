@@ -46,6 +46,8 @@ export interface MemoryFileContent {
   readonly conflictsLive?: string;
   /** The viewer may edit the run's project (KOBE-580): kaiju-tools lists `commit_project`. */
   readonly projectWrite?: boolean;
+  /** The run has a place to save shared files to (KOBE-1211): the shared file tools are listed. */
+  readonly sharedFilesWrite?: boolean;
   /**
    * The notes the thread's earlier messages were sent with (KOBE-662), `[user message timestamp,
    * text]`, oldest first: kept by the agent, since the server restarts Pi for every message.
@@ -69,6 +71,7 @@ export function memoryFileJson(content: MemoryFileContent): string {
     conflicts: content.conflicts ?? "",
     conflicts_live: content.conflictsLive ?? "",
     project_write: content.projectWrite === true,
+    shared_files_write: content.sharedFilesWrite === true,
     picks_notes: content.picksNotes ?? [],
   });
 }

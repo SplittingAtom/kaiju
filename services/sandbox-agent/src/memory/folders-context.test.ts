@@ -28,9 +28,34 @@ describe("foldersContextText (KOBE-1208, AT5)", () => {
       '- /workspace/projects/research/ (the user can only read it), name: "Research", description: "Market notes"',
     );
     expect(text).toContain('(the user can change it), name: "Press"');
-    expect(text).toContain("read-only to you");
-    expect(text).toContain("You have no tool that saves to a shared folder");
-    expect(text).not.toMatch(/save_to_folder|commit_project|Archived|NOT AVAILABLE/);
+    expect(text).toContain("read-only copies");
+    expect(text).toContain("call save_shared_files with that hash as base_sha256");
+    expect(text).not.toMatch(/commit_project|Archived|NOT AVAILABLE/);
+  });
+
+  it("names the save tools only when they can save to one of the folders (KOBE-1211)", () => {
+    const none = [
+      folder(),
+      folder({ access: "write", archived: true }),
+      folder({ access: "write", unavailable: "folder_limit" }),
+    ];
+    const write = (folders: RunFolderContext[]) =>
+      memoryRunFileContent(
+        undefined,
+        NONCE,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        folders,
+      );
+    expect(write(none).project).toContain("You can't save to any of them");
+    expect(write(none).project).not.toContain("save_shared_files");
+    expect(write(none).sharedFilesWrite).toBe(false);
+    expect(write([...none, folder({ access: "write" })]).sharedFilesWrite).toBe(true);
   });
 
   it("is absent without folders", () => {

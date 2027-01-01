@@ -1,6 +1,8 @@
 import {
+  ALWAYS_ASK_TOOLS,
   canonicalJson,
   isActiveRunStatus,
+  isSharedFileTool,
   parseMcpToolName,
   type ActorContext,
   type ApprovalResolutionBody,
@@ -11,6 +13,7 @@ import { eq, sql, users, withTeam, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { insertUserAllowRule, type ApprovedCall } from "../policy/remember.js";
+import { ALWAYS_ASKS_MESSAGE } from "../policy/patterns.js";
 import { readTeamRememberLimits } from "../policy/remember-limits-store.js";
 import { isViewedFileAsk, VIEWED_FILE_NOT_REMEMBERED } from "../policy/viewed-file-guard.js";
 import { isKaijuAdminAsk, KAIJU_ADMIN_NOT_REMEMBERED } from "../policy/kaiju-admin-guard.js";
@@ -47,12 +50,14 @@ const STALE_CONNECTION_SECONDS = WIRE_DEFAULTS.staleConnectionMs / 1000;
  */
 /**
  * A write into the project's shared state: a `remember` into project memory (KOBE-156) or a
- * `commit_project` (KOBE-579; `propose_project_file` was removed in WS-7). The server does it only
+ * `commit_project` (KOBE-579; `propose_project_file` was removed in WS-7), and the agent's shared
+ * file tools (KOBE-1211). The server does it only
  * against its approval, which it verifies and consumes itself.
  */
 export function isProjectWrite(tool: string, input: unknown): boolean {
   // KOBE-767 (review M2): an agent's commit to a Repo is approved as its own subject.
   if (tool === "commit_project" || tool === "commit_repo") return true;
+  if (isSharedFileTool(tool)) return true;
   return (
     tool === "remember" &&
     typeof input === "object" &&
@@ -90,6 +95,9 @@ export async function decideApproval(
       400,
       "A commit to a Repo is approved each time; it can't be remembered.",
     );
+  }
+  if (body.remember !== undefined && ALWAYS_ASK_TOOLS.includes(head.tool)) {
+    throw new ApprovalError("invalid_remember", 400, ALWAYS_ASKS_MESSAGE);
   }
   // The server's own descriptor of the approved tool (KOBE-289): risk and source decide which
   // remember choices are allowed. Resolved outside the transaction (the registry reads on its own).
