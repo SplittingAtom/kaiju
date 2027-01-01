@@ -266,6 +266,24 @@ export function useFileActions({
     setNotice(`Moved this conversation to ${ref.name}`);
   };
 
+  /** A shared folder attached to or taken off the conversation on screen (KOBE-1209). */
+  const attachHere = async (
+    folder: Pick<Project, "id" | "name">,
+    attach: boolean,
+    set: ((folderId: string, attach: boolean) => Promise<string | undefined>) | undefined,
+  ) => {
+    start();
+    const refused = await set?.(folder.id, attach);
+    if (refused !== undefined) {
+      return setActionError({ status: 0, code: "client_error", message: refused });
+    }
+    setNotice(
+      attach
+        ? `Attached ${folder.name} to this conversation`
+        : `Detached ${folder.name} from this conversation`,
+    );
+  };
+
   /** A note instead of an action (a refused drop, a file that opens nowhere). */
   const note = (message: string) => {
     setActionError(null);
@@ -291,6 +309,7 @@ export function useFileActions({
     createFolder,
     promoted,
     moveHere,
+    attachHere,
     note,
   };
 }

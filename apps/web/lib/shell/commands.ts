@@ -42,6 +42,7 @@ import {
   FolderPlusIcon,
   FolderKanbanIcon,
   FoldersIcon,
+  LinkIcon,
   GitBranchIcon,
   GitBranchPlusIcon,
   GitCommitHorizontalIcon,
@@ -90,6 +91,7 @@ import {
   ZoomOutIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
+  UnlinkIcon,
 } from "lucide-react";
 import { consoleHref } from "../admin/nav/paths";
 import type { ConsoleKind } from "../admin/nav/types";
@@ -557,6 +559,19 @@ const LIST = [
   },
   // A shared folder's row in the Workspace Rail (KOBE-1204).
   { id: "open-folder-page", name: "Open folder page", icon: FoldersIcon, scope: "file-menu" },
+  // ... to and from the conversation on screen, or the new one (KOBE-1209).
+  {
+    id: "attach-folder-here",
+    name: "Attach to this conversation",
+    icon: LinkIcon,
+    scope: "file-menu",
+  },
+  {
+    id: "detach-folder-here",
+    name: "Detach from this conversation",
+    icon: UnlinkIcon,
+    scope: "file-menu",
+  },
   // Repos (KOBE-768, workspace-git G16, G19): on a project's row in Files. The host link's label
   // names the host ("Open on github.com"); Convert to repo… for owners and Workspace admins.
   { id: "open-repo-on-host", name: "Open on the host", icon: ExternalLinkIcon, scope: "file-menu" },
@@ -584,6 +599,14 @@ const LIST = [
     id: "draft-project",
     name: "Project for this conversation",
     icon: FolderKanbanIcon,
+    scope: "thread",
+    palette: true,
+  },
+  // Beside the composer (KOBE-1209, AT2): the shared folders the conversation's agent can read.
+  {
+    id: "attached-folders",
+    name: "Shared folders for this conversation",
+    icon: FoldersIcon,
     scope: "thread",
     palette: true,
   },

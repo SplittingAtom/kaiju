@@ -5,12 +5,14 @@ import type { Project } from "../../lib/projects/api";
 import { ResourceView } from "../admin/parts";
 import { useResource } from "../admin/use-resource";
 import { EmptyState, Section } from "../ui/console";
+import { useProjectsMoved } from "./use-folder-events";
 import { useFoldersApi } from "./use-folders";
 
 /** The projects a shared folder is attached to (UI5); never conversations, not even how many. */
 export function FolderUsedIn({ folder }: { readonly folder: Project }) {
   const api = useFoldersApi();
-  const { state } = useResource(() => api.usedIn(folder.id));
+  const { state, reload } = useResource(() => api.usedIn(folder.id));
+  useProjectsMoved(folder.teamId, reload);
   return (
     <Section
       title="Used in"

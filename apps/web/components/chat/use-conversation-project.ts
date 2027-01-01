@@ -6,6 +6,7 @@ import type { ProjectRef } from "../projects/project-work";
 import { visibilityOf } from "../../lib/chat/share";
 import { isThreadRunning, queuedRuns } from "../../lib/chat/thread-state";
 import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
+import { useConversationFolders } from "../folders/use-conversation-folders";
 import { ThreadOnScreenContext, useCancelThreadOpening } from "./thread-on-screen";
 
 const noSubscribe = () => () => {};
@@ -25,8 +26,8 @@ export function showsEditingMarks(
 
 /**
  * What the Files panel needs of the conversation on screen (KOBE-590, FP2, FP4): its project (or
- * the draft's, in a new conversation), whether the member may move it, and the two actions of a
- * project's menu. Needs the chat around it (the rail has it).
+ * the draft's, in a new conversation), its shared folders (KOBE-1209), whether the member may move
+ * it, and the two actions of a project's menu. Needs the chat around it (the rail has it).
  */
 export function useConversationProject() {
   const session = useContext(ChatSessionContext);
@@ -43,13 +44,14 @@ export function useConversationProject() {
   const summary = state?.summary;
   const onThread = typeof threadId === "string" && summary !== undefined;
   const activeProjectId = typeof threadId === "string" ? (summary?.projectId ?? null) : draft;
+  const folders = useConversationFolders(typeof threadId === "string" ? threadId : null, summary);
   const own = onThread && summary.readOnly !== true;
   const showEditing = onThread && showsEditingMarks(activeProjectId, summary);
 
   const newConversationIn = session
     ? (project: ProjectRef) => {
         cancelOpening();
-        session.setDraftProject(null);
+        session.endDraft();
         aui.threads.switchToNewThread();
         session.setDraftProject(project.id);
         // A switch that settles a frame later ends the draft's project again: set it once more.
@@ -88,5 +90,5 @@ export function useConversationProject() {
       }
     : undefined;
 
-  return { activeProjectId, showEditing, newConversationIn, moveHere, offerProject };
+  return { activeProjectId, showEditing, newConversationIn, moveHere, offerProject, folders };
 }

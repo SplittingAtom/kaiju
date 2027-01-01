@@ -99,6 +99,9 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     const projectId = k.addProject(name);
     return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
   }
+  if (area === "projects" && id && action === "folders") {
+    return k.attached.route("project", method, id, sub);
+  }
   if (area === "projects" && id && action === "files")
     return projectFiles(k, method, id, sub, body);
   if (area === "projects" && id && action === "commits") {

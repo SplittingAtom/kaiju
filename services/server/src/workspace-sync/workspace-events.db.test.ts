@@ -318,6 +318,30 @@ describe("GET /v1/workspace/events (KOBE-599)", () => {
     await panel.reader.cancel();
   });
 
+  it("moves for every member when a folder is attached, detached or marked (KOBE-1209)", async () => {
+    const w = await world();
+    await fx.activate(w.alice, w.team);
+    const alice = browserFor(w.alice, w.team);
+    const make = async (body: Record<string, unknown>) =>
+      (await alice.post("/v1/projects", body)).json.id as string;
+    const project = await make({ name: "Japan" });
+    const folder = await make({ name: "Research", kind: "folder" });
+    const panel = await events(w.bob, w.team);
+    expect(await panel.within()).toMatchObject({ event: "workspace.state" });
+    const attached = `/v1/projects/${project}/folders/${folder}`;
+    const mark = `/v1/projects/${folder}/attach-to-new`;
+    for (const change of [
+      () => alice.put(attached, {}),
+      () => alice.delete(attached),
+      () => alice.put(mark, {}),
+      () => alice.delete(mark),
+    ]) {
+      expect((await change()).status).toBe(200);
+      expect(await panel.within()).toMatchObject({ event: "workspace.changed" });
+    }
+    await panel.reader.cancel();
+  });
+
   it("refuses another team than the active one and a malformed query", async () => {
     const w = await world();
     const other = await fx.team(`wx-${randomBytes(3).toString("hex")}`, w.bob);

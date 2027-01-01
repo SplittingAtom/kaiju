@@ -75,7 +75,7 @@ export function useDraftProjectName(projectId: string | null): string | null {
 }
 
 /**
- * Ends the draft's project (NC4): what New conversation does before it opens a fresh draft. Needed
+ * Ends the draft's project (NC4) and its shared folders (KOBE-1209): what New conversation does before it opens a fresh draft. Needed
  * beyond `onThreadIdChange`, which says nothing when a new draft is already on screen. For the
  * same reason it also stops waiting for a thread the address asked for that has not opened yet
  * (KOBE-866 review H1): the runtime's new draft is already on screen in its place. A no-op
@@ -86,7 +86,7 @@ export function useEndDraftProject(): () => void {
   const cancelOpening = useCancelThreadOpening();
   return useCallback(() => {
     cancelOpening();
-    session?.setDraftProject(null);
+    session?.endDraft();
   }, [session, cancelOpening]);
 }
 

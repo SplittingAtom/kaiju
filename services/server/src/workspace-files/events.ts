@@ -5,7 +5,7 @@ import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 /**
  * What `GET /v1/workspace/events` (KOBE-599) compares: the head revision of the caller's own
  * (team, user) manifest, and one opaque digest of the team's projects (head commit, slug, name,
- * archived) with the caller's own checkouts. `owner` is always the session's team and user and
+ * archived), the shared folders attached to them (KOBE-1209) and the caller's own checkouts. `owner` is always the session's team and user and
  * every statement names both (inside `withTeam`, so RLS holds it to the team too): no input can
  * reach another member's or another team's rows, and the digest says only "something changed".
  */
@@ -22,6 +22,11 @@ export async function readWorkspaceVersions(
                      concat_ws(':', p.id, p.head_commit_id, p.slug, p.name, p.archived_at,
                                p.updated_at), ',' ORDER BY p.id)
                     FROM projects p WHERE p.team_id = ${owner.teamId}), '')
+        || '|' ||
+        coalesce((SELECT string_agg(
+                     concat_ws(':', a.project_id, a.folder_id), ','
+                     ORDER BY a.project_id, a.folder_id)
+                    FROM project_attached_folders a WHERE a.team_id = ${owner.teamId}), '')
         || '|' ||
         coalesce((SELECT string_agg(
                      concat_ws(':', c.project_id, c.base_commit_id, c.updated_at), ','

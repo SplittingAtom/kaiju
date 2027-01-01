@@ -10,12 +10,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
-import { splitProjectRows, visibleRows } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import {
   PROJECTS_FILTER_AT,
   shapeProjectRows,
-  unmountedProjectEntry,
+  sharedFolderRows,
 } from "../../lib/projects/files-panel";
 import {
   effectiveRole,
@@ -25,6 +24,7 @@ import {
   PROJECTS_FOLDER,
   ROLE_LABELS,
 } from "../../lib/projects/workspace";
+import { isProjectOnly, type ConversationFolder } from "../../lib/folders/conversation-folders";
 import type { MenuBindings } from "../../lib/shell/menu";
 import { rowBindings } from "../files/file-row-menus";
 import type { RowDecoration, TreeActions } from "../files/file-tree";
@@ -48,27 +48,7 @@ export function useFoldersInTree(tree: FileTree) {
 
   const shaped = useMemo(() => {
     const live = [...(folders?.values() ?? [])].filter((f) => f.archivedAt === null);
-    const loaded = new Map(loads);
-    const listed = (entries: readonly FileEntry[]) => ({
-      entries,
-      nextCursor: null,
-      loading: false,
-      error: null,
-    });
-    loaded.set(
-      "",
-      listed([
-        {
-          ...unmountedProjectEntry({ slug: "", updatedAt: "" }),
-          name: PROJECTS_FOLDER,
-          path: PROJECTS_FOLDER,
-        },
-      ]),
-    );
-    loaded.set(PROJECTS_FOLDER, listed(live.map((f) => unmountedProjectEntry(f))));
-    const rows = splitProjectRows(
-      visibleRows(loaded, new Set([...expanded, PROJECTS_FOLDER]), limits),
-    ).projects;
+    const rows = sharedFolderRows(live, { folders: loads, expanded, limits });
     return shapeProjectRows(rows, {
       projects: folders ?? new Map<string, Project>(),
       activeSlug: undefined,
@@ -104,6 +84,33 @@ export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
 const notHere = (name: string) =>
   `${name} isn't attached to this conversation, so its files can't be mentioned`;
 
+/** The conversation on screen, or the new one, as far as the rows need it (KOBE-1209). */
+export interface FoldersHere {
+  /** What is attached to it, and whether the agent can read it. */
+  readonly folders: readonly ConversationFolder[];
+  /** Only its owner attaches. */
+  readonly canChange: boolean;
+  set(folderId: string, attach: boolean): Promise<string | undefined>;
+}
+
+/** Attach to / Detach from this conversation: not for a folder its project has. */
+function hereBindings(
+  folder: Project,
+  here: FoldersHere | null,
+  run: (folder: Project, attach: boolean) => void,
+): MenuBindings {
+  if (here === null || !here.canChange) return {};
+  const held = here.folders.find((f) => f.id === folder.id);
+  if (held === undefined) {
+    return folder.archivedAt === null
+      ? { "attach-folder-here": { onSelect: () => run(folder, true) } }
+      : {};
+  }
+  return isProjectOnly(held)
+    ? {}
+    : { "detach-folder-here": { onSelect: () => run(folder, false) } };
+}
+
 /**
  * What the section's rows do: open and read, the folder's page, and for members who can edit it the
  * file actions of a project that saves directly (KOBE-1203): rename, move and delete here, Upload and
@@ -118,11 +125,12 @@ export function folderTreeActions({
   onMention,
   onOpenPage,
   usedIn,
+  here = null,
 }: {
   readonly work: FoldersInTree;
   readonly act: Pick<
     ReturnType<typeof useFileActions>,
-    "setDialog" | "download" | "copyPath" | "note"
+    "setDialog" | "download" | "copyPath" | "note" | "attachHere"
   >;
   /** Slugs whose files the member may change (`WorkspaceProjects.writable`). */
   readonly checkedOut: ReadonlySet<string> | undefined;
@@ -132,6 +140,8 @@ export function folderTreeActions({
   readonly onOpenPage: (folderId: string) => void;
   /** "Used in (N threads)" of a file. */
   readonly usedIn: (entry: FileEntry) => MenuBindings;
+  /** The conversation on screen; null outside the chat. */
+  readonly here?: FoldersHere | null;
 }): TreeActions {
   const nothing = () => undefined;
   const mentionRefusal = (path: string) => {
@@ -162,7 +172,9 @@ export function folderTreeActions({
       if (!isProjectFolder(entry.path)) return undefined;
       const folder = work.folderOf(entry.path);
       const role = folder ? ROLE_LABELS[effectiveRole(folder)] : undefined;
+      const held = here?.folders.find((f) => f.id === folder?.id);
       return {
+        active: held !== undefined && held.available !== false,
         label: folder?.name ?? entry.name,
         title: [folder?.name ?? entry.name, folder?.description, role].filter(Boolean).join(" · "),
         icon: expanded.has(entry.path) ? FolderOpenIcon : FolderClosedIcon,
@@ -190,8 +202,43 @@ export function folderTreeActions({
         // The path is the sandbox's: nothing is there while the folder isn't.
         ...(mounted && copyPath ? { "copy-file-path": copyPath } : {}),
         ...(folder && isProjectFolder(entry.path)
+          ? hereBindings(folder, here, (f, attach) => void act.attachHere(f, attach, here?.set))
+          : {}),
+        ...(folder && isProjectFolder(entry.path)
           ? { "open-folder-page": { onSelect: () => onOpenPage(folder.id) } }
           : {}),
+      };
+    },
+  };
+}
+
+/**
+ * The Projects tree with the folders attached to its projects (AT1): their rows do what they do in
+ * the Shared Folders section, and say that they are links.
+ */
+export function withFolderLinks(
+  projects: TreeActions,
+  folders: TreeActions,
+  work: Pick<FoldersInTree, "folderOf">,
+): TreeActions {
+  const of = (path: string) => (work.folderOf(path) === undefined ? projects : folders);
+  return {
+    ...projects,
+    onOpenFile: (entry) => of(entry.path).onOpenFile?.(entry),
+    bindings: (entry) => of(entry.path).bindings(entry),
+    noDrops: (path) => work.folderOf(path) !== undefined,
+    dropRefusal: (path) => of(path).dropRefusal?.(path),
+    mentionRefusal: (path) => of(path).mentionRefusal?.(path),
+    decorate: (entry) => {
+      const shown = of(entry.path).decorate?.(entry);
+      const folder = work.folderOf(entry.path);
+      if (shown === undefined || folder === undefined) return shown;
+      const words = folder.archivedAt === null ? "attached" : "attached, archived";
+      return {
+        ...shown,
+        title: `${shown.title} · ${words}`,
+        description: `${words}, ${shown.description}`,
+        chips: <span className={CHIP}>{words}</span>,
       };
     },
   };

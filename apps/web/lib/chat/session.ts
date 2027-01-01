@@ -13,6 +13,8 @@ import { AutoOpenEditsStore, EditDraftStore, FileReviewStore } from "../files/ed
 import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
+import { createAttachedApi, type AttachedApi } from "../folders/attached-api";
+import { DraftFolderStore } from "../folders/draft-folders";
 import type { ContextStarterMember, SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
 import type { DictationModeView } from "./dictation";
 import type { ApiResult } from "../api/client";
@@ -139,6 +141,10 @@ export class ChatSession {
   readonly notebookRuns = new NotebookExecStore();
   /** Connectors turned off before the first message (KOBE-451 review MEDIUM-3). */
   readonly draftConnectors = new DraftConnectorStore();
+  /** Shared folders attached or taken off before the first message (KOBE-1209). */
+  readonly draftFolders = new DraftFolderStore();
+  /** What the first send takes marked folders off a conversation with (KOBE-1209). */
+  readonly attachedApi: AttachedApi;
   /** MCP Apps `ui/message` items as chips per composer draft (KOBE-490); never sent by themselves. */
   readonly appItems = new AppItemStore();
   /** The composers' texts by draft, for a draft handed to the other pane (KOBE-940). */
@@ -257,6 +263,7 @@ export class ChatSession {
         return res.ok || res.error.code !== "team_mismatch";
       },
     });
+    this.attachedApi = createAttachedApi(options.teamId, options.fetchFn);
     this.#options = options;
     options.listSync?.subscribe((threadId) => this.#listChanged(threadId));
   }
@@ -402,6 +409,12 @@ export class ChatSession {
     this.#nextProjectId = projectId;
     this.#projectIssue = null;
     this.#notifyDraftProject();
+  }
+
+  /** The draft ends (another conversation, New conversation): its project and folders go with it. */
+  endDraft(): void {
+    this.setDraftProject(null);
+    this.draftFolders.clear();
   }
 
   /** The draft's project for the thread being created; the next draft starts without one. */
@@ -711,6 +724,11 @@ export class ChatSession {
       this.#options.listSync?.post(threadId);
     }
     return res;
+  }
+
+  /** A conversation's shared folders changed here (KOBE-1209): the other tabs read them again. */
+  foldersChanged(threadId: string): void {
+    this.#options.listSync?.post(threadId);
   }
 
   /**

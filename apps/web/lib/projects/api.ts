@@ -49,6 +49,8 @@ export interface Project {
   readonly repoConversion?: "running" | "failed" | null | undefined;
   /** KOBE-1201 (SF3): who may edit a shared folder besides its owners and Workspace admins. */
   readonly editAccess?: ProjectEditAccess | undefined;
+  /** KOBE-1209 (AT9): a shared folder every new conversation gets. Absent on projects. */
+  readonly attachToNew?: boolean | undefined;
 }
 
 export interface ProjectMember {

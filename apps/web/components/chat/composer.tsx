@@ -27,6 +27,12 @@ import { refusedPiCommand } from "../../lib/shell/pi-commands";
 import { shortcutOf } from "../../lib/shell/shortcuts";
 import { useBindCommands, useBoundCommands } from "../shell/command-bindings";
 import { cn } from "../../lib/utils";
+import {
+  AttachedFolderNames,
+  ComposerFolderChips,
+  ComposerFolders,
+} from "../folders/composer-folders";
+import { useConversationFolders } from "../folders/use-conversation-folders";
 import { ComposerSelectors, useComposerPicker, useFoldedSelectors } from "./composer-selectors";
 import { ModelWarning } from "./model-picker";
 import { useComposerHandover } from "./use-composer-handover";
@@ -112,6 +118,7 @@ export function Composer({
   const picker = useComposerPicker(extras);
   // KOBE-450: the selectors leave the toolbar once the thread has its first prompt.
   const started = remoteId !== undefined;
+  const folders = useConversationFolders(remoteId ?? null, state.summary);
   // A fork at a prompt opens with that prompt as its draft (KOBE-216), once.
   useEffect(() => {
     if (remoteId === undefined) return;
@@ -205,7 +212,11 @@ export function Composer({
 
   if (pendingDeletion) return <DeletionReadOnlyBanner pending={pendingDeletion} footer={footer} />;
   if (opening) return <ComposerOpening key={opening.id} opening={opening} footer={footer} />;
-  if (readOnly && !inTrash) return <ReadOnlyBanner footer={footer} />;
+  if (readOnly && !inTrash) {
+    return (
+      <ReadOnlyBanner footer={footer} folders={<AttachedFolderNames conversation={folders} />} />
+    );
+  }
   if (inTrash) {
     return <TrashBanner onRestore={() => void aui.threadListItem.unarchive()} footer={footer} />;
   }
@@ -239,6 +250,7 @@ export function Composer({
           <MentionPicker input={input} onPick={rowDrop.pick} />
           <SlashMenu input={input} />
           <ComposerAttachments draft={draft} threadId={remoteId} />
+          <ComposerFolderChips conversation={folders} onRemoved={() => input.current?.focus()} />
           <MentionChips draft={draft} onRemoved={() => input.current?.focus()} />
           <AppContextChips draft={draft} />
           <AppItemChips draft={draft} />
@@ -284,6 +296,7 @@ export function Composer({
             started={started}
             picker={picker}
             folded={folded}
+            folders={<ComposerFolders conversation={folders} />}
             dictation={dictation}
             text={text}
             queue={queue}

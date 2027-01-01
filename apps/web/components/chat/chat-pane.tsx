@@ -86,7 +86,7 @@ export function usePaneRuntime({
   );
   const changeThread = useCallback(
     (next: string | undefined) => {
-      session.setDraftProject(null);
+      session.endDraft();
       // The runtime switched itself (a row chosen, a first send): nothing to await (KOBE-866).
       markSwitched(next);
       setThreadId(next);

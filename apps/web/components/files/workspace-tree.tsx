@@ -17,6 +17,7 @@ import {
   shapeProjectRows,
   unmountedDragRefusal,
   unmountedProjectEntry,
+  withAttachedFolders,
 } from "../../lib/projects/files-panel";
 import {
   dropRefusal,
@@ -30,6 +31,7 @@ import {
 } from "../../lib/projects/workspace";
 import type { Project } from "../../lib/projects/api";
 import { IconAction } from "../shell/icon-action";
+import { useAttachedToOpenProjects } from "../folders/use-attached-to-projects";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import type { RepoInfo } from "../projects/workspace-repos";
 import { mayConvert, repoRowWords } from "../projects/repo-row";
@@ -154,6 +156,13 @@ export function useProjectsInTree(
     showAll,
   ]);
 
+  const attached = useAttachedToOpenProjects(ctx, tree.expanded);
+  const rows = useMemo(
+    () => withAttachedFolders(shaped.rows, attached, tree),
+    // The tree object is new on each render; these are what the rows come from.
+    [shaped.rows, attached, tree.folders, tree.expanded, tree.limits],
+  );
+
   const projectOf = (path: string): KnownAccess | undefined => {
     const access = accessOf(path);
     return access.kind !== "none" && access.project ? (access as KnownAccess) : undefined;
@@ -234,7 +243,7 @@ export function useProjectsInTree(
   return {
     /** Projects whose folders take changes: checked out, or saved directly (KOBE-1203). */
     checkedOut: ctx?.writable,
-    rows: shaped.rows,
+    rows,
     hidden: shaped.hidden,
     filter,
     setFilter,

@@ -60,6 +60,11 @@ describe("who changes a shared folder's attachments and mark (KOBE-1208)", () =>
       naming(
         /\b(?:threadAttachedFolders|projectAttachedFolders|thread_attached_folders|project_attached_folders)\b/,
       ),
-    ).toEqual(["projects/attached-folders.ts", "projects/member-folders.ts", "projects/mounts.ts"]);
+    ).toEqual([
+      "projects/attached-folders.ts",
+      "projects/member-folders.ts",
+      "projects/mounts.ts",
+      "workspace-files/events.ts", // reads it: open pages hear that an attachment changed
+    ]);
   });
 });

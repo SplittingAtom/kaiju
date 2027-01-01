@@ -10,6 +10,7 @@ import type { ApiError, ApiResult } from "../api/client";
 import type { ChatSession, DraftProjectIssue } from "./session";
 import { activityOfSummary } from "./thread-activity";
 import { placementCustom } from "./thread-groups";
+import type { DraftFolders } from "../folders/draft-folders";
 import type { ThreadSummary } from "./types";
 
 /** An API failure surfaced through assistant-ui (which expects rejected promises). */
@@ -82,6 +83,23 @@ function projectIssueOf(err: unknown): DraftProjectIssue | null {
   return gone ? { kind: "unusable", message: apiError.message } : null;
 }
 
+/** Refusals of a creation because of a shared folder of the draft (KOBE-1209), not its project. */
+const FOLDER_REFUSALS: Readonly<Record<string, string | undefined>> = {
+  folder_archived:
+    "A shared folder you attached is archived. Take it off to start this conversation.",
+  not_a_folder:
+    "One of the attached folders can't be used. Take it off to start this conversation.",
+  not_found:
+    "A shared folder you attached was deleted. Send your message again to start without it.",
+};
+
+function folderIssueOf(err: unknown, sent: readonly string[]): string | null {
+  const apiError = err instanceof ChatApiError ? err.apiError : undefined;
+  if (apiError === undefined || sent.length === 0) return null;
+  if (apiError.code === "folder_limit") return apiError.message;
+  return FOLDER_REFUSALS[apiError.code] ?? null;
+}
+
 export function createThreadListAdapter(
   session: ChatSession,
   { onError, onFetchFailed }: ThreadListAdapterOptions,
@@ -96,6 +114,26 @@ export function createThreadListAdapter(
 
   const meta = (thread: ThreadSummary) =>
     metadataOf(thread, session.provisionalTitle(thread.threadId));
+
+  /**
+   * Takes the marked folders the member removed off the conversation just created, before its first
+   * message (KOBE-1209). If one stays, nothing is sent: the conversation goes to Trash again.
+   */
+  const takeOff = async (threadId: string, folders: DraftFolders): Promise<void> => {
+    const answers = await Promise.all(
+      folders.removed.map((id) => session.attachedApi.detach({ kind: "thread", id: threadId }, id)),
+    );
+    // A folder deleted meanwhile is off as well.
+    const failed = answers.find((res) => !res.ok && res.error.code !== "not_found");
+    if (failed === undefined || failed.ok) return;
+    await api.trashThread(threadId).catch(() => undefined);
+    session.draftFolders.restore(
+      folders,
+      "A shared folder could not be taken off, so your message was not sent. Try again.",
+    );
+    onError(failed.error);
+    throw new ChatApiError(failed.error);
+  };
 
   return {
     async list(params) {
@@ -181,6 +219,9 @@ export function createThreadListAdapter(
       // test chat (the server refuses them there). Taken: the next new conversation starts on.
       const off =
         test === undefined && skillDraftId === undefined ? session.draftConnectors.take() : [];
+      const folders =
+        test === undefined && skillDraftId === undefined ? session.draftFolders.take() : undefined;
+      const added = folders?.added ?? [];
       const created = await unwrap(
         api.createThread(
           // Untitled on purpose: the server titles it after the first answer (KOBE-219).
@@ -196,14 +237,27 @@ export function createThreadListAdapter(
           thinking,
           skillDraftId,
           off,
+          added,
         ),
       ).catch((err: unknown) => {
         // A refused creation gives the draft its off connectors back.
         for (const id of off) session.draftConnectors.set(id, false);
         // NC5: the draft keeps its project, and the control says why it was refused.
-        if (projectId !== null) session.refuseDraftProject(projectId, projectIssueOf(err));
+        const folderIssue = folderIssueOf(err, added);
+        if (folders) session.draftFolders.restore(folders, folderIssue);
+        if (projectId !== null) {
+          const issue = folderIssue === null ? projectIssueOf(err) : null;
+          session.refuseDraftProject(projectId, issue);
+        }
         throw err;
       });
+      if (folders !== undefined && folders.removed.length > 0) {
+        await takeOff(created.threadId, folders).catch((err: unknown) => {
+          for (const id of off) session.draftConnectors.set(id, false);
+          if (projectId !== null) session.refuseDraftProject(projectId, null);
+          throw err;
+        });
+      }
       session.setProvisionalTitle(created.threadId, provisional);
       session.seed(created);
       return { remoteId: created.threadId, externalId: undefined };

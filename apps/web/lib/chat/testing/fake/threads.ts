@@ -146,6 +146,9 @@ export function threadRoute(
   if (id === undefined && method === "POST") {
     const model = (body?.model as string | null | undefined) ?? null;
     if (model !== null && !k.modelEnabled(model)) return k.modelNotEnabled();
+    const folderIds = Array.isArray(body?.folder_ids) ? (body.folder_ids as string[]) : [];
+    const foldersRefused = folderIds.length > 0 ? k.attached.refusal() : undefined;
+    if (foldersRefused) return foldersRefused;
     const threadId = k.addThread((body?.title as string | undefined) ?? null);
     k.thread(threadId).model = model;
     if (typeof body?.thinking_level === "string") {
@@ -169,10 +172,12 @@ export function threadRoute(
     if (typeof body?.project_id === "string") {
       k.thread(threadId).project_id = body.project_id;
     }
+    k.attached.start(threadId, folderIds);
     return json(201, k.summary(k.thread(threadId)));
   }
   const thread = id === undefined ? undefined : k.threads.get(id);
   if (!thread) return error(404, "thread_not_found", "No thread with that id.");
+  if (action === "folders") return k.attached.route("thread", method, thread.thread_id, sub);
   if (action === undefined) return threadItself(k, method, thread, url, body);
   return threadAction(k, method, thread, action, sub, url, body, headers);
 }

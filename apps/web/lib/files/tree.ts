@@ -34,10 +34,13 @@ export type TreeRow =
       readonly expanded: boolean;
       /** Folders only: its listing is on its way. */
       readonly loading: boolean;
+      /** The slug of the project that shows this shared folder as a link (KOBE-1209). */
+      readonly via?: string;
     }
   | {
       readonly kind: "more";
       readonly folder: string;
+      readonly via?: string;
       readonly level: number;
       /** Entries loaded but not shown, or -1 when only the server has more. */
       readonly hidden: number;
@@ -90,7 +93,9 @@ export function visibleRows(
 
 /** A row's stable key (and DOM id suffix). */
 export const rowKey = (row: TreeRow): string =>
-  row.kind === "entry" ? `e:${row.entry.path}` : `m:${row.folder}`;
+  `${row.via === undefined ? "" : `${row.via}>`}${
+    row.kind === "entry" ? `e:${row.entry.path}` : `m:${row.folder}`
+  }`;
 
 export const joinPath = (folder: string, name: string): string =>
   folder === "" ? name : `${folder}/${name}`;

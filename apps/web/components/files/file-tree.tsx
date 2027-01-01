@@ -57,9 +57,9 @@ export interface TreeActions {
   readonly checkedOut?: ReadonlySet<string> | undefined;
   /**
    * Rows are not moved by dragging and no folder takes files dropped on it (the Shared Folders
-   * section until KOBE-1206); files still drag to be mentioned.
+   * section until KOBE-1206, and its folders under a project); files still drag to be mentioned.
    */
-  readonly noDrops?: boolean | undefined;
+  readonly noDrops?: boolean | ((path: string) => boolean) | undefined;
   /** A row shown differently (a mounted project: its name, role chip, editing mark; FP1). */
   decorate?(entry: FileEntry): RowDecoration | undefined;
   /** Why files dropped onto `folder` are refused (a read-only project, FP1), else undefined. */
@@ -97,6 +97,9 @@ export interface TreeFocus {
   readonly path: string | null;
   readonly folder: string;
 }
+
+const noDrops = ({ noDrops: off }: TreeActions, path: string): boolean =>
+  typeof off === "function" ? off(path) : off === true;
 
 const isEntry = (row: TreeRow | undefined): row is Extract<TreeRow, { kind: "entry" }> =>
   row?.kind === "entry";
@@ -214,8 +217,8 @@ function EntryRow({
   const decoration = actions.decorate?.(entry);
   const folder = dropFolderOf(row);
   const writable = dir && canUploadInto(entry.path, checkedOut);
-  const takesFiles = writable && actions.noDrops !== true;
-  const moves = !readOnly && actions.noDrops !== true;
+  const takesFiles = writable && !noDrops(actions, entry.path);
+  const moves = !readOnly && !noDrops(actions, entry.path);
   // A project's folder shows a lock unless it is checked out (writable inside, CM3).
   const Icon =
     decoration?.icon ??
@@ -384,11 +387,13 @@ function useDrag(actions: TreeActions) {
     setTarget(null);
   }, []);
   const takesMove = (own: Dragging, folder: string) =>
-    actions.noDrops !== true && canMoveInto(own.path, own.type, folder, actions.checkedOut);
+    !noDrops(actions, own.path) &&
+    !noDrops(actions, folder) &&
+    canMoveInto(own.path, own.type, folder, actions.checkedOut);
   const handlers: DragHandlers = {
     start(e, row) {
       const readOnly =
-        actions.noDrops === true || isReadOnlyPath(row.entry.path, actions.checkedOut);
+        noDrops(actions, row.entry.path) || isReadOnlyPath(row.entry.path, actions.checkedOut);
       if (readOnly && row.entry.type === "dir") return e.preventDefault();
       const refused =
         row.entry.type === "file" ? actions.mentionRefusal?.(row.entry.path) : undefined;

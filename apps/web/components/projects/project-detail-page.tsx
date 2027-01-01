@@ -43,6 +43,10 @@ const FolderView = lazy(() =>
   import("../folders/folder-page").then((m) => ({ default: m.FolderView })),
 );
 
+const ProjectFolders = lazy(() =>
+  import("./project-folders").then((m) => ({ default: m.ProjectFolders })),
+);
+
 /**
  * One project (`/v1/projects/:id`, KOBE-161/162/163; Workspaces KOBE-581): Overview (settings,
  * visibility and people, files, storage, conversations) and History (commits, diffs, downloads
@@ -312,6 +316,9 @@ function ProjectView({
           </Section>
           <ProjectMembers project={project} canManage={can.manage_members} />
           <ProjectFiles project={project} canManage={can.edit} onOtherSaveMode={onChanged} />
+          <Suspense fallback={<p role="status">Loading the shared folders…</p>}>
+            <ProjectFolders project={project} canEdit={can.edit} />
+          </Suspense>
           <ProjectStorage project={project} />
           <ProjectThreads project={project} state={threads.state} />
         </TabsContent>

@@ -26,6 +26,8 @@ import {
   type ProjectCommitsApi,
 } from "../../lib/projects/commits-api";
 import { createFoldersApi, type FoldersApi } from "../../lib/folders/api";
+import { createAttachedApi } from "../../lib/folders/attached-api";
+import { AttachedFoldersStore } from "../../lib/folders/attached-store";
 import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
 import { createDirectSaveApi, reportingOldLists } from "../../lib/projects/direct-save";
 import { editsDirectly } from "../../lib/projects/workspace";
@@ -59,6 +61,8 @@ export interface WorkspaceProjects {
   readonly folders: ReadonlyMap<string, Project>;
   readonly foldersStatus: "idle" | "loading" | "ready" | "error";
   readonly foldersApi: FoldersApi;
+  /** KOBE-1209: what is attached to the projects and conversations on screen. */
+  readonly attached: AttachedFoldersStore;
   readonly projects: ProjectsApi;
   readonly commits: ProjectCommitsApi;
   /** KOBE-768: each live Repo's repository, mirror and the member's working copy, by project id. */
@@ -114,6 +118,10 @@ export function WorkspaceProjectsProvider({
   const projects = useMemo(() => createProjectsApi(teamId, fetchFn), [teamId, fetchFn]);
   const commits = useMemo(() => createCommitsApi(teamId, fetchFn), [teamId, fetchFn]);
   const foldersApi = useMemo(() => createFoldersApi(teamId, fetchFn), [teamId, fetchFn]);
+  const attached = useMemo(
+    () => new AttachedFoldersStore(createAttachedApi(teamId, fetchFn)),
+    [teamId, fetchFn],
+  );
   const [status, setStatus] = useState<WorkspaceProjects["status"]>("idle");
   const [loaded, setLoaded] = useState<Loaded>({ projects: [], checkouts: [] });
   const [folders, setFolders] = useState<LoadedFolders>({ status: "idle", folders: [] });
@@ -171,9 +179,11 @@ export function WorkspaceProjectsProvider({
   useEffect(() => {
     if (idle) return;
     return events?.subscribe((moved) => {
-      if (moved.projects) reloadRef.current();
+      if (!moved.projects) return;
+      reloadRef.current();
+      attached.reload();
     });
-  }, [events, idle]);
+  }, [events, idle, attached]);
 
   const ensure = useCallback(() => {
     if (current.current === "idle" || current.current === "error") reload();
@@ -211,6 +221,7 @@ export function WorkspaceProjectsProvider({
       folders: new Map(folders.folders.map((f) => [f.slug, f])),
       foldersStatus: folders.status,
       foldersApi,
+      attached,
       projects,
       commits,
       ...repoState,

@@ -102,6 +102,9 @@ red that flashes briefly and then stays after a failure, each with its word on t
   sections of the Workspace Rail (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
+- **Shared folders** (the folders icon) chooses which shared folders the agent can read in this
+  conversation; the number on it is how many are attached. See
+  [Attach a shared folder](../files/workspaces-and-projects.md#attach-a-shared-folder).
 - The agent picker chooses which agent answers. Once the conversation has started, the agent is
   fixed and the picker goes away; only **Dangerous**, **Suspended** or **Archived** shows below
   the message box when that applies. While the agent works, its icon leads the status line above
