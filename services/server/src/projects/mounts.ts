@@ -51,6 +51,16 @@ export interface ProjectMounts {
   reconcileUser(teamId: string, userId: string): Promise<boolean>;
   reconcileUsers(teamId: string, userIds: readonly string[]): Promise<boolean>;
   reconcileProject(teamId: string, projectId: string): Promise<boolean>;
+  /**
+   * After a member's request changed the project's files, or where a folder is attached (KOBE-1208):
+   * brings that member's own workspace in line, then everyone else's in the background, so the
+   * request takes the same time for 2 members and for 200. One project at a time per replica, and
+   * changes that come in meanwhile share one more pass. Anyone not reached yet gets the change at
+   * their next run start, which reconciles them itself (AT8).
+   */
+  projectChanged(teamId: string, projectId: string, byUserId: string): Promise<void>;
+  /** Resolves when nothing is left of what {@link projectChanged} started (tests). */
+  settled(): Promise<void>;
   /** Every member of the team: a project's members mode changed, so who lost access is not listed by it. */
   reconcileTeam(teamId: string): Promise<boolean>;
   /** In the caller's transaction: the same as {@link reconcileUser} (for tests and run start). */
@@ -358,6 +368,30 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
       log.warn({ err, teamId }, "project files: could not tell open panels");
     }
   };
+  const reconcileProject = async (teamId: string, projectId: string): Promise<boolean> => {
+    if (!sync) return true;
+    try {
+      const users = await withTeam(db, teamId, (tx) => membersOf(tx, teamId, projectId));
+      const ok = await reconcileUsers(teamId, users);
+      await tellPanels(teamId);
+      return ok;
+    } catch (err) {
+      log.warn({ err, teamId }, "project files: could not list the members to update");
+      return false;
+    }
+  };
+  const waiting = new Map<string, readonly [teamId: string, projectId: string]>();
+  let working: Promise<void> | undefined;
+  const drain = async () => {
+    for (let next = [...waiting][0]; next !== undefined; next = [...waiting][0]) {
+      const [key, [teamId, projectId]] = next;
+      // Taken off before it is read: a change from here on asks for another pass.
+      waiting.delete(key);
+      await reconcileProject(teamId, projectId); // never throws
+    }
+    // In the same step as the empty check, so no change falls between the two.
+    working = undefined;
+  };
   return {
     use: (store) => {
       sync = store;
@@ -387,17 +421,15 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
         return false;
       }
     },
-    async reconcileProject(teamId, projectId) {
-      if (!sync) return true;
-      try {
-        const users = await withTeam(db, teamId, (tx) => membersOf(tx, teamId, projectId));
-        const ok = await reconcileUsers(teamId, users);
-        await tellPanels(teamId);
-        return ok;
-      } catch (err) {
-        log.warn({ err, teamId }, "project files: could not list the members to update");
-        return false;
-      }
+    reconcileProject,
+    async projectChanged(teamId, projectId, byUserId) {
+      if (!sync) return;
+      await reconcileUsers(teamId, [byUserId]);
+      waiting.set(`${teamId}:${projectId}`, [teamId, projectId]);
+      working ??= drain();
+    },
+    settled: async () => {
+      while (working !== undefined) await working;
     },
     async reconcileUserIn(tx, teamId, userId) {
       if (sync) await reconcile(tx, sync, teamId, userId, log);

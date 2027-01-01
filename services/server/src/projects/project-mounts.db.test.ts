@@ -77,6 +77,7 @@ async function thread(p: Person, projectId: string | null) {
 }
 
 async function paths(team: string, userId: string): Promise<string[]> {
+  await f.fx.replica(0).deps.projectMounts.settled();
   const entries = await withTeam(f.fx.db, team, (tx) =>
     listLive(tx, { teamId: team, userId }, "projects/", 1000),
   );

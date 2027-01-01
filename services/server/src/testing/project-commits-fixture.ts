@@ -115,6 +115,9 @@ export function multipart(name: string, content: string, folder?: string) {
   return { body: new RawBody(bytes, `multipart/form-data; boundary=${boundary}`), bytes };
 }
 
+/** Other members' files follow a change in the background (KOBE-1208). */
+export const mountsSettled = () => fx.replica(0).deps.projectMounts.settled();
+
 /** A project upload: one commit per file (KOBE-579 keeps `project_files` the head tree). */
 export async function projectUpload(
   b: TestBrowser,
@@ -155,6 +158,7 @@ export function save(b: TestBrowser, path: string, base: string, content: string
 }
 
 export async function rows(team: string, userId: string, slug: string) {
+  await mountsSettled();
   const entries = await withTeam(fx.db, team, (tx) =>
     listLive(tx, { teamId: team, userId }, `projects/${slug}/`, 1000),
   );

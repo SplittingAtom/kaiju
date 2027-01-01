@@ -101,7 +101,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       },
     );
     if (!result.ok) return fileFailure(c, result.error);
-    await deps.projectMounts.reconcileProject(viewer.teamId, access.project.id);
+    await deps.projectMounts.projectChanged(viewer.teamId, access.project.id, viewer.userId);
     return c.json(result.file, 201);
   });
 
@@ -138,7 +138,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       }
       return fileFailure(c, result.error as ProjectFileFailure);
     }
-    await deps.projectMounts.reconcileProject(viewer.teamId, id.data);
+    await deps.projectMounts.projectChanged(viewer.teamId, id.data, viewer.userId);
     return c.json(result.file, 201);
   });
 
@@ -176,7 +176,8 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     });
     // The object stays (the previous commit names it; KOBE-579): only the mounts change.
     if (res.ok && key !== undefined) {
-      await deps.projectMounts.reconcileProject(viewerOf(c).teamId, c.req.param("id") ?? "");
+      const { teamId, userId } = viewerOf(c);
+      await deps.projectMounts.projectChanged(teamId, c.req.param("id") ?? "", userId);
     }
     return res;
   });

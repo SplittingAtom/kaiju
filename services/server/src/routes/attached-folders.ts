@@ -136,9 +136,10 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
       projectId = project.id;
       return answer(c, tx, project.teamId, project.id);
     });
-    // Everyone with a conversation in the project gets or loses the folder now, not at their next run.
+    // Everyone with a conversation in the project gets or loses the folder, not only at their next run.
     if (projectId !== undefined) {
-      await deps.projectMounts.reconcileProject(viewerOf(c).teamId, projectId);
+      const { teamId, userId } = viewerOf(c);
+      await deps.projectMounts.projectChanged(teamId, projectId, userId);
     }
     return res;
   };

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
 import { RawBody } from "../testing/browser.js";
@@ -79,6 +80,7 @@ async function create(p: Person, body: Record<string, unknown>) {
 
 /** What `userId`'s workspace names under `projects/` (path -> sha256), straight from the manifest. */
 async function mounted(team: string, userId: string): Promise<Record<string, string | undefined>> {
+  await f.fx.replica(0).deps.projectMounts.settled();
   const entries = await withTeam(f.fx.db, team, (tx) =>
     listLive(tx, { teamId: team, userId }, "projects/", 1000),
   );
@@ -261,6 +263,76 @@ describe("project files in members' workspaces", () => {
   });
 });
 
+describe("a save does not wait for everyone who has the files (KOBE-1208)", () => {
+  it("returns while the others are still to come; a run start brings its member up to date (AT8)", async () => {
+    const w = await f.world(2);
+    const b = await builder(w.team);
+    const [slow, member] = w.others;
+    if (!slow || !member) throw new Error("members");
+    const blocked = await create(b, { name: "Blocked" });
+    await converse(slow, blocked.id);
+    const made = await as(b).post("/v1/projects", { name: "Research", kind: "folder" });
+    const folder = made.json as { id: string; slug: string };
+    const started = await as(member).post("/v1/threads", { folder_ids: [folder.id] });
+    const thread = started.json.thread_id as string;
+    const ws = await f.connect({
+      team: w.team,
+      owner: member,
+      target: { teamId: w.team, userId: member.id },
+    });
+    const now = async () =>
+      (
+        await f.fx.admin.query<{ path: string }>(
+          `SELECT path FROM workspace_files
+            WHERE team_id = $1 AND user_id = $2 AND NOT deleted ORDER BY path`,
+          [w.team, member.id],
+        )
+      ).rows.map((r) => r.path);
+
+    // One member's workspace is busy, so the background pass stays with the first project.
+    const lock = new pg.Client({ connectionString: f.fx.database.adminUrl });
+    await lock.connect();
+    const mounts = f.fx.replica(0).deps.projectMounts;
+    try {
+      await lock.query("BEGIN");
+      await lock.query(
+        `INSERT INTO workspace_sync (team_id, user_id) VALUES ($1, $2)
+         ON CONFLICT (team_id, user_id) DO UPDATE SET updated_at = now()`,
+        [w.team, slow.id],
+      );
+      expect((await upload(b, blocked.id, "x.md", "X")).status).toBe(201);
+      for (const name of ["a.md", "b.md", "c.md"]) {
+        expect((await upload(b, folder.id, name, name)).status).toBe(201);
+      }
+      expect(await now()).toEqual([]);
+      const run = await f.message(member, thread, "hello");
+      await ws.started(run);
+      expect(await now()).toEqual(
+        ["a.md", "b.md", "c.md"].map((n) => `projects/${folder.slug}/${n}`),
+      );
+    } finally {
+      await lock.query("ROLLBACK");
+      await lock.end();
+    }
+    await mounts.settled();
+    expect(await paths(w.team, slow.id)).toEqual([`projects/${blocked.slug}/x.md`]);
+  });
+
+  it("changes that come in during a pass share one more, and none is lost", async () => {
+    const w = await f.world(1);
+    const b = await builder(w.team);
+    const [member] = w.others;
+    if (!member) throw new Error("member");
+    const project = await create(b, { name: "Busy" });
+    await converse(member, project.id);
+    const names = Array.from({ length: 6 }, (_, i) => `f${i}.md`);
+    await Promise.all(names.map((n) => upload(b, project.id, n, n)));
+    expect(await paths(w.team, member.id)).toEqual(
+      names.map((n) => `projects/${project.slug}/${n}`),
+    );
+  });
+});
+
 describe("one membership decides files and memory (ac-3)", () => {
   it("project memory read/write follows the same project role as the file mounts", async () => {
     const w = await f.world();
@@ -346,6 +418,7 @@ describe("a failed reconcile never leaves a row pointing at a deleted object", (
     sync.deleteServerFile = () => Promise.reject(new Error("storage hiccup"));
     try {
       expect((await as(b).delete(`/v1/projects/${project.id}/files/${file?.id}`)).status).toBe(204);
+      await f.fx.replica(0).deps.projectMounts.settled();
     } finally {
       sync.deleteServerFile = real;
     }
