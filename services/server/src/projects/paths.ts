@@ -26,15 +26,22 @@ export const isConflictCopy = (path: string): boolean =>
  * A path that would be a file inside a file (an ancestor is a file), or a file where a folder is
  * (files lie under it). The exact path itself is not a clash.
  */
-export function clashesInTree(
-  tree: { has(path: string): boolean; keys(): Iterable<string> },
-  rel: string,
-): boolean {
+export const clashesInTree = (tree: Paths, rel: string): boolean =>
+  clashInTree(tree, rel) !== undefined;
+
+interface Paths {
+  has(path: string): boolean;
+  keys(): Iterable<string>;
+}
+
+/** The file {@link clashesInTree} found in the way. */
+export function clashInTree(tree: Paths, rel: string): string | undefined {
   const parts = rel.split("/");
   for (let i = 1; i < parts.length; i++) {
-    if (tree.has(parts.slice(0, i).join("/"))) return true;
+    const above = parts.slice(0, i).join("/");
+    if (tree.has(above)) return above;
   }
   const folder = `${rel}/`;
-  for (const path of tree.keys()) if (path.startsWith(folder)) return true;
-  return false;
+  for (const path of tree.keys()) if (path.startsWith(folder)) return path;
+  return undefined;
 }

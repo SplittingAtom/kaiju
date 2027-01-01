@@ -2,7 +2,11 @@ import { Transform, type TransformCallback } from "node:stream";
 import { withTeam, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
-import { verifyingStream, type ObjectStore } from "../workspace-sync/object-store.js";
+import {
+  IntegrityError,
+  verifyingStream,
+  type ObjectStore,
+} from "../workspace-sync/object-store.js";
 import { overLimit, type TeamLimits } from "./storage.js";
 import { queueProjectBlobs } from "./tree.js";
 
@@ -28,6 +32,8 @@ export interface Copy {
 
 /** Thrown when a source object is missing or fails its hash/size check. */
 export class CopyFailed extends Error {}
+/** The source is not there, or is not the content the copy names: trying again cannot help. */
+export class SourceUnusable extends CopyFailed {}
 
 /**
  * Copies `from` to `to` through a hash and size check (the store never completes an object whose
@@ -35,7 +41,7 @@ export class CopyFailed extends Error {}
  */
 export async function copyVerified(objects: ObjectStore, copy: Copy): Promise<Uint8Array> {
   const source = await objects.get(copy.source);
-  if (!source) throw new CopyFailed("source object missing");
+  if (!source) throw new SourceUnusable("source object missing");
   const head: Buffer[] = [];
   let seen = 0;
   const tap = new Transform({
@@ -53,6 +59,7 @@ export async function copyVerified(objects: ObjectStore, copy: Copy): Promise<Ui
     await objects.put(copy.key, verified, copy.size);
   } catch (err) {
     source.body.destroy();
+    if (err instanceof IntegrityError) throw new SourceUnusable(err.message);
     throw new CopyFailed(err instanceof Error ? err.message : "copy failed");
   }
   return Buffer.concat(head);
@@ -85,6 +92,8 @@ export interface CopyLoop<P, R> {
   copiesOf(plan: P): readonly Copy[];
   /** Step 2 of one copy, returning its mime type; undefined when there is no object storage. */
   readonly store: ((copy: Copy, plan: P) => Promise<string>) | undefined;
+  /** How many contents are stored at the same time (default 1). */
+  readonly concurrency?: number;
   /** Step 3, with the mime type of every content stored so far (by sha256). */
   write(mimes: ReadonlyMap<string, string>): Promise<R | "again">;
   readonly refuse: {
@@ -121,14 +130,20 @@ export async function copyThenWrite<P, R>(loop: CopyLoop<P, R>): Promise<R> {
           "reservation",
         ),
       );
-      for (const copy of missing) {
-        try {
-          mimes.set(copy.sha256, await store(copy, planned));
-        } catch (err) {
-          loop.log.warn({ err, team_id: loop.teamId }, loop.failure);
-          return loop.refuse.storage();
+      let failed = false;
+      const queue = [...missing];
+      const worker = async () => {
+        for (let copy = queue.shift(); copy && !failed; copy = queue.shift()) {
+          try {
+            mimes.set(copy.sha256, await store(copy, planned));
+          } catch (err) {
+            failed = true;
+            loop.log.warn({ err, team_id: loop.teamId }, loop.failure);
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: loop.concurrency ?? 1 }, worker));
+      if (failed) return loop.refuse.storage();
     }
     const written = await loop.write(mimes);
     if (written !== "again") return written;

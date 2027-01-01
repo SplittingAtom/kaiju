@@ -193,7 +193,7 @@ export const FILE_EDIT_PROPOSE_ERROR_CODES = [
   "invalid_path",
   "not_found", // no synced file there (not pushed yet, deleted, or agent-internal)
   "read_only", // thread uploads, other projects, and the conversation's project for a reader
-  "project_full", // a new file in a project already holding PROJECT_FILES_MAX files
+  "project_full", // a new file in a project already holding the most files it can
   "too_large",
   "storage_failed",
   "edit_failed", // KOBE-879: an edit's `old` is missing from the base, or not unique in it

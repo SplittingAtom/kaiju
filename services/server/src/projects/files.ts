@@ -1,27 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { pipeline, type Readable } from "node:stream";
-import {
-  and,
-  asc,
-  eq,
-  projectFiles,
-  projects,
-  sql,
-  withTeam,
-  type KaijuDb,
-  type KaijuTx,
-} from "@kaiju/db";
-import {
-  PROJECT_FILES_MAX,
-  PROJECT_FILE_MAX_BYTES,
-  workspacePathSchema,
-  type ProjectFile,
-} from "@kaiju/protocol";
+import { and, asc, eq, projectFiles, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { projectFilesMax, workspacePathSchema, type ProjectFile } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
 import type { BlobStore } from "../retention/blobs.js";
 import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import { UploadMeter, UploadTooLargeError } from "../uploads/meter.js";
+import { loadAccess } from "./access.js";
+import { maxFileBytesOf } from "./limits.js";
 import { clashesInTree, fitsMount } from "./paths.js";
 import { checkLimitsAfterWrite, DEFAULT_TEAM_MAX_OBJECTS, OverLimit } from "./storage.js";
 import { commitFiles, queueProjectBlobs } from "./tree.js";
@@ -46,6 +33,9 @@ export type ProjectFileFailure =
   | "object_budget"
   | "project_full"
   | "archived"
+  /** KOBE-1202: the user lost the project, or the right to edit it, while the bytes came in. */
+  | "not_found"
+  | "forbidden"
   | "storage_failed"
   /** KOBE-765: a Repo (G17) or a project being converted takes no file changes from Kaiju. */
   | "repo"
@@ -177,9 +167,9 @@ class Refused extends Error {
 }
 
 /**
- * Checks and inserts the row in `tx` (the caller's transaction, project row already locked):
- * archived, the path once mounted (KOBE-780), file count, name taken, a file inside a file, and
- * after the write the team storage quota. Throws {@link Refused} (the caller rolls back).
+ * Checks and inserts the row in `tx` (the caller's transaction) under the project's row lock: the
+ * user may still edit (KOBE-1202), archived, the path once mounted (KOBE-780), file count, name
+ * taken, a file inside a file, and after the write the team storage quota. Throws {@link Refused} (the caller rolls back).
  */
 export async function insertProjectFile(
   tx: KaijuTx,
@@ -197,12 +187,12 @@ export async function insertProjectFile(
   },
 ): Promise<ProjectFile> {
   const { teamId, projectId, userId } = target;
-  const [project] = await tx
-    .select({ archivedAt: projects.archivedAt, slug: projects.slug })
-    .from(projects)
-    .where(and(eq(projects.teamId, teamId), eq(projects.id, projectId)))
-    .for("update");
-  if (!project) throw new Refused("storage_failed");
+  // Checked again under the project's lock: the upload may have taken minutes, and the caller's
+  // role, the folder's access or the project's state can have changed since (KOBE-1202).
+  const access = await loadAccess(tx, { teamId, userId }, projectId, { lock: true });
+  if (!access) throw new Refused("not_found");
+  if (!access.can.edit) throw new Refused("forbidden");
+  const { project } = access;
   if (project.archivedAt !== null) throw new Refused("archived");
   const block = await projectWriteBlock(tx, teamId, projectId);
   if (block !== null) throw new Refused(block);
@@ -215,7 +205,7 @@ export async function insertProjectFile(
         .where(and(eq(projectFiles.teamId, teamId), eq(projectFiles.projectId, projectId)))
     ).map((r) => r.path),
   );
-  if (held.size >= PROJECT_FILES_MAX) throw new Refused("project_full");
+  if (held.size >= projectFilesMax(project.kind)) throw new Refused("project_full");
   if (held.has(file.path)) throw new Refused("already_exists");
   // P2-9: the head tree never holds a file inside a file (mounts and checkouts could not write it).
   if (clashesInTree(held, file.path)) throw new Refused("path_clash");
@@ -339,7 +329,7 @@ export async function uploadProjectFile(
     incoming.body.destroy();
     return { ok: false, error: refusal ?? "invalid_path" };
   }
-  const limit = Math.min(PROJECT_FILE_MAX_BYTES, deps.maxFileBytes);
+  const limit = maxFileBytesOf(deps);
   const staging = stagingKey(blobs, target.teamId, target.projectId);
   const id = randomUUID();
   const key = projectFileKey(blobs, target.teamId, target.projectId, id);

@@ -12,13 +12,15 @@ import { findVersionBlob } from "../artifacts/repository.js";
 import { readArtifactVersion } from "../artifacts/serve.js";
 import { logger } from "../logger.js";
 import type { BlobStore } from "../retention/blobs.js";
+import { isSignatureType } from "../uploads/mime.js";
 import { viewerProjectIds } from "../threads/references.js";
 import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import { reportMissingContent } from "../workspace-sync/lost.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { currentEntry } from "../workspace-sync/store.js";
-import { loadAccess } from "./access.js";
+import { loadAccess, type ProjectRow } from "./access.js";
 import {
+  projectFilePath,
   uploadProjectFile,
   type ImportedFrom,
   type ProjectFileDeps,
@@ -61,7 +63,12 @@ export type ImportRefusal =
 
 export type ImportOutcome =
   | { readonly ok: true; readonly file: ProjectFile }
-  | { readonly ok: false; readonly error: ImportRefusal | ProjectFileFailure };
+  | {
+      readonly ok: false;
+      readonly error: ImportRefusal | ProjectFileFailure;
+      /** The file as it would be named in the project, once that is known. */
+      readonly about?: { readonly kind: ProjectRow["kind"]; readonly path: string | undefined };
+    };
 
 type Opened = Readable | ImportRefusal | "file_too_large";
 
@@ -73,6 +80,8 @@ interface Source {
   /** Opens the bytes once every check passed. */
   open(): Promise<Opened>;
 }
+
+const FALLBACK_TYPE = "application/octet-stream";
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   md: "text/markdown",
@@ -96,7 +105,20 @@ export function mimeForName(name: string): string {
   const dot = name.lastIndexOf(".");
   const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
   // Unknown: let the signature decide (a declared text type would win over a zip's, e.g. docx).
-  return MIME_BY_EXT[ext] ?? "application/octet-stream";
+  return MIME_BY_EXT[ext] ?? FALLBACK_TYPE;
+}
+
+const NAMED_TYPES = new Set(Object.values(MIME_BY_EXT));
+
+/**
+ * The type of a file called `name` whose content was stored as `known`, maybe under another name:
+ * the bytes' signature, else the name's type, else what is known unless only a name said so.
+ */
+export function mimeAs(name: string, known: string): string {
+  if (isSignatureType(known)) return known;
+  const named = mimeForName(name);
+  if (named !== FALLBACK_TYPE) return named;
+  return NAMED_TYPES.has(known) ? FALLBACK_TYPE : known;
 }
 
 async function artifactSource(
@@ -199,7 +221,7 @@ export async function importProjectFile(
   if (!projectFileNameSchema.safeParse(name).success) return { ok: false, error: "invalid_name" };
   const body = await source.open();
   if (typeof body === "string") return { ok: false, error: body };
-  return uploadProjectFile(
+  const stored = await uploadProjectFile(
     deps,
     { teamId: who.teamId, projectId: access.project.id, userId: who.userId },
     {
@@ -211,4 +233,6 @@ export async function importProjectFile(
       importedFrom: source.importedFrom,
     },
   );
+  const about = { kind: access.project.kind, path: projectFilePath(request.folder, name) };
+  return stored.ok ? stored : { ...stored, about };
 }

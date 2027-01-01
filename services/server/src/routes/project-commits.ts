@@ -1,5 +1,6 @@
 import { projectCheckoutRoutes } from "./project-commits/checkouts.js";
 import { projectCommitWriteRoutes } from "./project-commits/commits.js";
+import { projectSaveRoutes } from "./project-commits/saves.js";
 import { projectHistoryRoutes } from "./project-commits/history.js";
 import { commitKit } from "./project-commits/shared.js";
 import { Hono } from "hono";
@@ -32,6 +33,7 @@ export function projectCommitRoutes(
   app.route("/", projectCheckoutRoutes(kit));
   app.route("/", projectCommitWriteRoutes(kit));
   app.route("/", projectHistoryRoutes(kit));
+  app.route("/", projectSaveRoutes(kit));
   return app;
 }
 

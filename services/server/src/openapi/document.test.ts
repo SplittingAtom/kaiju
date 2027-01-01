@@ -163,7 +163,9 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
   it("describes exactly the project commit, checkout and storage routes (KOBE-579)", () => {
     const wildcard = (op: string) => op.replace(/\/\*$/, "/{path}");
     const ours = (op: string) =>
-      ["checkout", "commit", "/download"].some((word) => op.includes(word));
+      ["checkout", "commit", "/download", "{id}/uploads", "{id}/save"].some((word) =>
+        op.includes(word),
+      );
     expect(documented("/v1/projects").filter(ours)).toEqual(
       mountedOperations("/v1/projects", projectCommitRoutes(fakeDeps)).map(wildcard).sort(),
     );

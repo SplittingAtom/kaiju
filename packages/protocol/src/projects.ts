@@ -51,6 +51,11 @@ export const PROJECT_MEMBERS_MAX = 500;
 export const PROJECT_FILE_MAX_BYTES = 50 * 1024 * 1024;
 /** Most files one project holds; the server answers `quota_exceeded` beyond. */
 export const PROJECT_FILES_MAX = 500;
+/** Files in a shared folder (KOBE-1202; Shared Folders, section 9). */
+export const FOLDER_FILES_MAX = 1000;
+/** The file limit of a project, Repo or shared folder. */
+export const projectFilesMax = (kind: ProjectKind): number =>
+  kind === "folder" ? FOLDER_FILES_MAX : PROJECT_FILES_MAX;
 
 /** Lowercase, digits, hyphens; first char alphanumeric. Unique per team; used as the mount folder. */
 export const projectSlugSchema = z
@@ -359,7 +364,7 @@ export type ProjectFile = z.infer<typeof projectFileSchema>;
 
 /** `GET /v1/projects/:id/files` -> list (members). */
 export const projectFilesResponseSchema = z.strictObject({
-  files: z.array(projectFileSchema).max(PROJECT_FILES_MAX),
+  files: z.array(projectFileSchema).max(FOLDER_FILES_MAX),
 });
 export type ProjectFilesResponse = z.infer<typeof projectFilesResponseSchema>;
 
@@ -484,6 +489,12 @@ export const PROJECT_ERROR_CODES = [
   "uncommitted_work", // 409 delete: more working copies hold uncommitted changes than confirmed; switch to direct: any does
   "unsynced_work", // 409 switch to direct: a member's sandbox may hold edits not synced yet (KOBE-1201)
   "not_for_folders", // 422 a shared folder has no instructions or default agent (KOBE-1201, SF2)
+  "save_conflict", // 409 a direct save met a newer version; nothing was saved (KOBE-1202)
+  "source_changed", // 409 a My files file is no longer the content the save names (KOBE-1202)
+  "source_missing", // 404 no such file in My files (KOBE-1202)
+  "upload_missing", // 409 an upload the save names is gone or is not what it says: upload again (KOBE-1202)
+  "uploads_waiting", // 507 the member has too much uploaded and not saved (KOBE-1202)
+  "too_many_files", // 422 the save would pass the file limit (KOBE-1202)
   "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;

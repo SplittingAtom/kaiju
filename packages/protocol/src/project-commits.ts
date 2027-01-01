@@ -363,8 +363,9 @@ export type ProjectDiffEntry = z.infer<typeof projectDiffEntrySchema>;
 /** `GET /v1/projects/:id/commits/:seq`: the commit, its tree and the diff to its parent. */
 export const projectCommitDetailSchema = z.strictObject({
   commit: projectCommitSchema,
-  tree: z.array(projectTreeEntrySchema).max(500),
-  diff: z.array(projectDiffEntrySchema).max(1000),
+  /** At most the files of a shared folder (KOBE-1202); the diff, two full ones. */
+  tree: z.array(projectTreeEntrySchema).max(1000),
+  diff: z.array(projectDiffEntrySchema).max(2000),
 });
 export type ProjectCommitDetail = z.infer<typeof projectCommitDetailSchema>;
 

@@ -5,14 +5,14 @@ import { sql, withTeam, type KaijuTx } from "@kaiju/db";
 import {
   fileEditProposedPayloadSchema,
   PROJECT_FILE_MAX_BYTES,
-  PROJECT_FILES_MAX,
+  projectFilesMax,
   type FileEditProposedPayload,
   type ProposalNotAllowedError,
 } from "@kaiju/protocol";
 import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import { verifyingStream, type ObjectStore } from "../workspace-sync/object-store.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
-import { loadAccess } from "./access.js";
+import { loadAccess, type ProjectRow } from "./access.js";
 import { heldContents, type CommitDeps } from "./commits.js";
 import { atVersion, beforeVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
@@ -69,6 +69,9 @@ export type ProposalResult =
   | {
       readonly status: "refused";
       readonly error: "too_many_files" | "file_too_large" | "invalid_path" | "storage_failed";
+      /** With `too_many_files`: whose limit, and the file that did not fit. */
+      readonly kind?: ProjectRow["kind"];
+      readonly path?: string;
     }
   | { readonly status: "quota_exceeded"; readonly limit: "bytes" | "objects" }
   /** KOBE-765: the project is a Repo or being converted to one. */
@@ -200,7 +203,10 @@ async function inspect(
     return { status: "stale", headSeq: head?.seq ?? Math.max(1, proposal.base_commit_seq ?? 1) };
   }
   if (current === undefined) {
-    if (tree.size >= PROJECT_FILES_MAX) return { status: "refused", error: "too_many_files" };
+    const { kind } = access.project;
+    if (tree.size >= projectFilesMax(kind)) {
+      return { status: "refused", error: "too_many_files", kind, path: rel };
+    }
     if (isConflictCopy(rel) || clashesInTree(tree, rel) || !fitsMount(access.project.slug, rel)) {
       return { status: "refused", error: "invalid_path" };
     }
