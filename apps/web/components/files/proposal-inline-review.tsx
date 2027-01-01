@@ -13,7 +13,14 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { COMMIT_MESSAGE_MAX } from "../../lib/projects/commits-api";
-import { displayRows, lineDiff, type DiffRow } from "../../lib/files/line-diff";
+import { sha256Hex } from "../../lib/files/editor";
+import {
+  DIFF_RENDER_MAX_ROWS,
+  displayRows,
+  lineDiff,
+  type DiffRow,
+  type DisplayRow,
+} from "../../lib/files/line-diff";
 import {
   fileName,
   hasVersionTabs,
@@ -41,7 +48,8 @@ export const NOT_ALLOWED_NOTES: Readonly<Record<string, string>> = {
 const EXISTS_NOTE = "A file with that name now exists. Ask the agent to propose again.";
 
 type Base =
-  { readonly status: "loading" | "failed" } | { readonly status: "ready"; readonly text: string };
+  | { readonly status: "loading" | "failed" | "binary" | "stale" }
+  | { readonly status: "ready"; readonly text: string };
 export type Decision =
   | { readonly status: "idle" }
   | { readonly status: "accepting" }
@@ -63,6 +71,30 @@ function failure(error: ApiError): string {
   return error.message;
 }
 
+// A byte-order mark stays in the text, so the diff shows when accepting removes it.
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** The file now; `stale` when it isn't the version proposed for, as the server would answer. */
+async function asBase(bytes: Uint8Array, baseSha256: string): Promise<Base> {
+  if ((await sha256Hex(bytes)) !== baseSha256) return { status: "stale" };
+  try {
+    const text = UTF8.decode(bytes);
+    return text.includes("\u0000") ? { status: "binary" } : { status: "ready", text };
+  } catch {
+    return { status: "binary" };
+  }
+}
+
+/** Why the changes can't be shown, and so not accepted. */
+const BASE_NOTES = {
+  loading: "Loading the current file…",
+  failed:
+    "The file as it is now could not be loaded, so the changes can't be shown. Close the review and open it again. If the file was deleted, ask the agent to propose it again.",
+  stale: STALE_NOTE,
+  binary:
+    "The file as it is now isn't text, so the changes can't be shown and the edit can't be accepted.",
+} as const;
+
 /** The text of the file at the project's head ("" for a new file or a project without commits). */
 function useBase(proposal: ProposalView): Base {
   const session = useChatSession();
@@ -71,7 +103,7 @@ function useBase(proposal: ProposalView): Base {
       ? { status: "ready", text: "" }
       : { status: "loading" },
   );
-  const { projectId, path, isNew } = proposal;
+  const { projectId, path, isNew, baseSha256 } = proposal;
   useEffect(() => {
     if (projectId === undefined || isNew) return;
     let current = true;
@@ -83,19 +115,14 @@ function useBase(proposal: ProposalView): Base {
         seq === undefined
           ? undefined
           : await commits.downloadAt(projectId, seq, projectRelativePath(path));
-      if (current) {
-        // Without the file as it is now, the diff would not show what accepting removes.
-        setBase(
-          file?.ok
-            ? { status: "ready", text: new TextDecoder().decode(file.data) }
-            : { status: "failed" },
-        );
-      }
+      // Without the file as it is now, the diff would not show what accepting removes.
+      const read = file?.ok ? await asBase(file.data, baseSha256) : ({ status: "failed" } as const);
+      if (current) setBase(read);
     })();
     return () => {
       current = false;
     };
-  }, [session, projectId, path, isNew]);
+  }, [session, projectId, path, isNew, baseSha256]);
   return base;
 }
 
@@ -106,7 +133,7 @@ const ROW_STYLE = {
   added: "bg-[var(--kaiju-diff-added-bg)]",
 } as const;
 
-function Diff({ rows, name }: { readonly rows: readonly DiffRow[]; readonly name: string }) {
+function Diff({ rows, name }: { readonly rows: readonly DisplayRow[]; readonly name: string }) {
   return (
     <pre
       role="region"
@@ -115,7 +142,7 @@ function Diff({ rows, name }: { readonly rows: readonly DiffRow[]; readonly name
       className="max-h-80 overflow-auto rounded-md border p-1 font-mono text-xs"
     >
       {/* KOBE-943: a large diff renders at most DIFF_RENDER_MAX_ROWS rows. */}
-      {displayRows(rows).map((row, i) =>
+      {rows.map((row, i) =>
         row.kind === "skipped" || row.kind === "more" ? (
           <div key={i} data-diff-gap={row.kind} className="text-muted-foreground italic">
             {"⋯ "}
@@ -145,10 +172,7 @@ function inlineSources(
   if (previewOf(proposal.path).kind === "markdown") {
     return {
       next: { kind: "text", text: proposal.content },
-      old:
-        proposal.isNew && proposal.basedOnContent === undefined
-          ? { kind: "note", note: NEW_FILE_NOTE }
-          : { kind: "text", text: base },
+      old: proposal.isNew ? { kind: "note", note: NEW_FILE_NOTE } : { kind: "text", text: base },
     };
   }
   const id = proposalRef(proposal);
@@ -158,17 +182,12 @@ function inlineSources(
       old: { kind: "note", note: NO_PREVIEW_NOTE },
     };
   }
-  const older =
-    proposal.basedOnContent !== undefined && proposal.basedOnProposalId !== undefined
-      ? { id: proposal.basedOnProposalId, threadId: id.threadId }
-      : undefined;
   return {
     next: { kind: "frame", src: proposalFrameUrl(id, teamId) },
-    old: older
-      ? { kind: "frame", src: proposalFrameUrl(older, teamId) }
-      : proposal.isNew
-        ? { kind: "note", note: NEW_FILE_NOTE }
-        : { kind: "frame", src: proposalFrameUrl(id, teamId, "base") },
+    // The version the proposal is for: the current file whenever Accept can succeed (else stale).
+    old: proposal.isNew
+      ? { kind: "note", note: NEW_FILE_NOTE }
+      : { kind: "frame", src: proposalFrameUrl(id, teamId, "base") },
   };
 }
 
@@ -199,8 +218,9 @@ export function ProposalInlineReview({
   const [message, setMessage] = useState(summary);
   const [decision, setDecision] = useState<Decision>({ status: "idle" });
   const messageId = useId();
-  const name = visibleLine(fileName(proposal.path));
   const project = proposal.projectId !== undefined;
+  const name = visibleLine(project ? projectRelativePath(proposal.path) : fileName(proposal.path));
+  const [maxRows, setMaxRows] = useState(DIFF_RENDER_MAX_ROWS);
   const busy = decision.status === "accepting";
 
   const accept = async () => {
@@ -250,19 +270,29 @@ export function ProposalInlineReview({
       </p>
     );
   }
-  // KOBE-878 (HI10): a chained proposal shows its changes on top of the one it builds on.
-  const from = proposal.basedOnContent ?? (base.status === "ready" ? base.text : undefined);
-  const rows = from === undefined ? [] : lineDiff(from, proposal.content);
+  // Always the file as it is (KOBE-1213), also for a proposal that builds on another (HI10):
+  // accepting saves the whole contents, so nothing in them may look unchanged when it isn't.
+  const from = base.status === "ready" ? base.text : undefined;
+  const rows = from === undefined ? [] : displayRows(lineDiff(from, proposal.content), maxRows);
+  const last = rows.at(-1);
   const diff =
-    from === undefined ? (
-      <p className={styles.fileMeta} role={base.status === "failed" ? "alert" : undefined}>
-        {base.status === "failed"
-          ? "The file as it is now could not be loaded, so the changes can't be shown. Close the review and open it again. If the file was deleted, ask the agent to propose it again."
-          : "Loading the current file…"}
+    base.status !== "ready" ? (
+      <p className={styles.fileMeta} role={base.status === "loading" ? undefined : "alert"}>
+        {BASE_NOTES[base.status]}
       </p>
     ) : (
       <Diff rows={rows} name={name} />
     );
+  // Outside the tabs and the scrolling list, next to Accept.
+  const cut = last?.kind === "more" && (
+    <p role="note" className="text-sm">
+      Not all changes are shown: {last.count.toLocaleString("en")} more lines. Accept saves those
+      too.{" "}
+      <button type="button" className="underline" onClick={() => setMaxRows(maxRows * 2)}>
+        Show more in Diffs
+      </button>
+    </p>
+  );
   const buttons = (
     <>
       <button
@@ -324,6 +354,7 @@ export function ProposalInlineReview({
       ) : (
         diff
       )}
+      {cut}
       {project && (
         <div className="flex flex-col gap-1">
           <label htmlFor={messageId} className={styles.fileMeta}>

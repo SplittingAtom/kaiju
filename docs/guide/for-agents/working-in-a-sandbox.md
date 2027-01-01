@@ -369,14 +369,15 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   `content` or, for a small change to a large file, `edits`.
   `write` and `edit` on it are denied (or, where you cannot propose, held for the user). Proposals are limited to 512 KiB of text (the result too, when you send `edits`).
   A new proposal to a file that still has a pending proposal of yours in this conversation builds
-  on it: the user reviews only your new changes on top of it, and the earlier one is marked
-  replaced. So send the whole file as it should be, including the earlier proposal's changes
+  on it, and the earlier one is marked replaced. The user reviews everything that differs from the
+  file as it is now. So send the whole file as it should be, including the earlier proposal's changes
   you still want (edits apply on top of that pending proposal); committing the new one commits
-  all of it. If the user changed the file after
+  all of it. You are not told when the user rejects a proposal: if they say they did, send the whole
+  `content` without its changes. A file that isn't text or is larger than 1 MB can't be proposed. If the user changed the file after
   you proposed and the changes do not overlap, they can apply your proposal to the current file;
   if they overlap, propose again against the file as it is now.
 - **Edits instead of content.** `edits` is a list of `{old, new}` (1 to 100; all text together
-  at most 512 KiB), applied in order to the text the review compares against: your pending
+  at most 512 KiB), applied in order to your pending
   proposal for the file if there is one, else the file's current content. Each `old` must occur
   exactly once in the text as the edits before it left it: copy it exactly, with enough
   surrounding text to be unique; an empty `new` deletes it. If an `old` is missing or occurs more
@@ -490,7 +491,8 @@ To save with `save_shared_files`:
 deleting it; nothing may be there yet. Use it only when the user asked for that.
 
 `save_shared_files` and `delete_shared_files` ask every time. In scheduled and automatic runs they are refused: say in your answer what you
-would have saved, and where you left the prepared files. All agents of one user together can make 60
+would have saved, and where you left the prepared files. `propose_file_edit` works in those runs,
+because nothing changes until the user accepts. All agents of one user together can make 60
 of these calls in 10 minutes.
 
 ## Skill drafts

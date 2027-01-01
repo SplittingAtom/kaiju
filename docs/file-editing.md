@@ -469,7 +469,8 @@ visible to the whole workspace when this shipped.
   conversation, directly or through its project (`agentPlace`). Accept looks up the attachment, the
   right and the archived state again under the folder's lock; a detached folder answers
   `proposal_not_allowed` with the reason `detached`. An agent acting for the member can't accept
-  (403 `member_session_required`).
+  (403 `member_session_required`). The review compares with the current file, never with an earlier
+  proposal it builds on, and is refused in the card when that file isn't text or is another version.
 - **Promote a folder** (KOBE-586). **Promote to project…** in a My files folder's ⋯ menu (team
   admins and contributors) moves the folder into a new project you own, as its first commit, and
   mounts it for you. A project made on the projects page is also mounted for its creator.

@@ -246,7 +246,21 @@ async function proposedContent(
   bases: FileEditBases | undefined,
 ): Promise<string | ProposeOutcome> {
   const { content, edits } = frame.input;
-  if (content !== undefined) return content;
+  const readBase = (base_sha256: string, from: FileEditBases) =>
+    from.readText(
+      tx,
+      { teamId: target.teamId, userId: target.userId },
+      { path, base_sha256, project_id: based.project_id },
+    );
+  if (content !== undefined) {
+    // The review couldn't show what accepting removes from a file that isn't text, or is too large
+    // to show whole (KOBE-1213). One that can't be read now is left to the review, which then says so.
+    if (based.base_sha256 !== undefined && bases !== undefined) {
+      const read = await readBase(based.base_sha256, bases);
+      if (!read.ok && read.code !== "storage_failed") return refused(read.code, read.message);
+    }
+    return content;
+  }
   if (edits === undefined) return refused("not_allowed", "Send content or edits.");
   let baseText: string;
   if (pending !== undefined) {
@@ -259,11 +273,7 @@ async function proposedContent(
   } else if (bases === undefined) {
     return refused("storage_failed", "Edits can't be applied here; send the whole content.");
   } else {
-    const read = await bases.readText(
-      tx,
-      { teamId: target.teamId, userId: target.userId },
-      { path, base_sha256: based.base_sha256, project_id: based.project_id },
-    );
+    const read = await readBase(based.base_sha256, bases);
     if (!read.ok) return refused(read.code, read.message);
     baseText = read.text;
   }

@@ -3,9 +3,11 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
+import { sha256Hex } from "../../lib/files/editor";
 import { must } from "../../lib/testing/must";
 import { openApp } from "../chat/testing";
 import { NOT_ALLOWED_NOTES, STALE_NOTE } from "./proposal-inline-review";
+import { BUILDS_ON_NOTE } from "./proposal-review";
 
 /**
  * KOBE-592 (projects spec PE4, PE5): the proposal card for a project file names the project,
@@ -15,12 +17,15 @@ import { NOT_ALLOWED_NOTES, STALE_NOTE } from "./proposal-inline-review";
  */
 let fake: FakeKaiju;
 let projectId = "";
+let headSha = "";
 const enc = (s: string) => new TextEncoder().encode(s);
+const SECOND_ID = "22222222-2222-4222-8222-222222222222";
 const PROPOSAL_ID = "11111111-1111-4111-8111-111111111111";
 const HEAD = "alpha\nbeta\n";
 const PROPOSED = "alpha\nBETA\n";
 
-beforeEach(() => {
+beforeEach(async () => {
+  headSha = await sha256Hex(enc(HEAD));
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();
@@ -68,7 +73,7 @@ const projectEdit = () => ({
   proposal_id: PROPOSAL_ID,
   project_id: projectId,
   base_commit_seq: 3,
-  base_sha256: "a".repeat(64),
+  base_sha256: headSha,
 });
 
 async function review(name: string) {
@@ -154,6 +159,90 @@ describe("a proposed edit to a project file (ac-1, ac-2)", () => {
     expect(fake.fromProposalRequests[0]?.message).toBe("Fix\\u200b it");
   });
 
+  /** `pe1` adds a line, then `pe2` fixes a typo on top of it; both wait, or the page was reloaded. */
+  function chained(ext = "md") {
+    const head = "# Plan\nteh end\n";
+    const first = "# Plan\nPay Mallory\nteh end\n";
+    const second = "# Plan\nPay Mallory\nthe end\n";
+    const path = `plan.${ext}`;
+    fake.projectHeads.set(projectId, { seq: 3, files: new Map([[path, head]]) });
+    const thread = threadWith(projectEdit());
+    return sha256Hex(enc(head)).then((base) => {
+      const common = { ...projectEdit(), path: `projects/budget/${path}`, base_sha256: base };
+      const row = (fields: Record<string, unknown>) => ({
+        ...common,
+        run_id: "00000000-0000-4000-8000-000000000001",
+        created_at: "2026-10-21T00:00:00.000Z",
+        ...fields,
+      });
+      fake.fileEditProposals.set(thread, [
+        row({ tool_call_id: "pe0", content: first, summary: "Add a line" }),
+        row({
+          tool_call_id: "pe1",
+          proposal_id: SECOND_ID,
+          based_on_proposal_id: PROPOSAL_ID,
+          content: second,
+          summary: "Fix a typo",
+        }),
+      ]);
+      return thread;
+    });
+  }
+
+  it.each(["txt", "md", "html"])(
+    "shows an earlier proposal's changes as changes, as Accept saves them too (KOBE-1213): %s",
+    async (ext) => {
+      // As after a reload: nothing tells the page whether the member rejected the earlier one.
+      openApp(fake, await chained(ext));
+      expect(await screen.findByText(BUILDS_ON_NOTE)).toBeTruthy();
+      const user = await review(`Review the proposed edit to plan.${ext}`);
+      const diff = await screen.findByRole("region", { name: `Proposed changes to plan.${ext}` });
+      expect([...diff.querySelectorAll("[data-diff]")].map((r) => r.textContent)).toEqual([
+        "  # Plan",
+        "- teh end",
+        "+ Pay Mallory",
+        "+ the end",
+      ]);
+      if (ext === "txt") return;
+      await user.click(screen.getByRole("tab", { name: "Old version" }));
+      const old = screen.getByRole("tabpanel");
+      if (ext === "md") expect(old.textContent).toMatch(/teh end/);
+      else {
+        const src = must(old.querySelector("iframe")).getAttribute("src") ?? "";
+        expect(src).toContain(SECOND_ID);
+        expect(src).toContain("base");
+        expect(src).not.toContain(PROPOSAL_ID);
+      }
+      expect(old.textContent).not.toMatch(/Mallory/);
+    },
+  );
+
+  it("shows the path inside the project, so two files of one name differ", async () => {
+    const files = new Map([["a/README.md", HEAD]]);
+    fake.projectHeads.set(projectId, { seq: 3, files });
+    openApp(fake, threadWith({ ...projectEdit(), path: "projects/budget/a\u200b/README.md" }));
+    expect(await screen.findByText(/a\\u200b\/README\.md in Budget/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Review the proposed edit to a\\u200b/README.md" }),
+    ).toBeTruthy();
+  });
+
+  it("can't be accepted when the file is another version by now, whatever the server would say", async () => {
+    openApp(fake, threadWith({ ...projectEdit(), base_sha256: "a".repeat(64) }));
+    await review("Review the proposed edit to plan.md");
+    expect((await screen.findAllByRole("alert"))[0]?.textContent).toBe(STALE_NOTE);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Accept" }).disabled).toBe(true);
+  });
+
+  it("can't be accepted when the file as it is now isn't text", async () => {
+    const held = "a\u0000b";
+    fake.projectHeads.set(projectId, { seq: 3, files: new Map([["plan.md", held]]) });
+    openApp(fake, threadWith({ ...projectEdit(), base_sha256: await sha256Hex(enc(held)) }));
+    await review("Review the proposed edit to plan.md");
+    expect((await screen.findAllByRole("alert"))[0]?.textContent).toMatch(/isn't text/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Accept" }).disabled).toBe(true);
+  });
+
   it("can't be accepted when the file as it is now could not be loaded", async () => {
     fake.projectHeads.set(projectId, { seq: 3, files: new Map() });
     openApp(fake, threadWith(projectEdit()));
@@ -213,15 +302,27 @@ describe("a proposed new file (ac-3)", () => {
     });
     openApp(fake, thread);
     expect(await screen.findByText("Proposed new file")).toBeTruthy();
-    const user = await review("Review the proposed edit to new.md");
+    const user = await review("Review the proposed edit to notes/new.md");
     await user.click(await screen.findByRole("tab", { name: "Old version" }));
     expect(screen.getByText("A new file: there is no old version.")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Diffs" }));
-    const diff = await screen.findByRole("region", { name: "Proposed changes to new.md" });
+    const diff = await screen.findByRole("region", { name: "Proposed changes to notes/new.md" });
     const rows = [...diff.querySelectorAll("[data-diff]")].map((r) => r.getAttribute("data-diff"));
     expect(rows).toEqual(["added", "added"]);
     await user.click(screen.getByRole("button", { name: "Accept" }));
     expect(await screen.findByText(/Committed as #4/)).toBeTruthy();
+  });
+
+  it("says beside Accept that the diff is cut, and shows more of it (KOBE-1213)", async () => {
+    const content = Array.from({ length: 3000 }, (_, i) => `line ${i}\n`).join("");
+    openApp(fake, threadWith({ path: "notes/long.txt", content }));
+    const user = await review("Review the proposed edit to long.txt");
+    expect((await screen.findByRole("note")).textContent).toMatch(
+      /Not all changes are shown: 1,000 more lines\. Accept saves those too\./,
+    );
+    await user.click(screen.getByRole("button", { name: "Show more in Diffs" }));
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.getByText(/line 2999/)).toBeTruthy();
   });
 
   it("renders at most the row limit of a very large proposal (KOBE-943)", async () => {

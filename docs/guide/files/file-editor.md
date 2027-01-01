@@ -216,14 +216,26 @@ saved, when:
 Characters you could not see otherwise, such as zero-width or text-reversing ones, are shown as
 codes like `\u200b` in the card and its Diffs.
 
+The card shows at most 2,000 rows of a long diff. It then says next to **Accept** how many lines are
+left out, and **Show more in Diffs** shows them; Accept saves all of them either way. Accept is off
+when the file changed since, can't be loaded or isn't text. The agent can't propose an edit to a file
+that isn't text or is larger than 1 MB.
+
+An agent in a scheduled run can propose edits too. Nothing changes until you open the run's
+conversation and accept them.
+
 ### Proposals that build on each other
 
 When the agent proposes another edit to a file while its earlier proposal from the same
-conversation is still waiting for you, the new proposal builds on the earlier one: its review
-shows only what changed on top of that proposal (Old version is the earlier proposal), and
-**Commit all** commits the new proposal, earlier changes included. The earlier card then says
-**Replaced by a newer proposal** and has no Review. Only a proposal from the same conversation is
-built on; a proposal you already discarded is not used as the starting point.
+conversation has not been saved, the new proposal builds on the earlier one. The new card says so,
+and the earlier card says **Replaced by a newer proposal** and has no Review. The review always
+compares with the file as it is now, so the earlier proposal's changes show as changes too, and
+**Accept** or **Commit all** saves what you see. Only a proposal from the same conversation is built
+on.
+
+Kaiju does not tell the agent when you reject or discard a proposal, so a later one can bring its
+changes back: look for them in the Diffs. In My files you can reject single changes there; for a
+project or shared folder file, reject the proposal and ask the agent to propose again without them.
 
 ### When the file changed after the proposal
 

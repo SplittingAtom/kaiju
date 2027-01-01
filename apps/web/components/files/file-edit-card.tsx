@@ -29,8 +29,8 @@ import { useShellPreferences } from "../../lib/shell/preferences";
 import { useCanvas } from "../chat/canvas-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import styles from "../chat/chat.module.css";
-import { ProposalInlineReview } from "./proposal-inline-review";
-import { REPLACED_NOTE } from "./proposal-review";
+import { projectRelativePath, ProposalInlineReview } from "./proposal-inline-review";
+import { BUILDS_ON_NOTE, REPLACED_NOTE } from "./proposal-review";
 
 export const EXPIRED_NOTE =
   "This proposal is no longer available: proposals are kept 7 days after their run.";
@@ -166,7 +166,7 @@ function useAutoReview(
     store.record(key, decision);
     if (decision === "held") setHeld(true);
     if (decision !== "opened" || proposal === undefined || !panel) return;
-    session.fileReviews.start(session.fileReviews.startingPoint(proposal));
+    session.fileReviews.start(proposal);
     panel.autoOpenFile(proposal.path);
   }, [key, enabled, known, panel, proposal, session, store]);
   return held;
@@ -229,13 +229,16 @@ export function FileEditCard({
   const { proposal } = recorded;
   const review = () => {
     if (inline) return setReviewing(true);
-    reviews.start(reviews.startingPoint(proposal));
+    reviews.start(proposal);
     panel?.openFile(proposal.path);
   };
   const inProject = proposal.projectId !== undefined;
   // The folder on disk until its name is known.
   const where = projectName ?? visibleLine(proposal.path.split("/")[1] ?? "");
-  const name = visibleLine(fileName(proposal.path));
+  // In a project or folder the path inside it: several folders can hold a README.md.
+  const name = visibleLine(
+    inProject ? projectRelativePath(proposal.path) : fileName(proposal.path),
+  );
   const verb = proposal.isNew ? "Proposed new file" : "Proposed edit to";
   return (
     <>
@@ -266,6 +269,9 @@ export function FileEditCard({
                   ? "Nothing is changed until you accept it."
                   : "Nothing is changed until you commit it."}
           </span>
+          {proposal.basedOnProposalId !== undefined && outcome === undefined && !replaced && (
+            <span className={styles.fileMeta}>{BUILDS_ON_NOTE}</span>
+          )}
           {held && outcome === undefined && (
             <span className={styles.fileMeta} role="status">
               {AUTO_OPEN_HELD_NOTE}
@@ -286,7 +292,7 @@ export function FileEditCard({
       </div>
       {inline && !readOnly && reviewing && !replaced && (
         <ProposalInlineReview
-          proposal={reviews.startingPoint(proposal)}
+          proposal={proposal}
           threadId={threadId}
           projectName={projectName}
           folder={inFolder}
