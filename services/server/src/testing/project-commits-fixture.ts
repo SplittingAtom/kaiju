@@ -16,6 +16,7 @@ import {
   createWorkspaceSync,
   type WorkspaceSync,
 } from "../workspace-sync/index.js";
+import { DEFAULT_UPLOAD_SETTINGS } from "../uploads/settings.js";
 import { listLive } from "../workspace-sync/store.js";
 
 /**
@@ -40,7 +41,15 @@ let sandbox: ReturnType<typeof createSandboxApp>;
 
 beforeAll(async () => {
   await fx.setup([{}], () => ({ blobs: { objects, prefix: PREFIX } }));
-  sync = createWorkspaceSync({ db: fx.db, objects, prefix: PREFIX, limits: LIMITS, log: silent });
+  sync = createWorkspaceSync({
+    db: fx.db,
+    objects,
+    prefix: PREFIX,
+    limits: LIMITS,
+    log: silent,
+    // As the server wires it: pushes and saves count against the team's storage too.
+    teamStorageDefaultBytes: DEFAULT_UPLOAD_SETTINGS.defaultQuotaBytes,
+  });
   fx.replica(0).deps.projectMounts.use(sync);
   app = createApp(fx.replica(0).deps, {
     workspaceFiles: { sync, waker: { wake: () => Promise.resolve() } },

@@ -90,17 +90,23 @@ export interface WorkspaceSync {
   /** This site's limits and quota check, for server writes that must honour them (KOBE-148). */
   readonly limits: WorkspaceLimits;
   readonly quota: QuotaCheck;
+  /**
+   * The member's own limits alone, without the team's storage and its lock: for server writes that
+   * check the team's after they audited (`checkTeamStorage`, KOBE-1219).
+   */
+  readonly memberQuota: QuotaCheck;
   /** The site default of the team object budget (GV2): pushes and uploads of new content. */
   readonly teamMaxObjects: number;
 }
 
 export function createWorkspaceSync(options: WorkspaceSyncOptions): WorkspaceSync {
   const { db, objects, prefix, limits, log } = options;
+  const memberQuota = options.quota ?? limitsQuota(limits);
   const quota =
     options.quota ??
     (options.teamStorageDefaultBytes === undefined
-      ? limitsQuota(limits)
-      : withTeamStorage(limitsQuota(limits), options.teamStorageDefaultBytes));
+      ? memberQuota
+      : withTeamStorage(memberQuota, options.teamStorageDefaultBytes));
   const collectOptions: CollectOptions = { ...COLLECT_DEFAULTS, ...options.collect, prefix };
   const collect = (): Promise<CollectResult> =>
     options.paused
@@ -116,6 +122,7 @@ export function createWorkspaceSync(options: WorkspaceSyncOptions): WorkspaceSyn
     prefix,
     limits,
     quota,
+    memberQuota,
     teamMaxObjects,
     putServerFile: (tx, owner, file, area) =>
       putServerFile(tx, owner, file, { prefix, area, maxRows }),

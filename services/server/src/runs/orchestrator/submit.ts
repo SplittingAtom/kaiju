@@ -398,6 +398,9 @@ async function submitInTx(
       ...(releases ? { queuePaused: false } : {}),
     });
     await scheduled?.after(tx, { runId: id, budgetBlocked });
+    // Last: it takes the team's storage lock, and the steps above may audit (KOBE-1219).
+    // The return above skips it: only a scheduled run takes that one, and those carry no files.
+    if (attach) await core.workspace.attachments()?.checkStorage(tx, teamId);
     steps.mark("wake");
     return { result: { run_id: id, queued }, promotion };
   });

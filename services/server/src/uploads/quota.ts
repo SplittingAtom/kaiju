@@ -5,6 +5,10 @@ import { sql, type KaijuTx } from "@kaiju/db";
  * workspaces. Serialized per team by a transaction-scoped advisory lock: the check and the
  * `files` insert happen under it, so two uploads that each fit alone can't both commit past the
  * limit. (Volume sizes are not counted: they are provisioned per sandbox, not stored by Kaiju.)
+ *
+ * The last lock of a transaction (KOBE-1219; the whole order is at `lockMarkedSizes`): whoever
+ * holds it must not go on to wait for a row others hold or write an audit row, which takes the
+ * audit log's site-wide lock. So write and audit first, then {@link checkTeamStorage}.
  */
 export async function lockTeamStorage(tx: KaijuTx, teamId: string): Promise<void> {
   await tx.execute(
@@ -23,6 +27,29 @@ export async function storageLimit(
   );
   const own = res.rows[0]?.max_bytes;
   return own === null || own === undefined ? defaultBytes : Number(own);
+}
+
+/** The team's storage quota is used up; thrown so that the write's transaction rolls back. */
+export class StorageFull extends Error {
+  constructor() {
+    super("over the team's storage quota");
+  }
+}
+
+/**
+ * Checks the quota after a write, as the last step of its transaction (KOBE-1219): throws
+ * {@link StorageFull} when the team now holds more than it may, so the caller's rows and audit row
+ * roll back. `uncounted`: bytes the write added that {@link storageUsed} does not count.
+ */
+export async function checkTeamStorage(
+  tx: KaijuTx,
+  teamId: string,
+  defaultBytes: number,
+  uncounted = 0,
+): Promise<void> {
+  await lockTeamStorage(tx, teamId);
+  const limit = await storageLimit(tx, teamId, defaultBytes);
+  if ((await storageUsed(tx, teamId)) + uncounted > limit) throw new StorageFull();
 }
 
 /**
@@ -90,9 +117,11 @@ export async function teamObjectsAllow(
 }
 
 /**
- * The one team-quota check (uploads and workspace sync): takes the team's storage lock, then
- * says whether `deltaBytes` more fits under the limit. The lock is held to the end of the
- * caller's transaction, so the caller must write (the `files` row, the workspace state) in it.
+ * The team-quota check before a write, for writers that go on without the bytes when they do not
+ * fit (workspace sync, app results) and audit nothing after it; others write first and call
+ * {@link checkTeamStorage}. Takes the team's storage lock, then says whether `deltaBytes` more fits
+ * under the limit. The lock is held to the end of the caller's transaction, so the caller must
+ * write (the workspace state, the result's row) in it.
  * A delta of zero or less (a shrinking write) is always allowed, even when the team is over.
  */
 export async function teamStorageAllows(

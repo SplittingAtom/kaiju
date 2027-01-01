@@ -3,7 +3,6 @@ import { Readable } from "node:stream";
 import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { WorkspaceSaveConflict } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
-import { teamStorageAllows } from "../uploads/quota.js";
 import { workspaceBlobKey, type WorkspaceOwner } from "../workspace-sync/keys.js";
 import { resolveLimits } from "../workspace-sync/quota.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
@@ -24,12 +23,13 @@ import {
   TAKEN,
   QUOTA,
   READ_ONLY,
+  quotaAnswer,
   resultOutcome,
   storeBlob,
   type Failure,
 } from "./upload.js";
 import { checkoutsHold } from "../workspace-sync/checkouts.js";
-import { teamObjectsAllow } from "../uploads/quota.js";
+import { checkTeamStorage, teamObjectsAllow } from "../uploads/quota.js";
 import { recordFileVersions, type VersionIntent } from "./versions.js";
 
 /** The version a save found instead of its base: null when the file no longer exists. */
@@ -126,9 +126,10 @@ async function newPathTaken(
  *  2. the content goes to its content-addressed key under a workspace reservation (skipped when
  *     the workspace already holds that content), the blob recorded;
  *  3. one team transaction: the workspace lock, the base check again (atomic with the write), the
- *     workspace quota for the size change, the team storage quota under its lock, `putServerFile`
- *     (a new revision, origin `server`) and the `workspace.file_saved` audit event; with
- *     `version` (KOBE-877) also the file's versions (`versions.ts`), in the same transaction.
+ *     workspace quota for the size change, `putServerFile` (a new revision, origin `server`) and
+ *     the `workspace.file_saved` audit event; with `version` (KOBE-877) also the file's versions
+ *     (`versions.ts`); last the team storage quota under its lock (KOBE-1219), which rolls all of
+ *     it back when the save grew the file past it.
  * The sandbox pulls the new revision before its next run (as an upload); an agent edit of the old
  * revision becomes a conflict copy on its side, so the member's save is never lost.
  */
@@ -188,11 +189,13 @@ async function commitSave(
   blob: { readonly sha256: string; readonly blobKey: string; readonly size: number },
 ): Promise<SaveResult> {
   const manifest = () =>
-    withTeam(db, owner.teamId, (tx) => saveManifest(tx, sync, owner, request, blob));
+    withTeam(db, owner.teamId, (tx) => saveManifest(tx, sync, owner, request, blob)).catch(
+      quotaAnswer,
+    );
   return writeTxSpan(WRITE_SPAN.manifestTx, "save", manifest, resultOutcome);
 }
 
-/** The save's manifest/team transaction: workspace lock, base check, quotas, row, audit. */
+/** The save's manifest/team transaction: workspace lock, base check, row, audit, quota. */
 async function saveManifest(
   tx: KaijuTx,
   sync: WorkspaceSync,
@@ -212,17 +215,13 @@ async function saveManifest(
   if (!created && current === undefined) return conflict(undefined);
   const live = created ? undefined : current;
   const delta = blob.size - (live ? countedBytes(live) : 0);
-  const decision = await sync.quota(tx, {
+  const decision = await sync.memberQuota(tx, {
     owner,
     fileBytes: blob.size,
     liveFiles: state.liveFiles + (created ? 1 : 0),
     liveBytes: state.liveBytes + delta,
   });
   if (!decision.ok) return QUOTA;
-  const teamRoom = () => teamStorageAllows(tx, owner.teamId, request.teamQuotaDefaultBytes, delta);
-  if (!(await lockWaitSpan("save", "team_storage", teamRoom))) {
-    return QUOTA;
-  }
   // KOBE-877: under the workspace lock, so the collector cannot free what a version names.
   if (request.version !== undefined) {
     const recorded = await recordFileVersions(tx, owner, request.path, {
@@ -250,5 +249,11 @@ async function saveManifest(
     teamId: owner.teamId,
     target: { userId: owner.userId, bytes: blob.size },
   });
+  // A save that does not grow the file is always allowed, also when the team is over its quota.
+  if (delta > 0) {
+    await lockWaitSpan("save", "team_storage", () =>
+      checkTeamStorage(tx, owner.teamId, request.teamQuotaDefaultBytes),
+    );
+  }
   return { ok: true, entry, changed: true };
 }

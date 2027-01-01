@@ -29,8 +29,10 @@ export const markedMaxBytesOf = (
  *
  * Lock order of a transaction that changes a project's files or marks a folder: folder rows, then
  * this, then the audit log (every audit row takes its site-wide lock), then the team's storage
- * (`checkLimitsAfterWrite`). So nothing is audited before
- * `writeCommit` or `markFolder`; Promote to project may, as a new project is never marked.
+ * (`checkLimitsAfterWrite`, `checkTeamStorage`), which is always the last lock. So nothing is
+ * audited before `writeCommit` or `markFolder`; Promote to project may, as a new project is never
+ * marked. Other rows a write waits for (the member's workspace, the thread, the run) come before
+ * the audit log too. `lockTeamStorage` has the rule for writes outside projects (KOBE-1219).
  */
 export const lockMarkedSizes = (tx: KaijuTx, teamId: string) =>
   tx.execute(
