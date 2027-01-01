@@ -391,6 +391,10 @@ describe("the project while a conversion holds it (L3) and unsaved working copie
       archived: true,
     });
     expect([archive.status, archive.json.code]).toEqual([409, "conversion_in_progress"]);
+    const mode = await w.owner.browser.request("PATCH", `/v1/projects/${p.id}`, {
+      save_mode: "direct",
+    });
+    expect([mode.status, mode.json.code]).toEqual([409, "conversion_in_progress"]);
     const del = await w.owner.browser.request("DELETE", `/v1/projects/${p.id}`);
     expect([del.status, del.json.code]).toEqual([409, "conversion_in_progress"]);
     await w.owner.browser.request("POST", `/v1/projects/${p.id}/repo-conversion/abandon`);

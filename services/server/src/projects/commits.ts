@@ -1,6 +1,10 @@
 import { fireAndLog } from "../async-util.js";
 import { isLegalHoldViolation, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
-import { PROJECT_FILE_MAX_BYTES, PROJECT_FILES_MAX } from "@kaiju/protocol";
+import {
+  PROJECT_COMMIT_MESSAGE_MAX,
+  PROJECT_FILE_MAX_BYTES,
+  PROJECT_FILES_MAX,
+} from "@kaiju/protocol";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
 import type { BlobStore } from "../retention/blobs.js";
@@ -16,7 +20,7 @@ import {
   type CheckoutRow,
 } from "./checkouts.js";
 import type { ProjectMounts } from "./mounts.js";
-import { fitsMount, isConflictCopy } from "./paths.js";
+import { clashesInTree, fitsMount, isConflictCopy } from "./paths.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
 import { checkLimitsAfterWrite, OverLimit, type TeamLimits } from "./storage.js";
 import {
@@ -64,6 +68,8 @@ export type CommitRefusal =
   | "not_found"
   | "forbidden"
   | "checkout_required"
+  /** KOBE-1201: changes are saved directly, so there is no working copy to commit. */
+  | "saves_directly"
   | "archived"
   | "too_many_files"
   | "file_too_large"
@@ -189,6 +195,7 @@ export async function planCommit(
   const block = await projectWriteBlock(tx, owner.teamId, projectId);
   // KOBE-767: a Repo's working copy is planned for the commit that goes to the git host.
   if (block !== null && !(block === "repo" && options.repo === true)) return refused(block);
+  if (access.saveMode === "direct") return refused("saves_directly");
   const checkout = await findCheckout(tx, owner.teamId, projectId, owner.userId);
   if (!checkout) return refused("checkout_required");
   if (options.lock) await lockWorkspace(tx, owner);
@@ -455,8 +462,13 @@ export async function previewCommit(
 }
 
 /**
- * CM7 Revert (editor+): a new commit whose tree is the tree at `seq` (append-only). Its objects
- * are all held already, so no copy and no quota check. Audited `project.commit_reverted`.
+ * CM7 Revert (`revert`: editor+; a shared folder: owners and team admins, SF9): a new commit whose
+ * tree is the tree at `seq` (append-only). Its objects are all held already, so no copy and no
+ * quota check. Audited `project.commit_reverted`.
+ *
+ * With `path` (KOBE-1201, SF9), only that file goes back to its version at `seq`, or returns when
+ * it was deleted since: anyone who may edit, where changes are saved directly. Audited
+ * `project.file_restored`, without the name.
  */
 export async function revertTo(
   deps: Pick<CommitDeps, "db" | "mounts" | "log">,
@@ -464,25 +476,35 @@ export async function revertTo(
   projectId: string,
   seq: number,
   message: string | undefined,
-): Promise<CommitResult | { readonly status: "commit_not_found" }> {
+  path?: string,
+): Promise<CommitResult | { readonly status: "commit_not_found" | "file_not_found" }> {
   const result = await withTeam(
     deps.db,
     owner.teamId,
-    async (tx): Promise<CommitResult | { status: "commit_not_found" }> => {
+    async (tx): Promise<CommitResult | { status: "commit_not_found" | "file_not_found" }> => {
       const access = await loadAccess(tx, owner, projectId, { lock: true });
       if (!access) return refused("not_found");
-      if (!access.can.edit) return refused("forbidden");
+      if (!access.can[path === undefined ? "revert" : "edit"]) return refused("forbidden");
       if (access.project.archivedAt !== null) return refused("archived");
       const block = await projectWriteBlock(tx, owner.teamId, projectId);
       if (block !== null) return refused(block);
+      if (path !== undefined && access.saveMode !== "direct") return refused("checkout_required");
       const target = await tx.execute<{ id: string }>(sql`
         SELECT id FROM project_commits
          WHERE team_id = ${owner.teamId} AND project_id = ${projectId} AND seq = ${seq}`);
       const id = target.rows[0]?.id;
       if (id === undefined) return { status: "commit_not_found" };
-      const tree = await loadTree(tx, owner.teamId, id);
+      const then = await loadTree(tx, owner.teamId, id);
       const head = await headOf(tx, owner.teamId, projectId);
       const current = await loadTree(tx, owner.teamId, head?.id ?? null);
+      let tree = then;
+      if (path !== undefined) {
+        const file = then.get(path);
+        if (!file) return { status: "file_not_found" };
+        if (clashesInTree(current, path)) return refused("invalid_path", { path });
+        tree = new Map(current).set(path, file);
+        if (tree.size > PROJECT_FILES_MAX) return refused("too_many_files");
+      }
       // KOBE-780: never bring back a path too long to mount (a row from before the rule).
       for (const path of tree.keys()) {
         if (!current.has(path) && !fitsMount(access.project.slug, path)) {
@@ -497,15 +519,21 @@ export async function revertTo(
             projectId,
             tree,
             author: { userId: owner.userId, kind: "user" },
-            message: message ?? `Revert to #${seq}`,
+            message:
+              message ??
+              (path === undefined
+                ? `Revert to #${seq}`
+                : `Restore ${path} from #${seq}`.slice(0, PROJECT_COMMIT_MESSAGE_MAX)),
             audit: false,
           }),
         );
+        const commit = { projectId, commitId: written.commitId, seq: written.seq };
         await recordAudit(tx, {
-          action: "project.commit_reverted",
           actor: { kind: "user", id: owner.userId },
           teamId: owner.teamId,
-          target: { projectId, commitId: written.commitId, seq: written.seq, revertedSeq: seq },
+          ...(path === undefined
+            ? { action: "project.commit_reverted", target: { ...commit, revertedSeq: seq } }
+            : { action: "project.file_restored", target: { ...commit, restoredSeq: seq } }),
         });
         return { status: "committed", seq: written.seq, commitId: written.commitId };
       } catch (err) {

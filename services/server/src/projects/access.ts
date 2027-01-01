@@ -4,32 +4,45 @@ import {
   projectPermissions,
   type ProjectAction,
   type ProjectRole,
+  type ProjectSaveMode,
 } from "@kaiju/protocol";
 import type { TeamRole } from "@kaiju/db";
+import { saveModeOf } from "./save-mode.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
-/** A caller's standing in one project: the one place `projectPermissions` is fed. */
+/**
+ * A caller's standing in one project or shared folder: the one place `projectPermissions` is fed.
+ * Every read and write path starts from {@link loadAccess} (`access-callers.test.ts`).
+ */
 export interface ProjectAccess {
   readonly project: ProjectRow;
   /**
-   * Effective role: explicit row, else an implicit `reader` (every workspace member, RV1); a team
+   * Effective role: explicit row, else `editor` for a contributor in a folder open to
+   * contributors (KOBE-1201, SF3), else an implicit `reader` (every workspace member, RV1); a team
    * admin without a row acts as owner and has none (`my_role` null, PR3).
    */
   readonly role: ProjectRole | undefined;
+  /** How changes are saved (KOBE-1201): {@link saveModeOf}. */
+  readonly saveMode: ProjectSaveMode;
   readonly can: Record<ProjectAction, boolean>;
 }
 
-/** The one place a role becomes rights: effective role and `projectPermissions` (PR3, RV1). */
+/**
+ * The one place a role becomes rights: effective role and `projectPermissions` (PR3, RV1, SF2,
+ * SF3, SF9). `project` is left out only for rights that need no project (create).
+ */
 export function decide(
   teamRole: TeamRole,
   explicit: ProjectRole | undefined,
+  project?: Pick<ProjectRow, "kind" | "editAccess">,
 ): { role: ProjectRole | undefined; can: Record<ProjectAction, boolean> } {
+  const target = project && { kind: project.kind, edit_access: project.editAccess };
   const role =
     explicit === undefined && teamRole === "team_admin"
       ? undefined
-      : effectiveProjectRole(explicit);
-  return { role, can: projectPermissions(teamRole, explicit) };
+      : effectiveProjectRole(teamRole, explicit, target);
+  return { role, can: projectPermissions(teamRole, explicit, target) };
 }
 
 async function teamRoleOf(tx: KaijuTx, teamId: string, userId: string): Promise<TeamRole | null> {
@@ -69,8 +82,8 @@ export async function loadAccess(
         eq(projectMembers.userId, viewer.userId),
       ),
     );
-  const { role, can } = decide(teamRole, member?.role);
-  return can.view ? { project, role, can } : undefined;
+  const { role, can } = decide(teamRole, member?.role, project);
+  return can.view ? { project, role, can, saveMode: saveModeOf(project) } : undefined;
 }
 
 /** Team role of `userId` (for create checks outside a project). */

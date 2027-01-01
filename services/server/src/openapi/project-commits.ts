@@ -15,6 +15,7 @@ import {
   projectQuotaErrorSchema,
   projectSchema,
   promoteFolderRequestSchema,
+  restoreProjectFileRequestSchema,
   revertProjectRequestSchema,
   updateCheckoutResponseSchema,
 } from "@kaiju/protocol";
@@ -101,7 +102,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         "The caller's `projects/<slug>/` becomes writable: base = head; idempotent; mounts the project if it was not (MT1). Audited `project.checked_out`.",
         {
           "200": json("ProjectCheckout", "The checkout."),
-          "409": json("Error", "`archived`."),
+          "409": json("Error", "`archived`, or `saves_directly` (no checkouts there)."),
         },
       ),
       get: op(
@@ -251,10 +252,20 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
     "/v1/projects/{id}/commits/{seq}/revert": {
       post: op(
         "revertProject",
-        "Revert to a commit (editor+)",
+        "Revert to a commit (editor+; a shared folder: owners and team admins)",
         "Writes a new commit whose tree is the tree at `seq` (history stays append-only). Audited `project.commit_reverted`.",
         commitAnswers,
         { requestBody: body("RevertProjectBody") },
+        [id, seq],
+      ),
+    },
+    "/v1/projects/{id}/commits/{seq}/restore": {
+      post: op(
+        "restoreProjectFile",
+        "Restore one file from a commit (editor+)",
+        "Writes a new commit in which `path` is as it was at `seq` (also a file deleted since); every other file stays. Only where changes are saved directly: 409 `checkout_required` otherwise. 404 `not_found` when the commit has no such file. Audited `project.file_restored`.",
+        commitAnswers,
+        { requestBody: body("RestoreProjectFileBody") },
         [id, seq],
       ),
     },
@@ -373,6 +384,7 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     ProjectHistory: schema(projectHistoryResponseSchema),
     ProjectCommitDetail: schema(projectCommitDetailSchema),
     RevertProjectBody: schema(revertProjectRequestSchema, "input"),
+    RestoreProjectFileBody: schema(restoreProjectFileRequestSchema, "input"),
     CommitFromProposalBody: schema(commitFromProposalRequestSchema, "input"),
     CommitFromProposalResult: schema(commitFromProposalResponseSchema),
     ProposalStale: schema(proposalStaleErrorSchema),

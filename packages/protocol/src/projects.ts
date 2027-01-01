@@ -16,6 +16,9 @@ import { uploadFileNameSchema } from "./uploads.js";
  * Additive: an agent without {@link CAPABILITY_PROJECTS} never registers `commit_project`;
  * an old `run.start` has no `project` field; no existing shape changes.
  *
+ * KOBE-1201 (Shared Folders, SF1): a shared folder is a project of kind `folder`: files, people and
+ * history, without instructions, default agent, conversations or memory.
+ *
  * A project lives inside one team: name, instructions, default agent, files (S3), memory scope
  * `project` (memory.ts, keyed by (team_id, project_id)) and members (default: the whole team).
  *
@@ -87,38 +90,85 @@ export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>;
 export const PROJECT_ACTIONS = [
   "create", // needs team role contributor or team admin
   "view", // browse files, read history, read shared threads and memory
-  "converse", // start threads, share own threads, fork shared ones (readers too)
-  "edit", // check out, edit, commit, update, discard, upload and remove files, revert
+  "converse", // start threads, share own threads, fork shared ones (readers too); never in a folder
+  "edit", // check out, edit, commit, update, discard, upload, remove and restore files
+  "revert", // put the whole tree back to an older version (a folder: owners and team admins, SF9)
   "manage", // edit name/instructions/agent, archive/delete
   "manage_members", // members, roles, ownership
 ] as const;
 export type ProjectAction = (typeof PROJECT_ACTIONS)[number];
 
-/** Effective project role of a workspace member (RV1): the explicit row, else `reader`. */
-export function effectiveProjectRole(projectRole: ProjectRole | undefined): ProjectRole {
-  return projectRole ?? "reader";
+/**
+ * What a project is (workspace-git G15): an ordinary project, a Repo (converted to a repository
+ * on a git host, which is then the record; KOBE-765), or a shared folder (KOBE-1201, SF1: files
+ * only, no conversations, instructions or memory). Repeats `@kaiju/db`'s `PROJECT_KIND_VALUES`.
+ */
+export const PROJECT_KINDS = ["project", "repo", "folder"] as const;
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
+
+/**
+ * How a change to the files is saved (KOBE-1201, Shared Folders section 4): `direct` = each save
+ * is a new version everyone sees, no checkout; `review` = check out, commit, update. Folders are
+ * always `direct`, Repos always `review`. Repeats `@kaiju/db`'s `PROJECT_SAVE_MODE_VALUES`.
+ */
+export const PROJECT_SAVE_MODES = ["direct", "review"] as const;
+export type ProjectSaveMode = (typeof PROJECT_SAVE_MODES)[number];
+
+/**
+ * Who may edit a shared folder besides its owners and the team admins (KOBE-1201, SF3):
+ * `contributors` = every contributor of the workspace and the named editors; `chosen` = the named
+ * editors only. Projects and Repos are always `chosen`. Repeats `@kaiju/db`'s
+ * `PROJECT_EDIT_ACCESS_VALUES`.
+ */
+export const PROJECT_EDIT_ACCESS = ["contributors", "chosen"] as const;
+export type ProjectEditAccess = (typeof PROJECT_EDIT_ACCESS)[number];
+
+/** What a role depends on besides the member; absent = an ordinary project with chosen editors. */
+export interface ProjectRoleTarget {
+  readonly kind?: ProjectKind | undefined;
+  readonly edit_access?: ProjectEditAccess | undefined;
+}
+
+/**
+ * Effective project role of a workspace member: the explicit row; else `editor` for a contributor
+ * in a shared folder open to contributors (SF3); else `reader` (RV1). Team admins act as owners
+ * whatever this says ({@link projectPermissions}).
+ */
+export function effectiveProjectRole(
+  teamRole: z.infer<typeof teamRoleSchema>,
+  projectRole: ProjectRole | undefined,
+  target: ProjectRoleTarget = {},
+): ProjectRole {
+  if (projectRole === "owner" || projectRole === "editor") return projectRole;
+  const open = target.kind === "folder" && target.edit_access === "contributors";
+  return open && teamRole === "contributor" ? "editor" : "reader";
 }
 
 /**
  * Who may do what (PR3 matrix) for a member of the project's workspace. `projectRole` is the
  * caller's explicit row (`undefined` = none: an implicit reader, RV1). Team admins act as owners
  * of every project without being listed. Creating needs team role contributor or team admin and
- * is independent of the project.
+ * is independent of the project. `target` says what the project is: a shared folder takes no
+ * conversations (SF2), may be open to contributors (SF3), and only owners and team admins put the
+ * whole folder back (SF9).
  */
 export function projectPermissions(
   teamRole: z.infer<typeof teamRoleSchema>,
   projectRole: ProjectRole | undefined,
+  target: ProjectRoleTarget = {},
 ): Record<ProjectAction, boolean> {
   const admin = teamRole === "team_admin";
-  const role = effectiveProjectRole(projectRole);
+  const folder = target.kind === "folder";
+  const role = effectiveProjectRole(teamRole, projectRole, target);
   const owner = admin || role === "owner";
   const editor = owner || role === "editor";
   const reader = editor || role === "reader";
   return {
     create: admin || teamRole === "contributor",
     view: reader,
-    converse: reader,
+    converse: reader && !folder,
     edit: editor,
+    revert: folder ? owner : editor,
     manage: owner,
     manage_members: owner,
   };
@@ -133,19 +183,12 @@ export function projectPermissions(
 export function canAddToProject(
   teamRole: z.infer<typeof teamRoleSchema>,
   projectRole: ProjectRole | undefined,
+  target: ProjectRoleTarget = {},
 ): boolean {
-  return projectPermissions(teamRole, projectRole).edit;
+  return projectPermissions(teamRole, projectRole, target).edit;
 }
 
 // ----------------------------------------------------------------------------- REST: projects
-
-/**
- * What a project is (workspace-git G15): an ordinary project, a Repo (converted to a repository
- * on a git host, which is then the record; KOBE-765), or a shared folder (KOBE-1201, SF1: files
- * only, no conversations, instructions or memory). Repeats `@kaiju/db`'s `PROJECT_KIND_VALUES`.
- */
-export const PROJECT_KINDS = ["project", "repo", "folder"] as const;
-export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 /** A Convert to repo attempt that holds the project's writes (KOBE-765): running, or failed. */
 export const PROJECT_REPO_CONVERSION_STATES = ["running", "failed"] as const;
@@ -173,20 +216,29 @@ export const projectSchema = z.strictObject({
   created_at: timestampSchema,
   updated_at: timestampSchema,
   archived_at: timestampSchema.nullable(),
-  /** KOBE-768 (G19): a Repo is listed with projects, with the git icon. Absent on older answers. */
+  /**
+   * KOBE-768 (G19): a Repo is listed with projects, with the git icon. A shared folder (KOBE-1201)
+   * is listed only when asked for (`GET /v1/projects?kind=folder`). Absent on older answers.
+   */
   kind: z.enum(PROJECT_KINDS).optional(),
   /**
    * KOBE-768: a conversion to a Repo that is running or failed (the project takes no Kaiju writes
    * meanwhile; retry or abandon it), else null. Absent on older answers.
    */
   repo_conversion: z.enum(PROJECT_REPO_CONVERSION_STATES).nullable().optional(),
+  /** KOBE-1201: the save mode in force. Absent on older answers (= `review`). */
+  save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
+  /** KOBE-1201 (SF3): who may edit besides owners and team admins. Absent on older answers. */
+  edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 
 /**
  * `POST /v1/projects` -> 201 {@link projectSchema}. The creator becomes `owner`. `slug` absent =
  * derived from the name. `member_user_ids` (creator implied) become editors; every other workspace
- * member reads the project (RV1).
+ * member reads the project (RV1). `kind: "folder"` makes a shared folder (KOBE-1201): open to
+ * contributors unless `edit_access` says `chosen`; instructions and a default agent are refused
+ * with `not_for_folders`, and `edit_access` on a project with `invalid_input`.
  */
 export const createProjectRequestSchema = z.strictObject({
   name: nameSchema,
@@ -195,10 +247,18 @@ export const createProjectRequestSchema = z.strictObject({
   instructions: instructionsSchema.optional(),
   default_agent_id: uuidSchema.nullable().optional(),
   member_user_ids: z.array(uuidSchema).max(PROJECT_MEMBERS_MAX).optional(),
+  kind: z.enum(["project", "folder"]).optional(),
+  edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
 });
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 
-/** `PATCH /v1/projects/:id` -> {@link projectSchema}; absent key = unchanged; owners and admins. */
+/**
+ * `PATCH /v1/projects/:id` -> {@link projectSchema}; absent key = unchanged; owners and admins.
+ * `save_mode` (KOBE-1201, SV5): a folder and a Repo keep theirs (409 `save_mode_fixed`); going to
+ * `direct` while working copies hold uncommitted changes is 409
+ * {@link projectUncommittedWorkErrorSchema}, whose message names the members; working copies
+ * without changes end. `edit_access` is for shared folders only.
+ */
 export const updateProjectRequestSchema = z
   .strictObject({
     name: nameSchema.optional(),
@@ -206,6 +266,8 @@ export const updateProjectRequestSchema = z
     instructions: instructionsSchema.optional(),
     default_agent_id: uuidSchema.nullable().optional(),
     archived: z.boolean().optional(),
+    save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
+    edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "empty update" });
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
@@ -230,6 +292,8 @@ export const projectUncommittedWorkErrorSchema = z.strictObject({
   code: z.literal("uncommitted_work"),
   message: z.string(),
   uncommitted_working_copies: z.number().int().positive(),
+  /** KOBE-1201 (SV5): who holds them, when a switch to `direct` was refused. */
+  user_ids: z.array(uuidSchema).optional(),
 });
 export type ProjectUncommittedWorkError = z.infer<typeof projectUncommittedWorkErrorSchema>;
 
@@ -409,7 +473,9 @@ export const PROJECT_ERROR_CODES = [
   "quota_exceeded", // 413 (with `limit`: see projectQuotaErrorSchema)
   "invalid_input", // 422
   "project_in_use", // 409 delete refused: threads, project memory or files remain
-  "uncommitted_work", // 409 delete: more working copies hold uncommitted changes than confirmed
+  "uncommitted_work", // 409 delete: more working copies hold uncommitted changes than confirmed; switch to direct: any does
+  "not_for_folders", // 422 a shared folder has no instructions or default agent (KOBE-1201, SF2)
+  "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;
 export const projectErrorCodeSchema = z.enum(PROJECT_ERROR_CODES);

@@ -51,6 +51,17 @@ export const ERRORS = {
     "conversion_in_progress",
     "The project has a conversion to a Repo that is running or failed: wait for it, or abandon it first.",
   ],
+  not_for_folders: [
+    422,
+    "not_for_folders",
+    "A shared folder has no instructions and no default agent.",
+  ],
+  folders_only: [422, "invalid_input", "edit_access is for shared folders only."],
+  save_mode_fixed: [
+    409,
+    "save_mode_fixed",
+    "Shared folders always save directly and Repos always use Review changes.",
+  ],
 } as const satisfies Record<ProjectFailure, readonly [number, string, string]>;
 
 export function failure(c: Context, error: ProjectFailure, detail?: string) {

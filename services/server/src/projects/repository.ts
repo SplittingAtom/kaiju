@@ -9,6 +9,7 @@ import {
   isNotNull,
   isNull,
   memoryDocs,
+  ne,
   sql,
   projectFiles,
   projectMembers,
@@ -34,6 +35,9 @@ import { queueProjectBlobs } from "./tree.js";
 import { recordAudit } from "../audit/record.js";
 import { decide, type ProjectAccess, type ProjectRow } from "./access.js";
 import { deriveSlug, slugCandidates } from "./slug.js";
+import type { ProjectMounts } from "./mounts.js";
+import { NEW_PROJECT_SAVE_MODE, saveModeOf } from "./save-mode.js";
+import { switchSaveMode, uncommittedMessage, type UncommittedPerson } from "./switch-save-mode.js";
 import { projectWriteBlock } from "./repo-state.js";
 
 export type ProjectFailure =
@@ -50,11 +54,23 @@ export type ProjectFailure =
   | "legal_hold"
   | "user_deactivated"
   /** KOBE-765 review L3: a conversion to a Repo is running or failed; abandon it first. */
-  | "conversion_in_progress";
+  | "conversion_in_progress"
+  /** KOBE-1201 (SF2): instructions or a default agent for a shared folder. */
+  | "not_for_folders"
+  /** KOBE-1201 (SF3): `edit_access` for a project or Repo. */
+  | "folders_only"
+  /** KOBE-1201 (SV5): a folder always saves directly, a Repo always with review. */
+  | "save_mode_fixed";
 
 export type Outcome<T> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: ProjectFailure; readonly detail?: string };
+  | {
+      readonly ok: false;
+      readonly error: ProjectFailure;
+      readonly detail?: string;
+      /** `uncommitted_work` of a switch to saving directly: who holds the changes. */
+      readonly people?: readonly UncommittedPerson[];
+    };
 
 const fail = (error: ProjectFailure, detail?: string): Outcome<never> => ({
   ok: false,
@@ -104,6 +120,8 @@ export async function toProject(
     archived_at: row.archivedAt?.toISOString() ?? null,
     kind: row.kind,
     repo_conversion: held === "running" || held === "failed" ? held : null,
+    save_mode: saveModeOf(row),
+    edit_access: row.editAccess,
   };
 }
 
@@ -133,7 +151,15 @@ async function freeSlug(tx: KaijuTx, teamId: string, base: string): Promise<stri
   return undefined;
 }
 
-/** Creates a project; the creator becomes `owner`. Audit has ids and field names only. */
+/** SF2: a shared folder has neither instructions nor a default agent. */
+const hasProjectOnlyFields = (
+  body: Pick<UpdateProjectRequest, "instructions" | "default_agent_id">,
+): boolean => Boolean(body.instructions) || Boolean(body.default_agent_id);
+
+/**
+ * Creates a project or (KOBE-1201) a shared folder; the creator becomes `owner`. Audit has ids and
+ * field names only.
+ */
 export async function createProject(
   tx: KaijuTx,
   viewer: Viewer,
@@ -141,6 +167,9 @@ export async function createProject(
   /** Promote to project (KOBE-586) picks the id first: its blobs are copied before the insert. */
   options: { readonly id?: string } = {},
 ): Promise<Outcome<{ row: ProjectRow }>> {
+  const folder = body.kind === "folder";
+  if (folder && hasProjectOnlyFields(body)) return fail("not_for_folders");
+  if (!folder && body.edit_access !== undefined) return fail("folders_only");
   const members = [...new Set(body.member_user_ids ?? [])].filter((id) => id !== viewer.userId);
   if (!(await usersInTeam(tx, viewer.teamId, members))) return fail("not_in_team");
   if (body.default_agent_id && !(await validAgent(tx, viewer, body.default_agent_id))) {
@@ -161,6 +190,9 @@ export async function createProject(
       description: body.description ?? "",
       instructions: body.instructions ?? "",
       defaultAgentId: body.default_agent_id ?? null,
+      kind: folder ? "folder" : "project",
+      saveMode: folder ? "direct" : NEW_PROJECT_SAVE_MODE,
+      editAccess: folder ? (body.edit_access ?? "contributors") : "chosen",
       createdBy: viewer.userId,
     })
     .returning();
@@ -184,19 +216,32 @@ export async function createProject(
   await recordAudit(tx, {
     action: "project.created",
     teamId: viewer.teamId,
-    target: { projectId: row.id },
+    target: {
+      projectId: row.id,
+      ...(folder ? { kind: "folder", editAccess: row.editAccess } : {}),
+    },
   });
   return { ok: true, value: { row } };
 }
 
+/** Lists hold projects and Repos, or only shared folders (KOBE-1201); never both unasked. */
+const ofKind = (foldersOnly: boolean | undefined) =>
+  foldersOnly === true ? eq(projects.kind, "folder") : ne(projects.kind, "folder");
+
 /**
  * Projects the caller may view (PR3, PJ2): readers included, every project for a team admin.
- * `editorOnly` (`?role=editor`) narrows to the projects the caller may edit.
+ * `editorOnly` (`?role=editor`) narrows to the projects the caller may edit. Shared folders are
+ * left out; `foldersOnly` (`?kind=folder`) lists them instead.
  */
 export async function listProjects(
   tx: KaijuTx,
   viewer: Viewer,
-  options: { includeArchived: boolean; teamRole: TeamRole; editorOnly?: boolean },
+  options: {
+    includeArchived: boolean;
+    teamRole: TeamRole;
+    editorOnly?: boolean;
+    foldersOnly?: boolean;
+  },
 ): Promise<Project[]> {
   const rows = await tx
     .select({ project: projects, role: projectMembers.role })
@@ -212,13 +257,14 @@ export async function listProjects(
     .where(
       and(
         eq(projects.teamId, viewer.teamId),
+        ofKind(options.foldersOnly),
         options.includeArchived ? undefined : isNull(projects.archivedAt),
       ),
     )
     .orderBy(asc(projects.name), asc(projects.id));
   const out: Project[] = [];
   for (const { project, role: explicit } of rows) {
-    const { role, can } = decide(options.teamRole, explicit ?? undefined);
+    const { role, can } = decide(options.teamRole, explicit ?? undefined, project);
     if (!can.view || (options.editorOnly === true && !can.edit)) continue;
     out.push(await toProject(tx, viewer.teamId, project, role));
   }
@@ -227,12 +273,13 @@ export async function listProjects(
 
 /**
  * Projects without an owner row (PR5: the only owner left the workspace), for team admins to
- * assign one ("No owner: assign one"). Archived ones only with `includeArchived`.
+ * assign one ("No owner: assign one"). Archived ones only with `includeArchived`, shared folders
+ * (SF10) with `foldersOnly`.
  */
 export async function listOwnerless(
   tx: KaijuTx,
   teamId: string,
-  options: { includeArchived: boolean },
+  options: { includeArchived: boolean; foldersOnly?: boolean },
 ): Promise<Project[]> {
   const rows = await tx
     .select()
@@ -240,6 +287,7 @@ export async function listOwnerless(
     .where(
       and(
         eq(projects.teamId, teamId),
+        ofKind(options.foldersOnly),
         options.includeArchived ? undefined : isNull(projects.archivedAt),
         sql`NOT EXISTS (SELECT 1 FROM project_members m
                          WHERE m.team_id = ${projects.teamId} AND m.project_id = ${projects.id}
@@ -252,12 +300,17 @@ export async function listOwnerless(
   return out;
 }
 
+/** Every check comes before the first write: a refusal leaves the project as it was. */
 export async function updateProject(
   tx: KaijuTx,
+  mounts: ProjectMounts,
   viewer: Viewer,
   access: ProjectAccess,
   body: UpdateProjectRequest,
 ): Promise<Outcome<{ row: ProjectRow }>> {
+  const folder = access.project.kind === "folder";
+  if (folder && hasProjectOnlyFields(body)) return fail("not_for_folders");
+  if (!folder && body.edit_access !== undefined) return fail("folders_only");
   if (body.default_agent_id && !(await validAgent(tx, viewer, body.default_agent_id))) {
     return fail("invalid_agent");
   }
@@ -267,6 +320,14 @@ export async function updateProject(
   ) {
     return fail("conversion_in_progress");
   }
+  if (body.save_mode !== undefined) {
+    const switched = await switchSaveMode(tx, mounts, viewer, access, body.save_mode);
+    if (!switched.ok) {
+      return switched.error === "uncommitted_work"
+        ? { ...switched, detail: uncommittedMessage(switched.people) }
+        : fail(switched.error);
+    }
+  }
   const [row] = await tx
     .update(projects)
     .set({
@@ -274,6 +335,7 @@ export async function updateProject(
       ...(body.description === undefined ? {} : { description: body.description }),
       ...(body.instructions === undefined ? {} : { instructions: body.instructions }),
       ...(body.default_agent_id === undefined ? {} : { defaultAgentId: body.default_agent_id }),
+      ...(body.edit_access === undefined ? {} : { editAccess: body.edit_access }),
       ...(body.archived === undefined
         ? {}
         : { archivedAt: body.archived ? (access.project.archivedAt ?? new Date()) : null }),
@@ -288,6 +350,13 @@ export async function updateProject(
     teamId: viewer.teamId,
     target: { projectId: row.id, fields: Object.keys(body).sort() },
   });
+  if (row.editAccess !== access.project.editAccess) {
+    await recordAudit(tx, {
+      action: "project.edit_access_changed",
+      teamId: viewer.teamId,
+      target: { projectId: row.id, from: access.project.editAccess, to: row.editAccess },
+    });
+  }
   return { ok: true, value: { row } };
 }
 

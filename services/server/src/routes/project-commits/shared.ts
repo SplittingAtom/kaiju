@@ -13,6 +13,7 @@ import {
   PROJECT_WRITE_BLOCK_CODES,
   PROJECT_WRITE_BLOCK_MESSAGES,
 } from "../../projects/repo-state.js";
+import { SAVES_DIRECTLY_MESSAGE } from "../../projects/save-mode.js";
 import { DEFAULT_TEAM_MAX_OBJECTS, DEFAULT_UPLOAD_SETTINGS } from "../../uploads/settings.js";
 import type { WorkspaceSync } from "../../workspace-sync/service.js";
 import { param } from "../../http/request.js";
@@ -36,7 +37,7 @@ export const noStorage = (c: Ctx) =>
 /** A commit or revert outcome as the REST contract answers it (`project-commits.ts`). */
 export function commitAnswer(
   c: Ctx,
-  result: CommitResult | { status: "commit_not_found" },
+  result: CommitResult | { status: "commit_not_found" | "file_not_found" },
 ): Response {
   switch (result.status) {
     case "committed":
@@ -53,6 +54,8 @@ export function commitAnswer(
       );
     case "commit_not_found":
       return fail(c, 404, "commit_not_found", "No such commit in this project (or it was pruned).");
+    case "file_not_found":
+      return fail(c, 404, "not_found", "No such file at that commit.");
     case "pull_request":
       return c.json({
         status: "pull_request",
@@ -85,6 +88,8 @@ export function refusal(c: Ctx, r: Extract<CommitResult, { status: "refused" }>)
       return forbidden(c);
     case "checkout_required":
       return fail(c, 409, "checkout_required", "Check the project out first.");
+    case "saves_directly":
+      return fail(c, 409, "saves_directly", SAVES_DIRECTLY_MESSAGE);
     case "archived":
       return fail(c, 409, "archived", "The project is archived.");
     case "too_many_files":
