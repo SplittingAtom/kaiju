@@ -28,6 +28,7 @@ const SAVE_MODE: Readonly<Record<string, string>> = {
   "routes/projects/core.ts": "asks the sandboxes to sync before a switch",
   "projects/checkouts.ts": "saveModeOf on the caller's locked row",
   "git/conversion/runner.ts": "a converted project goes to review",
+  "retention/project-history.ts": "saveModeOf on the locked row: the job has no member to ask for",
 };
 
 const sources = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {

@@ -53,7 +53,7 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.history_pruned": {
     fields:
-      "`projectId`, `commits`, `treeEntries`, `blobsQueued`, `rule` (commits, days, hard_cap)",
+      "`projectId`, `commits`, `treeEntries`, `blobsQueued`, `rule` (commits, days, hard_cap, or time: the 30 days and daily versions of a shared folder or a project that saves directly)",
     when: "A retention sweep removed project history (GV3); never the head, a checkout base or held history; `treeEntries` counts the stored file versions that went with it",
   },
   "project.member_added": {
