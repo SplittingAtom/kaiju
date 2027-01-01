@@ -6,7 +6,7 @@ import { expect, filesSection, sectionHeader, test } from "./support/chat.js";
  * Writes one personal note through `/v1/memory`, copies it from its tab into My files (checked
  * through `GET /v1/workspace/file`), copies again and is asked before replacing (Keep it leaves
  * the file, Replace writes the note over it), and copies from the note's ⋯ menu in the Files
- * panel's Memory section; the note stays at version 1 throughout. Deletes the note and the file at
+ * panel's Agent Notes section; the note stays at version 1 throughout. Deletes the note and the file at
  * the end. No model tokens. Run on gate1: `npx playwright test memory-notes-copy`.
  */
 const TEAM_KEY = "kaiju.lastTeamId";
@@ -38,14 +38,14 @@ async function call(
   );
 }
 
-/** Closes the Workspace Rail's Memory section if it is open. */
+/** Closes the Workspace Rail's Agent Notes section if it is open. */
 async function closeMemory(page: Page): Promise<void> {
-  const header = sectionHeader(page, "Memory").first();
+  const header = sectionHeader(page, "Agent Notes").first();
   if ((await header.getAttribute("aria-expanded").catch(() => null)) === "true")
     await header.click();
 }
 
-test("Memory notes: Copy to My files from the tab and the Memory section, asking before replacing", async ({
+test("Memory notes: Copy to My files from the tab and the Agent Notes section, asking before replacing", async ({
   chat,
   page,
 }) => {
@@ -68,8 +68,8 @@ test("Memory notes: Copy to My files from the tab and the Memory section, asking
   try {
     const files = filesSection(page);
     await files.getByRole("button", { name: "Refresh files" }).click();
-    // My notes is in the Memory section of the Workspace Rail (KOBE-1129).
-    await chat.openSection("Memory");
+    // My notes is in the Agent Notes section of the Workspace Rail (KOBE-1129).
+    await chat.openSection("Agent Notes");
     const mine = files.getByRole("group", { name: "My notes" });
     await mine.getByRole("button", { name: stem, exact: true }).click();
     await mine.getByRole("button", { name: `Open note ${name}` }).click();
@@ -101,7 +101,7 @@ test("Memory notes: Copy to My files from the tab and the Memory section, asking
     await expect(column.getByText(copied)).toBeVisible();
     expect(await fileText()).toBe(NOTE);
 
-    // From the note's ⋯ menu in the Memory section.
+    // From the note's ⋯ menu in the Agent Notes section.
     await mine.getByRole("button", { name: `Actions for note ${name}` }).click();
     await page.getByRole("menuitem", { name: "Copy to My files" }).click();
     await expect(files.getByRole("alertdialog")).toContainText(`My files already has ${name}.`);

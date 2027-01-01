@@ -3,7 +3,7 @@ import { expect, filesSection, sectionHeader, test } from "./support/chat.js";
 
 /**
  * KOBE-1055 (spec docs/specs/memory-notes-view.md MN-3): a memory note opened from the Files
- * panel's Memory section is the file editor over the memory API. Writes one personal note through
+ * panel's Agent Notes section is the file editor over the memory API. Writes one personal note through
  * `/v1/memory`, opens it, edits it in Raw and saves (version 2); a save over a version written
  * meanwhile is refused with the changed-meanwhile notice and Keep mine saves it as a new version;
  * History restores version 1 as the newest; Delete shows Undo, which brings the note back;
@@ -43,9 +43,9 @@ async function memory(
   );
 }
 
-/** Closes the Workspace Rail's Memory section if it is open. */
+/** Closes the Workspace Rail's Agent Notes section if it is open. */
 async function closeMemory(page: Page): Promise<void> {
-  const header = sectionHeader(page, "Memory").first();
+  const header = sectionHeader(page, "Agent Notes").first();
   if ((await header.getAttribute("aria-expanded").catch(() => null)) === "true")
     await header.click();
 }
@@ -68,8 +68,8 @@ test("Memory notes: edit, conflict and Keep mine, History restore, Delete and Un
   try {
     const files = filesSection(page);
     await files.getByRole("button", { name: "Refresh files" }).click();
-    // My notes is in the Memory section of the Workspace Rail (KOBE-1129).
-    await chat.openSection("Memory");
+    // My notes is in the Agent Notes section of the Workspace Rail (KOBE-1129).
+    await chat.openSection("Agent Notes");
     const mine = files.getByRole("group", { name: "My notes" });
     await mine.getByRole("button", { name: folder, exact: true }).click();
     await mine.getByRole("button", { name: "Open note packing.md" }).click();

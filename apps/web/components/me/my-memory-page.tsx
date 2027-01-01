@@ -49,7 +49,7 @@ function startFromLocation():
 const MEMORIES_ABOUT =
   "Short facts you or the agent saved. Kaiju uses them to personalise its answers.";
 const NOTES_ABOUT =
-  "Longer note files the agent writes, such as MEMORY.md and topics/. They also show in the Memory section of the Files panel.";
+  "Longer note files the agent writes, such as MEMORY.md and topics/. They also show in the Agent Notes section of the Workspace Rail.";
 
 /**
  * The one Memory page (`/me/memory`, the bar's My memory; KOBE-384, SM5): **Memories** (default,

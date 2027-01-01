@@ -276,7 +276,7 @@ describe("Tab explainer lines (KOBE-1058, MN-7)", () => {
     expect(line.closest("[role=tabpanel]")?.getAttribute("aria-describedby")).toBe(line.id);
     await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
     const notes = await screen.findByText(/Longer note files the agent writes/);
-    expect(notes.textContent).toMatch(/Files panel/);
+    expect(notes.textContent).toMatch(/Agent Notes section of the Workspace Rail/);
     expect(notes.closest("[role=tabpanel]")?.getAttribute("aria-describedby")).toBe(notes.id);
   });
 });

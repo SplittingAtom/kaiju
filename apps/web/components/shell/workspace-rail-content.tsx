@@ -82,7 +82,7 @@ function useFileHandlers(rail: RailApi) {
         panel.openFile(entry.path);
       }
     : undefined;
-  // KOBE-1053: a note from the Memory section opens as a tab; the drawer makes way for it.
+  // KOBE-1053: a note from the Agent Notes section opens as a tab; the drawer makes way for it.
   const openNote = panel
     ? (docId: string) => {
         if (rail.drawer) rail.closeDrawer();
@@ -428,7 +428,7 @@ export function useWorkspaceRailSections({
       />
     ),
   }));
-  const list = [...fixed, ...(memorySection ? [memorySection] : []), ...appSections];
+  const list = [...fixed, ...appSections, ...(memorySection ? [memorySection] : [])];
   return {
     list,
     layout,
