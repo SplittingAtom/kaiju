@@ -535,7 +535,7 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
           }),
           log: o.logger,
         }),
-      () => checkMounts({ db, mounts: deps.projectMounts }),
+      () => checkMounts({ db, mounts: deps.projectMounts, log: o.logger }),
     ),
     // Learning passes a stopped server left running are failed (KOBE-393; Retry offered): at
     // start and every minute, once they are past MEMORY_PASS_MAX_MS. Idempotent on every replica.

@@ -93,6 +93,9 @@ describe("run.start.folders (KOBE-1208)", () => {
     try {
       expect((await run(false, true)).shared_files_stale).toBeUndefined();
       expect(update).toHaveBeenCalledTimes(2);
+      // Each try waits for a busy workspace only shortly: the run must not.
+      const options = { lockTimeout: "2500ms" };
+      expect(update.mock.calls.map((call) => call[2])).toEqual([options, options]);
       expect((await run(false, false)).shared_files_stale).toBe(true);
       expect((await run(true)).shared_files_stale).toBeUndefined();
     } finally {

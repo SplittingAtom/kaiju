@@ -9,6 +9,7 @@ import {
   projectUpload,
   rows,
   sha,
+  silent,
   world,
   type World,
 } from "../testing/project-commits-fixture.js";
@@ -143,6 +144,20 @@ describe("a member whose workspace is busy", () => {
     expect(await names(w, "carol", f.slug)).toEqual(["a.md"]);
   }, 20_000);
 
+  it("does not hold up a run start, which goes on without it", async () => {
+    const w = await world();
+    const f = await folder(w.as.alice);
+    await thread(w.as.carol, { folder_ids: [f.id] });
+    await projectUpload(w.as.alice, f.id, "a.md", "a");
+    await mountsSettled(); // she has a workspace now
+    await whileLocked(w.team, w.people.carol.id, async () => {
+      const started = performance.now();
+      const ok = await mounts().reconcileUser(w.team, w.people.carol.id, { lockTimeout: "200ms" });
+      expect(ok).toBe(false);
+      expect(performance.now() - started).toBeLessThan(3_000);
+    });
+  });
+
   it("is not taken for up to date while an older state is being written", async () => {
     const w = await world();
     const f = await folder(w.as.alice);
@@ -195,6 +210,7 @@ describe("the periodic check", () => {
     checkMounts({
       db: fx.db,
       mounts: mounts(),
+      log: silent,
       ...(members === undefined ? {} : { members }),
     });
 
@@ -216,6 +232,26 @@ describe("the periodic check", () => {
     await fx.admin.query(`DELETE FROM project_files WHERE project_id = $1`, [f.id]);
     await check(10_000);
     expect(await names(w, "bob", f.slug)).toEqual([]);
+  });
+
+  it("goes on after a Workspace whose members can't be read", async () => {
+    const worlds = [await world(), await world()].sort((a, b) => (a.team < b.team ? -1 : 1));
+    const [broken, next] = worlds as [World, World];
+    const f = await folder(next.as.alice);
+    await thread(next.as.bob, { folder_ids: [f.id] });
+    await lost(next, f.id);
+    await from(broken);
+    // Reading this Workspace's members fails every time.
+    await fx.admin.query(
+      `CREATE POLICY test_broken ON team_members AS RESTRICTIVE FOR SELECT
+         USING (1 / (CASE WHEN team_id = '${broken.team}' THEN 0 ELSE 1 END) = 1)`,
+    );
+    try {
+      await check(10_000);
+    } finally {
+      await fx.admin.query(`DROP POLICY test_broken ON team_members`);
+    }
+    expect(await names(next, "bob", f.slug)).toEqual(["late.md"]);
   });
 
   it("also finds someone who left the Workspace, and leaves one in deletion alone", async () => {

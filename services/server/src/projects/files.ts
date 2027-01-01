@@ -233,24 +233,25 @@ export async function insertProjectFile(
     })
     .returning();
   if (!row) throw new Error("project_files insert returned no row");
-  await recordAudit(tx, {
-    action: "project.file_added",
-    actor: { kind: "user", id: userId },
-    teamId,
-    target: {
-      projectId,
-      fileId: file.id,
-      source: file.source,
-      sizeBytes: file.size,
-      ...(file.importedFrom === undefined ? {} : { importedFrom: file.importedFrom }),
-    },
-  });
   // Every change of the files is a commit (KOBE-579, CM1): `project_files` stays the head tree.
   // The team quota under its lock, after the history aggregate (P2-44); a refusal rolls back.
   try {
     const author = { userId, kind: "user" } as const;
     const message = `Add ${file.path}`;
     await commitFiles(tx, teamId, projectId, author, message, deps.markedFoldersMaxBytes);
+    // After the commit: its marked-bytes lock comes before the audit log's (`lockMarkedSizes`).
+    await recordAudit(tx, {
+      action: "project.file_added",
+      actor: { kind: "user", id: userId },
+      teamId,
+      target: {
+        projectId,
+        fileId: file.id,
+        source: file.source,
+        sizeBytes: file.size,
+        ...(file.importedFrom === undefined ? {} : { importedFrom: file.importedFrom }),
+      },
+    });
     await checkLimitsAfterWrite(
       tx,
       teamId,
@@ -410,13 +411,13 @@ export async function removeProjectFile(
     )
     .returning({ blobRef: projectFiles.blobRef, path: projectFiles.path });
   if (!row) return undefined;
+  const author = { userId: actorId, kind: "user" } as const;
+  await commitFiles(tx, teamId, projectId, author, `Remove ${row.path}`);
   await recordAudit(tx, {
     action: "project.file_removed",
     actor: { kind: "user", id: actorId },
     teamId,
     target: { projectId, fileId },
   });
-  const author = { userId: actorId, kind: "user" } as const;
-  await commitFiles(tx, teamId, projectId, author, `Remove ${row.path}`);
   return row.blobRef;
 }

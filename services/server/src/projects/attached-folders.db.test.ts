@@ -689,7 +689,10 @@ describe("who may replace a marked folder (Chris, 2027-01-01): its owner or a Wo
         .toBe(1);
       await lose();
       await lock.query("COMMIT");
-      return (await request).status;
+      const res = await request;
+      // Not the right to mark the other folder, which is bob's own.
+      expect(res.json.code).toBe("marked_folder_not_yours");
+      return res.status;
     };
     try {
       expect(

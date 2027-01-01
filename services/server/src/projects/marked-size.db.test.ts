@@ -200,16 +200,21 @@ describe("a write that takes the marked folders past their limit (KOBE-1208)", (
   });
 
   /** Both writes wait for the same lock, past their early checks; then they go on. */
-  async function together<T>(w: Marked, writes: readonly (() => Promise<T>)[]): Promise<T[]> {
+  const together = <T>(w: Marked, writes: readonly (() => Promise<T>)[]) =>
+    behind(`kaiju.marked-folder-bytes:${w.team}`, writes);
+
+  /** Holds the advisory lock while the writes queue up in this order, then lets them go on. */
+  async function behind<T>(key: string, writes: readonly (() => Promise<T>)[]): Promise<T[]> {
     const lock = new pg.Client({ connectionString: fx.database.adminUrl });
     await lock.connect();
     try {
       await lock.query("BEGIN");
-      await lock.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
-        `kaiju.marked-folder-bytes:${w.team}`,
-      ]);
-      const running = writes.map((write) => write());
-      await waitingFor(writes.length);
+      await lock.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [key]);
+      const running: Promise<T>[] = [];
+      for (const write of writes) {
+        running.push(write());
+        await waitingFor(running.length);
+      }
       await lock.query("COMMIT");
       return await Promise.all(running);
     } finally {
@@ -237,4 +242,57 @@ describe("a write that takes the marked folders past their limit (KOBE-1208)", (
     ]);
     expect(done.map((r) => r.status).sort()).toEqual([200, 409]);
   });
+
+  const upload = (w: Marked, id: string, name: string, content: string) => {
+    const form = multipart(name, content);
+    return w.as.alice.request("POST", `/v1/projects/${id}/files`, form.body, {
+      "content-length": String(form.bytes.length),
+    });
+  };
+
+  it("an upload and a save or a mark never wait for each other (lock order)", async () => {
+    const w = await marked();
+    limit(SITE_LIMIT);
+    const made = await w.as.alice.post("/v1/projects", { name: "Third", kind: "folder" });
+    const third = (made.json as { id: string }).id;
+    // Both are stopped at the audit log's lock. Whoever has it next must not need what the other holds.
+    const audit = "kobe.audit_log";
+    const first = await behind(audit, [
+      () => upload(w, w.folder.id, "1.md", "a"),
+      () => put(w.as.alice, w.other.id, "2.md", "b"),
+    ]);
+    expect(first.map((r) => r.status)).toEqual([201, 200]);
+    const second = await behind(audit, [
+      () => upload(w, w.folder.id, "3.md", "c"),
+      () => mark(w.as.alice, third),
+    ]);
+    expect(second.map((r) => r.status)).toEqual([201, 200]);
+  }, 20_000);
+
+  it("uploads, saves, removals and marks in several marked folders at once all succeed", async () => {
+    const w = await marked();
+    limit(SITE_LIMIT);
+    const ids = [w.folder.id, w.other.id];
+    for (const name of ["Third", "Fourth", "Fifth"]) {
+      const made = await w.as.alice.post("/v1/projects", { name, kind: "folder" });
+      ids.push((made.json as { id: string }).id);
+    }
+    const [a, b, c, d, e] = ids as [string, string, string, string, string];
+    for (const id of [c, d]) expect((await mark(w.as.alice, id)).status).toBe(200);
+    for (let i = 0; i < 20; i++) {
+      const gone = await upload(w, a, `gone${i}.md`, "x");
+      const done = await Promise.all([
+        upload(w, a, `a${i}.md`, "a"),
+        put(w.as.alice, b, `b${i}.md`, "b"),
+        upload(w, c, `c${i}.md`, "c"),
+        put(w.as.alice, d, `d${i}.md`, "d"),
+        i % 2 === 0 ? mark(w.as.alice, e) : unmark(w.as.alice, e),
+        w.as.alice.request("DELETE", `/v1/projects/${a}/files/${(gone.json as { id: string }).id}`),
+      ]);
+      expect(
+        done.map((r) => r.status),
+        `round ${i}`,
+      ).toEqual([201, 200, 201, 200, 200, 204]);
+    }
+  }, 60_000);
 });

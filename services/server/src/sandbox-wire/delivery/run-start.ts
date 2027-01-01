@@ -44,6 +44,9 @@ export interface RunStartHooks {
 
 export type { DraftTold };
 
+/** A start tries twice, so a busy workspace holds it up for about 5 s (KOBE-1208). */
+const FILES_LOCK_TIMEOUT = "2500ms";
+
 /**
  * The `run.start` as this agent may take it (KOBE-707: moved out of delivery.ts): the member's
  * project files reconciled first, memory and sync conflicts added, and every field the agent did
@@ -66,7 +69,8 @@ export async function prepareRunStart(
   let filesStale = false;
   if (!evalSandbox && env.ctx.projectMounts) {
     const { teamId, userId } = host.target;
-    const update = () => env.ctx.projectMounts?.reconcileUser(teamId, userId);
+    const update = () =>
+      env.ctx.projectMounts?.reconcileUser(teamId, userId, { lockTimeout: FILES_LOCK_TIMEOUT });
     // Once more when it failed; then the run goes on and its agent is told (KOBE-1208).
     filesStale = (await update()) === false && (await update()) === false;
   }

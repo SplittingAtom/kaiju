@@ -25,7 +25,12 @@ export const markedMaxBytesOf = (
 
 /**
  * Held to the end of the transaction by whoever adds to the marked folders' bytes, so that two of
- * them never both see room for one. Taken after the folder rows and before the team's storage lock.
+ * them never both see room for one.
+ *
+ * Lock order of a transaction that changes a project's files or marks a folder: folder rows, then
+ * this, then the audit log (every audit row takes its site-wide lock), then the team's storage
+ * (`checkLimitsAfterWrite`). So nothing is audited before
+ * `writeCommit` or `markFolder`; Promote to project may, as a new project is never marked.
  */
 export const lockMarkedSizes = (tx: KaijuTx, teamId: string) =>
   tx.execute(

@@ -363,20 +363,6 @@ async function storeCard(
       place,
       result,
       async (tx, storage, kept, bytes) => {
-        if (existing === null) {
-          // KOBE-458: the thread the member's new conversation would be, checked as at creation.
-          const checked = await checkNewThreadDraft(tx, viewer, draft);
-          if (!checked.ok) return { stored: false, value: DRAFT_REFUSED[checked.error] };
-          await createThread(tx, {
-            id: threadId,
-            teamId: p.teamId,
-            ownerUserId: p.userId,
-            projectId: null,
-            agent: checked.pin,
-            title: titleOf(app),
-          });
-          await writeDraftOff(tx, viewer, threadId, draft);
-        }
         let thread = await lockWritable(tx, p.teamId, threadId, p.userId);
         if (!thread) return { stored: false, value: THREAD_NOT_FOUND };
         // A run is active, or Pi still aborts a stopped one (LOW-R2): the card waits for the run's
@@ -416,6 +402,24 @@ async function storeCard(
           stored: true,
           value: { ok: true, threadId, resultRef: id, ...(queued ? {} : { entryId }), queued },
         };
+      },
+      // Before the storage lock: a new thread locks the folders marked for new conversations, and
+      // a save to one holds its folder when it asks for the storage lock (KOBE-1208).
+      async (tx) => {
+        if (existing !== null) return undefined;
+        // KOBE-458: the thread the member's new conversation would be, checked as at creation.
+        const checked = await checkNewThreadDraft(tx, viewer, draft);
+        if (!checked.ok) return { stored: false, value: DRAFT_REFUSED[checked.error] };
+        await createThread(tx, {
+          id: threadId,
+          teamId: p.teamId,
+          ownerUserId: p.userId,
+          projectId: null,
+          agent: checked.pin,
+          title: titleOf(app),
+        });
+        await writeDraftOff(tx, viewer, threadId, draft);
+        return undefined;
       },
     );
   } catch (err) {

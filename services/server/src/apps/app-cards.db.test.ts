@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   APP_CARD_CUSTOM_TYPE,
@@ -170,6 +171,41 @@ describe("rail launch inserts an app card (KOBE-440)", () => {
     expect(rows.map((r) => [r.entry_id, r.parent_id])).toEqual([[res.json.entry_id, null]]);
     expect(await leaf(threadId)).toBe(res.json.entry_id);
     expect(await runCount(threadId)).toBe(0);
+  });
+
+  it("a new thread's card and a save to a marked folder never wait for each other (KOBE-1208)", async () => {
+    const w = await f.world();
+    const { appId } = await app(w);
+    const made = await w.owner.browser.post("/v1/projects", { name: "Shared", kind: "folder" });
+    const folder = made.json.id as string;
+    const mark = `/v1/projects/${folder}/attach-to-new`;
+    expect((await w.owner.browser.request("PUT", mark, {})).status).toBe(200);
+    const save = new pg.Client({ connectionString: f.fx.database.adminUrl });
+    await save.connect();
+    try {
+      // A save holds the folder, then takes the team's storage lock.
+      await save.query("BEGIN");
+      await save.query(`SELECT 1 FROM projects WHERE id = $1 FOR UPDATE`, [folder]);
+      const card = w.owner.browser.post(`/v1/threads/app-cards`, { app_id: appId });
+      await expect
+        .poll(
+          async () =>
+            (
+              await save.query(
+                `SELECT 1 FROM pg_locks WHERE NOT granted AND locktype <> 'advisory'`,
+              )
+            ).rowCount,
+          { timeout: 5_000 },
+        )
+        .toBe(1);
+      await save.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `kobe.storage:${w.team}`,
+      ]);
+      await save.query("COMMIT");
+      expect((await card).status).toBe(201);
+    } finally {
+      await save.end();
+    }
   });
 
   it("gives the next run the card, fenced and untrusted, without the structured result (ac-3)", async () => {

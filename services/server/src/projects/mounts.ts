@@ -57,7 +57,12 @@ export interface ProjectMounts {
   /** The bound workspace store (KOBE-579: a commit repoints the committer's rows), if any. */
   readonly workspace: WorkspaceSync | undefined;
   /** The reconcile methods resolve true only when every workspace was brought in line. */
-  reconcileUser(teamId: string, userId: string): Promise<boolean>;
+  reconcileUser(
+    teamId: string,
+    userId: string,
+    /** How long it may wait for each lock, such as a busy workspace's (a Postgres duration). */
+    options?: { readonly lockTimeout?: string },
+  ): Promise<boolean>;
   reconcileUsers(teamId: string, userIds: readonly string[]): Promise<boolean>;
   /**
    * After a member's request changed the project's files, or where a folder is attached (KOBE-1208):
@@ -494,7 +499,8 @@ export function createProjectMounts(
       return sync;
     },
     reconcileUsers: async (teamId, userIds) => (await reconcileUsers(teamId, userIds)).ok,
-    reconcileUser: async (teamId, userId) => (await reconcileUsers(teamId, [userId])).ok,
+    reconcileUser: async (teamId, userId, options) =>
+      (await reconcileUsers(teamId, [userId], options)).ok,
     async reconcileTeam(teamId) {
       if (!sync) return true;
       try {

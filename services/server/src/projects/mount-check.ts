@@ -37,6 +37,7 @@ export interface MountCheckOptions {
   readonly db: KaijuDb;
   readonly mounts: ProjectMounts;
   readonly members?: number;
+  readonly log: Pick<Logger, "warn">;
 }
 
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -60,10 +61,11 @@ async function writeCursor(db: KaijuDb, value: string): Promise<void> {
 
 /**
  * Checks the next members and returns how many. Whoever has a workspace counts, so someone who
- * left and whose files were not taken away is found too.
+ * left and whose files were not taken away is found too. A Workspace that fails is logged and left
+ * for the next round, so it can't keep the check from the ones after it.
  */
 export async function checkMounts(o: MountCheckOptions): Promise<number> {
-  const { db, mounts, members = MOUNT_CHECK_MEMBERS } = o;
+  const { db, mounts, log, members = MOUNT_CHECK_MEMBERS } = o;
   if (!mounts.enabled) return 0;
   const [fromTeam, fromUser] = await readCursor(db);
   const next = await db
@@ -76,15 +78,21 @@ export async function checkMounts(o: MountCheckOptions): Promise<number> {
   for (const { id: teamId } of next) {
     const after = teamId === fromTeam ? fromUser : NOBODY;
     const room = members - checked;
-    const users = await withTeam(db, teamId, async (tx) => {
-      const res = await tx.execute<{ user_id: string }>(sql`
-        SELECT user_id FROM team_members WHERE team_id = ${teamId} AND user_id > ${after}
-        UNION
-        SELECT user_id FROM workspace_sync WHERE team_id = ${teamId} AND user_id > ${after}
-        ORDER BY user_id LIMIT ${room}`);
-      return res.rows.map((r) => r.user_id);
-    });
-    await mounts.checkUsers(teamId, users);
+    let users: string[];
+    try {
+      users = await withTeam(db, teamId, async (tx) => {
+        const res = await tx.execute<{ user_id: string }>(sql`
+          SELECT user_id FROM team_members WHERE team_id = ${teamId} AND user_id > ${after}
+          UNION
+          SELECT user_id FROM workspace_sync WHERE team_id = ${teamId} AND user_id > ${after}
+          ORDER BY user_id LIMIT ${room}`);
+        return res.rows.map((r) => r.user_id);
+      });
+      await mounts.checkUsers(teamId, users);
+    } catch (err) {
+      log.warn({ err, teamId }, "project files check: could not check a workspace");
+      continue;
+    }
     checked += users.length;
     const last = users.at(-1);
     if (last !== undefined && checked >= members) {
@@ -99,9 +107,7 @@ export async function checkMounts(o: MountCheckOptions): Promise<number> {
   return checked;
 }
 
-export function startMountCheck(
-  o: MountCheckOptions & { readonly lock: ReconcileLock; readonly log: Pick<Logger, "warn"> },
-): StopLoop {
+export function startMountCheck(o: MountCheckOptions & { readonly lock: ReconcileLock }): StopLoop {
   return startPassInterval(MOUNT_CHECK_MS, async () => {
     o.mounts.retryFailed();
     try {
