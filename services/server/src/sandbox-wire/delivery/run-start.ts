@@ -9,13 +9,17 @@ import {
 } from "@kaiju/protocol/sandbox-wire";
 import {
   CAPABILITY_AGENT_DRAFT_TOOLS,
+  CAPABILITY_ATTACHED_FOLDERS,
   CAPABILITY_FILE_EDITS,
   CAPABILITY_MEMORY,
   CAPABILITY_PROJECTS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
   CAPABILITY_SYNC_CONFLICTS,
   type AgentDraftChangeNote,
+  type RunFolderContext,
 } from "@kaiju/protocol";
+import { withTeam } from "@kaiju/db";
+import { runFolderContext } from "../../projects/folder-context.js";
 import { loadRunGitContext } from "../../git/sandbox-git.js";
 import { runGitRepo } from "../../git/working-copy.js";
 import { untoldNotes, type AgentNotes } from "../../sync-conflicts/store.js";
@@ -82,6 +86,12 @@ export async function prepareRunStart(
   if (!host.hasCapability(CAPABILITY_PROJECTS)) {
     const { project: _project, ...rest } = out as RunStartFrame;
     out = rest as ServerToSandboxFrame;
+  }
+  // The conversation's shared folders (KOBE-1208), read after the reconcile above so that what the
+  // agent is told is what its sandbox gets.
+  if (!evalSandbox && host.hasCapability(CAPABILITY_ATTACHED_FOLDERS)) {
+    const folders = await runFolders(env, row.threadId);
+    if (folders.length > 0) out = { ...out, folders } as ServerToSandboxFrame;
   }
   // App cards (KOBE-440) go to every agent: every supported image (Pi 1.6 and later, KOBE-1112)
   // announces `app_cards` and `kaiju_names`, so the shims for older images are gone.
@@ -188,6 +198,19 @@ export function withoutResources(frame: RunStartFrame): RunStartFrame {
         .map(({ resources: _resources, resource_templates: _templates, ...server }) => server),
     },
   };
+}
+
+/** `run.start.folders`; a failed read means the agent is not told (the files are there anyway). */
+async function runFolders(env: DeliveryEnv, threadId: string): Promise<RunFolderContext[]> {
+  try {
+    const { teamId, userId } = env.host.target;
+    return await withTeam(env.ctx.db, teamId, (tx) =>
+      runFolderContext(tx, { teamId, userId }, threadId),
+    );
+  } catch (err) {
+    env.host.log.warn({ err }, "run.start.folders could not be read; sent without it");
+    return [];
+  }
 }
 
 /** `run.start.sync_conflicts`; a failed read means no note (the rows stay untold). */

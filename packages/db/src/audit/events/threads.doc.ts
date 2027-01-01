@@ -6,6 +6,10 @@ import type { THREADS_EVENTS } from "./threads.js";
  * generated from these (`pnpm --filter @kaiju/db audit:doc`). Add an event's row here in name order.
  */
 export const THREADS_EVENT_DOCS = {
+  "project.attach_to_new_changed": {
+    fields: "`projectId`, `attachToNew`, `reason?` (unmarked, archived, replaced)",
+    when: "A shared folder was marked Attach to new conversations by an owner or team admin, or lost the mark: taken off, the folder was archived, or another folder took its place (KOBE-1208)",
+  },
   "project.checked_out": {
     fields: "`projectId`, `baseSeq` (null for a project with no commit)",
     when: "A member checked a project out to edit it (CM2)",
@@ -50,6 +54,14 @@ export const THREADS_EVENT_DOCS = {
   "project.file_restored": {
     fields: "`projectId`, `commitId`, `seq`, `restoredSeq`",
     when: "One file was put back to its version at `restoredSeq` as a new commit (KOBE-1201); never its name",
+  },
+  "project.folder_attached": {
+    fields: "`projectId`, `folderId`",
+    when: "A project editor attached a shared folder to the project: its conversations read it (KOBE-1208)",
+  },
+  "project.folder_detached": {
+    fields: "`projectId`, `folderId`",
+    when: "A project editor detached a shared folder from the project (KOBE-1208)",
   },
   "project.history_pruned": {
     fields:
@@ -142,6 +154,14 @@ export const THREADS_EVENT_DOCS = {
   "thread.filed": {
     fields: "`threadId`, `from`, `to` (folder ids; null = no folder)",
     when: "A member who may read the thread (owner, or D23/CE20 reader) filed it in a team folder or took it out of one (KOBE-534, TF3); only on a change",
+  },
+  "thread.folder_attached": {
+    fields: "`threadId`, `folderId`",
+    when: "The owner attached a shared folder to their conversation, or a fork took it over (KOBE-1208); not written for folders a conversation starts with because they are marked",
+  },
+  "thread.folder_detached": {
+    fields: "`threadId`, `folderId`",
+    when: "The owner detached a shared folder from their conversation, a marked one included (KOBE-1208)",
   },
   "thread.forked": {
     fields: "`threadId` (the fork), `sourceThreadId`, `projectId`, `entries` (count copied)",

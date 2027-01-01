@@ -4,6 +4,7 @@ import {
   type RunProjectContext,
   type RunViewingContext,
   type AgentDraftChangeNote,
+  type RunFolderContext,
   type SkillDraftChangeNote,
   type SyncConflict,
 } from "@kaiju/protocol";
@@ -430,6 +431,8 @@ export class Thread {
     draftChanges?: readonly SkillDraftChangeNote[],
     /** KOBE-1045 (AB-11): members' agent draft changes, in the same note. */
     agentDraftChanges?: readonly AgentDraftChangeNote[],
+    /** KOBE-1208 (AT5): the conversation's shared folders. */
+    folders?: readonly RunFolderContext[],
   ): Promise<void> {
     this.#liveConflicts = [];
     // Per-thread fence nonce (KOBE-383): the memory blocks stay byte-stable across runs.
@@ -443,6 +446,7 @@ export class Thread {
       stateFolderNotice,
       draftChanges,
       agentDraftChanges,
+      folders,
     );
     // KOBE-662: what kaiju-tools will put before this run's message, kept for later messages.
     const note =

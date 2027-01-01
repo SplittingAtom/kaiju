@@ -16,6 +16,7 @@ import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { listLive, lockWorkspace } from "../workspace-sync/store.js";
 import { viewableBy } from "./access.js";
 import { isCurrent } from "./file-versions.js";
+import { mountedFolders } from "./member-folders.js";
 import { notifyTeamWorkspaces } from "../event-stream/access.js";
 import { fitsMount, mountPathOf } from "./paths.js";
 
@@ -26,7 +27,8 @@ import { fitsMount, mountPathOf } from "./paths.js";
  * that area equal to "the files of the projects this user has open" (Workspaces MT1, KOBE-578):
  * the projects where they own a thread that is not in Trash, or hold a checkout, or that they
  * created and have no thread in yet (PF5, KOBE-586), and may still view. A checked-out project's rows are the member's working copy (KOBE-579): reconcile neither
- * writes nor deletes anything under its folder.
+ * writes nor deletes anything under its folder. Shared folders attached to those conversations or
+ * their projects mount the same way, read-only (KOBE-1208); a folder has no checkouts.
  *
  * - {@link ProjectMounts.reconcileUser} makes one user's `projects/` rows exactly that set: puts
  *   what is missing or changed (pointing at the project file's own object, so nothing is copied),
@@ -65,7 +67,10 @@ interface Desired {
 }
 
 const AREA = `${PROJECT_WORKSPACE_DIR}/`;
-/** More than any one user may hold (500 files per project); a runaway diff stops here. */
+/**
+ * More than any one user may hold (20 projects of 500 files and 20 folders of 1,000, and the
+ * creator's new projects); a runaway diff stops here.
+ */
 const LIST_LIMIT = 50_000;
 /** Users reconciled at once after a project-wide change. */
 const BATCH = 8;
@@ -77,8 +82,8 @@ export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
  * The projects open for `userId` (MT1): their own threads not in Trash, plus their checkouts,
  * plus the projects they created while they have no thread of their own in them, in Trash or not
  * (PF5, KOBE-586: a new project mounts for its creator at once; their first conversation in it
- * hands the mount over to the thread rule; never a shared folder, which mounts only where it is
- * attached, KOBE-1201), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
+ * hands the mount over to the thread rule; never a shared folder, which mounts where it is
+ * attached, KOBE-1208: `member-folders.ts`), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
  * thread out (a move asks what stays open without it); `creatorRule: false` leaves the PF5 creator
  * mounts out (the cap, MT3). `checkedOut` = the subset with a checkout.
  */
@@ -165,11 +170,21 @@ interface Mounts {
   readonly skipped: ReadonlyMap<string, number>;
 }
 
+/**
+ * What is mounted, and which of it is a working copy: the open projects, then the shared folders
+ * attached to the member's conversations and their projects, at most 20 (KOBE-1208, AT4).
+ */
+async function mountedFor(tx: KaijuTx, teamId: string, userId: string) {
+  const { ids, checkedOut } = await openProjects(tx, teamId, userId);
+  for (const id of await mountedFolders(tx, teamId, userId)) ids.add(id);
+  return { ids, checkedOut };
+}
+
 /** The files a user should see, by mount path, and the checked-out folders to leave alone. */
 async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<Mounts> {
   const wanted = new Map<string, Desired>();
   const skipped = new Map<string, number>();
-  const { ids, checkedOut } = await openProjects(tx, teamId, userId);
+  const { ids, checkedOut } = await mountedFor(tx, teamId, userId);
   const working: string[] = [];
   if (checkedOut.size > 0) {
     const rows = await tx
@@ -284,7 +299,8 @@ async function reconcile(
 
 /**
  * Everyone whose workspace the project's files concern: who has it open (MT1: a thread of their
- * own not in Trash, or a checkout; its creator, PF5) and whoever still holds a live row under its folder (mounted
+ * own not in Trash, or a checkout; its creator, PF5), for a shared folder who has a conversation it
+ * is attached to, itself or through its project (KOBE-1208), and whoever still holds a live row under its folder (mounted
  * under an older rule, or a removal whose reconcile was missed). The second set matters for file
  * removal: the object is deleted only once no workspace names it.
  */
@@ -296,6 +312,16 @@ async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promis
     SELECT user_id FROM project_checkouts WHERE team_id = ${teamId} AND project_id = ${projectId}
     UNION
     SELECT created_by AS user_id FROM projects WHERE team_id = ${teamId} AND id = ${projectId}
+    UNION
+    SELECT t.owner_user_id AS user_id FROM thread_attached_folders a
+      JOIN threads t ON t.team_id = a.team_id AND t.id = a.thread_id
+     WHERE a.team_id = ${teamId} AND a.folder_id = ${projectId}
+       AND t.team_id = ${teamId} AND t.deleted_at IS NULL
+    UNION
+    SELECT t.owner_user_id AS user_id FROM project_attached_folders a
+      JOIN threads t ON t.team_id = a.team_id AND t.project_id = a.project_id
+     WHERE a.team_id = ${teamId} AND a.folder_id = ${projectId}
+       AND t.team_id = ${teamId} AND t.deleted_at IS NULL
     UNION
     SELECT DISTINCT f.user_id FROM workspace_files f
       JOIN projects p ON p.team_id = f.team_id AND p.id = ${projectId}

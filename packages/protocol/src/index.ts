@@ -16,6 +16,7 @@ export * from "./memory.js";
 export * from "./semantic-memory/index.js";
 export * from "./project-commits.js";
 export * from "./projects.js";
+export * from "./attached-folders.js";
 export * from "./uploads.js";
 export * from "./files.js";
 export * from "./workspace-paths.js";

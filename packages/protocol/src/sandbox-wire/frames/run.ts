@@ -9,6 +9,7 @@ import {
 import { APP_CARDS_PER_RUN_MAX, appCardEntrySchema } from "../../app-cards.js";
 import { runViewingContextSchema } from "../../file-editor.js";
 import { runMemoryContextSchema } from "../../memory.js";
+import { RUN_FOLDERS_MAX, runFolderContextSchema } from "../../attached-folders.js";
 import { runProjectContextSchema } from "../../projects.js";
 import { runTokenGrantSchema } from "../../run-token.js";
 import { SYNC_CONFLICT_NOTES_MAX, syncConflictSchema } from "../../sync-conflicts.js";
@@ -157,6 +158,11 @@ export const runStartFrameSchema = frame("run.start", {
   memory: runMemoryContextSchema.optional(),
   /** Project id, name and instructions (KOBE-159, projects.ts); only for agents with capability `projects`. */
   project: runProjectContextSchema.optional(),
+  /**
+   * The conversation's shared folders (KOBE-1208, attached-folders.ts), its project's included; only
+   * for agents with capability `attached_folders`. Absent = none.
+   */
+  folders: z.array(runFolderContextSchema).max(RUN_FOLDERS_MAX).optional(),
   /** The run's effective MCP connectors (KOBE-111, mcp-config.ts); only for agents with capability `mcp`. */
   mcp: runMcpContextSchema.optional(),
   /**

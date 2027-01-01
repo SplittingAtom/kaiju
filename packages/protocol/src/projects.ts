@@ -230,6 +230,8 @@ export const projectSchema = z.strictObject({
   save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
   /** KOBE-1201 (SF3): who may edit besides owners and team admins. Absent on older answers. */
   edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
+  /** KOBE-1208 (AT9): marked Attach to new conversations. Shared folders only. */
+  attach_to_new: z.boolean().optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 
@@ -485,6 +487,10 @@ export const PROJECT_ERROR_CODES = [
   "unsynced_work", // 409 switch to direct: a member's sandbox may hold edits not synced yet (KOBE-1201)
   "not_for_folders", // 422 a shared folder has no instructions or default agent (KOBE-1201, SF2)
   "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
+  "not_a_folder", // 422 only a shared folder is attached or marked (KOBE-1208)
+  "folder_archived", // 409 an archived folder is attached nowhere new and not marked (KOBE-1208)
+  "folder_limit", // 409 folderLimitErrorSchema (attached-folders.ts)
+  "marked_folder_limit", // 409 markedFoldersErrorSchema (attached-folders.ts)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;
 export const projectErrorCodeSchema = z.enum(PROJECT_ERROR_CODES);

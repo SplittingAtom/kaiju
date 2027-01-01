@@ -4,6 +4,7 @@ import {
   SYSTEM_PROMPT_MAX_BYTES,
   type MemoryIndex,
   type MemoryScope,
+  type RunFolderContext,
   type RunProjectContext,
   type RunMemoryContext,
   type RunViewingContext,
@@ -20,6 +21,7 @@ import {
   untrustedMemoryBlock,
 } from "../kaiju-tools/memory-fence.js";
 import type { MemoryFileContent, PicksPlacement } from "./context-file.js";
+import { foldersContextText } from "./folders-context.js";
 import { projectContextText } from "./project-context.js";
 import type { RunGitRepo } from "@kaiju/protocol/sandbox-wire";
 import { viewingContextText } from "./viewing-context.js";
@@ -111,6 +113,19 @@ export function memoryContextText(
   return Buffer.byteLength(text) > SYSTEM_PROMPT_MAX_BYTES ? undefined : text;
 }
 
+/** The project section and the shared folders (KOBE-1208), a blank line between; the viewer's split. */
+function projectPart(
+  project: string | undefined,
+  folders: string | undefined,
+): Pick<MemoryFileContent, "project" | "projectSections"> {
+  if (folders === undefined) return { project: project ?? "" };
+  const sections = [
+    ...(project === undefined ? [] : [{ label: "Project instructions", text: `${project}\n` }]),
+    { label: "Shared folders", text: folders },
+  ];
+  return { project: sections.map((s) => s.text).join("\n"), projectSections: sections };
+}
+
 /** What the extension gets for this run: tools only when some scope is enabled; text only with content. */
 export function memoryRunFileContent(
   memory: RunMemoryContext | undefined,
@@ -125,6 +140,8 @@ export function memoryRunFileContent(
   draftChanges?: readonly SkillDraftChangeNote[],
   /** KOBE-1045 (AB-11): members' changes to this conversation's agent drafts. */
   agentDraftChanges?: readonly AgentDraftChangeNote[],
+  /** KOBE-1208 (AT5): the conversation's shared folders, in the `project` part. */
+  folders?: readonly RunFolderContext[],
 ): MemoryFileContent {
   const tools = memory !== undefined && memory.scopes.length > 0;
   const notes = [
@@ -146,7 +163,7 @@ export function memoryRunFileContent(
     ...(known.held === "" ? {} : { held: known.held, heldSections: known.heldSections }),
     // KOBE-658: the picks beside the newest user message unless the Site keeps them in the prompt.
     picksPlacement: picksPlacementOf(known.placement),
-    project: projectContextText(project, repo) ?? "",
+    ...projectPart(projectContextText(project, repo), foldersContextText(folders, fence)),
     viewing: viewingContextText(viewing) ?? "",
     ...(note === undefined ? {} : { conflicts: note }),
     // CM6 (KOBE-580): only an explicit `write` lists `commit_project` (absent = an old server).

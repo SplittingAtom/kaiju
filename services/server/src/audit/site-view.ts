@@ -369,6 +369,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "scope",
   "scopes",
   "scrubbed",
+  // KOBE-1208: true or false.
+  "attachToNew",
   "selfApproved",
   "semver",
   "seq",
@@ -568,6 +570,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.kobe.team_level_changed": ["from", "to"],
   "mcp.list_refused": ["reason"],
   "memory.pass.failed": ["reason"],
+  "project.attach_to_new_changed": ["reason"],
   "project.checkout_discarded": ["reason"],
   "project.edit_access_changed": ["from", "to"],
   "project.member_role_changed": ["from", "to"],

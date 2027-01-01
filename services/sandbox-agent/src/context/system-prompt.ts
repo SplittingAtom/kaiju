@@ -43,6 +43,8 @@ export interface KaijuPromptParts {
   readonly picks?: string;
   readonly knownSections?: readonly SemanticSection[];
   readonly picksSections?: readonly SemanticSection[];
+  /** `project` by section, when the run has shared folders (KOBE-1208). */
+  readonly projectSections?: readonly SemanticSection[];
   /** Held picks (KOBE-658, stable_plus_delta): after the project instructions. */
   readonly held?: string;
   readonly heldSections?: readonly SemanticSection[];
@@ -123,7 +125,7 @@ const KAIJU_SECTIONS: readonly {
   readonly kind: ContextSectionKind;
   readonly label: string;
   /** The part's own sections (What Kaiju knows: one per lane), when the agent wrote them. */
-  readonly sections?: "knownSections" | "picksSections" | "heldSections";
+  readonly sections?: "knownSections" | "projectSections" | "picksSections" | "heldSections";
 }[] = [
   {
     part: "known",
@@ -138,6 +140,7 @@ const KAIJU_SECTIONS: readonly {
     header: PROJECT_HEADER,
     kind: "agent_instructions",
     label: "Project instructions",
+    sections: "projectSections",
   },
   {
     part: "held",

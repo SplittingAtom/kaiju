@@ -87,6 +87,8 @@ const idParameter = {
   schema: { type: "string", format: "uuid" },
 } as const;
 
+const folderParameter = { ...idParameter, name: "folderId" } as const;
+
 const teamHeader = {
   name: "X-Kaiju-Team",
   in: "header",
@@ -155,7 +157,10 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
           "With `project_id` the caller must be able to converse in the project (every reader, " +
           "PR3); the first such conversation mounts the project in the caller's scratchspace " +
           "(MT1). A project that is not mounted yet is refused 409 `too_many_mounts` (with " +
-          "`limit`) once the caller has the workspace's maximum of open projects (default 20, MT3).",
+          "`limit`) once the caller has the workspace's maximum of open projects (default 20, MT3). " +
+          "`folder_ids` attaches shared folders (at most 10), besides those marked for every new " +
+          "conversation; refused as on `PUT /v1/threads/{id}/folders/{folderId}`, and then no " +
+          "thread is created.",
         responses: {
           "201": json("Thread", "The new thread."),
           "404": json("Error", "`agent_not_found` or `project_not_found`."),
@@ -277,6 +282,58 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
           "`owner_name`). Never Trash or test threads. Team admins see only what is shared with them.",
         parameters: [...queryParameters(trashQuerySchema), teamHeader],
         responses: { "200": json("ThreadPage", "A page of shared threads."), ...ERROR_RESPONSES },
+      },
+    },
+    "/v1/threads/{id}/folders": {
+      get: {
+        operationId: "listThreadAttachedFolders",
+        summary: "The shared folders a conversation can read (its owner only)",
+        description:
+          "Attached by the owner (`conversation`), at the start because the folder is marked " +
+          "(`marked`), or through its project (`project`). `available: false`: not in the " +
+          "member's sandbox, because they have more than 20 shared folders open.",
+        parameters: [idParameter, teamHeader],
+        responses: {
+          "200": json("AttachedFolders", "The folders, by name."),
+          ...ERROR_RESPONSES,
+          "404": notFound,
+        },
+      },
+    },
+    "/v1/threads/{id}/folders/{folderId}": {
+      put: {
+        operationId: "attachThreadFolder",
+        summary: "Attach a shared folder to the caller's own conversation",
+        description:
+          "At most 10 per conversation, the marked ones not counted, and 20 shared folders open " +
+          "per member. Attaching one that is attached already, or there because it is marked, " +
+          "changes nothing. Not for an agent: 403 `member_session_required`.",
+        parameters: change([idParameter, folderParameter]),
+        responses: {
+          "200": json("AttachedFolders", "The conversation's folders."),
+          ...ERROR_RESPONSES,
+          "404": json("Error", "`thread_not_found`, or `not_found` for the folder."),
+          "409": json(
+            "Error",
+            "`folder_limit` (with `scope` conversation or member, and `limit`), " +
+              "`folder_archived`, `thread_in_trash`, `thread_busy`, `no_active_team` or " +
+              "`team_mismatch`.",
+          ),
+          "422": json("Error", "`not_a_folder`."),
+        },
+      },
+      delete: {
+        operationId: "detachThreadFolder",
+        summary: "Detach a shared folder from the caller's own conversation",
+        description:
+          "Also one that came with the conversation because it is marked; it does not come back. " +
+          "A folder attached to the conversation's project stays through the project.",
+        parameters: change([idParameter, folderParameter]),
+        responses: {
+          "200": json("AttachedFolders", "The conversation's folders."),
+          ...ERROR_RESPONSES,
+          "404": notFound,
+        },
       },
     },
     "/v1/threads/{id}": {

@@ -1,6 +1,7 @@
 import {
   CAPABILITY_ARTIFACTS,
   CAPABILITY_APP_CARDS,
+  CAPABILITY_ATTACHED_FOLDERS,
   CAPABILITY_KAIJU_NAMES,
   CAPABILITY_MEMORY,
   CAPABILITY_SEMANTIC_MEMORY,
@@ -176,6 +177,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     ...(deps.mcp === undefined ? [] : [CAPABILITY_MCP_RESOURCES]),
     // The run token reaches Pi through the models extension, so only with model wiring.
     ...(deps.models === undefined ? [] : [CAPABILITY_RUN_TOKEN]),
+    // KOBE-1208: `run.start.folders`, told through kaiju-tools; the files come with sync.
+    ...(caps.projects ? [CAPABILITY_ATTACHED_FOLDERS] : []),
     // App cards (KOBE-440): appended to the session before the run, like the branch marker.
     CAPABILITY_APP_CARDS,
     // Entry types under their new names (KOBE-827); an older agent gets the old ones.

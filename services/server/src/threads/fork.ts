@@ -16,6 +16,7 @@ import { isModelEnabled } from "../models/team-store.js";
 import { canCreateInProject } from "./references.js";
 import { logger } from "../logger.js";
 import { threadKey, type BlobStore } from "../retention/blobs.js";
+import { copyThreadFolders } from "../projects/attached-folders.js";
 import { createThread, findThread, type ThreadError, type Viewer } from "./repository.js";
 import { holdFolder } from "./folders.js";
 import {
@@ -355,6 +356,7 @@ async function storeFork(
     forkedFrom: { threadId: source.id, entryId: forkPoint },
     folderId: await sourceFolder(tx, viewer, source.folderId ?? null),
   });
+  await copyThreadFolders(tx, viewer, source.id, created.thread_id);
   // In chunks, in path order (append order): one INSERT is capped at 65,535 bind parameters.
   for (let i = 0; i < path.length; i += INSERT_CHUNK) {
     await tx.insert(threadEntries).values(

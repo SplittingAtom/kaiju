@@ -129,6 +129,7 @@ export async function toProject(
     repo_conversion: held === "running" || held === "failed" ? held : null,
     save_mode: saveModeOf(row),
     edit_access: row.editAccess,
+    ...(row.kind === "folder" ? { attach_to_new: row.attachToNew } : {}),
   };
 }
 
@@ -348,6 +349,8 @@ export async function updateProject(
       ...(body.archived === undefined
         ? {}
         : { archivedAt: body.archived ? (access.project.archivedAt ?? new Date()) : null }),
+      // SF7 (KOBE-1208): archiving ends the mark; unarchiving does not bring it back.
+      ...(body.archived === true ? { attachToNew: false } : {}),
       updatedAt: new Date(),
     })
     .where(and(eq(projects.teamId, viewer.teamId), eq(projects.id, access.project.id)))
@@ -364,6 +367,13 @@ export async function updateProject(
       action: "project.edit_access_changed",
       teamId: viewer.teamId,
       target: { projectId: row.id, from: access.project.editAccess, to: row.editAccess },
+    });
+  }
+  if (access.project.attachToNew && !row.attachToNew) {
+    await recordAudit(tx, {
+      action: "project.attach_to_new_changed",
+      teamId: viewer.teamId,
+      target: { projectId: row.id, attachToNew: false, reason: "archived" },
     });
   }
   return { ok: true, value: { row } };

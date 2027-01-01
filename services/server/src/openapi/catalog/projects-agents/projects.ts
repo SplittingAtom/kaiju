@@ -64,6 +64,37 @@ export const projectsAreas: readonly CatalogArea[] = [
         "Hand a project to another member",
         "Project owners and team admins.",
       ],
+      ["get", "/v1/projects/{id}/folders", "List the shared folders attached to a project"],
+      [
+        "put",
+        "/v1/projects/{id}/folders/{folder_id}",
+        "Attach a shared folder to a project",
+        "Project editors, in Kaiju itself (an agent's request is 403 `member_session_required`). Every conversation in the project can then read the folder's files. At most 10 per project: 409 `folder_limit` with `scope` and `limit`. An archived folder is 409 `folder_archived`; something else than a shared folder 422 `not_a_folder`. Attaching one that is attached already changes nothing. Answers the project's folders.",
+      ],
+      [
+        "delete",
+        "/v1/projects/{id}/folders/{folder_id}",
+        "Detach a shared folder from a project",
+        "Project editors. Answers the project's folders.",
+      ],
+      [
+        "put",
+        "/v1/projects/{id}/attach-to-new",
+        "Attach a shared folder to every new conversation",
+        "The folder's owners and team admins, never an agent (403 `member_session_required`). Conversations members start afterwards have the folder; their owner can detach it. At most 5 per Workspace: 409 `marked_folder_limit` with the `folders` marked now; send one of them as `replace` to take its place in one step.",
+      ],
+      [
+        "delete",
+        "/v1/projects/{id}/attach-to-new",
+        "Stop attaching a shared folder to new conversations",
+        "Conversations that have the folder keep it.",
+      ],
+      [
+        "get",
+        "/v1/projects/{id}/used-in",
+        "List the projects a shared folder is attached to",
+        "Projects only: conversations are private to their owners and never counted or named.",
+      ],
       [
         "get",
         "/v1/projects/no-owner",

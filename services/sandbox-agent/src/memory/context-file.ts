@@ -32,9 +32,11 @@ export interface MemoryFileContent {
   readonly picksPlacement?: PicksPlacement;
   /** The context viewer's sections of `known` / `picks` (agent memory only, not in the file). */
   readonly knownSections?: readonly SemanticSection[];
+  /** The same for `project`, when the run has shared folders (KOBE-1208). */
+  readonly projectSections?: readonly SemanticSection[];
   readonly heldSections?: readonly SemanticSection[];
   readonly picksSections?: readonly SemanticSection[];
-  /** Project instructions block (KOBE-245); empty for a non-project run. */
+  /** Project instructions (KOBE-245), then the shared folders (KOBE-1208); empty without either. */
   readonly project: string;
   /** The viewed-file section (KOBE-462); empty when the run has none. */
   readonly viewing?: string;
