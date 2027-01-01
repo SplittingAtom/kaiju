@@ -55,7 +55,7 @@ export function siteSkillRepoRoutes(
       return c.json(
         {
           code: "no_envelope_key",
-          message: "This install has no envelope key, so it can't store a token.",
+          message: "This Site has no envelope key, so it can't store a token.",
         },
         409,
       );
