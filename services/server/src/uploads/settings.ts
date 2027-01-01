@@ -12,6 +12,8 @@ const GIB = 1024 * 1024 * 1024;
 export const DEFAULT_TEAM_STORAGE_QUOTA_BYTES = 50 * GIB;
 /** Default object budget per team when it has none of its own (Workspaces GV2, KOBE-579). */
 export const DEFAULT_TEAM_MAX_OBJECTS = 2_000_000;
+/** Uploads for direct saves one member may have stored without having saved them (KOBE-1202). */
+export const DEFAULT_MAX_WAITING_BYTES = 10 * GIB;
 /** How long an upload that never joined a thread is kept (hours). */
 export const DEFAULT_ORPHAN_HOURS = 24;
 
@@ -79,6 +81,8 @@ export interface UploadSettings {
   readonly orphanHours: number;
   /** Object budget when `team_storage_quotas.max_objects` is null (GV2); default 2 000 000. */
   readonly defaultMaxObjects?: number;
+  /** Unsaved uploads per member and Workspace; default {@link DEFAULT_MAX_WAITING_BYTES}. */
+  readonly maxWaitingBytes?: number;
   /** Hard cap of commits kept per project (GV2/GV3, `PROJECT_HISTORY_MAX_COMMITS`). */
   readonly projectHistoryMaxCommits?: number;
   /** What a Workspace's folders marked for new conversations may hold together (KOBE-1208). */

@@ -4,13 +4,14 @@ import {
   PROJECT_COMMIT_MESSAGE_MAX,
   PROJECT_FILE_MAX_BYTES,
   PROJECT_FILES_MAX,
+  projectFilesMax,
 } from "@kaiju/protocol";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
 import type { BlobStore } from "../retention/blobs.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { lockWorkspace } from "../workspace-sync/store.js";
-import { loadAccess, viewableBy } from "./access.js";
+import { loadAccess, viewableBy, type ProjectRow } from "./access.js";
 import { copyFrom, copyThenWrite, sumSizes, type Copy } from "./copy-loop.js";
 import {
   findCheckout,
@@ -119,6 +120,8 @@ export type CommitResult =
       /** The file a path or size refusal names (shown to the member and the model). */
       readonly path?: string;
       readonly limit?: "bytes" | "objects";
+      /** With `too_many_files`: whose limit it is (a folder holds more than a project). */
+      readonly kind?: ProjectRow["kind"];
       /** KOBE-767: why a Repo commit was refused, in words (never a credential or host body). */
       readonly detail?: string;
       readonly retryAfterSeconds?: number;
@@ -157,26 +160,36 @@ export interface Plan {
 
 const refused = (
   error: CommitRefusal,
-  extra: { path?: string; limit?: "bytes" | "objects" } = {},
+  extra: { path?: string; limit?: "bytes" | "objects"; kind?: ProjectRow["kind"] } = {},
 ): CommitResult => ({ status: "refused", error, ...extra });
 
-/** Contents the project already holds, by hash: a key and its mime type. */
+/** Contents the project already holds, by hash: a key, its mime type and its size. */
 export async function heldContents(
   tx: KaijuTx,
   teamId: string,
   projectId: string,
   hashes: readonly string[],
-): Promise<Map<string, { blobRef: string; mime: string }>> {
+): Promise<Map<string, { blobRef: string; mime: string; size: number }>> {
   if (hashes.length === 0) return new Map();
-  const res = await tx.execute<{ sha256: string; blob_ref: string; mime_type: string }>(sql`
-    SELECT DISTINCT ON (sha256) sha256, blob_ref, mime_type FROM (
-      SELECT e.sha256, e.blob_ref, e.mime_type FROM project_tree_entries e
+  const res = await tx.execute<{
+    sha256: string;
+    blob_ref: string;
+    mime_type: string;
+    size_bytes: string | number;
+  }>(sql`
+    SELECT DISTINCT ON (sha256) sha256, blob_ref, mime_type, size_bytes FROM (
+      SELECT e.sha256, e.blob_ref, e.mime_type, e.size_bytes FROM project_tree_entries e
        WHERE e.team_id = ${teamId} AND e.project_id = ${projectId} AND e.sha256 IN ${hashes}
       UNION ALL
-      SELECT sha256, blob_ref, mime_type FROM project_files
+      SELECT sha256, blob_ref, mime_type, size_bytes FROM project_files
        WHERE team_id = ${teamId} AND project_id = ${projectId} AND sha256 IN ${hashes}) h
      ORDER BY sha256, blob_ref`);
-  return new Map(res.rows.map((r) => [r.sha256, { blobRef: r.blob_ref, mime: r.mime_type }]));
+  return new Map(
+    res.rows.map((r) => [
+      r.sha256,
+      { blobRef: r.blob_ref, mime: r.mime_type, size: Number(r.size_bytes) },
+    ]),
+  );
 }
 
 /** Step 1 (and again in step 3): see the module header. */
@@ -502,7 +515,8 @@ export async function revertTo(
         if (!file) return { status: "file_not_found" };
         if (clashesInTree(current, path)) return refused("invalid_path", { path });
         tree = new Map(current).set(path, file);
-        if (tree.size > PROJECT_FILES_MAX) return refused("too_many_files");
+        const { kind } = access.project;
+        if (tree.size > projectFilesMax(kind)) return refused("too_many_files", { kind, path });
       }
       // KOBE-780: never bring back a path too long to mount (a row from before the rule).
       for (const path of tree.keys()) {

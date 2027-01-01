@@ -61,6 +61,9 @@ describe("each limit at its boundary (limiter clock)", () => {
       myApprovalsList: [30, 1],
       scimTokenCreate: [10, 60],
       setupAttempt: [10, 10],
+      // KOBE-1202: contents uploaded for direct saves, and the saves (two full folders; 1 per 2 s).
+      projectUpload: [2000, 10],
+      projectSave: [300, 10],
     });
   });
 });

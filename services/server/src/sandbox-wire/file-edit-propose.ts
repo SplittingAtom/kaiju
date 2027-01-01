@@ -7,7 +7,7 @@ import {
   jsonByteLength,
   utf8ByteLength,
   PROJECT_FILE_MAX_BYTES,
-  PROJECT_FILES_MAX,
+  projectFilesMax,
   fileEditProposedPayloadSchema,
   workspaceToolPath,
   type FileEditProposedPayload,
@@ -16,6 +16,7 @@ import { type FileEditProposeFrame, type ServerToSandboxFrame } from "@kaiju/pro
 import type { Logger } from "pino";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { loadAccess } from "../projects/access.js";
+import { tooManyFilesMessage } from "../projects/limits.js";
 import { clashesInTree, isConflictCopy } from "../projects/paths.js";
 import { headOf, loadTree } from "../projects/tree.js";
 import { pathIsTaken } from "../workspace-files/browse.js";
@@ -371,8 +372,9 @@ async function projectBase(
   if (isConflictCopy(rel) || clashesInTree(tree, rel)) {
     return refused("invalid_path", "A project can't take a file with that name there.");
   }
-  if (tree.size >= PROJECT_FILES_MAX) {
-    return refused("project_full", `A project holds at most ${PROJECT_FILES_MAX} files.`);
+  const { kind } = access.project;
+  if (tree.size >= projectFilesMax(kind)) {
+    return refused("project_full", tooManyFilesMessage(kind, rel));
   }
   return base;
 }

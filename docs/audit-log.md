@@ -462,7 +462,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `project.file_restored` | team | `projectId`, `commitId`, `seq`, `restoredSeq` | One file was put back to its version at `restoredSeq` as a new commit (KOBE-1201); never its name |
 | `project.folder_attached` | team | `projectId`, `folderId` | A project editor attached a shared folder to the project: its conversations read it (KOBE-1208) |
 | `project.folder_detached` | team | `projectId`, `folderId` | A project editor detached a shared folder from the project (KOBE-1208) |
-| `project.history_pruned` | team | `projectId`, `commits`, `treeEntries`, `blobsQueued`, `rule` (commits, days, hard_cap) | A retention sweep removed project history (GV3); never the head, a checkout base or held history; `treeEntries` counts the stored file versions that went with it |
+| `project.history_pruned` | team | `projectId`, `commits`, `treeEntries`, `blobsQueued`, `rule` (commits, days, hard_cap, or time: the 30 days and daily versions of a shared folder or a project that saves directly) | A retention sweep removed project history (GV3); never the head, a checkout base or held history; `treeEntries` counts the stored file versions that went with it |
 | `project.member_added` | team | `projectId`, `userId`, `role` | Member added to a project |
 | `project.member_removed` | team | `projectId`, `userId` | Member removed from a project |
 | `project.member_role_changed` | team | `projectId`, `userId`, `from`, `to` (owner, editor; reader on rows before KOBE-587), `roles` (`{owner, editor}` counts after the change, plus `reader` on rows before KOBE-587; rows before KOBE-577 say `member` and have no `roles`) | Project role changed (GV4) |

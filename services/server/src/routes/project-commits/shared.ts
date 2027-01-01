@@ -9,6 +9,7 @@ import { REPO_REFUSAL_MESSAGES, type RepoCommitWiring } from "../../git/repo-com
 import { repoCommitWiring } from "../../git/repo-commit/wiring.js";
 import { type ProposalResult } from "../../projects/from-proposal.js";
 import { logger } from "../../logger.js";
+import { tooManyFilesMessage } from "../../projects/limits.js";
 import {
   PROJECT_WRITE_BLOCK_CODES,
   PROJECT_WRITE_BLOCK_MESSAGES,
@@ -93,7 +94,7 @@ export function refusal(c: Ctx, r: Extract<CommitResult, { status: "refused" }>)
     case "archived":
       return fail(c, 409, "archived", "The project is archived.");
     case "too_many_files":
-      return fail(c, 422, "invalid_input", "A project holds at most 500 files.");
+      return fail(c, 422, "invalid_input", tooManyFilesMessage(r.kind ?? "project", r.path));
     case "file_too_large":
       return fail(c, 413, "file_too_large", `A file is larger than a project file may be${named}.`);
     case "conflict_file":
@@ -184,7 +185,12 @@ export function proposalAnswer(c: Ctx, result: ProposalResult): Response {
     case "quota_exceeded":
       return refusal(c, { status: "refused", error: "quota_exceeded", limit: result.limit });
     case "refused":
-      return refusal(c, { status: "refused", error: result.error });
+      return refusal(c, {
+        status: "refused",
+        error: result.error,
+        ...(result.kind === undefined ? {} : { kind: result.kind }),
+        ...(result.path === undefined ? {} : { path: result.path }),
+      });
     case "blocked":
       return refusal(c, { status: "refused", error: result.block });
   }

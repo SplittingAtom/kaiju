@@ -414,8 +414,10 @@ export async function queueProjectBlobs(
 ): Promise<void> {
   if (keys.length === 0) return;
   const when = due === "grace" ? PROJECT_BLOB_GRACE : sql.raw(`interval '6 hours'`);
-  for (let i = 0; i < keys.length; i += 200) {
-    const batch = keys.slice(i, i + 200);
+  // In key order: two writes that store the same contents must not wait for each other's rows.
+  const ordered = [...keys].sort();
+  for (let i = 0; i < ordered.length; i += 200) {
+    const batch = ordered.slice(i, i + 200);
     await tx.execute(sql`
       INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id, enqueued_at)
       VALUES ${sql.join(

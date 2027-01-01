@@ -357,7 +357,8 @@ server:
     # Object budget per workspace (team) when it has none of its own (Workspaces GV2): S3 objects
     # of scratchspaces, uploads and projects together; pushes beyond it and commits are refused.
     teamMaxObjects: 2000000
-    # Commits kept per project at most, whatever the workspace's history setting (GV2/GV3).
+    # Commits kept per project at most, whatever the workspace's history setting (GV2/GV3). Not for
+    # shared folders and projects that save directly: they keep by time (KOBE-1200).
     projectHistoryMaxCommits: 1000
     # What the shared folders marked "Attach to new conversations" may hold together per workspace
     # (team), in bytes: 2 GiB. They are copied into every member's /workspace volume, so keep this

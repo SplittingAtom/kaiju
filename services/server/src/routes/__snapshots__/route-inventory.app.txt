@@ -461,6 +461,10 @@ GET /v1/projects/:id/commits/:seq/frame (anonymous)
 POST /v1/projects/:id/commits/:seq/revert (anonymous)
 POST /v1/projects/:id/commits/:seq/restore (anonymous)
 GET /v1/projects/:id/download (anonymous)
+POST /v1/projects/:id/uploads (anonymous)
+POST /v1/projects/:id/save (anonymous)
+POST /v1/projects/:id/save bodyLimit
+POST /v1/projects/:id/save (anonymous)
 ALL /v1/projects/:id/repo-conversion (anonymous)
 ALL /v1/projects/:id/repo-conversion (anonymous)
 ALL /v1/projects/:id/repo-conversion bodyLimit

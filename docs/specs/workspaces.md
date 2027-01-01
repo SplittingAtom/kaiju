@@ -450,6 +450,14 @@ is only the ability to view, download or revert to versions older than the rule;
 are untouched. Each sweep that removes something is audited (`project.history_pruned`, GV4) with
 the counts.
 
+_(KOBE-1200, Shared Folders SV6)_ The cap is for projects that **review changes**. Shared folders and
+projects that **save directly** keep by time instead: every version for 30 days after it was
+replaced, then the last version of each UTC day until 365 days after it was replaced. The workspace
+setting still applies where it keeps less, and everything in "never" above holds. For 30 days after a
+project changes mode a version goes only if the rules of both modes let it go, so a switch never
+drops history at once; after that the new mode's rule applies to all of it, also to versions from
+before the switch. One pass drops at most 10,000 versions of a project, in transactions of 250.
+
 **GV4. Audit (D31).** New team events: `project.visibility_changed`, `project.owner_transferred`,
 `project.checked_out`, `project.checkout_discarded`, `project.committed` (seq, counts, author
 kind, thread), `project.commit_reverted`, `project.history_pruned`; `project.member_role_changed`
