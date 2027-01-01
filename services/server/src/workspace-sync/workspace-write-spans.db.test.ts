@@ -145,7 +145,8 @@ describe("workspace write spans (KOBE-529)", () => {
       );
 
     exporter.reset();
-    expect((await save(sha(data), "v2")).status).toBe(200);
+    // Longer: only a save that grows the file waits for the team's storage lock (KOBE-1219).
+    expect((await save(sha(data), "v2, longer")).status).toBe(200);
     const ok = traceOf("/v1/workspace/file").spans;
     const put = ok.find((s) => s.name === WRITE_SPAN.s3Put);
     expect(put?.attributes).toEqual({ [WRITE_ATTR.kind]: "save", [WRITE_ATTR.s3Op]: "put" });

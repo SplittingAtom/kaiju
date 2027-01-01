@@ -357,27 +357,16 @@ async function storeCard(
     opened_by: p.userId,
   };
   const place = { teamId: p.teamId, threadId, userId: p.userId, id };
+  /** The thread, locked before the storage lock, and whether the card waits for a run's end. */
+  let target: { readonly thread: CardThread; readonly queued: boolean } | undefined;
   try {
     return await persistAppResult<LaunchOutcome>(
       store,
       place,
       result,
       async (tx, storage, kept, bytes) => {
-        let thread = await lockWritable(tx, p.teamId, threadId, p.userId);
-        if (!thread) return { stored: false, value: THREAD_NOT_FOUND };
-        // A run is active, or Pi still aborts a stopped one (LOW-R2): the card waits for the run's
-        // end or the hold's (the sweep then inserts it).
-        const queued =
-          (await hasActiveRun(tx, p.teamId, threadId)) ||
-          (abortHoldMs > 0 && (await abortPending(tx, p.teamId, threadId, abortHoldMs)));
-        if (queued && (await queuedCount(tx, p.teamId, threadId)) >= MAX_QUEUED_APP_CARDS) {
-          return { stored: false, value: TOO_MANY_QUEUED };
-        }
-        // Cards still waiting with no run left to end go in first, in launch order (LOW-2).
-        if (!queued) thread = await insertQueuedAppCardsInTx(tx, p.teamId, thread, ownFacts);
-        if (queued && !appCardEntrySchema.shape.content.safeParse(content).success) {
-          return { stored: false, value: INVALID_CARD };
-        }
+        if (target === undefined) throw new Error("app card: the thread was not prepared");
+        const { thread, queued } = target;
         await tx.insert(threadAppResults).values({
           teamId: p.teamId,
           id,
@@ -404,21 +393,39 @@ async function storeCard(
         };
       },
       // Before the storage lock: a new thread locks the folders marked for new conversations, and
-      // a save to one holds its folder when it asks for the storage lock (KOBE-1208).
+      // a save to one holds its folder when it asks for the storage lock (KOBE-1208); a send with
+      // attachments holds its thread; and a dropped card is audited (KOBE-1219).
       async (tx) => {
-        if (existing !== null) return undefined;
-        // KOBE-458: the thread the member's new conversation would be, checked as at creation.
-        const checked = await checkNewThreadDraft(tx, viewer, draft);
-        if (!checked.ok) return { stored: false, value: DRAFT_REFUSED[checked.error] };
-        await createThread(tx, {
-          id: threadId,
-          teamId: p.teamId,
-          ownerUserId: p.userId,
-          projectId: null,
-          agent: checked.pin,
-          title: titleOf(app),
-        });
-        await writeDraftOff(tx, viewer, threadId, draft);
+        if (existing === null) {
+          // KOBE-458: the thread the member's new conversation would be, checked as at creation.
+          const checked = await checkNewThreadDraft(tx, viewer, draft);
+          if (!checked.ok) return { stored: false, value: DRAFT_REFUSED[checked.error] };
+          await createThread(tx, {
+            id: threadId,
+            teamId: p.teamId,
+            ownerUserId: p.userId,
+            projectId: null,
+            agent: checked.pin,
+            title: titleOf(app),
+          });
+          await writeDraftOff(tx, viewer, threadId, draft);
+        }
+        let thread = await lockWritable(tx, p.teamId, threadId, p.userId);
+        if (!thread) return { stored: false, value: THREAD_NOT_FOUND };
+        // A run is active, or Pi still aborts a stopped one (LOW-R2): the card waits for the run's
+        // end or the hold's (the sweep then inserts it).
+        const queued =
+          (await hasActiveRun(tx, p.teamId, threadId)) ||
+          (abortHoldMs > 0 && (await abortPending(tx, p.teamId, threadId, abortHoldMs)));
+        if (queued && (await queuedCount(tx, p.teamId, threadId)) >= MAX_QUEUED_APP_CARDS) {
+          return { stored: false, value: TOO_MANY_QUEUED };
+        }
+        // Cards still waiting with no run left to end go in first, in launch order (LOW-2).
+        if (!queued) thread = await insertQueuedAppCardsInTx(tx, p.teamId, thread, ownFacts);
+        if (queued && !appCardEntrySchema.shape.content.safeParse(content).success) {
+          return { stored: false, value: INVALID_CARD };
+        }
+        target = { thread, queued };
         return undefined;
       },
     );
