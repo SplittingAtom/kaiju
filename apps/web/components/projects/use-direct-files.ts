@@ -8,7 +8,8 @@ import { editsDirectly, projectSlugOf, PROJECTS_FOLDER } from "../../lib/project
 import { useWorkspaceProjects, type WorkspaceProjects } from "./workspace-projects";
 
 /**
- * `api` with writes to projects that save directly going to the project (KOBE-1203). The same
+ * `api` with writes to projects that save directly, and to shared folders (KOBE-1204), going to
+ * them (KOBE-1203). The same
  * object for the same `api`, so an open editor is not read again when the project list is; without
  * the chat's projects it is `api` itself.
  */
@@ -40,7 +41,9 @@ export function useDirectFilesApi(api: FilesApi): FilesApi {
       commits,
       targetOf: (path): DirectTarget | undefined => {
         const slug = projectSlugOf(path);
-        const project = slug === undefined ? undefined : latest.current?.bySlug.get(slug);
+        const known = latest.current;
+        const project =
+          slug === undefined ? undefined : (known?.bySlug.get(slug) ?? known?.folders.get(slug));
         if (!project || !editsDirectly(project)) return undefined;
         const root = `${PROJECTS_FOLDER}/${project.slug}`;
         return {

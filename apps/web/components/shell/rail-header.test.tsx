@@ -459,6 +459,7 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
     expect(labels.indexOf("Team console")).toBe(labels.indexOf("Show threads") + 1);
     expect(labels.slice(labels.indexOf("Team console") + 1)).toEqual([
       "Show Projects",
+      "Show Shared Folders",
       "Show My Files",
       "Show Agent Notes",
     ]);
@@ -482,6 +483,7 @@ describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000
       "New conversation",
       "Show threads",
       "Show Projects",
+      "Show Shared Folders",
       "Show My Files",
       "Show Agent Notes",
     ]);

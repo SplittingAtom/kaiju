@@ -15,16 +15,17 @@ import {
 } from "./workspace-rail-sections";
 
 describe("Workspace Rail sections (KOBE-1129)", () => {
-  it("orders Projects, My Files, one section per app as placed, then Agent Notes (WR-1, WR-4)", () => {
+  it("orders Projects, Shared Folders, My Files, one section per app as placed, then Agent Notes (WR-1, WR-4)", () => {
     expect(sectionOrder(["b", "a"], { memory: true })).toEqual([
       "projects",
+      "shared-folders",
       "my-files",
       "app:b",
       "app:a",
       "memory",
     ]);
     // Agent Notes hidden when both memory switches are off; no app sections without apps.
-    expect(sectionOrder([], { memory: false })).toEqual(["projects", "my-files"]);
+    expect(sectionOrder([], { memory: false })).toEqual(["projects", "shared-folders", "my-files"]);
   });
 
   it("opens Projects and My Files on a first visit (WR-3)", () => {

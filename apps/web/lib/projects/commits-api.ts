@@ -5,7 +5,13 @@
  * silent (the caller's own checkouts, and one checkout with its pending changes): see
  * docs/ledger/KOBE-581.md "Open for 579/582". The server decides; the UI only hides controls.
  */
-import { apiDownload, apiRequest, type ApiResult } from "../api/client";
+import {
+  apiDownload,
+  apiReadCapped,
+  apiRequest,
+  type ApiResult,
+  type CappedBytes,
+} from "../api/client";
 
 export interface ProjectCheckout {
   readonly projectId: string;
@@ -158,6 +164,14 @@ export interface ProjectCommitsApi {
   commitDetail(id: string, seq: number): Promise<ApiResult<ProjectCommitDetail>>;
   /** A file as it was at commit `seq`. */
   downloadAt(id: string, seq: number, path: string): Promise<ApiResult<Uint8Array>>;
+  /** Its first `maxBytes`, as `FilesApi.read` (a shared folder's file in a tab, KOBE-1204). */
+  readAt(
+    id: string,
+    seq: number,
+    path: string,
+    maxBytes: number,
+    wholeOnly?: boolean,
+  ): Promise<ApiResult<CappedBytes>>;
   /**
    * The thread owner accepts a proposal for a file of the project: the server commits exactly the
    * recorded content (never the client's). 409 `proposal_stale` / `proposal_not_allowed`.
@@ -171,6 +185,17 @@ export interface ProjectCommitsApi {
    * newest one the member saw; 409 `commit_conflict` when there is a newer one.
    */
   revert(id: string, seq: number, headSeq?: number): Promise<ApiResult<CommitResult>>;
+  /**
+   * One file back to its version at `seq`, as a new version (editor+, where changes are saved
+   * directly). `base`: the version of the file the member sees now, null when there is none; 409
+   * `commit_conflict` when it is another one.
+   */
+  restoreFile(
+    id: string,
+    seq: number,
+    path: string,
+    base: string | null,
+  ): Promise<ApiResult<CommitResult>>;
 }
 
 const enc = encodeURIComponent;
@@ -239,6 +264,12 @@ export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): Projec
     commitDetail: (id, seq) => call(`${base(id)}/commits/${seq}`),
     downloadAt: (id, seq, path) =>
       apiDownload(`${base(id)}/commits/${seq}/files/${encPath(path)}`, { teamId, fetchFn }),
+    readAt: (id, seq, path, maxBytes, wholeOnly = false) =>
+      apiReadCapped(`${base(id)}/commits/${seq}/files/${encPath(path)}`, maxBytes, {
+        teamId,
+        fetchFn,
+        wholeOnly,
+      }),
     commitFromProposal: (id, { threadId, proposalId, message }) =>
       call(`${base(id)}/commits/from-proposal`, "POST", {
         thread_id: threadId,
@@ -251,6 +282,8 @@ export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): Projec
         "POST",
         headSeq === undefined ? {} : { head_seq: headSeq },
       ),
+    restoreFile: (id, seq, path, base256) =>
+      call(`${base(id)}/commits/${seq}/restore`, "POST", { path, base_sha256: base256 }),
   };
 }
 

@@ -2,7 +2,7 @@
 
 import type { Project } from "../../lib/projects/api";
 import { bytesOrDash, countOrDash } from "../../lib/projects/storage";
-import { savesDirectly } from "../../lib/projects/workspace";
+import { changeOf } from "../../lib/projects/words";
 import { Section } from "../ui/console";
 
 /** The project's storage (GV2): live and history, bytes and objects; "—" until counted. */
@@ -17,7 +17,7 @@ export function ProjectStorage({ project }: { readonly project: Project }) {
     <Section
       title="Storage"
       level={3}
-      description={`Counted against the workspace's storage quota and object budget. History is what only older ${savesDirectly(project) ? "versions" : "commits"} hold.`}
+      description={`Counted against the workspace's storage quota and object budget. History is what only older ${changeOf(project)}s hold.`}
     >
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(([label, value]) => (

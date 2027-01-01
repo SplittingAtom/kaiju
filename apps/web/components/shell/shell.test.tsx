@@ -77,6 +77,9 @@ describe("utility bar", () => {
     // Skills moved to the bar (KOBE-321).
     expect(menu.queryByRole("link", { name: /skills/i })).toBeNull();
     expect(menu.getByRole("link", { name: "Projects" }).getAttribute("href")).toBe("/me/projects");
+    expect(menu.getByRole("link", { name: "Shared folders" }).getAttribute("href")).toBe(
+      "/me/folders",
+    );
     // KOBE-843: My memory and My schedules moved from the bar into this menu.
     expect(menu.getByRole("link", { name: "My memory" }).getAttribute("href")).toBe("/me/memory");
     expect(menu.getByRole("link", { name: "My schedules" }).getAttribute("href")).toBe(

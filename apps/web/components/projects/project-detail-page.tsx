@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { projectPermissions } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
+import { isFolder } from "../../lib/projects/words";
+import { FolderView } from "../folders/folder-page";
 import { worded, type Project, type ProjectInput, type SaveMode } from "../../lib/projects/api";
 import { savesDirectly } from "../../lib/projects/workspace";
 import { useTeamAccess } from "../admin/console-context";
@@ -50,7 +52,14 @@ export function ProjectDetailPage({ projectId }: { readonly projectId: string })
   const back = <Link href="/me/projects">All projects</Link>;
   return (
     <ResourceView state={state} label="the project">
-      {(project) => <ProjectView project={project} back={back} onChanged={reload} />}
+      {(project) =>
+        // A link that names a shared folder as a project still opens the folder (KOBE-1204).
+        isFolder(project) ? (
+          <FolderView folder={project} onChanged={reload} />
+        ) : (
+          <ProjectView project={project} back={back} onChanged={reload} />
+        )
+      }
     </ResourceView>
   );
 }

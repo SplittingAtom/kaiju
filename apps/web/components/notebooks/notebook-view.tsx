@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NOTEBOOK_FILE_MAX_BYTES } from "@kaiju/protocol";
 import type { FilesApi } from "../../lib/files/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
-import { editBlockReason, sha256Hex } from "../../lib/files/editor";
+import { editBlockReason, readOnlyNote, sha256Hex } from "../../lib/files/editor";
 import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
 import { decodePreviewText } from "../../lib/files/preview";
 import { agentCodeRuns, latestRun, type Execution } from "../../lib/notebooks/executions";
@@ -342,7 +342,7 @@ function NotebookBody(
       </p>
       {blocked !== undefined && (
         <p role="note" className="text-muted-foreground text-xs">
-          {blocked}
+          {readOnlyNote(blocked, draft !== undefined)}
         </p>
       )}
       {refused?.notice ?? <SaveNotices state={saveState} onReload={props.onReload} />}

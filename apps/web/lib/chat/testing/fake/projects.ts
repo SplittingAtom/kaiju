@@ -88,7 +88,10 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   const parts = url.pathname.split("/").filter(Boolean); // v1, area, id, action, sub
   const [, area, id, action, sub] = parts;
   if (area === "projects" && id === undefined && method === "GET") {
-    return json(200, { projects: k.projects });
+    const folders = url.searchParams.get("kind") === "folder";
+    return json(200, {
+      projects: k.projects.filter((p) => (p["kind"] === "folder") === folders),
+    });
   }
   if (area === "projects" && id === "from-folder" && method === "POST") {
     // Promote to project (KOBE-586): the folder's name makes the project; recorded in requests.

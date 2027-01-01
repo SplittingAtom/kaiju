@@ -50,6 +50,13 @@ import { useShellBand } from "./shell-band";
  */
 export type RailSection = "threads" | "files";
 
+/** The sections the file browser fills: asking for one lists the files. */
+export const FILE_SECTIONS: ReadonlySet<string> = new Set([
+  "projects",
+  "shared-folders",
+  "my-files",
+] satisfies SectionId[]);
+
 /** What the member can ask to see: a section, or the first app section (Browse apps). */
 export type RailReveal = SectionId | "first-app";
 
@@ -261,7 +268,7 @@ export function RailProvider({
       showPanel("files");
       // The rail opens the section (saved in its layout) and focuses it.
       setRevealed((prev) => ({ section, seq: (prev?.seq ?? 0) + 1 }));
-      if (section === "my-files" || section === "projects") setFilesRequests((n) => n + 1);
+      if (FILE_SECTIONS.has(section)) setFilesRequests((n) => n + 1);
     },
     [collapsedNow, toggle, setCollapsed, showPanel],
   );

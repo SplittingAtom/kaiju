@@ -9,8 +9,8 @@ import { z } from "zod";
  * row: `null`, and the rail applies its first-visit default (Projects and My Files open).
  */
 
-/** A section id: the three fixed sections, or `app:<app id>` for a picker app's section. */
-export const SECTION_ID = /^(projects|my-files|memory|app:[\x21-\x7e]{1,160})$/;
+/** A section id: the fixed sections, or `app:<app id>` for a picker app's section. */
+export const SECTION_ID = /^(projects|shared-folders|my-files|memory|app:[\x21-\x7e]{1,160})$/;
 export const MAX_SECTIONS = 40;
 export const MIN_SIZE = 0.05;
 export const MAX_SIZE = 100;

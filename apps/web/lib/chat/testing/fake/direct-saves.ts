@@ -105,6 +105,7 @@ async function save(
       saved.push({ path: c.path, sha256: await sha256Hex(bytes), size_bytes: bytes.length });
     } else if (c.op === "new_folder") {
       k.workspaceFiles.set(`${root(d)}${c.path}/.keep`, new Uint8Array());
+      k.workspaceDirs.add(root(d) + c.path);
     } else {
       const bytes = files.get(c.path) ?? new Uint8Array();
       k.workspaceFiles.delete(root(d) + c.path);
@@ -163,6 +164,19 @@ export function directSavesArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   }
   if (action === "save" && req.method === "POST") {
     return save(k, d, (req.body as unknown as { changes: ProjectSaveChange[] }).changes);
+  }
+  if (action === "commits" && rest.length === 0 && req.method === "GET") {
+    const newest = {
+      id: uuid(11, d.seq),
+      seq: d.seq,
+      message: "Saved",
+      author_user_id: uuid(3, 1),
+      author_kind: "user",
+      file_count: 1,
+      bytes: 1,
+      created_at: NOW,
+    };
+    return json(200, { commits: [newest], next_before: null });
   }
   if (action === "commits" && rest[1] === "files" && req.method === "GET") {
     const bytes = held(k, d).get(rest.slice(2).map(decodeURIComponent).join("/"));

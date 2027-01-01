@@ -77,6 +77,32 @@ export function conflictOf(error: ApiError): SaveConflict | undefined {
     : undefined;
 }
 
+const LOST_ACCESS: Readonly<Record<string, string>> = {
+  forbidden: "You can no longer change these files.",
+  archived: "These files are archived, so they can't change.",
+  not_found: "These files are no longer there.",
+};
+
+/**
+ * `saves`, where a refusal that says this page's lists of projects and folders are old calls
+ * `onOld`: the member may not change the files any more (their right to edit went, or an owner
+ * archived them), which is put in plain words, or the project is saved the other way by now. A legal
+ * hold is a 409 `forbidden`, in its own words.
+ */
+export function reportingOldLists(saves: DirectSaveApi, onOld: () => void): DirectSaveApi {
+  const told = <T>(res: ApiResult<T>): ApiResult<T> => {
+    if (res.ok || (res.error.code === "forbidden" && res.error.status !== 403)) return res;
+    const message = LOST_ACCESS[res.error.code];
+    if (message === undefined && !isOtherSaveMode(res.error)) return res;
+    onOld();
+    return message === undefined ? res : { ok: false, error: { ...res.error, message } };
+  };
+  return {
+    stage: async (id, path, body) => told(await saves.stage(id, path, body)),
+    save: async (id, changes, message) => told(await saves.save(id, changes, message)),
+  };
+}
+
 /** Others are saving at the same time (503 `busy`): tried again after these waits (ms). */
 const BUSY_WAITS_MS: readonly number[] = [1_000, 2_000];
 

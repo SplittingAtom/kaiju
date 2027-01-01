@@ -18,6 +18,7 @@ import {
   type ProjectTreeEntry,
   type TreeChange,
 } from "../../lib/projects/commits-api";
+import { changeOf } from "../../lib/projects/words";
 import { useTeamAccess } from "../admin/console-context";
 import { ResourceView } from "../admin/parts";
 import { useResource } from "../admin/use-resource";
@@ -34,7 +35,6 @@ import {
   TableRow,
   TableRowHeader,
 } from "../ui/console";
-import { savesDirectly } from "../../lib/projects/workspace";
 import { useCommitsApi } from "./use-projects";
 
 const CHANGE_LABEL: Readonly<Record<TreeChange, string>> = {
@@ -57,7 +57,7 @@ export function CommitCompare({
   onClose(): void;
 }) {
   const api = useCommitsApi();
-  const word = savesDirectly(project) ? "version" : "commit";
+  const unit = changeOf(project);
   const older = Math.min(...seqs);
   const newer = Math.max(...seqs);
   const { state } = useResource(async () => {
@@ -75,11 +75,11 @@ export function CommitCompare({
       <Button size="sm" onClick={onClose}>
         Close Compare
       </Button>
-      <ResourceView state={state} label={`the ${word}s`}>
+      <ResourceView state={state} label={`the ${unit}s`}>
         {(trees) => {
           const changes = treeChanges(trees.older, trees.newer);
           if (changes.length === 0) {
-            return <p className="m-0 text-sm">The files are the same in both {word}s.</p>;
+            return <p className="m-0 text-sm">The files are the same in both {unit}s.</p>;
           }
           return (
             <>

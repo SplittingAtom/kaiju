@@ -3,6 +3,7 @@
 import {
   FlaskConicalIcon,
   FolderKanbanIcon,
+  FoldersIcon,
   KeyRoundIcon,
   LogOutIcon,
   PlugIcon,
@@ -41,6 +42,7 @@ function fromRegistry(id: "my-memory" | "my-schedules"): ProfileLink {
  */
 export const PROFILE_LINKS: readonly ProfileLink[] = [
   { name: "Projects", href: "/me/projects", icon: FolderKanbanIcon },
+  { name: "Shared folders", href: "/me/folders", icon: FoldersIcon },
   fromRegistry("my-memory"),
   fromRegistry("my-schedules"),
   { name: "My connectors", href: "/me/connectors", icon: PlugIcon },

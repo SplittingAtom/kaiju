@@ -83,6 +83,7 @@ describe("rail (ac-1)", () => {
       "New conversation",
       "Show threads",
       "Show Projects",
+      "Show Shared Folders",
       "Show My Files",
       "Show Agent Notes",
     ]);
@@ -99,6 +100,37 @@ describe("rail (ac-1)", () => {
     await waitFor(() =>
       expect(document.activeElement?.id).toBe("kaiju-rail-section-my-files-header"),
     );
+  });
+
+  it("gives each section a + that creates its own type (KOBE-1204, UI4)", async () => {
+    fake.teamRole = "contributor";
+    openWithFetch();
+    const link = (name: string) => within(rail()).findByRole("link", { name });
+    await screen.findByRole("complementary", { name: "Workspace Rail" });
+    expect((await link("New project")).getAttribute("href")).toBe("/me/projects#new");
+    expect((await link("New shared folder")).getAttribute("href")).toBe("/me/folders#new");
+    expect((await link("Manage shared folders")).getAttribute("href")).toBe("/me/folders");
+  });
+
+  it("hides those + from a member who can't create one (ac-2)", async () => {
+    fake.teamRole = "member";
+    openWithFetch();
+    await screen.findByRole("heading", { name: "Finance" });
+    await within(rail()).findByRole("link", { name: "Manage shared folders" });
+    expect(within(rail()).queryByRole("link", { name: "New project" })).toBeNull();
+    expect(within(rail()).queryByRole("link", { name: "New shared folder" })).toBeNull();
+  });
+
+  it("opens Shared Folders from its strip icon and focuses its header (ac-4)", async () => {
+    openWithFetch();
+    await screen.findByRole("heading", { name: "Finance" });
+    const user = userEvent.setup();
+    await user.click(within(rail()).getByRole("button", { name: "Collapse the Workspace Rail" }));
+    await user.click(within(rail()).getByRole("button", { name: "Show Shared Folders" }));
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("kaiju-rail-section-shared-folders-header"),
+    );
+    expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("renders the same expanded markup first on narrow screens, then collapses", async () => {

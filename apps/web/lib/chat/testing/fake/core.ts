@@ -349,6 +349,13 @@ export class FakeCore extends FakeStore {
     return Object.assign(project, { id });
   }
 
+  /** A shared folder (KOBE-1204): saves directly, listed apart from the projects. */
+  addSharedFolder(name: string): { readonly id: string } & FakeDirectProject {
+    const folder = this.addDirectProject(name);
+    Object.assign(this.projects.at(-1) ?? {}, { kind: "folder", edit_access: "contributors" });
+    return folder;
+  }
+
   /** A pending approval on the thread (the fake has one member: the run's user). */
   awaitsApproval(threadId: string): boolean {
     return [...this.approvals.values()].some(

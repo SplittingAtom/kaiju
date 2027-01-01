@@ -16,8 +16,8 @@ import { teams } from "./teams.js";
  * accordion sections are open and the share of the rail's height each open one has. A team
  * table: one member's own row per Workspace, going with the membership (composite key, cascade).
  * Read and written only under `withTeam()` and always naming the acting member (never another
- * member's row). It holds section ids (`projects`, `my-files`, `memory`, `app:<app id>`) and
- * numbers only: no file, note or conversation content. No row = the first-visit default.
+ * member's row). It holds section ids (`projects`, `shared-folders`, `my-files`, `memory`,
+ * `app:<app id>`) and numbers only: no file, note or conversation content. No row = the first-visit default.
  */
 export interface WorkspaceRailLayoutValue {
   /** The open sections, in rail order. */

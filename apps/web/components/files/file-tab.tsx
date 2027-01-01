@@ -249,38 +249,32 @@ function fillsTab(loaded: Loaded, path: string, editor: EditorWiring | undefined
  */
 function WorkspaceFrame({
   path,
-  teamId,
+  src,
   version,
   source,
 }: {
   readonly path: string;
-  readonly teamId: string;
+  readonly src: string;
   /** A new version (a save, an outside change) loads the frame again. */
   readonly version?: string | undefined;
   /** The saved file's text, for a picked element's line. */
   readonly source?: string | undefined;
 }) {
   const name = fileName(path);
-  return (
-    <PreviewFrame
-      key={version}
-      title={name}
-      name={name}
-      src={workspaceFrameUrl(path, teamId)}
-      source={source}
-    />
-  );
+  return <PreviewFrame key={version} title={name} name={name} src={src} source={source} />;
 }
 
 /** A text file in the editor; a `.py` file with the kernel gets Run and the output split. */
 function TextFileEditor({
   path,
   teamId,
+  frameSrc,
   loaded,
   editor,
 }: {
   readonly path: string;
   readonly teamId: string;
+  readonly frameSrc: string;
   readonly loaded: Extract<Loaded, { status: "text" }>;
   readonly editor: EditorWiring;
 }) {
@@ -308,7 +302,7 @@ function TextFileEditor({
           rendered: (
             <WorkspaceFrame
               path={path}
-              teamId={teamId}
+              src={frameSrc}
               version={loaded.sha256}
               source={loaded.truncated ? undefined : loaded.text}
             />
@@ -330,12 +324,15 @@ function FileBody({
   loaded,
   path,
   teamId,
+  frameSrc,
   editor,
   onDownload,
 }: {
   readonly loaded: Loaded;
   readonly path: string;
   readonly teamId: string;
+  /** Where an HTML file's page is served. */
+  readonly frameSrc: string;
   readonly editor?: EditorWiring | undefined;
   onDownload(): void;
 }) {
@@ -358,7 +355,7 @@ function FileBody({
         </Suspense>
       );
     case "frame":
-      return <WorkspaceFrame path={path} teamId={teamId} />;
+      return <WorkspaceFrame path={path} src={frameSrc} />;
     case "image":
       return <ImageViewer src={loaded.src} name={name} size={loaded.size} />;
     case "text":
@@ -396,9 +393,15 @@ function FileBody({
               />
             </Suspense>
           ) : editor && isTextPreview(previewOf(path)) ? (
-            <TextFileEditor path={path} teamId={teamId} loaded={loaded} editor={editor} />
+            <TextFileEditor
+              path={path}
+              teamId={teamId}
+              frameSrc={frameSrc}
+              loaded={loaded}
+              editor={editor}
+            />
           ) : previewOf(path).kind === "html" ? (
-            <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} />
+            <WorkspaceFrame path={path} src={frameSrc} version={loaded.sha256} />
           ) : (
             <TextView text={loaded.text} preview={previewOf(path)} />
           )}
@@ -564,6 +567,7 @@ export function FileTabContent({
           loaded={loaded}
           path={path}
           teamId={teamId}
+          frameSrc={api.frameUrl?.(path) ?? workspaceFrameUrl(path, teamId)}
           editor={editor}
           onDownload={() => void download()}
         />

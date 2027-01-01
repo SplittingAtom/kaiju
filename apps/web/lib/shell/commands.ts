@@ -41,6 +41,7 @@ import {
   FolderInputIcon,
   FolderPlusIcon,
   FolderKanbanIcon,
+  FoldersIcon,
   GitBranchIcon,
   GitBranchPlusIcon,
   GitCommitHorizontalIcon,
@@ -371,6 +372,7 @@ const LIST = [
   // The collapsed strip's section icons (KOBE-1129, WR-8): each expands the Workspace Rail with its
   // section open and focused. An app's icon is named for the app ("Show Lakehouse picker").
   { id: "show-projects", name: "Show Projects", icon: FolderKanbanIcon, scope: "rail" },
+  { id: "show-shared-folders", name: "Show Shared Folders", icon: FoldersIcon, scope: "rail" },
   { id: "show-files", name: "Show My Files", icon: FolderIcon, scope: "rail" },
   { id: "show-memory", name: "Show Agent Notes", icon: BrainIcon, scope: "rail" },
   { id: "show-apps", name: "Show apps", icon: AppWindowIcon, scope: "rail" },
@@ -383,6 +385,10 @@ const LIST = [
   // The gear beside the Files panel's Projects heading (KOBE-844): the projects page. Its href is
   // passed where it renders, so it stays out of the palette (the bar's areas are listed there).
   { id: "manage-projects", name: "Manage projects", icon: SettingsIcon, scope: "rail" },
+  { id: "manage-folders", name: "Manage shared folders", icon: SettingsIcon, scope: "rail" },
+  // The + of the Projects and Shared Folders sections (KOBE-1204, UI4): each creates its own type.
+  { id: "new-project", name: "New project", icon: PlusIcon, scope: "rail" },
+  { id: "new-shared-folder", name: "New shared folder", icon: PlusIcon, scope: "rail" },
   // A thread row's ⋯ menu button (KOBE-292; the call site names the thread: "Actions for Budget").
   { id: "thread-row-actions", name: "Thread actions", icon: EllipsisIcon, scope: "rail" },
   // Trash rows keep their two icons.
@@ -549,6 +555,8 @@ const LIST = [
     icon: FolderKanbanIcon,
     scope: "file-menu",
   },
+  // A shared folder's row in the Workspace Rail (KOBE-1204).
+  { id: "open-folder-page", name: "Open folder page", icon: FoldersIcon, scope: "file-menu" },
   // Repos (KOBE-768, workspace-git G16, G19): on a project's row in Files. The host link's label
   // names the host ("Open on github.com"); Convert to repo… for owners and Workspace admins.
   { id: "open-repo-on-host", name: "Open on the host", icon: ExternalLinkIcon, scope: "file-menu" },

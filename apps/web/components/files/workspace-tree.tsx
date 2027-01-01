@@ -87,6 +87,8 @@ export function useProjectsInTree(
 
   const checkedOut = ctx?.checkedOut ?? EMPTY;
   const bySlug = ctx?.bySlug;
+  // A mounted shared folder has its own section (KOBE-1204).
+  const sharedFolders = ctx?.folders;
   const accessOf = useCallback(
     (path: string): ProjectFileAccess => projectFileAccess(path, bySlug ?? new Map(), checkedOut),
     [bySlug, checkedOut],
@@ -120,7 +122,10 @@ export function useProjectsInTree(
       error: null,
     });
     folders.set(PROJECTS_FOLDER, {
-      entries: [...(mounted?.entries ?? []), ...synthetic],
+      entries: [
+        ...(mounted?.entries ?? []).filter((e) => sharedFolders?.has(e.name) !== true),
+        ...synthetic,
+      ],
       nextCursor: null,
       loading: !mountedKnown,
       error: mounted?.error ?? null,
@@ -142,6 +147,7 @@ export function useProjectsInTree(
     mounted,
     mountedSlugs,
     bySlug,
+    sharedFolders,
     activeSlug,
     checkedOut,
     filter,
@@ -340,8 +346,10 @@ export function ProjectsHeader() {
 export function ProjectsFilter({
   value,
   onChange,
+  label = "Filter projects",
 }: {
   readonly value: string;
+  readonly label?: string;
   onChange(value: string): void;
 }) {
   return (
@@ -349,8 +357,8 @@ export function ProjectsFilter({
       type="search"
       value={value}
       onChange={(e) => onChange(e.currentTarget.value)}
-      placeholder="Filter projects"
-      aria-label="Filter projects"
+      placeholder={label}
+      aria-label={label}
       className="border-input bg-background h-6.5 w-full rounded-md border px-2 text-xs"
     />
   );

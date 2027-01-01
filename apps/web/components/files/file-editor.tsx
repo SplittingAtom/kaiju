@@ -19,7 +19,7 @@ import type { OutsideChange } from "./use-outside-change";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
-import { editBlockReason } from "../../lib/files/editor";
+import { editBlockReason, readOnlyNote } from "../../lib/files/editor";
 import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
 import { fileVersion } from "../../lib/files/outside-change";
 import type { KernelCompleter } from "../../lib/notebooks/kernel-completer";
@@ -466,7 +466,7 @@ export function FileEditor(props: FileEditorProps) {
       </p>
       {blocked !== undefined && (
         <p role="note" className="text-muted-foreground text-xs">
-          {blocked}
+          {readOnlyNote(blocked, draft !== undefined)}
         </p>
       )}
       {state.status === "error" && <ErrorNotice error={state.error} />}

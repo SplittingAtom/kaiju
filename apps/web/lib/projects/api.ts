@@ -3,6 +3,7 @@
  * `/v1/threads`, KOBE-163). Responses arrive camelized; request bodies use the routes' snake_case.
  * Every call sends `X-Kaiju-Team`. The server decides who may do what: the UI only hides controls.
  */
+import type { ProjectEditAccess, ProjectKind } from "@kaiju/protocol";
 import { apiDownload, apiRequest, type ApiResult } from "../api/client";
 import type { ThreadPage } from "../chat/types";
 
@@ -41,11 +42,13 @@ export interface Project {
   readonly updatedAt: string;
   readonly archivedAt: string | null;
   /** KOBE-768 (G19): a Repo is listed with projects, with the git icon. Absent on older answers. */
-  readonly kind?: "project" | "repo" | "folder" | undefined;
+  readonly kind?: ProjectKind | undefined;
   /** KOBE-1203 (SV5): Save directly or Review changes. Absent on older answers: review. */
   readonly saveMode?: SaveMode | undefined;
   /** KOBE-768: a conversion to a Repo that holds the project's writes (running or failed). */
   readonly repoConversion?: "running" | "failed" | null | undefined;
+  /** KOBE-1201 (SF3): who may edit a shared folder besides its owners and Workspace admins. */
+  readonly editAccess?: ProjectEditAccess | undefined;
 }
 
 export interface ProjectMember {

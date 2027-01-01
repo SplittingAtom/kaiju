@@ -64,7 +64,7 @@ function Harness() {
       <FileBrowser
         api={createFilesApi(fake.teamId, fetchFn)}
         refreshAfterWakeMs={60_000}
-        sections={{ projects, myFilesActions: header }}
+        sections={{ projects, folders: null, myFilesActions: header }}
         onOpenFile={() => undefined}
       />
     </div>

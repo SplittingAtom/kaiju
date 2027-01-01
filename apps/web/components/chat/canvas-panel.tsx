@@ -39,6 +39,7 @@ import type { FilesApi } from "../../lib/files/api";
 import { fileName, filePathOfTab, tabDomId } from "../../lib/files/preview";
 import { confirmDiscard, useUnsavedGuard } from "../files/file-editor";
 import { FileTabContent } from "../files/file-tab";
+import { useProjectHeads } from "../files/project-heads";
 import { useFileChangeHint } from "./use-file-change-hint";
 import type { TextMode } from "../files/text-modes";
 import { AppFrame } from "../apps/app-frame";
@@ -325,6 +326,8 @@ function FileTab({
   readonly openSeq: number | null;
   readonly filesApi: FilesApi;
 }) {
+  // A shared folder's file opens from the folder itself when it is not in the sandbox (KOBE-1204).
+  const api = useProjectHeads(filesApi);
   const panel = useCanvas();
   const dropFile = panel?.dropFile; // stable: the file is not read again
   const moveFiles = panel?.moveFiles;
@@ -375,7 +378,7 @@ function FileTab({
   return (
     <FileTabContent
       path={path}
-      api={filesApi}
+      api={api}
       teamId={session.teamId}
       titleId={artifactTitleId(id)}
       reload={reload.count}
