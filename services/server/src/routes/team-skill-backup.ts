@@ -46,7 +46,8 @@ export function teamBackupDeps(deps: ServerDeps): TeamBackupDeps {
 export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
   const db = deps.database.db;
-  const backup = teamBackupDeps(deps);
+  // Per call: mounting the routes reads no more than the database.
+  const backup = () => teamBackupDeps(deps);
   app.use(requireTeam(deps));
   app.use(requireTeamPermission("team.git.manage"));
 
@@ -65,7 +66,7 @@ export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     if (!(await hitRateLimit(db, `git-host:${userId}`, GIT_HOST_CALL_RATE))) return tooMany(c);
     let host: BackupHost;
     try {
-      host = await backupHost(backup, teamId, body.connectionId, { name: body.repository });
+      host = await backupHost(backup(), teamId, body.connectionId, { name: body.repository });
     } catch (err) {
       if (err instanceof BackupRefusal)
         return c.json({ code: err.code, message: err.message }, 409);
@@ -112,7 +113,7 @@ export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
       return null;
     });
     if (refused) return c.json(refused, 409);
-    kickTeamBackup(backup, teamId);
+    kickTeamBackup(backup(), teamId);
     return answer(c);
   });
 
@@ -137,7 +138,7 @@ export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     const teamId = c.get("team").id;
     if (!(await withTeam(db, teamId, (tx) => retryTeamBackup(tx, teamId))))
       return c.json({ code: "off", message: "This Workspace has no skill backup." }, 409);
-    kickTeamBackup(backup, teamId);
+    kickTeamBackup(backup(), teamId);
     return answer(c);
   });
 
