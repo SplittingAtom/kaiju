@@ -99,7 +99,7 @@ describe("evaluatePolicy: invariants over every combination", () => {
       kind: "user" | "schedule",
       rules: PolicyRule[],
       place: { kind: "folder" | "project"; id: string } | undefined,
-      startedBy: "member" | "schedule" | "server" | undefined = "member",
+      startedBy: "member" | "schedule" | "server" | null = "member",
     ) => {
       const input = policyInput(builtin(SAVE), SAMPLE_INPUTS[SAVE], {
         mode,
@@ -128,7 +128,7 @@ describe("evaluatePolicy: invariants over every combination", () => {
     expect(decide("auto", "user", everyAllow(id), folder)).toBe("allow");
     // A run that no message of the member started uses no rule; one that goes back to a schedule can't
     // ask either. Unknown is never the member.
-    for (const by of ["server", undefined] as const) {
+    for (const by of ["server", null] as const) {
       expect(decide("ask-on-write", "user", everyAllow(id), folder, by)).toBe("require_approval");
       expect(decide("auto", "user", everyAllow(id), folder, by)).toBe("deny");
     }

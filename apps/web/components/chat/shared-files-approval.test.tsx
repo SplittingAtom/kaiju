@@ -225,7 +225,7 @@ describe("remembering a save (KOBE-1212)", () => {
     expect(note?.textContent).toMatch(
       /shared folder Research\\u200b without asking you, in runs that a message of yours starts/,
     );
-    expect(note?.textContent).toMatch(/nowhere else/);
+    expect(note?.textContent).toMatch(/still asks for any other place, in Ask for every tool/);
     expect(note?.textContent).toMatch(/give up seeing each change first/);
     expect(within(menu).queryByText(/Only this/)).toBeNull();
     await userEvent.click(within(menu).getByRole("menuitem", { name: /Always allow/ }));

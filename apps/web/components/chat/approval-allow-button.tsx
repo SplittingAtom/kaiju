@@ -94,8 +94,8 @@ export function AllowButton({
                 <strong className="text-foreground">{visible(options.covers.name, NEVER)}</strong>{" "}
                 without asking you, in runs that a message of yours starts. You give up seeing each
                 change first: text in a file the agent reads could make it copy something there that
-                others then read. It still asks in Ask for every tool, while a scheduled or Auto run
-                of yours goes, and to delete, rename or move.
+                others then read. It still asks for any other place, in Ask for every tool, while a
+                scheduled or Auto run of yours goes, and to delete, rename or move.
               </p>
             )}
             {options.choices.map((c) => (
