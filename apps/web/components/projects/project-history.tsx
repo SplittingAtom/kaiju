@@ -8,7 +8,7 @@
  * History tab is the same with versions (KOBE-1204): its editors restore one file, only its owners
  * and Workspace admins revert all of it (SF9).
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
@@ -38,8 +38,12 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
-import { CommitCompare } from "./commit-compare";
 import { useCommitsApi, useRoster } from "./use-projects";
+
+// Brings the file previews (Markdown) with it, so it loads when a comparison opens.
+const CommitCompare = lazy(() =>
+  import("./commit-compare").then((m) => ({ default: m.CommitCompare })),
+);
 
 const CHANGE_LABEL = { added: "Added", modified: "Modified", deleted: "Deleted" } as const;
 
@@ -170,12 +174,14 @@ export function ProjectHistory({
                 Compare<span className="sr-only"> the chosen {unit}s</span>
               </Button>
               {comparing !== null && (
-                <CommitCompare
-                  key={comparing.join(":")}
-                  project={project}
-                  seqs={comparing}
-                  onClose={() => setComparing(null)}
-                />
+                <Suspense fallback={<p role="status">Loading the comparison…</p>}>
+                  <CommitCompare
+                    key={comparing.join(":")}
+                    project={project}
+                    seqs={comparing}
+                    onClose={() => setComparing(null)}
+                  />
+                </Suspense>
               )}
               {olderError && <ErrorNotice error={olderError} />}
               {next !== null && (

@@ -438,10 +438,15 @@ describe("a folder's page (ac-3)", () => {
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
-  it("opens from a link that names it as a project", async () => {
+  it("opens from a link that names it as a project, on the tab the link asks for", async () => {
     stubApi(base());
+    window.history.replaceState(null, "", `/me/projects/${F}#history`);
     renderTeam(<ProjectDetailPage projectId={F} />, { role: "contributor" });
-    expect(await screen.findByRole("tab", { name: "Used in" })).toBeTruthy();
+    const history = await screen.findByRole("tab", { name: "History" });
+    await waitFor(() => expect(history.getAttribute("aria-selected")).toBe("true"));
+    expect(screen.getByRole("tab", { name: "Used in" })).toBeTruthy();
+    const back = screen.getByRole("link", { name: "All shared folders" });
+    expect(back.getAttribute("href")).toBe("/me/folders");
     expect(screen.queryByRole("tab", { name: "Memory" })).toBeNull();
   });
 });
