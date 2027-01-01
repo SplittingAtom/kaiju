@@ -7,6 +7,7 @@ import {
   modelProviders,
   scanTeams,
   sql,
+  skillRepos,
   ssoProviders,
   teamEgress,
   VISIBLE_TEAM_STATES,
@@ -100,6 +101,13 @@ export function sealedFamilies(keys: {
         secret: envelope,
         keyIds: keys.envelopeKeyIds,
         site: kidCount(sql`${connectorSiteKeys.sealed}`, sql`${connectorSiteKeys}`),
+      },
+      {
+        // KOBE-1188
+        name: "Skills Repo tokens",
+        secret: envelope,
+        keyIds: keys.envelopeKeyIds,
+        site: kidCount(sql`${skillRepos.tokenSealed}`, sql`${skillRepos}`),
       },
       {
         // KOBE-784: the OAuth client Kaiju registered per connector (dynamic client registration).

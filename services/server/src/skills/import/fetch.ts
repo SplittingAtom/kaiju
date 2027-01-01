@@ -39,6 +39,12 @@ export class ImportError extends Error {
 
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
+/** A commit in a local object store: where it is and its root tree. */
+export interface FetchedCommit {
+  readonly repo: string;
+  readonly tree: string;
+}
+
 export async function fetchGitFiles(
   http: HttpClient,
   url: string,
@@ -47,6 +53,17 @@ export async function fetchGitFiles(
   dir: string,
   caps: ImportCaps,
 ): Promise<Map<string, Uint8Array>> {
+  const at = await fetchCommit(http, url, commit, dir);
+  return readTreeFiles(at.repo, await subtree(at, path), caps);
+}
+
+/** Fetches `commit` of `url` into `dir` (nothing is checked out). */
+export async function fetchCommit(
+  http: HttpClient,
+  url: string,
+  commit: string,
+  dir: string,
+): Promise<FetchedCommit> {
   // First the commit alone (depth 1, by its SHA): what GitHub and other hosts that allow a
   // reachable SHA in a want serve, and the smallest fetch. Where a host refuses that, every
   // branch and tag, then the commit among them (a commit none reaches is refused).
@@ -99,6 +116,13 @@ export async function fetchGitFiles(
       "That commit is not on any branch or tag of the repository.",
     );
   }
+  return { repo, tree };
+}
+
+/** The tree of the folder `path` of a commit (its root without one). */
+export async function subtree(at: FetchedCommit, path: string | undefined): Promise<string> {
+  const { repo } = at;
+  let { tree } = at;
   for (const segment of path ? path.split("/") : []) {
     const entry = (await git.readTree({ fs, dir: repo, oid: tree })).tree.find(
       (e) => e.path === segment,
@@ -107,6 +131,15 @@ export async function fetchGitFiles(
       throw new ImportError("path_not_found", `The commit has no folder ${path}.`);
     tree = entry.oid;
   }
+  return tree;
+}
+
+/** The files under `tree`, by path; symlinks, submodules and anything over `caps` refused. */
+export async function readTreeFiles(
+  repo: string,
+  tree: string,
+  caps: ImportCaps,
+): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>();
   let bytes = 0;
   const walk = async (oid: string, prefix: string): Promise<void> => {
@@ -134,7 +167,8 @@ export async function fetchGitFiles(
   return files;
 }
 
-const tookTooLong = (err: unknown) => err instanceof Error && /took too long/.test(err.message);
+export const tookTooLong = (err: unknown) =>
+  err instanceof Error && /took too long/.test(err.message);
 const timedOut = () =>
   new ImportError(
     "timed_out",

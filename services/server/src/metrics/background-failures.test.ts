@@ -66,6 +66,7 @@ describe("background failures (KOBE-1107)", () => {
       ["skills/hash-checks.ts", "skill-hash-recompute"],
       ["skills/rescan.ts", "skill-rescan"],
       ["skills/mirror/runner.ts", "skill-mirror-sweep"],
+      ["skills/repos/checker.ts", "skill-repo-check"],
       ["mcp/tasks/poller.ts", "connector-tasks"],
       ["sandbox-lifecycle/lifecycle.ts", "hibernation"],
       ["sandbox/runtime.ts", "pod-reconciler"],

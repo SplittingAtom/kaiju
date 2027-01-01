@@ -200,6 +200,129 @@ export const SKILLS_EVENTS = {
   /** A site admin took a bundle hash off the blocklist (KOBE-81). */
   "skill.blocklist.removed": event("site", { bundleHash: z.string().regex(/^[0-9a-f]{64}$/) }),
 
+  // ── skill: Skills Repos (KOBE-1188); the address, ids, names, counts and codes, never a token ──
+  /**
+   * A Site admin changed a Skills Repo: the address, branch and folder Kaiju now reads and whether
+   * it reads at all. `signIn`: what happened to the stored token (`dropped`: the address changed).
+   */
+  "skill.repo.updated": event("site", {
+    repoId: id,
+    kind: z.enum(["site", "topic"]),
+    url: z.string().max(2048),
+    branch: z.string().max(100),
+    folder: z.string().max(200),
+    enabled: z.boolean(),
+    signIn: z.enum(["none", "kept", "set", "removed", "dropped"]),
+  }),
+  /** A Site admin gave a topic tag a repository (KOBE-1191); it decides nothing yet. */
+  "skill.repo.added": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    direction: z.enum(["get", "back_up"]),
+    url: z.string().max(2048),
+    branch: z.string().max(100),
+    folder: z.string().max(200),
+    signIn: z.enum(["none", "set"]),
+  }),
+  /** A Site admin confirmed: from now on the repository decides which skills have the tag. */
+  "skill.repo.activated": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    kept: count,
+    lost: count,
+  }),
+  /** A Site admin took the repository off the tag; its skills keep the tag. */
+  "skill.repo.removed": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    url: z.string().max(2048),
+  }),
+  /**
+   * A check found something else than the one before it (system): how many of the repository's
+   * skills are in each state at that commit. A check that finds the same is not recorded.
+   */
+  "skill.repo.checked": event("site", {
+    repoId: id,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    new: count,
+    newer: count,
+    unchanged: count,
+    conflicting: count,
+    invalid: count,
+    heldBack: count,
+    gone: count,
+    rejected: count.optional(),
+  }),
+  /**
+   * A check refused a skill of the repository (system), once per skill and reason: its name
+   * there, the version if it has one, and why.
+   */
+  "skill.repo.skill_refused": event("site", {
+    repoId: id,
+    name: z.string().max(100),
+    semver: z.string().max(32).optional(),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    problem: z.enum([
+      "name_taken",
+      "package_rules",
+      "scan_block",
+      "version_reused",
+      "version_not_newer",
+      "needs_skill_level",
+    ]),
+  }),
+  /**
+   * A Site admin approved this package of a topic repository at this commit (KOBE-1192): it is in
+   * the Catalog, as `registry.version_published` beside it says.
+   */
+  "skill.repo.skill_approved": event("site", {
+    repoId: id,
+    skillId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+    created: z.boolean(),
+  }),
+  /** A Site admin rejected this version: it and lower ones are not offered again. */
+  "skill.repo.skill_rejected": event("site", {
+    repoId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  /** A Site admin pressed Update: this package of the repository is published (KOBE-1189). */
+  "skill.repo.skill_updated": event("site", {
+    repoId: id,
+    skillId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+    created: z.boolean(),
+  }),
+  /** A check could not read the repository (system); the first of a streak with that reason. */
+  "skill.repo.check_failed": event("site", {
+    repoId: id,
+    host: z.string().max(253),
+    error: z.enum([
+      "host_not_allowed",
+      "token_unreadable",
+      "sign_in_refused",
+      "branch_not_found",
+      "folder_not_found",
+      "no_skills",
+      "too_large",
+      "timed_out",
+      "fetch_failed",
+    ]),
+  }),
+
   // ── skill: catalog tags and the Default sync (KOBE-314, SK5–SK8); ids, names and counts ──
   // ── promotion to the Site Registry (KOBE-333, SK19): ids, names and counts, never content ──
   /** A Builder asked to promote a team version; it waits for a Team admin (team log). */
@@ -463,6 +586,7 @@ export const SKILLS_EVENTS = {
     systemRemoved: z.array(catalogName).max(8),
     topicAdded: z.array(catalogName).max(16),
     topicRemoved: z.array(catalogName).max(64),
+    repoId: id.optional(),
   }),
   /** A Site admin moved untouched Default installs of a skill to a new major (SK6). */
   "skill.default.major_moved": event("site", {

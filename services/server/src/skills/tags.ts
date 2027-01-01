@@ -6,6 +6,7 @@ import {
   registrySkillTags,
   registrySkills,
   registryTags,
+  skillRepos,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -19,6 +20,7 @@ import {
   type TargetVersion,
 } from "./default-target.js";
 import { queueDefaultSync } from "./default-sync.js";
+import { decidesTag, tagsDecidedByRepo } from "./repos/topic.js";
 
 /**
  * Catalog tags (KOBE-314, SK5): the topic vocabulary Site admins manage (added, renamed, retired
@@ -29,10 +31,25 @@ export type Tag = typeof registryTags.$inferSelect;
 
 const isUniqueViolation = (err: unknown) => pgCodeOf(err) === "23505";
 
-export const listTags = (db: KaijuDb): Promise<Tag[]> =>
-  db.select().from(registryTags).orderBy(asc(registryTags.kind), asc(registryTags.name));
+export interface ListedTag extends Tag {
+  /** The topic tag's repository; `decides`: its skills can't be changed by hand (KOBE-1191). */
+  readonly repo: { readonly id: string; readonly decides: boolean } | null;
+}
 
-export type TagResult = { ok: true; tag: Tag } | { ok: false; code: "exists" | "not_found" };
+export async function listTags(db: KaijuDb): Promise<ListedTag[]> {
+  const rows = await db
+    .select({ tag: registryTags, repo: skillRepos })
+    .from(registryTags)
+    .leftJoin(skillRepos, eq(skillRepos.tagId, registryTags.id))
+    .orderBy(asc(registryTags.kind), asc(registryTags.name));
+  return rows.map(({ tag, repo }) => ({
+    ...tag,
+    repo: repo ? { id: repo.id, decides: decidesTag(repo) } : null,
+  }));
+}
+
+export type TagResult =
+  { ok: true; tag: Tag } | { ok: false; code: "exists" | "not_found" | "has_repo" };
 
 export async function createTopicTag(db: KaijuDb, name: string): Promise<TagResult> {
   try {
@@ -65,6 +82,14 @@ export async function updateTopicTag(
         .where(and(eq(registryTags.id, id), eq(registryTags.kind, "topic")))
         .for("update");
       if (!old) return { ok: false as const, code: "not_found" as const };
+      // Its repository would go on giving the tag to skills (KOBE-1191).
+      if (change.status === "retired" && old.status === "active") {
+        const repo = await tx
+          .select({ id: skillRepos.id })
+          .from(skillRepos)
+          .where(eq(skillRepos.tagId, id));
+        if (repo.length > 0) return { ok: false as const, code: "has_repo" as const };
+      }
       const [tag] = await tx
         .update(registryTags)
         .set({ name: change.name ?? old.name, status: change.status ?? old.status })
@@ -98,7 +123,7 @@ export type SetTagsResult =
     }
   | {
       readonly ok: false;
-      readonly code: "not_found" | "unknown_tags" | "no_version" | "from_connector";
+      readonly code: "not_found" | "unknown_tags" | "no_version" | "from_connector" | "from_repo";
       readonly tags?: readonly string[];
     };
 
@@ -162,6 +187,13 @@ export async function setSkillTags(
     );
     const unknown = addNames.filter((n) => !usable.has(n));
     if (unknown.length > 0) return { ok: false, code: "unknown_tags", tags: unknown };
+
+    const changing = [
+      ...usable.values(),
+      ...now.filter((t) => topic.removed.includes(t.name)).map((t) => t.id),
+    ];
+    const decided = await tagsDecidedByRepo(tx, changing);
+    if (decided.length > 0) return { ok: false, code: "from_repo", tags: decided };
 
     let target: TargetVersion | null = null;
     // A connector skill goes where its connector is on (KOBE-1018, MS-2), never by Default.

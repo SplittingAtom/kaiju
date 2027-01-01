@@ -91,6 +91,7 @@ import { siteSkillBlocklistRoutes } from "./routes/site-skill-blocklist.js";
 import { siteSkillRescanRoutes } from "./routes/site-skill-rescans.js";
 import { siteSkillRegistryRoutes } from "./routes/site-skill-registry.js";
 import type { SkillMirrorHandle } from "./routes/site-skill-mirror.js";
+import { siteSkillRepoRoutes, type SkillRepoCheckHandle } from "./routes/site-skill-repos.js";
 import type { ImportDeps } from "./skills/import/service.js";
 import { catalogMaintainerRoutes } from "./routes/catalog-maintainers.js";
 import { skillCatalogRoutes } from "./routes/skill-catalog.js";
@@ -208,6 +209,8 @@ export interface AppOptions {
   readonly externalScan?: ExternalScanStarter;
   /** The optional git mirror of the catalog (KOBE-343): kicked on approvals, status in the console. */
   readonly skillMirror?: SkillMirrorHandle;
+  /** The Skills Repo checks (KOBE-1188); unset (no egress proxy or object storage): no Check now. */
+  readonly skillRepos?: SkillRepoCheckHandle;
   /** Governed skill import's fetcher (KOBE-344): through the egress proxy. */
   readonly skillImport?: ImportDeps;
   /** The models.dev price list's fetcher (KOBE-977): through the egress proxy. */
@@ -513,6 +516,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/connectors", siteConnectorsRoutes(deps));
   api.route("/site/skill-blocklist", siteSkillBlocklistRoutes(deps));
   api.route("/site/skill-rescans", siteSkillRescanRoutes(deps));
+  api.route("/site/skill-repos", siteSkillRepoRoutes(deps, options.skillRepos));
   api.route("/site/skills/registry", siteSkillRegistryRoutes(deps, options.skillMirror));
   // Before the tag routes: their Site-admin gate covers `/catalog/*`, and maintainers deprecate.
   api.route("/site/skills/catalog-skills", siteSkillCatalogEditRoutes(deps));

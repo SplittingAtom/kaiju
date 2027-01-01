@@ -177,7 +177,7 @@ Counters only appear once they have counted something.
 `budgets`, `egress-requests`, `notification-emails`, `egress-blocked`, `offboarding`,
 `connector-refresh`, `connector-protocol-recheck`, `git-health`, `git-conversion-resume`,
 `git-mirror`, `model-gateway-sync`, `skill-default-sync`, `connector-skill-sync`,
-`skill-usage-snapshot`, `skill-hash-recompute`, `skill-rescan`, `skill-mirror-sweep`,
+`skill-usage-snapshot`, `skill-hash-recompute`, `skill-rescan`, `skill-mirror-sweep`, `skill-repo-check`,
 `connector-tasks`, `hibernation`, `pod-reconciler`, `team-reconcile` (also a pass with a failed
 namespace), `workspace-collector`, `system-health`, `sandbox-wire-sweep`, `run-ended` (the sandbox wire's
 work after a run ends: binding its prompt entry, advancing the thread's queue), `elicitations`, `agent-questions`,

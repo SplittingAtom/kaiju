@@ -42,6 +42,13 @@ const DEFAULT_SYNC_AUDIT_ACTIONS = [
   "skill.default.applied",
 ] as const;
 
+/** What the daily Skills Repo check finds or refuses (KOBE-1188): the next check finds it again. */
+const SKILL_REPO_AUDIT_ACTIONS = [
+  "skill.repo.checked",
+  "skill.repo.check_failed",
+  "skill.repo.skill_refused",
+] as const;
+
 /**
  * The system's events of the chart's SSO providers upsert (KOBE-626); a site admin's changes to a
  * console provider carry a person as the actor, so they are real data.
@@ -142,6 +149,10 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     why: "installs Kaiju's own Default sync makes (none on a fresh site: it has no teams)",
     rows: "by_kobe",
   },
+  skill_repo_entries: {
+    why: "what the Skills Repo check found (KOBE-1188); derived, until a skill is approved from it",
+    rows: "skill_id IS NULL",
+  },
   skill_rescan_runs: {
     why: "the rescan job's pass per scanner rule set (KOBE-313); one that suspended a version is real data",
     rows: "suspended = 0 AND jsonb_array_length(suspensions) = 0",
@@ -163,11 +174,12 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     rows: "true",
   },
   audit_log: {
-    why: "the system's audit events of the gallery, Kaiju skills, branding defaults and Helm SSO provider seeds, and of the Default sync of Kaiju's skills",
+    why: "the system's audit events of the gallery, Kaiju skills, branding defaults and Helm SSO provider seeds, of the Default sync of Kaiju's skills and of the Skills Repo check",
     rows:
       `actor_kind = 'system' AND actor_id IS NULL AND (` +
       `(team_id IS NULL AND action IN (${list(GALLERY_AUDIT_ACTIONS)}) AND target ->> 'scope' = 'gallery')` +
       ` OR (team_id IS NULL AND action = 'skill.kobe.published')` +
+      ` OR (team_id IS NULL AND action IN (${list(SKILL_REPO_AUDIT_ACTIONS)}))` +
       // Only the branding defaults seed writes this event as the system; an admin's is a person's.
       ` OR (team_id IS NULL AND action = 'site.branding.updated')` +
       // Only the chart's SSO providers upsert writes these as the system (KOBE-626).

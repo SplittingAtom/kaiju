@@ -14,6 +14,8 @@ export const SEEDED_TABLES: Readonly<Record<string, string>> = {
     "the Registry settings row seeded by migration 0133_skill_registry_rls (KOBE-311); the backup carries the site's own",
   registry_tags:
     "the code-defined Default system tag seeded by migration 0133_skill_registry_rls (KOBE-311); the backup carries it with its original id, which registry_skill_tags reference",
+  skill_repos:
+    "the Site Skills Repo seeded by migration 0343_skills_repos (KOBE-1188); the backup carries the site's own address and token",
   model_gateway_state:
     "the gateway sync's progress row seeded by migration 0040_models_rls (KOBE-40); the backup carries the site's own",
 };

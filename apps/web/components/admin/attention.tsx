@@ -61,6 +61,8 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
   egress_requests: { label: "Internet access requests", icon: GlobeIcon },
   // Site console
   registry_reviews: { label: "Skill Registry submissions to review", icon: FileCheckIcon },
+  // KOBE-1192: skills and updates from topic tags' repositories waiting for approval.
+  skill_repo_approvals: { label: "Skills from topic repos to approve", icon: FileCheckIcon },
   site_memory_proposals: { label: "Site memory proposals", icon: BrainIcon },
   break_glass_requests: { label: "Break-glass requests", icon: KeyRoundIcon },
   portable_break_glass_requests: {

@@ -2402,6 +2402,27 @@
       "when": 1798775988913,
       "tag": "0342_kaiju_skill_publish_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1798777759928,
+      "tag": "0343_skills_repos",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1798780157215,
+      "tag": "0344_topic_skill_repos",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1798781477231,
+      "tag": "0345_skill_repo_rejections",
+      "breakpoints": true
     }
   ]
 }

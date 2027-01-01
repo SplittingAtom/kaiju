@@ -12,6 +12,7 @@ export { default as egress } from "./egress";
 export { default as skillBlocklist } from "./skill-blocklist";
 export { default as skillTags } from "./skill-tags";
 export { default as skillRegistry } from "./skill-registry";
+export { default as skillRepos } from "./skill-repos";
 export { default as skillReview } from "./skill-review";
 export { default as audit } from "./audit";
 export { default as breakGlass } from "./break-glass";

@@ -5,6 +5,8 @@ import type { BlobStore } from "../../retention/blobs.js";
 import { loadKaijuPackages, type KaijuPackage } from "../kaiju-packages.js";
 import { seedKaijuSkills, type KaijuSeedResult } from "../kaiju-seed.js";
 import { diffPackages, readPackage, type PackageDiff } from "../registry/review-diff.js";
+import { offeredKaijuVersion, readOffered, type OfferedRef } from "../repos/offered.js";
+import { publishOffered } from "../repos/update.js";
 import { compareSemver } from "../semver.js";
 import { isSiteAdmin } from "./site-admin.js";
 import { newestSemver, storedOf, storedVersion, versionRows } from "./catalog-view.js";
@@ -47,15 +49,27 @@ export interface KaijuDeps {
   readonly packages?: () => Promise<readonly KaijuPackage[]>;
 }
 
-async function shipped(deps: KaijuDeps, name: string): Promise<KaijuPackage | null> {
+interface Shipped {
+  readonly p: KaijuPackage;
+  /** Where it was read, when the Site Skills Repo has a higher version than the server (KOBE-1189). */
+  readonly offered: OfferedRef | null;
+}
+
+async function shipped(deps: KaijuDeps, name: string): Promise<Shipped | null> {
   const all = await (deps.packages ?? loadKaijuPackages)();
-  return all.find((p) => p.name === name) ?? null;
+  const own = all.find((p) => p.name === name);
+  const offered = await offeredKaijuVersion(deps.db, name);
+  if (offered && (!own || compareSemver(offered.semver, own.semver) > 0)) {
+    const p = await readOffered(deps.blobs, offered);
+    if (p) return { p, offered };
+  }
+  return own ? { p: own, offered: null } : null;
 }
 
 export interface KaijuCompare {
   /** The skill's newest version (what teams get now). */
   readonly current: { readonly id: string; readonly semver: string; readonly publisher: string };
-  readonly shipped: { readonly semver: string };
+  readonly shipped: { readonly semver: string; readonly packageHash: string };
   readonly diff: PackageDiff;
 }
 
@@ -70,8 +84,9 @@ export async function compareWithKaiju(deps: KaijuDeps, skillId: string): Promis
   const skill = rows[0];
   if (!skill) return { ok: false, code: "not_found" };
   if (skill.publisher !== "kaiju") return { ok: false, code: "not_kaiju" };
-  const p = await shipped(deps, skill.name);
-  if (!p) return { ok: false, code: "not_shipped" };
+  const found = await shipped(deps, skill.name);
+  if (!found) return { ok: false, code: "not_shipped" };
+  const { p } = found;
   const current = (await versionRows(deps.db, skillId))[0];
   if (!current) return { ok: false, code: "not_found" };
   const stored = await storedVersion(deps.db, skillId, current.id);
@@ -81,7 +96,7 @@ export async function compareWithKaiju(deps: KaijuDeps, skillId: string): Promis
     ok: true,
     compare: {
       current: { id: current.id, semver: current.semver, publisher: current.publisher },
-      shipped: { semver: p.semver },
+      shipped: { semver: p.semver, packageHash: p.bundle.packageHash },
       diff: diffPackages(before, p.bundle.packageZip ?? p.bundle.zip),
     },
   };
@@ -91,7 +106,13 @@ export type ResetResult =
   | { readonly ok: true; readonly shippedSemver: string; readonly seed: KaijuSeedResult | null }
   | {
       readonly ok: false;
-      readonly code: "forbidden" | "not_found" | "not_kaiju" | "not_detached" | "not_shipped";
+      readonly code:
+        | "forbidden"
+        | "not_found"
+        | "not_kaiju"
+        | "not_detached"
+        | "not_shipped"
+        | "shipped_changed";
     }
   | {
       readonly ok: false;
@@ -108,14 +129,19 @@ export async function resetToKaiju(
   deps: KaijuDeps,
   skillId: string,
   userId: string,
+  /** The package the admin compared, by hash: any other is refused (KOBE-1189). */
+  seen?: string,
 ): Promise<ResetResult> {
   const { rows } = await deps.db.execute<{ name: string; publisher: string }>(sql`
     SELECT name, publisher::text AS publisher FROM registry_skills WHERE id = ${skillId}`);
   const skill = rows[0];
   if (!skill) return { ok: false, code: "not_found" };
   if (skill.publisher !== "kaiju") return { ok: false, code: "not_kaiju" };
-  const p = await shipped(deps, skill.name);
-  if (!p) return { ok: false, code: "not_shipped" };
+  const found = await shipped(deps, skill.name);
+  if (!found) return { ok: false, code: "not_shipped" };
+  const { p, offered } = found;
+  if (seen !== undefined && seen !== p.bundle.packageHash)
+    return { ok: false, code: "shipped_changed" };
   const result = await deps.db.transaction(async (tx): Promise<ResetResult> => {
     if (!(await isSiteAdmin(tx, userId))) return { ok: false, code: "forbidden" };
     const locked = await tx.execute<{ detached: boolean; from: string | null }>(sql`
@@ -146,14 +172,14 @@ export async function resetToKaiju(
   });
   if (!result.ok) return result;
   // The shipped version now, rather than at the next start (best effort: a start retries).
-  const seeded = await seedKaijuSkills({
-    db: deps.db,
-    blobs: deps.blobs,
-    log: deps.log,
-    packages: [p],
-  }).catch((err: unknown) => {
+  const publish = offered
+    ? publishOffered(deps, offered, p)
+    : seedKaijuSkills({ db: deps.db, blobs: deps.blobs, log: deps.log, packages: [p] }).then(
+        (r) => r[0] ?? null,
+      );
+  const seed = await publish.catch((err: unknown) => {
     deps.log.error({ err, skillId }, "skills: Kaiju skill not re-seeded after Reset to Kaiju");
-    return [];
+    return null;
   });
-  return { ...result, seed: seeded[0] ?? null };
+  return { ...result, seed };
 }

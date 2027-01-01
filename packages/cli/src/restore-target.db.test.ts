@@ -81,7 +81,22 @@ const HELM_SSO_SEED = `
     ('system', 'identity.sso.provider.enabled',
      '{"providerId":"00000000-0000-4000-8000-0000000005a1","slug":"entra"}');`;
 
+/** What the first Skills Repo check of a fresh install writes (KOBE-1188). */
+const SKILL_REPO_CHECK = `
+  INSERT INTO skill_repo_entries (repo_id, name, state, commit)
+    SELECT id, 'docx', 'gone', repeat('a', 40) FROM skill_repos;
+  INSERT INTO audit_log (actor_kind, action, target)
+    SELECT 'system', 'skill.repo.check_failed',
+           jsonb_build_object('repoId', id, 'host', 'github.com', 'error', 'host_not_allowed')
+      FROM skill_repos;`;
+
 describe("kaiju restore's target check on a started site (KOBE-422)", () => {
+  it("accepts what the first Skills Repo check wrote (KOBE-1188)", async () => {
+    const db = await started();
+    await sql(db.adminUrl, SKILL_REPO_CHECK);
+    expect((await prelude(db)).skill_repo_entries).toBe(0);
+  });
+
   it("accepts the rows the server's start wrote and replaces them before the load", async () => {
     const db = await started();
     const [head] = await sql<{ hash: string }>(
@@ -99,6 +114,7 @@ describe("kaiju restore's target check on a started site (KOBE-422)", () => {
       registry_skill_tags: 0,
       skill_default_syncs: 0,
       team_skill_installs: 0,
+      skill_repo_entries: 0,
       skill_rescan_runs: 0,
       // The catalog usage job's snapshot of the last closed window (KOBE-339): replaced too.
       skill_usage_snapshots: 0,

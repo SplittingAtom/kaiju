@@ -1,4 +1,8 @@
-import { publishSchema, startSchema } from "../../../routes/site-skill-catalog-edit/shared.js";
+import {
+  publishSchema,
+  resetSchema,
+  startSchema,
+} from "../../../routes/site-skill-catalog-edit/shared.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 import {
@@ -161,14 +165,15 @@ export const siteSkillsEditDetails: Readonly<Record<string, CatalogDetail>> = {
       "KaijuSkillCompare",
       obj({
         current: obj({ id: uuid, semver: str, publisher }),
-        shipped: obj({ semver: str }),
+        shipped: obj({ semver: str, packageHash: str }),
         diff: obj(packageDiffFields),
       }),
     ),
     errors: ["404", "409", "503"],
   },
   "post /v1/site/skills/catalog-skills/{skillId}/kaiju/reset": {
-    body: null,
+    body: named("KaijuSkillResetRequest", resetSchema),
+    bodyOptional: true,
     response: untyped(
       "KaijuSkillReset",
       obj({ shippedSemver: str, seed: nullable(kaijuSeedResult) }),

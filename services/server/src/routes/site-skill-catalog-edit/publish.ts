@@ -9,7 +9,14 @@ import { notifyMaintainers } from "../../skills/site-edit/site-notify.js";
 import { previewSiteDraft, suggestSiteBump } from "../../skills/site-edit/site-preview.js";
 import { publishSiteDraft } from "../../skills/site-edit/site-publish.js";
 import { readJson } from "../../http/request.js";
-import { error, publishSchema, ifMatch, type Ctx, type CatalogEditKit } from "./shared.js";
+import {
+  error,
+  publishSchema,
+  resetSchema,
+  ifMatch,
+  type Ctx,
+  type CatalogEditKit,
+} from "./shared.js";
 
 /** Scan preview, suggested bump and publish of the site draft; a Kaiju skill's compare and reset. */
 export function catalogPublishRoutes(kit: CatalogEditKit): Hono<{ Variables: AuthVariables }> {
@@ -108,7 +115,9 @@ export function catalogPublishRoutes(kit: CatalogEditKit): Hono<{ Variables: Aut
       const k = kaijuDeps();
       if (!k) return unavailable(c);
       if (!id) return error(c, 404, "not_found", "No such catalog skill.");
-      const r = await resetToKaiju(k, id, c.get("user").id);
+      const body = resetSchema.safeParse((await readJson(c, undefined)) ?? {});
+      if (!body.success) return error(c, 400, "invalid_request", "Give a packageHash, or nothing.");
+      const r = await resetToKaiju(k, id, c.get("user").id, body.data.packageHash);
       if (r.ok) return c.json({ shippedSemver: r.shippedSemver, seed: r.seed });
       switch (r.code) {
         case "forbidden":
@@ -126,6 +135,13 @@ export function catalogPublishRoutes(kit: CatalogEditKit): Hono<{ Variables: Aut
           );
         case "not_shipped":
           return error(c, 409, "not_shipped", "This release of Kaiju doesn't ship that skill.");
+        case "shipped_changed":
+          return error(
+            c,
+            409,
+            "shipped_changed",
+            "Kaiju's version changed since you compared. Compare again, then reset.",
+          );
         case "shipped_not_above":
           return error(
             c,

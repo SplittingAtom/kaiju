@@ -3,6 +3,8 @@
 import Link from "next/link";
 import {
   claimVersion,
+  getFileDiff,
+  getRawFile,
   getReview,
   getReviewDiff,
   releaseVersion,
@@ -14,7 +16,7 @@ import { DateTime, ResourceView } from "../parts";
 import { PlacedStatus, usePlacedMutation, type PlacedMutation } from "../placed-mutation";
 import { useResource } from "../use-resource";
 import { ReviewActions } from "./skill-review-actions";
-import { ReviewDiff } from "./skill-review-diff";
+import { ReviewDiff, type DiffFiles } from "./skill-review-diff";
 import { ReviewEvidence } from "./skill-review-evidence";
 import { STATE_LABELS, StateBadge } from "./skill-review-queue";
 
@@ -30,6 +32,11 @@ const ACTIONS: Readonly<Record<string, string>> = {
   finding_acknowledged: "acknowledged a finding",
   retracted: "withdrew it",
 };
+
+const reviewFiles = (versionId: string): DiffFiles => ({
+  diff: (path) => getFileDiff(versionId, path),
+  raw: (path) => getRawFile(versionId, path),
+});
 
 /**
  * One Registry version's review (KOBE-334, SK23). It opens on the diff against the approved
@@ -71,7 +78,7 @@ export function SkillReviewPage({ versionId }: { readonly versionId: string }) {
             />
             <Section title="Diff">
               <ResourceView state={diff.state} label="the diff">
-                {(x) => <ReviewDiff diff={x} versionId={versionId} />}
+                {(x) => <ReviewDiff diff={x} files={reviewFiles(versionId)} />}
               </ResourceView>
             </Section>
             <Section title="Evidence">

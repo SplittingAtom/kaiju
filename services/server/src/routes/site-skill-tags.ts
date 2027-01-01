@@ -24,10 +24,19 @@ const idSchema = z.uuid();
 
 const tagJson = (t: Tag) => ({ id: t.id, name: t.name, kind: t.kind, status: t.status });
 
-const tagConflict = (c: Context, code: "exists" | "not_found") =>
-  code === "exists"
-    ? c.json({ code: "tag_exists", message: "A tag with that name already exists." }, 409)
-    : notFound(c, "not_found", "No topic tag with that id.");
+const tagConflict = (c: Context, code: "exists" | "not_found" | "has_repo") =>
+  code === "has_repo"
+    ? c.json(
+        {
+          code: "has_repo",
+          message:
+            "This tag has a repository. Remove it in Skills Repos first, then retire the tag.",
+        },
+        409,
+      )
+    : code === "exists"
+      ? c.json({ code: "tag_exists", message: "A tag with that name already exists." }, 409)
+      : notFound(c, "not_found", "No topic tag with that id.");
 
 /**
  * Catalog tags and the Default tag (`/v1/site/skills`, KOBE-314, SK5–SK8): the topic vocabulary,
@@ -44,7 +53,9 @@ export function siteSkillTagRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
   for (const path of ["/tags", "/tags/*", "/catalog", "/catalog/*", "/default-syncs"])
     app.use(path, manage);
 
-  app.get("/tags", async (c) => c.json({ tags: (await listTags(db)).map(tagJson) }));
+  app.get("/tags", async (c) =>
+    c.json({ tags: (await listTags(db)).map((t) => ({ ...tagJson(t), repo: t.repo })) }),
+  );
 
   app.post("/tags", async (c) => {
     const body = await parseBody(c, createTopicTagSchema);
@@ -76,6 +87,15 @@ export function siteSkillTagRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
           code: "from_connector",
           message:
             "A skill from a connector goes to every Workspace that has its connector on, not by Default.",
+        },
+        409,
+      );
+    if (r.code === "from_repo")
+      return c.json(
+        {
+          code: "from_repo",
+          message: `A repository decides which skills have ${(r.tags ?? []).join(", ")}. Change it there, or remove the repository in Skills Repos.`,
+          tags: r.tags ?? [],
         },
         409,
       );

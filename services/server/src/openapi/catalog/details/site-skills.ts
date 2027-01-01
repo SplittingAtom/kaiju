@@ -23,6 +23,7 @@ import { arr, bool, dateTime, int, nullable, obj, oneOfStrings, str, uuid } from
 import { siteSkillsReviewDetails } from "./site-skills-review.js";
 import { siteSkillsEditDetails } from "./site-skills-edit.js";
 import { siteSkillsQuickSetupDetails } from "./site-skills-quick-setup.js";
+import { siteSkillReposDetails } from "./site-skill-repos.js";
 import { publisher } from "./site-skills-json.js";
 
 /**
@@ -56,6 +57,10 @@ const siteCatalogSkill = obj({
   optOuts: {
     anyOf: [int, oneOfStrings("few"), { type: "null" }],
     description: "Default skills only; `few` under the minimum-count rule.",
+  },
+  repo: {
+    ...nullable(obj({ tag: str, gone: bool })),
+    description: "The topic tag whose repository it came from; `gone`: no longer in there.",
   },
 });
 
@@ -271,7 +276,16 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404", "413", "422", "429", "503"],
   },
   "get /v1/site/skills/tags": {
-    response: named("SiteTopicTagList", z.object({ tags: z.array(registryTagSchema) })),
+    response: named(
+      "SiteTopicTagList",
+      z.object({
+        tags: z.array(
+          registryTagSchema.extend({
+            repo: z.object({ id: z.uuid(), decides: z.boolean() }).nullable(),
+          }),
+        ),
+      }),
+    ),
   },
   "post /v1/site/skills/tags": {
     body: named("CreateTopicTagBody", createTopicTagSchema),
@@ -291,5 +305,6 @@ export const siteSkillsDetails: Readonly<Record<string, CatalogDetail>> = {
   ...baseDetails,
   ...siteSkillsReviewDetails,
   ...siteSkillsEditDetails,
+  ...siteSkillReposDetails,
   ...siteSkillsQuickSetupDetails,
 };

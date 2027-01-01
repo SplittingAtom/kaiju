@@ -18,6 +18,13 @@ export const error = (c: Ctx, status: Status, code: string, message: string, ext
 
 export const idSchema = z.uuid();
 export const startSchema = z.strictObject({ versionId: z.uuid(), replace: z.boolean().optional() });
+/** Reset to Kaiju: the package the admin compared, if they did (KOBE-1189). */
+export const resetSchema = z.strictObject({
+  packageHash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
 export const publishSchema = z.strictObject({ semver: semverSchema, changelog: changelogSchema });
 
 /** The revision in `If-Match` (`"7"`, `W/"7"` or `7`); null when absent or malformed. */

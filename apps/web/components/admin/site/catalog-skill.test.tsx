@@ -151,7 +151,7 @@ describe("catalog skill view (ac-1)", () => {
         200,
         {
           current: { id: "v-1", semver: "1.0.0", publisher: "kaiju" },
-          shipped: { semver: "1.1.0" },
+          shipped: { semver: "1.1.0", packageHash: "c".repeat(64) },
           diff: {
             files: [
               {
@@ -187,7 +187,10 @@ describe("catalog skill view (ac-1)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Reset to Kaiju/ }));
     await answerConfirm(/Reset pdf to Kaiju/, "Reset to Kaiju");
     expect(await screen.findByText(/not above the Site's 1\.2\.0/)).toBeTruthy();
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    // The package that was compared, so no other is published (KOBE-1189).
+    expect(JSON.parse(String(posts[0]?.body))).toEqual({ packageHash: "c".repeat(64) });
   });
 
   it("refuses editing a retired skill", async () => {

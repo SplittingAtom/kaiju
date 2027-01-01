@@ -850,6 +850,25 @@ Pushes run after every approval and every five minutes for retries; a failing ve
 remote URL pushes the whole published catalog (Approved and Deprecated versions) to the new
 remote; Withdrawn, Revoked and suspended versions are never pushed.
 
+### The Site Skills Repo
+
+Kaiju's own skills ship in the server image, so a new site has them without internet access. Between
+upgrades the server can also look for newer versions in a git repository: once a day it reads
+`https://github.com/SplittingAtom/KaijuSiteSkills.git`, and **Site console → Skills Repos** shows what
+is newer. Nothing changes until a Site admin presses **Update** (KOBE-1190).
+
+- **Allow the host.** The server reads the repository only through the egress proxy, and only when
+  the host is in the site egress ceiling. For the default address that is `github.com`; the page
+  offers to add it. Until then the check records one refusal and sends nothing.
+- **No internet access, or your own copy:** in the page's settings, point it at an HTTPS repository
+  you run (the same `skills/<name>/` layout; the catalog's git mirror writes it too), or turn it off.
+  A host on a private address also needs the internal marking, as for the mirror above.
+- **Private repository:** enter a read-only token there. It is sealed with the server's envelope key
+  and sent to that host only.
+
+An upgrade never replaces a skill with an older copy: a version brought in from the repository stays
+until the image ships a higher one.
+
 ### Governed skill import (optional)
 
 Builders can import a skill into a new Workbench draft (KOBE-344, spec SK30) from a git

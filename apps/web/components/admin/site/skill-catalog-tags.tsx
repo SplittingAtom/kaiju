@@ -83,6 +83,8 @@ function TagEditor({
           <Checkbox
             key={t.id}
             label={t.name}
+            disabled={t.repo?.decides === true}
+            {...(t.repo?.decides ? { hint: "Its repository decides which skills have it." } : {})}
             checked={topic.includes(t.name)}
             onChange={(e) =>
               setTopic(e.target.checked ? [...topic, t.name] : topic.filter((n) => n !== t.name))
@@ -170,7 +172,18 @@ export function CatalogTagsSection({
                             <Badge tone="attention">Unmaintained</Badge>
                           </>
                         )}
+                        {s.repo?.gone && (
+                          <>
+                            {" "}
+                            <Badge tone="attention">No longer in the repo</Badge>
+                          </>
+                        )}
                         <div className="text-sm font-normal text-console-muted">{s.summary}</div>
+                        {s.repo && (
+                          <div className="text-sm font-normal text-console-muted">
+                            From the repository of {s.repo.tag}
+                          </div>
+                        )}
                         {maintaining === s.id && (
                           <CatalogMaintainers skill={s} mutation={mutation} />
                         )}
