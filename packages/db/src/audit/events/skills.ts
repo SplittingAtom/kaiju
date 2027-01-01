@@ -467,6 +467,21 @@ export const SKILLS_EVENTS = {
   "registry.mirror.public_confirmed": event("site", { url: z.string().max(512) }),
   /** A Site admin asked the mirror to retry its failed versions now (KOBE-343). */
   "registry.mirror.retried": event("site", { versions: count }),
+  /**
+   * A Workspace's backup of its own skills to git (KOBE-1194), by ids only: the repository's and the
+   * skills' names stay in the Workspace. `failed` is recorded on the first failure of a streak.
+   */
+  "skill.backup.set": event("team", { connectionId: id, hostRepoId: z.string().max(64) }),
+  "skill.backup.removed": event("team", { connectionId: id, hostRepoId: z.string().max(64) }),
+  "skill.backup.pushed": event("team", {
+    skillId: id,
+    version: z.number().int().positive(),
+    commitSha: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
+  "skill.backup.failed": event("team", {
+    skillId: id.optional(),
+    version: z.number().int().positive().optional(),
+  }),
   /** A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23). */
   "registry.evals_rerun": event("site", { registryVersionId: id, evalRunId: id, teamId: id }),
   /** A reviewer cancelled a re-run; the version's history keeps it (KOBE-335 review M3). */

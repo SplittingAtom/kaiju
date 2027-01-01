@@ -437,6 +437,30 @@ the history.
 
 Both are recorded in the audit log (`skill.team.deleted`, `skill.team.restored`).
 
+## Back up the workspace's skills to git
+
+Workspace admins can keep a copy of the workspace's own skills in a git repository. In Workspace
+admin → **Skills**, under **Back up to git**:
+
+1. Choose a **Git connection**. It needs **Read and write** access; set one up under **Git** first
+   ([Git organizations](../admin/git-organizations.md)).
+2. Enter the **Repository** (its name in that organization) and the **Branch**, then **Start the
+   backup**. The repository has to exist and has to be private (or internal, where the connection
+   allows that). It can't belong to a project, and it can't be one that Kaiju gets skills from.
+
+Every version a Workspace admin approved in **Skill review** becomes a commit under `skills/<name>/`
+and a tag `<name>/v<version>`. New ones follow within about five minutes. Kaiju only adds commits
+and never force-pushes. When a second skill gets the name of a renamed or deleted one, its tags end
+in `-r2`. Archived skills are included; deleted ones are not pushed any more, and what is in the
+repository stays. Members' personal skills are never included.
+
+Everyone who can read the repository can read the skills, so look at who that is before you start.
+
+If a push fails, the section says why, tries again by itself and offers **Retry now**. **Turn off the
+backup** stops it, as does disconnecting the git connection or deleting the workspace. Site admins
+don't see the repository or its skills through this. The audit log records the change and each push by
+id only (`skill.backup.*`).
+
 ## Related
 
 - [Agents](agents.md)

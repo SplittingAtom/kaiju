@@ -2430,6 +2430,20 @@
       "when": 1798782692949,
       "tag": "0346_skill_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1798783748430,
+      "tag": "0347_team_skill_backups",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1798783754209,
+      "tag": "0348_team_skill_backups_rls",
+      "breakpoints": true
     }
   ]
 }

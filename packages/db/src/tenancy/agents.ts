@@ -17,6 +17,9 @@ export const agents = defineDomain({
     // The Site Skills Catalog in teams (KOBE-311).
     "team_skill_installs",
     "team_skill_optouts",
+    // Where the Workspace backs its own skills up to, and what was pushed (KOBE-1194).
+    "team_skill_backups",
+    "team_skill_backup_versions",
     "team_skill_blocks",
     "member_skill_enablements",
     // Workbench drafts (KOBE-320).

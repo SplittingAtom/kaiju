@@ -44,6 +44,30 @@ export const egressEntries: readonly CatalogEntry[] = [
     "Team admins (`team.egress.manage`); team-scope requests only unless also a site admin.",
   ],
   [
+    "delete",
+    "/v1/team/skill-backup",
+    "Turn the Workspace's skill backup off",
+    "Workspace admins (`team.git.manage`). What was pushed stays in the repository.",
+  ],
+  [
+    "get",
+    "/v1/team/skill-backup",
+    "Show the Workspace's skill backup",
+    "Workspace admins (`team.git.manage`).",
+  ],
+  [
+    "put",
+    "/v1/team/skill-backup",
+    "Back the Workspace's skills up to a git repository",
+    "Workspace admins (`team.git.manage`). A private repository of one of the Workspace's git connections; rate limited.",
+  ],
+  [
+    "post",
+    "/v1/team/skill-backup/retry",
+    "Retry failed skill backup pushes now",
+    "Workspace admins (`team.git.manage`).",
+  ],
+  [
     "get",
     "/v1/team/git/connections",
     "List the Workspace's git connections",

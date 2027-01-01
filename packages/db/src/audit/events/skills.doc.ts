@@ -113,6 +113,22 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`skillId`, `slug`, `access`, `previous`",
     when: "A team skill's access mode changed: Available, On by default, Required (Team admins only) or Hidden (KOBE-316)",
   },
+  "skill.backup.failed": {
+    fields: "`skillId?`, `version?`",
+    when: "The Workspace's skill backup could not push a version, or (without one) could not reach the repository; recorded on the first failure of a streak, never with names or the error (system; KOBE-1194)",
+  },
+  "skill.backup.pushed": {
+    fields: "`skillId`, `version`, `commitSha`",
+    when: "The Workspace's skill backup pushed a published version to git (system; KOBE-1194)",
+  },
+  "skill.backup.removed": {
+    fields: "`connectionId`, `hostRepoId`",
+    when: "A Workspace admin turned the Workspace's skill backup off; what was pushed stays in the repository (KOBE-1194)",
+  },
+  "skill.backup.set": {
+    fields: "`connectionId`, `hostRepoId`",
+    when: "A Workspace admin chose the repository that the Workspace's published skills are backed up to (KOBE-1194)",
+  },
   "skill.blocklist.added": {
     fields: "`bundleHash`",
     when: "Bundle hash put on the site skill blocklist (KOBE-81); the reason is stored with the entry, not here",

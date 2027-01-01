@@ -22,6 +22,8 @@ import {
   skillEvalRuns,
   skillPromotionRequests,
   teamMembers,
+  teamSkillBackups,
+  teamSkillBackupVersions,
   teamSkillBlocks,
   teamSkillRequests,
   teamSkillInstalls,
@@ -46,6 +48,7 @@ import {
 } from "../../schema/index.js";
 import type { agents } from "../../tenancy/agents.js";
 import type { ProbeFixture } from "./types.js";
+import { insertConnection } from "./git.js";
 
 async function probeAgent(tx: Parameters<ProbeFixture>[0], teamId: string) {
   const userId = randomUUID();
@@ -72,6 +75,18 @@ async function probeSkill(tx: Parameters<ProbeFixture>[0], teamId: string) {
     .returning({ id: teamSkills.id });
   if (!skill) throw new Error("probe skill insert returned no row");
   return { userId, skillId: skill.id };
+}
+
+async function probeBackup(tx: Parameters<ProbeFixture>[0], teamId: string) {
+  const { connectionId, userId } = await insertConnection(tx, teamId);
+  await tx.insert(teamSkillBackups).values({
+    teamId,
+    connectionId,
+    hostRepoId: "1",
+    repository: "probe/skills",
+    branch: "main",
+    createdBy: userId,
+  });
 }
 
 /** A catalog skill with one approved version (site-wide rows, KOBE-311). */
@@ -268,6 +283,37 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
       fileCount: 1,
       uncompressedBytes: 1,
       uploadedBy: userId,
+    });
+  },
+  team_skill_backups: async (tx, teamId) => {
+    await probeBackup(tx, teamId);
+  },
+  team_skill_backup_versions: async (tx, teamId) => {
+    await probeBackup(tx, teamId);
+    const { userId, skillId } = await probeSkill(tx, teamId);
+    await tx.insert(teamSkillVersions).values({
+      teamId,
+      skillId,
+      version: 1,
+      semver: "0.1.0",
+      seq: 1,
+      frontmatter: { name: "probe", description: "p" },
+      source: "zip",
+      contentHash: "0".repeat(64),
+      storageKey: "probe",
+      sizeBytes: 1,
+      fileCount: 1,
+      uncompressedBytes: 1,
+      uploadedBy: userId,
+    });
+    await tx.insert(teamSkillBackupVersions).values({
+      teamId,
+      skillId,
+      version: 1,
+      status: "pushed",
+      commit: "a".repeat(40),
+      tag: "probe/v0.1.0",
+      pushedAt: new Date(),
     });
   },
   team_skill_reviews: async (tx, teamId) => {
