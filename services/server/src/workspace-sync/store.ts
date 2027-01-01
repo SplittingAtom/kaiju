@@ -74,6 +74,20 @@ export interface SyncState {
   readonly tombstones: number;
 }
 
+/** Locks the workspace without waiting: `busy` when someone else holds it, `none` without a row yet. */
+export async function tryLockWorkspace(
+  tx: KaijuTx,
+  owner: WorkspaceOwner,
+): Promise<"locked" | "busy" | "none"> {
+  const where = sql`team_id = ${owner.teamId} AND user_id = ${owner.userId}`;
+  const got = await tx.execute(
+    sql`SELECT 1 FROM workspace_sync WHERE ${where} FOR UPDATE SKIP LOCKED`,
+  );
+  if (got.rows.length > 0) return "locked";
+  const any = await tx.execute(sql`SELECT 1 FROM workspace_sync WHERE ${where}`);
+  return any.rows.length > 0 ? "busy" : "none";
+}
+
 /** The workspace's `workspace_sync` row, created if missing, locked for this transaction. */
 export async function lockWorkspace(tx: KaijuTx, owner: WorkspaceOwner): Promise<SyncState> {
   await tx.execute(sql`

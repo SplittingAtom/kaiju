@@ -1,6 +1,7 @@
 import { MODEL_ALIAS_PATTERN } from "@kaiju/db";
 import { z } from "zod";
 import {
+  folderIdsSchema,
   idSchema,
   scheduleThreadMarkerSchema,
   THREAD_TITLE_MAX,
@@ -73,6 +74,8 @@ export const createThreadBodySchema = z.strictObject({
     .max(64)
     .refine((ids) => new Set(ids).size === ids.length, "duplicate connector ids")
     .optional(),
+  /** Shared folders attached before the first message (KOBE-1208, AT2), besides the marked ones. */
+  folder_ids: folderIdsSchema.optional(),
 });
 export type CreateThreadBody = z.infer<typeof createThreadBodySchema>;
 

@@ -15,6 +15,7 @@ import { heldContents, sourceCheck, type CommitDeps } from "./commits.js";
 import { copyThenWrite, copyVerified, SourceUnusable, sumSizes, type Copy } from "./copy-loop.js";
 import { currentTree, whereabouts } from "./file-versions.js";
 import { mimeAs } from "./import.js";
+import { checkMarkedFolders, MarkedFoldersFull, markedMaxBytesOf } from "./marked-size.js";
 import { maxFileBytesOf } from "./limits.js";
 import { fitsMount, isConflictCopy } from "./paths.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
@@ -27,6 +28,7 @@ import {
 } from "./save-changes.js";
 import { checkLimitsAfterWrite, OverLimit } from "./storage.js";
 import {
+  bytesOf,
   commitMessage,
   diffVersions,
   headOf,
@@ -84,6 +86,8 @@ export type SaveRefusal =
   | "conflict_file"
   | "file_too_large"
   | "too_many_files"
+  /** The folder is marked for new conversations, and those would pass `limitBytes` together. */
+  | "marked_folder_full"
   | "source_missing"
   | "source_changed"
   /** The upload is gone (used, or too old), or is not the content the save says. */
@@ -114,6 +118,7 @@ export type SaveResult =
       /** The file the refusal is about. */
       readonly path?: string;
       readonly limit?: "bytes" | "objects";
+      readonly limitBytes?: number;
     };
 
 export type SaveDeps = Pick<CommitDeps, "db" | "blobs" | "limits" | "mounts" | "log">;
@@ -139,6 +144,9 @@ const refused = (
   error: SaveRefusal,
   extra: Omit<Extract<SaveResult, { status: "refused" }>, "status" | "error"> = {},
 ): SaveResult => ({ status: "refused", error, ...extra });
+
+const markedFull = (err: MarkedFoldersFull): SaveResult =>
+  refused("marked_folder_full", { limitBytes: err.limitBytes });
 
 const isPlan = (p: Plan | SaveResult): p is Plan => "written" in p;
 
@@ -232,7 +240,7 @@ async function describe(
 /** Steps 1 and, with `lock`, 3: see the module header. */
 async function plan(
   tx: KaijuTx,
-  deps: Pick<SaveDeps, "blobs" | "limits">,
+  deps: Pick<SaveDeps, "blobs" | "limits" | "mounts">,
   req: SaveRequest,
   lock: boolean,
 ): Promise<Plan | SaveResult> {
@@ -281,6 +289,25 @@ async function plan(
     return refused("too_many_files", { kind, path: added[Math.max(0, added.length - over)] ?? "" });
   }
   if (diffVersions(now, next).length === 0) return { status: "unchanged" };
+  if (!lock) {
+    // Before any byte is copied; `writeCommit` decides.
+    try {
+      await checkMarkedFolders(
+        tx,
+        {
+          teamId,
+          projectId,
+          before: bytesOf(now),
+          after: bytesOf(next),
+          maxBytes: markedMaxBytesOf(deps.mounts),
+        },
+        true,
+      );
+    } catch (err) {
+      if (err instanceof MarkedFoldersFull) return markedFull(err);
+      throw err;
+    }
+  }
 
   // A moved file keeps its object; everything else written is held already or has to be copied.
   const fresh = written.filter((path) => next.get(path)?.blobRef === "");
@@ -355,6 +382,7 @@ async function write(
           tree,
           author: req.author ?? { userId: owner.userId, kind: "user" },
           message: commitMessage(req.message ?? defaultMessage(req.changes)),
+          markedFoldersMaxBytes: markedMaxBytesOf(deps.mounts),
         });
         // The team quota under its lock, after the history aggregate (P2-44).
         await checkLimitsAfterWrite(sp, teamId, deps.limits, {
@@ -379,6 +407,7 @@ async function write(
       if (isLegalHoldViolation(err)) return refused("legal_hold");
       if (err instanceof OverLimit) return refused("quota_exceeded", { limit: err.limit });
       if (err instanceof ProjectWriteBlocked) return refused(err.block);
+      if (err instanceof MarkedFoldersFull) return markedFull(err);
       throw err;
     }
   });
@@ -398,7 +427,7 @@ export async function saveDirectly(deps: SaveDeps, req: SaveRequest): Promise<Sa
     fireAndLog(
       deps.log,
       "project mount reconcile",
-      deps.mounts?.reconcileProject(teamId, req.projectId),
+      deps.mounts?.projectChanged(teamId, req.projectId, req.owner.userId),
       { team_id: teamId, project_id: req.projectId },
     );
   }

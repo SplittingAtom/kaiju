@@ -93,6 +93,9 @@ export const JOB_SETTING_KEYS = [
   // The one-off image input backfill's progress (KOBE-1144). Replaced on restore, it may run
   // again there: models an admin or the backfill already changed are skipped by their audit.
   "models.image_input_backfill",
+  // The project files check (KOBE-1208): its pass lease and the member it got to.
+  "projects.mounts_check.last_pass_at",
+  "projects.mounts_check.cursor",
 ] as const;
 
 /**

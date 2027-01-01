@@ -6,6 +6,8 @@ import { resolveAgentPin, resolveDraftPin } from "../../agents/versions.js";
 import { projectDefaultAgent } from "../../projects/run-context.js";
 import { canCreateInProject } from "../../threads/references.js";
 import { mountCapRefusal } from "../../projects/mounts.js";
+import { attachAtCreation, newThreadFoldersRefusal } from "../../projects/attached-folders.js";
+import { attachRefusal, memberOnly } from "../attached-folders.js";
 import { createThread } from "../../threads/repository.js";
 import { createThreadBodySchema } from "../../threads/schemas.js";
 import { isModelEnabled } from "../../models/team-store.js";
@@ -21,7 +23,10 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
   app.post("/", async (c) => {
     const body = await parseBody(c, createThreadBodySchema);
     if (!body) {
-      return invalidRequest(c, "Give agent_id, project_id, title, model and test only.");
+      return invalidRequest(
+        c,
+        "Give agent_id, project_id, title, model, folder_ids and test only.",
+      );
     }
     const test = body.test === true;
     if (test && (!body.agent_id || body.project_id)) {
@@ -35,6 +40,9 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
     if (off.length > 0 && (test || draftId !== undefined)) {
       return invalidRequest(c, "A test conversation starts with every connector on.");
     }
+    const folderIds = body.folder_ids ?? [];
+    const refusedAgent = folderIds.length > 0 ? memberOnly(c) : null;
+    if (refusedAgent) return refusedAgent;
     const actor = { userId: c.get("user").id, role: c.get("team").role };
     // KOBE-934: connectors turned off at creation are checked with the member's Site credential
     // facts, read before the team transaction.
@@ -75,6 +83,9 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
       // the toggle and written with the thread, so its first run already goes without them.
       const offRefused = await checkConnectorsOff(tx, viewer, off);
       if (offRefused !== null) return offRefused;
+      // KOBE-1208 (AT2): checked before the thread exists, so a refusal leaves nothing behind.
+      const foldersRefused = await newThreadFoldersRefusal(tx, viewer, folderIds);
+      if (foldersRefused) return { foldersRefused } as const;
       const created = await createThread(tx, {
         teamId: viewer.teamId,
         ownerUserId: viewer.userId,
@@ -87,12 +98,16 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
         thinkingLevel: body.thinking_level ?? null,
       });
       await turnOffAtCreation(tx, viewer, created.thread_id, off);
+      await attachAtCreation(tx, viewer, created.thread_id, folderIds);
       return created;
     });
     if (typeof result === "string") return fail(c, result);
     if ("tooManyMounts" in result) return tooManyMounts(c, result.tooManyMounts);
-    // MT1: the first conversation in a project mounts it (run start reconciles again).
-    if (body.project_id) await deps.projectMounts.reconcileUser(c.get("team").id, c.get("user").id);
+    if ("foldersRefused" in result) return attachRefusal(c, result.foldersRefused);
+    // MT1: the first conversation in a project mounts it (run start reconciles again, and brings
+    // the marked folders of a conversation without a project).
+    if (body.project_id || folderIds.length > 0)
+      await deps.projectMounts.reconcileUser(c.get("team").id, c.get("user").id);
     return c.json(result, 201);
   });
 

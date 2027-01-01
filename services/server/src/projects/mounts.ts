@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   and,
   eq,
@@ -10,12 +11,17 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
-import { PROJECT_MOUNTS_MAX_PER_MEMBER, PROJECT_WORKSPACE_DIR } from "@kaiju/protocol";
+import {
+  MARKED_FOLDERS_MAX_BYTES,
+  PROJECT_MOUNTS_MAX_PER_MEMBER,
+  PROJECT_WORKSPACE_DIR,
+} from "@kaiju/protocol";
 import type { Logger } from "pino";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
-import { listLive, lockWorkspace } from "../workspace-sync/store.js";
+import { listLive, lockWorkspace, tryLockWorkspace } from "../workspace-sync/store.js";
 import { viewableBy } from "./access.js";
 import { isCurrent } from "./file-versions.js";
+import { folderMounts } from "./member-folders.js";
 import { notifyTeamWorkspaces } from "../event-stream/access.js";
 import { fitsMount, mountPathOf } from "./paths.js";
 
@@ -26,29 +32,57 @@ import { fitsMount, mountPathOf } from "./paths.js";
  * that area equal to "the files of the projects this user has open" (Workspaces MT1, KOBE-578):
  * the projects where they own a thread that is not in Trash, or hold a checkout, or that they
  * created and have no thread in yet (PF5, KOBE-586), and may still view. A checked-out project's rows are the member's working copy (KOBE-579): reconcile neither
- * writes nor deletes anything under its folder.
+ * writes nor deletes anything under its folder. Shared folders attached to those conversations or
+ * their projects mount the same way, read-only (KOBE-1208); a folder has no checkouts.
  *
  * - {@link ProjectMounts.reconcileUser} makes one user's `projects/` rows exactly that set: puts
  *   what is missing or changed (pointing at the project file's own object, so nothing is copied),
  *   deletes what no longer belongs (a removed member, a deleted file, a project that was left).
  *   It is idempotent and a no-op when nothing differs, so it runs at every run start (the
  *   authoritative refresh) and after any change that affects a user.
- * - {@link ProjectMounts.reconcileProject} does that for everyone who has the project open (file
- *   added or removed); {@link ProjectMounts.reconcileUsers} for named users (member removed,
- *   thread created, moved, trashed or restored).
+ * - {@link ProjectMounts.projectChanged} does that for everyone who has the project open (file
+ *   added or removed), all but the member who did it in the background;
+ *   {@link ProjectMounts.reconcileUsers} for named users (member removed, thread created, moved,
+ *   trashed or restored).
  *
- * Failures are logged and never thrown to the caller: the next run start reconciles again.
+ * Failures are logged and never thrown to the caller: the next run start reconciles again, and so
+ * does the periodic check (`mount-check.ts`).
  */
 export interface ProjectMounts {
   /** Binds the workspace store once it exists (it is built after the server deps). */
   use(sync: WorkspaceSync): void;
   readonly enabled: boolean;
+  /** What folders a member has only because they were marked may hold together (KOBE-1208). */
+  readonly markedFoldersMaxBytes: number;
   /** The bound workspace store (KOBE-579: a commit repoints the committer's rows), if any. */
   readonly workspace: WorkspaceSync | undefined;
   /** The reconcile methods resolve true only when every workspace was brought in line. */
-  reconcileUser(teamId: string, userId: string): Promise<boolean>;
+  reconcileUser(
+    teamId: string,
+    userId: string,
+    /** How long it may wait for each lock, such as a busy workspace's (a Postgres duration). */
+    options?: { readonly lockTimeout?: string },
+  ): Promise<boolean>;
   reconcileUsers(teamId: string, userIds: readonly string[]): Promise<boolean>;
-  reconcileProject(teamId: string, projectId: string): Promise<boolean>;
+  /**
+   * After a member's request changed the project's files, or where a folder is attached (KOBE-1208):
+   * brings that member's own workspace in line, then everyone else's in the background, so the
+   * request takes the same time for 2 members and for 200. One project at a time per replica, and
+   * changes that come in meanwhile share one more pass. Anyone not reached yet gets the change at
+   * their next run start, which reconciles them itself, or at the periodic check (AT8).
+   */
+  projectChanged(teamId: string, projectId: string, byUserId: string): Promise<void>;
+  /**
+   * The same for named members, for a change that leaves nothing to find them by: a deleted
+   * project's (`membersOf`, read in the transaction that deletes it).
+   */
+  membersChanged(teamId: string, userIds: readonly string[], byUserId: string): Promise<void>;
+  /** Queues what failed on this replica since the last call; every check interval. */
+  retryFailed(): void;
+  /** The periodic check's members (`mount-check.ts`), {@link CHECK_BATCH} at once. */
+  checkUsers(teamId: string, userIds: readonly string[]): Promise<void>;
+  /** Resolves when nothing is left of what {@link projectChanged} started (tests). */
+  settled(): Promise<void>;
   /** Every member of the team: a project's members mode changed, so who lost access is not listed by it. */
   reconcileTeam(teamId: string): Promise<boolean>;
   /** In the caller's transaction: the same as {@link reconcileUser} (for tests and run start). */
@@ -65,10 +99,22 @@ interface Desired {
 }
 
 const AREA = `${PROJECT_WORKSPACE_DIR}/`;
-/** More than any one user may hold (500 files per project); a runaway diff stops here. */
+/**
+ * More than any one user may hold (20 projects of 500 files and 20 folders of 1,000, and the
+ * creator's new projects); a runaway diff stops here.
+ */
 const LIST_LIMIT = 50_000;
-/** Users reconciled at once after a project-wide change. */
+/** Users reconciled at once after a project-wide change that the caller waits for. */
 const BATCH = 8;
+/** The same in the background: less than half of the pool (10), so requests still get a connection. */
+const BACKGROUND_BATCH = 4;
+/** The periodic check's, which can run beside a background pass. */
+const CHECK_BATCH = 2;
+/**
+ * How long a background update waits for a member's workspace before it goes on with the others.
+ * That member is tried again at the next check.
+ */
+const BACKGROUND_LOCK_TIMEOUT = "5s";
 
 /** The workspace setting that caps a member's open projects (MT3); absent or invalid = 20. */
 export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
@@ -77,8 +123,8 @@ export const MOUNTS_MAX_SETTING = "projects.max_mounted_per_member";
  * The projects open for `userId` (MT1): their own threads not in Trash, plus their checkouts,
  * plus the projects they created while they have no thread of their own in them, in Trash or not
  * (PF5, KOBE-586: a new project mounts for its creator at once; their first conversation in it
- * hands the mount over to the thread rule; never a shared folder, which mounts only where it is
- * attached, KOBE-1201), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
+ * hands the mount over to the thread rule; never a shared folder, which mounts where it is
+ * attached, KOBE-1208: `member-folders.ts`), limited to projects they may view; nothing once they left the team or were deactivated (MT4). `excludeThreadId` leaves one
  * thread out (a move asks what stays open without it); `creatorRule: false` leaves the PF5 creator
  * mounts out (the cap, MT3). `checkedOut` = the subset with a checkout.
  */
@@ -165,11 +211,27 @@ interface Mounts {
   readonly skipped: ReadonlyMap<string, number>;
 }
 
+/**
+ * What is mounted, and which of it is a working copy: the open projects, then the shared folders
+ * attached to the member's conversations and their projects that fit (`member-folders.ts`, AT4).
+ */
+async function mountedFor(tx: KaijuTx, teamId: string, userId: string, markedMaxBytes: number) {
+  const { ids, checkedOut } = await openProjects(tx, teamId, userId);
+  const folders = await folderMounts(tx, teamId, userId, markedMaxBytes);
+  for (const id of folders.mounted) ids.add(id);
+  return { ids, checkedOut };
+}
+
 /** The files a user should see, by mount path, and the checked-out folders to leave alone. */
-async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<Mounts> {
+async function desiredFor(
+  tx: KaijuTx,
+  teamId: string,
+  userId: string,
+  markedMaxBytes: number,
+): Promise<Mounts> {
   const wanted = new Map<string, Desired>();
   const skipped = new Map<string, number>();
-  const { ids, checkedOut } = await openProjects(tx, teamId, userId);
+  const { ids, checkedOut } = await mountedFor(tx, teamId, userId, markedMaxBytes);
   const working: string[] = [];
   if (checkedOut.size > 0) {
     const rows = await tx
@@ -222,8 +284,8 @@ async function desiredFor(tx: KaijuTx, teamId: string, userId: string): Promise<
   return { wanted, working, skipped };
 }
 
-async function diff(tx: KaijuTx, teamId: string, userId: string) {
-  const { wanted, working, skipped } = await desiredFor(tx, teamId, userId);
+async function diff(tx: KaijuTx, teamId: string, userId: string, markedMaxBytes: number) {
+  const { wanted, working, skipped } = await desiredFor(tx, teamId, userId, markedMaxBytes);
   const current = new Map(
     (await listLive(tx, { teamId, userId }, AREA, LIST_LIMIT))
       .filter((e) => !working.some((dir) => e.path.startsWith(dir)))
@@ -243,16 +305,21 @@ async function diff(tx: KaijuTx, teamId: string, userId: string) {
 
 type Warn = Pick<Logger, "warn">;
 
+/** True when it changed anything. */
 async function reconcile(
   tx: KaijuTx,
   sync: WorkspaceSync,
   teamId: string,
   userId: string,
+  markedMaxBytes: number,
   log: Warn,
-): Promise<void> {
+): Promise<boolean> {
   const owner = { teamId, userId };
-  // Nothing to do is the common case (every run start): no lock, no write.
-  const first = await diff(tx, teamId, userId);
+  // Locked before reading. Someone else holding it may be about to write what they read before the
+  // latest change, so "nothing to do" would be wrong: wait for them, then read.
+  const lock = await tryLockWorkspace(tx, owner);
+  if (lock === "busy") await lockWorkspace(tx, owner);
+  const first = await diff(tx, teamId, userId, markedMaxBytes);
   for (const [projectId, files] of first.skipped) {
     // Ids and counts only (no paths in logs); the project's Files list marks them for its owner.
     log.warn(
@@ -260,10 +327,11 @@ async function reconcile(
       "project files: skipped files whose path is too long to mount",
     );
   }
-  if (first.puts.length + first.deletes.length === 0) return;
-  // Locked first, so a reconcile that read the data later never loses to one that read it earlier.
-  await lockWorkspace(tx, owner);
-  const { puts, deletes } = await diff(tx, teamId, userId);
+  if (first.puts.length + first.deletes.length === 0) return false;
+  // Their first files: the row to lock did not exist, so what was read above may have changed.
+  if (lock === "none") await lockWorkspace(tx, owner);
+  const { puts, deletes } =
+    lock === "none" ? await diff(tx, teamId, userId, markedMaxBytes) : first;
   for (const [path, want] of puts) {
     await sync.putServerFile(
       tx,
@@ -280,15 +348,19 @@ async function reconcile(
     );
   }
   for (const path of deletes) await sync.deleteServerFile(tx, owner, path);
+  return puts.length + deletes.length > 0;
 }
 
 /**
  * Everyone whose workspace the project's files concern: who has it open (MT1: a thread of their
- * own not in Trash, or a checkout; its creator, PF5) and whoever still holds a live row under its folder (mounted
+ * own not in Trash, or a checkout; its creator, PF5), for a shared folder who has a conversation it
+ * is attached to, itself or through its project (KOBE-1208), and whoever still holds a live row under its folder (mounted
  * under an older rule, or a removal whose reconcile was missed). The second set matters for file
  * removal: the object is deleted only once no workspace names it.
+ * It needs the project's row: whoever deletes the project calls this first, in the same
+ * transaction, and passes the result to {@link ProjectMounts.membersChanged}.
  */
-async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promise<string[]> {
+export async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promise<string[]> {
   const res = await tx.execute<{ user_id: string }>(sql`
     SELECT owner_user_id AS user_id FROM threads
      WHERE team_id = ${teamId} AND project_id = ${projectId} AND deleted_at IS NULL
@@ -297,6 +369,16 @@ async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promis
     UNION
     SELECT created_by AS user_id FROM projects WHERE team_id = ${teamId} AND id = ${projectId}
     UNION
+    SELECT t.owner_user_id AS user_id FROM thread_attached_folders a
+      JOIN threads t ON t.team_id = a.team_id AND t.id = a.thread_id
+     WHERE a.team_id = ${teamId} AND a.folder_id = ${projectId}
+       AND t.team_id = ${teamId} AND t.deleted_at IS NULL
+    UNION
+    SELECT t.owner_user_id AS user_id FROM project_attached_folders a
+      JOIN threads t ON t.team_id = a.team_id AND t.project_id = a.project_id
+     WHERE a.team_id = ${teamId} AND a.folder_id = ${projectId}
+       AND t.team_id = ${teamId} AND t.deleted_at IS NULL
+    UNION
     SELECT DISTINCT f.user_id FROM workspace_files f
       JOIN projects p ON p.team_id = f.team_id AND p.id = ${projectId}
      WHERE f.team_id = ${teamId} AND NOT f.deleted
@@ -304,25 +386,57 @@ async function membersOf(tx: KaijuTx, teamId: string, projectId: string): Promis
   return res.rows.map((r) => r.user_id);
 }
 
-export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): ProjectMounts {
+/** Members to bring in line, found when it is their turn. */
+interface Work {
+  readonly teamId: string;
+  readonly users: () => Promise<readonly string[]>;
+}
+
+export function createProjectMounts(
+  db: KaijuDb,
+  log: Pick<Logger, "warn">,
+  markedFoldersMaxBytes = MARKED_FOLDERS_MAX_BYTES,
+): ProjectMounts {
   let sync: WorkspaceSync | undefined;
-  const reconcileUsers = async (teamId: string, userIds: readonly string[]): Promise<boolean> => {
+  const waiting = new Map<string, Work>();
+  /** What failed since the last check, a member or a whole change; a success takes a member out. */
+  const failed = new Map<string, Work>();
+  const userKey = (teamId: string, userId: string) => `user:${teamId}:${userId}`;
+
+  const reconcileUsers = async (
+    teamId: string,
+    userIds: readonly string[],
+    options: { readonly batch?: number; readonly lockTimeout?: string } = {},
+  ): Promise<{ readonly ok: boolean; readonly changed: boolean }> => {
     const store = sync;
-    if (!store) return true;
-    let allOk = true;
-    for (let i = 0; i < userIds.length; i += BATCH) {
+    const { batch = BATCH, lockTimeout } = options;
+    let ok = true;
+    let changed = false;
+    if (!store) return { ok, changed };
+    for (let i = 0; i < userIds.length; i += batch) {
       await Promise.all(
-        userIds.slice(i, i + BATCH).map(async (userId) => {
+        userIds.slice(i, i + batch).map(async (userId) => {
           try {
-            await withTeam(db, teamId, (tx) => reconcile(tx, store, teamId, userId, log));
+            const wrote = await withTeam(db, teamId, async (tx) => {
+              if (lockTimeout !== undefined) {
+                await tx.execute(sql`SELECT set_config('lock_timeout', ${lockTimeout}, true)`);
+              }
+              return reconcile(tx, store, teamId, userId, markedFoldersMaxBytes, log);
+            });
+            changed ||= wrote;
+            failed.delete(userKey(teamId, userId));
           } catch (err) {
-            allOk = false;
+            ok = false;
+            failed.set(userKey(teamId, userId), {
+              teamId,
+              users: () => Promise.resolve([userId]),
+            });
             log.warn({ err, teamId }, "project files: could not update a workspace");
           }
         }),
       );
     }
-    return allOk;
+    return { ok, changed };
   };
   /** Open Files panels list their Projects rows again (KOBE-599); best effort. */
   const tellPanels = async (teamId: string) => {
@@ -332,7 +446,49 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
       log.warn({ err, teamId }, "project files: could not tell open panels");
     }
   };
+  const projectUsers = (teamId: string, projectId: string) => () =>
+    withTeam(db, teamId, (tx) => membersOf(tx, teamId, projectId));
+
+  let working: Promise<void> | undefined;
+  /** Requests still bringing their own member in line before they queue the others. */
+  let starting = 0;
+  const drain = async () => {
+    for (let next = [...waiting][0]; next !== undefined; next = [...waiting][0]) {
+      const [key, work] = next;
+      // Taken off before it is read: a change from here on asks for another pass.
+      waiting.delete(key);
+      try {
+        await reconcileUsers(work.teamId, await work.users(), {
+          batch: BACKGROUND_BATCH,
+          lockTimeout: BACKGROUND_LOCK_TIMEOUT,
+        });
+        await tellPanels(work.teamId);
+      } catch (err) {
+        failed.set(key, work);
+        log.warn(
+          { err, teamId: work.teamId },
+          "project files: could not list the members to update",
+        );
+      }
+    }
+    // In the same step as the empty check, so no change falls between the two.
+    working = undefined;
+  };
+  /** `byUserId`'s own files now, everyone else's in the background. */
+  const changedBy = async (byUserId: string, key: string, work: Work) => {
+    if (!sync) return;
+    starting += 1;
+    try {
+      await reconcileUsers(work.teamId, [byUserId]);
+    } finally {
+      waiting.set(key, work);
+      working ??= drain();
+      starting -= 1;
+    }
+  };
+
   return {
+    markedFoldersMaxBytes,
     use: (store) => {
       sync = store;
     },
@@ -342,8 +498,9 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
     get workspace() {
       return sync;
     },
-    reconcileUsers,
-    reconcileUser: (teamId, userId) => reconcileUsers(teamId, [userId]),
+    reconcileUsers: async (teamId, userIds) => (await reconcileUsers(teamId, userIds)).ok,
+    reconcileUser: async (teamId, userId, options) =>
+      (await reconcileUsers(teamId, [userId], options)).ok,
     async reconcileTeam(teamId) {
       if (!sync) return true;
       try {
@@ -353,7 +510,7 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
           );
           return res.rows.map((r) => r.user_id);
         });
-        const ok = await reconcileUsers(teamId, users);
+        const { ok } = await reconcileUsers(teamId, users);
         await tellPanels(teamId);
         return ok;
       } catch (err) {
@@ -361,20 +518,35 @@ export function createProjectMounts(db: KaijuDb, log: Pick<Logger, "warn">): Pro
         return false;
       }
     },
-    async reconcileProject(teamId, projectId) {
-      if (!sync) return true;
-      try {
-        const users = await withTeam(db, teamId, (tx) => membersOf(tx, teamId, projectId));
-        const ok = await reconcileUsers(teamId, users);
-        await tellPanels(teamId);
-        return ok;
-      } catch (err) {
-        log.warn({ err, teamId }, "project files: could not list the members to update");
-        return false;
+    projectChanged: (teamId, projectId, byUserId) =>
+      changedBy(byUserId, `project:${teamId}:${projectId}`, {
+        teamId,
+        users: projectUsers(teamId, projectId),
+      }),
+    membersChanged: (teamId, userIds, byUserId) =>
+      changedBy(byUserId, `members:${teamId}:${randomUUID()}`, {
+        teamId,
+        users: () => Promise.resolve(userIds),
+      }),
+    retryFailed: () => {
+      for (const [key, work] of failed) waiting.set(key, work);
+      failed.clear();
+      if (waiting.size > 0) working ??= drain();
+    },
+    async checkUsers(teamId, userIds) {
+      const { changed } = await reconcileUsers(teamId, userIds, {
+        batch: CHECK_BATCH,
+        lockTimeout: BACKGROUND_LOCK_TIMEOUT,
+      });
+      if (changed) await tellPanels(teamId);
+    },
+    settled: async () => {
+      while (starting > 0 || working !== undefined) {
+        await (working ?? new Promise((r) => setTimeout(r, 5)));
       }
     },
     async reconcileUserIn(tx, teamId, userId) {
-      if (sync) await reconcile(tx, sync, teamId, userId, log);
+      if (sync) await reconcile(tx, sync, teamId, userId, markedFoldersMaxBytes, log);
     },
   };
 }

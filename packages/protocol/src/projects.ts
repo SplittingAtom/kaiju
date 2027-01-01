@@ -235,6 +235,8 @@ export const projectSchema = z.strictObject({
   save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
   /** KOBE-1201 (SF3): who may edit besides owners and team admins. Absent on older answers. */
   edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
+  /** KOBE-1208 (AT9): marked Attach to new conversations. Shared folders only. */
+  attach_to_new: z.boolean().optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 
@@ -496,6 +498,13 @@ export const PROJECT_ERROR_CODES = [
   "uploads_waiting", // 507 the member has too much uploaded and not saved (KOBE-1202)
   "too_many_files", // 422 the save would pass the file limit (KOBE-1202)
   "save_mode_fixed", // 409 folders always save directly, Repos always with review (KOBE-1201)
+  "not_a_folder", // 422 only a shared folder is attached or marked (KOBE-1208)
+  "folder_archived", // 409 an archived folder is attached nowhere new and not marked (KOBE-1208)
+  "folder_limit", // 409 folderLimitErrorSchema (attached-folders.ts)
+  "marked_folder_limit", // 409 markedFoldersErrorSchema (attached-folders.ts)
+  "marked_folder_not_yours", // 403 `replace` names a folder of other owners (attached-folders.ts)
+  "marked_folder_full", // 409 markedFolderFullErrorSchema: a write, not a mark (attached-folders.ts)
+  "marked_folder_size", // 409 markedFolderSizeErrorSchema (attached-folders.ts)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;
 export const projectErrorCodeSchema = z.enum(PROJECT_ERROR_CODES);

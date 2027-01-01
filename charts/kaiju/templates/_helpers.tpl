@@ -575,6 +575,8 @@ missing Secret leaves the mirror unable to push rather than the server down), an
   value: {{ printf "%d" (int64 ($u.teamMaxObjects | default 2000000)) | quote }}
 - name: KAIJU_PROJECT_HISTORY_MAX_COMMITS
   value: {{ printf "%d" (int64 ($u.projectHistoryMaxCommits | default 1000)) | quote }}
+- name: KAIJU_MARKED_FOLDERS_MAX_BYTES
+  value: {{ printf "%d" (int64 ($u.markedFoldersMaxBytes | default 2147483648)) | quote }}
 {{- if .Values.clamav.enabled }}
 # Scanning on: every upload is streamed to clamd; clamd unreachable refuses uploads (fail closed).
 - name: KAIJU_CLAMAV_HOST

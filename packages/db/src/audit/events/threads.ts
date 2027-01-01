@@ -217,6 +217,17 @@ export const THREADS_EVENTS = {
     from: z.enum(PROJECT_EDIT_ACCESS_VALUES),
     to: z.enum(PROJECT_EDIT_ACCESS_VALUES),
   }),
+  // KOBE-1208 (Shared Folders AT1, AT2, AT9): ids only. `folderId` is a shared folder's project id.
+  "project.folder_attached": event("team", { projectId: id, folderId: id }),
+  "project.folder_detached": event("team", { projectId: id, folderId: id }),
+  "thread.folder_attached": event("team", { threadId: id, folderId: id }),
+  "thread.folder_detached": event("team", { threadId: id, folderId: id }),
+  /** `reason` when the mark ended: taken off, archived, or another folder took its place. */
+  "project.attach_to_new_changed": event("team", {
+    projectId: id,
+    attachToNew: z.boolean(),
+    reason: z.enum(["unmarked", "archived", "replaced"]).optional(),
+  }),
   /** KOBE-1201 (SV5): an owner or team admin switched it, or a conversion to a Repo did (system). */
   "project.save_mode_changed": event("team", {
     projectId: id,

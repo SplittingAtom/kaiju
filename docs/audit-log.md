@@ -449,6 +449,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `policy.rule.deleted` | any | as `policy.rule.created` | Tool rule deleted, including a member revoking their own remember-rule |
 | `policy.rule.updated` | any | as `policy.rule.created` | Tool rule replaced |
 | `policy.settings.updated` | site | `setting` (prompt_sandbox_writes), `value` | Site policy switch changed |
+| `project.attach_to_new_changed` | team | `projectId`, `attachToNew`, `reason?` (unmarked, archived, replaced) | A shared folder was marked Attach to new conversations by an owner or team admin, or lost the mark: taken off, the folder was archived, or another folder took its place (KOBE-1208) |
 | `project.checked_out` | team | `projectId`, `baseSeq` (null for a project with no commit) | A member checked a project out to edit it (CM2) |
 | `project.checkout_discarded` | team | `projectId`, `userId`, `reason` (discarded, member_removed, access_lost, project_deleted, saves_directly) | A working copy ended without a commit (CM5 Discard, or the member left the workspace or was deactivated, PJ3/MT4; deactivation is recorded with the system actor, KOBE-578; or a role change took away edit, `access_lost`, KOBE-579); or the project was deleted, `project_deleted`, KOBE-780; or it was switched to saving directly, `saves_directly`, by the actor, KOBE-1201 |
 | `project.commit_reverted` | team | `projectId`, `commitId`, `seq`, `revertedSeq` | A revert wrote a new commit equal to the tree at `revertedSeq` (CM7) |
@@ -459,6 +460,8 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `project.file_added` | team | `projectId`, `fileId`, `source` (upload; proposal on rows from before WS-7, the agent no longer proposes files), `sizeBytes`; `importedFrom` for Add to project (`{kind: artifact, artifactId, version}` or `{kind: workspace_file}`, no path or hash, KOBE-585) | A file joined a project (KOBE-162); an agent proposal only after its signed approval (before WS-7); never names or content; Add to project (KOBE-585) copies an artifact version or the caller's own workspace file |
 | `project.file_removed` | team | `projectId`, `fileId` | A file left a project (KOBE-162) |
 | `project.file_restored` | team | `projectId`, `commitId`, `seq`, `restoredSeq` | One file was put back to its version at `restoredSeq` as a new commit (KOBE-1201); never its name |
+| `project.folder_attached` | team | `projectId`, `folderId` | A project editor attached a shared folder to the project: its conversations read it (KOBE-1208) |
+| `project.folder_detached` | team | `projectId`, `folderId` | A project editor detached a shared folder from the project (KOBE-1208) |
 | `project.history_pruned` | team | `projectId`, `commits`, `treeEntries`, `blobsQueued`, `rule` (commits, days, hard_cap, or time: the 30 days and daily versions of a shared folder or a project that saves directly) | A retention sweep removed project history (GV3); never the head, a checkout base or held history; `treeEntries` counts the stored file versions that went with it |
 | `project.member_added` | team | `projectId`, `userId`, `role` | Member added to a project |
 | `project.member_removed` | team | `projectId`, `userId` | Member removed from a project |
@@ -661,6 +664,8 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `thread.connector_toggled` | team | `threadId`, `connectorId`, `enabled` | The owner turned a connector off or back on for one conversation (the composer's + menu, KOBE-451) |
 | `thread.exported` | team | `threads`, `entries`, `memoryItems` | The user downloaded their threads in the team (Pi JSONL + Markdown zip, D18; counts only, KOBE-18; `memoryItems`: their own semantic memories in it, KOBE-649) |
 | `thread.filed` | team | `threadId`, `from`, `to` (folder ids; null = no folder) | A member who may read the thread (owner, or D23/CE20 reader) filed it in a team folder or took it out of one (KOBE-534, TF3); only on a change |
+| `thread.folder_attached` | team | `threadId`, `folderId` | The owner attached a shared folder to their conversation, or a fork took it over (KOBE-1208); not written for folders a conversation starts with because they are marked |
+| `thread.folder_detached` | team | `threadId`, `folderId` | The owner detached a shared folder from their conversation, a marked one included (KOBE-1208) |
 | `thread.forked` | team | `threadId` (the fork), `sourceThreadId`, `projectId`, `entries` (count copied) | New private thread copied from a thread the caller may read (D23) |
 | `thread.model_changed` | team | `threadId`, `from`, `to` (aliases; null = the team default) | The thread's owner chose another model for its next runs (KOBE-44) |
 | `thread.moved` | team | `threadId`, `from`, `to` (project ids; null = no project) | The owner moved the thread to another project or out of one (CE19, KOBE-220); a thread shared to its old project is also unshared (`thread.sharing_changed`) |

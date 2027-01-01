@@ -42,6 +42,8 @@
  *   `run.start.memory`; same refusal rule.
  *   `projects` ({@link CAPABILITY_PROJECTS}, projects.ts, KOBE-159): `project.commit` /
  *   `project.commit_result` and `run.start.project`; same refusal rule.
+ *   `attached_folders` (`CAPABILITY_ATTACHED_FOLDERS`, attached-folders.ts, KOBE-1208):
+ *   `run.start.folders`; left out (not refused) for agents without it.
  *   `skill_drafts` (`CAPABILITY_SKILL_DRAFTS`, skill-draft-tool.ts, KOBE-442): `skill.draft_save` /
  *   `skill.draft_save_result` (push-then-save, as `file.share`); same refusal rule.
  *   `skill_draft_tools` (`CAPABILITY_SKILL_DRAFT_TOOLS`, skill-draft-agent-tools.ts, KOBE-962):

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
+import { threadFolderAttachRoutes } from "./attached-folders.js";
 import { refuseEvalThreadWrites } from "./eval-thread-guard.js";
 import { threadCleanupRoutes } from "./threads/cleanup.js";
 import { threadCreateRoutes } from "./threads/create.js";
@@ -34,5 +35,6 @@ export function threadRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables 
   app.route("/", threadReadRoutes(kit));
   app.route("/", threadEditRoutes(kit));
   app.route("/", threadOrganizeRoutes(kit));
+  app.route("/", threadFolderAttachRoutes(kit));
   return app;
 }

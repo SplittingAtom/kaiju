@@ -22,6 +22,7 @@ import {
   failure,
   FILE_ERRORS,
   IMPORT_ERRORS,
+  markedFolderFull,
   MULTIPART_OVERHEAD,
   idParam,
   type ProjectContext,
@@ -42,6 +43,9 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     error: ProjectFileFailure,
     about?: { readonly kind: ProjectRow["kind"]; readonly path: string | undefined },
   ) => {
+    if (error === "marked_folder_full") {
+      return markedFolderFull(c, deps.projectMounts.markedFoldersMaxBytes);
+    }
     const [status, code, plain] = FILE_ERRORS[error];
     const message =
       error === "file_too_large"
@@ -99,6 +103,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         maxFileBytes: settings.maxFileBytes,
         teamQuotaDefaultBytes: settings.defaultQuotaBytes,
         teamMaxObjectsDefault: settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS,
+        markedFoldersMaxBytes: deps.projectMounts.markedFoldersMaxBytes,
       },
       { teamId: viewer.teamId, projectId: access.project.id, userId: viewer.userId },
       {
@@ -113,7 +118,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       const path = projectFilePath(upload.fields.path, upload.name);
       return fileFailure(c, result.error, { kind: access.project.kind, path });
     }
-    await deps.projectMounts.reconcileProject(viewer.teamId, access.project.id);
+    await deps.projectMounts.projectChanged(viewer.teamId, access.project.id, viewer.userId);
     return c.json(result.file, 201);
   });
 
@@ -138,6 +143,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         maxFileBytes: settings.maxFileBytes,
         teamQuotaDefaultBytes: settings.defaultQuotaBytes,
         teamMaxObjectsDefault: settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS,
+        markedFoldersMaxBytes: deps.projectMounts.markedFoldersMaxBytes,
       },
       viewer,
       id.data,
@@ -150,7 +156,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       }
       return fileFailure(c, result.error as ProjectFileFailure, result.about);
     }
-    await deps.projectMounts.reconcileProject(viewer.teamId, id.data);
+    await deps.projectMounts.projectChanged(viewer.teamId, id.data, viewer.userId);
     return c.json(result.file, 201);
   });
 
@@ -188,7 +194,8 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     });
     // The object stays (the previous commit names it; KOBE-579): only the mounts change.
     if (res.ok && key !== undefined) {
-      await deps.projectMounts.reconcileProject(viewerOf(c).teamId, c.req.param("id") ?? "");
+      const { teamId, userId } = viewerOf(c);
+      await deps.projectMounts.projectChanged(teamId, c.req.param("id") ?? "", userId);
     }
     return res;
   });

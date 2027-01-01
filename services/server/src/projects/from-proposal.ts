@@ -18,6 +18,7 @@ import { atVersion, beforeVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
 import { clashesInTree, fitsMount, isConflictCopy } from "./paths.js";
 import { checkLimitsAfterWrite, OverLimit } from "./storage.js";
+import { MarkedFoldersFull, markedMaxBytesOf } from "./marked-size.js";
 import {
   headOf,
   loadTree,
@@ -68,10 +69,17 @@ export type ProposalResult =
   | { readonly status: "not_allowed"; readonly reason: NotAllowedReason }
   | {
       readonly status: "refused";
-      readonly error: "too_many_files" | "file_too_large" | "invalid_path" | "storage_failed";
+      readonly error:
+        | "too_many_files"
+        | "file_too_large"
+        | "invalid_path"
+        | "storage_failed"
+        | "marked_folder_full";
       /** With `too_many_files`: whose limit, and the file that did not fit. */
       readonly kind?: ProjectRow["kind"];
       readonly path?: string;
+      /** With `marked_folder_full` (KOBE-1208). */
+      readonly limitBytes?: number;
     }
   | { readonly status: "quota_exceeded"; readonly limit: "bytes" | "objects" }
   /** KOBE-765: the project is a Repo or being converted to one. */
@@ -277,6 +285,7 @@ async function write(
             proposalId: req.proposalId,
           },
           message: req.message ?? plan.proposal.summary,
+          markedFoldersMaxBytes: markedMaxBytesOf(deps.mounts),
         });
         // The team quota under its lock, after the history aggregate (P2-44).
         await checkLimitsAfterWrite(sp, teamId, deps.limits, {
@@ -289,6 +298,9 @@ async function write(
     } catch (err) {
       if (err instanceof OverLimit) return { status: "quota_exceeded", limit: err.limit };
       if (err instanceof ProjectWriteBlocked) return { status: "blocked", block: err.block };
+      if (err instanceof MarkedFoldersFull) {
+        return { status: "refused", error: "marked_folder_full", limitBytes: err.limitBytes };
+      }
       throw err;
     }
   });
@@ -323,7 +335,7 @@ export async function commitProposal(deps: Deps, req: ProposalRequest): Promise<
     fireAndLog(
       deps.log,
       "project mount reconcile",
-      deps.mounts?.reconcileProject(req.owner.teamId, req.projectId),
+      deps.mounts?.projectChanged(req.owner.teamId, req.projectId, req.owner.userId),
       { team_id: req.owner.teamId, project_id: req.projectId },
     );
   }

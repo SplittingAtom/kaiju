@@ -306,7 +306,7 @@ describe.runIf(HELPER !== undefined)("project files are read-only to tools (KOBE
       }
       expect(await tree(p)).toEqual(before);
     } finally {
-      await sync.flush(10);
+      await sync.flush(5_000);
       await server.stop();
     }
   });

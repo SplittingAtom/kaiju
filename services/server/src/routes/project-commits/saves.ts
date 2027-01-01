@@ -109,7 +109,11 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
         c.header("Retry-After", "2");
         return fail(c, 503, "busy", "Others are saving here at the same time. Try again.");
       default:
-        return refusal(c, { status: "refused", error: r.error });
+        return refusal(c, {
+          status: "refused",
+          error: r.error,
+          ...(r.limitBytes === undefined ? {} : { limitBytes: r.limitBytes }),
+        });
     }
   };
 

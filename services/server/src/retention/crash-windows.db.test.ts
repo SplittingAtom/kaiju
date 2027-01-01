@@ -110,6 +110,7 @@ describe("project file staging (projects/files.ts)", () => {
           blobs,
           maxFileBytes: 1_000_000,
           teamQuotaDefaultBytes: 1_000_000_000,
+          markedFoldersMaxBytes: 1_000_000_000,
         },
         { teamId: team, projectId: project, userId: user },
         {

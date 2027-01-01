@@ -36,7 +36,11 @@ export function createWorkspaceToolParts(
 ): WorkspaceToolParts {
   const runMaxEvents = options.sandboxWire?.tuning?.runMaxEvents;
   // Project files in members' workspaces (KOBE-162); `startup/server.ts` binds the workspace store later.
-  const projectMounts = createProjectMounts(db, logger);
+  const projectMounts = createProjectMounts(
+    db,
+    logger,
+    (options.uploads ?? DEFAULT_UPLOAD_SETTINGS).markedFoldersMaxBytes,
+  );
   const skillDraftTool = createSkillDraftTool(db, {
     ...(runMaxEvents === undefined ? {} : { runMaxEvents }),
   });

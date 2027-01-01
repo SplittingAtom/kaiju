@@ -13,6 +13,7 @@ import {
 import type { ThreadSummary, UpdateThreadBody } from "./schemas.js";
 import { recordAudit } from "../audit/record.js";
 import { resolveSwitchPin, type AgentPin, type DraftPin } from "../agents/versions.js";
+import { attachMarkedFolders } from "../projects/attached-folders.js";
 import { visibilityOf } from "./share.js";
 import { applyShareScope, recordShareScope, shareScopeRefusal } from "./share-scope.js";
 import { notifyThreadAccess } from "../event-stream/access.js";
@@ -110,6 +111,11 @@ export async function createThread(
     })
     .returning(summaryColumns);
   if (!row) throw new Error("thread insert returned no row");
+  // AT9 (KOBE-1208): every conversation a member starts, test chats too. Not a schedule's run, and
+  // not an eval, whose result must not depend on the Workspace's folders.
+  if (rest.scheduleId === undefined && !row.skillEval) {
+    await attachMarkedFolders(tx, input.teamId, row.id);
+  }
   return toSummary(row);
 }
 

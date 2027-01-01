@@ -175,6 +175,7 @@ async function auditRows(team: string) {
 }
 
 async function mounted(team: string, userId: string): Promise<Record<string, string | undefined>> {
+  await fx.replica(0).deps.projectMounts.settled();
   const entries = await withTeam(fx.db, team, (tx) =>
     listLive(tx, { teamId: team, userId }, "projects/", 1000),
   );

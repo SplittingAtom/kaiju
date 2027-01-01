@@ -35,7 +35,7 @@ import { queueProjectBlobs } from "./tree.js";
 import { recordAudit } from "../audit/record.js";
 import { decide, type ProjectAccess, type ProjectRow } from "./access.js";
 import { deriveSlug, slugCandidates } from "./slug.js";
-import type { ProjectMounts } from "./mounts.js";
+import { membersOf, type ProjectMounts } from "./mounts.js";
 import { NEW_PROJECT_SAVE_MODE, saveModeOf } from "./save-mode.js";
 import {
   switchSaveMode,
@@ -129,6 +129,7 @@ export async function toProject(
     repo_conversion: held === "running" || held === "failed" ? held : null,
     save_mode: saveModeOf(row),
     edit_access: row.editAccess,
+    ...(row.kind === "folder" ? { attach_to_new: row.attachToNew } : {}),
   };
 }
 
@@ -348,6 +349,8 @@ export async function updateProject(
       ...(body.archived === undefined
         ? {}
         : { archivedAt: body.archived ? (access.project.archivedAt ?? new Date()) : null }),
+      // SF7 (KOBE-1208): archiving ends the mark; unarchiving does not bring it back.
+      ...(body.archived === true ? { attachToNew: false } : {}),
       updatedAt: new Date(),
     })
     .where(and(eq(projects.teamId, viewer.teamId), eq(projects.id, access.project.id)))
@@ -366,17 +369,28 @@ export async function updateProject(
       target: { projectId: row.id, from: access.project.editAccess, to: row.editAccess },
     });
   }
+  if (access.project.attachToNew && !row.attachToNew) {
+    await recordAudit(tx, {
+      action: "project.attach_to_new_changed",
+      teamId: viewer.teamId,
+      target: { projectId: row.id, attachToNew: false, reason: "archived" },
+    });
+  }
   return { ok: true, value: { row } };
 }
 
-/** Hard delete, refused while threads, project memory or files still point at the project. */
+/**
+ * Hard delete, refused while threads, project memory or files still point at the project. Returns
+ * who may still have its files: the caller passes them to {@link ProjectMounts.membersChanged}
+ * once this is committed (KOBE-1208), since nothing leads to them any more.
+ */
 export async function deleteProject(
   tx: KaijuTx,
   viewer: Viewer,
   projectId: string,
   /** Working copies with uncommitted changes the caller agreed to discard (KOBE-780). */
   confirmedUncommitted = 0,
-): Promise<Outcome<null>> {
+): Promise<Outcome<readonly string[]>> {
   // A running or failed conversion holds the project (review L3): abandon it first.
   if ((await projectWriteBlock(tx, viewer.teamId, projectId)) === "converting") {
     return fail("conversion_in_progress");
@@ -406,6 +420,7 @@ export async function deleteProject(
   const copies = await projectCheckouts(tx, viewer.teamId, projectId);
   const uncommitted = copies.filter((c) => c.changed_files > 0).length;
   if (uncommitted > confirmedUncommitted) return fail("uncommitted_work", String(uncommitted));
+  const members = await membersOf(tx, viewer.teamId, projectId);
   try {
     // A savepoint: the hold guard over commit history (0200) refuses the cascade with KH001.
     await tx.transaction(async (sp) => {
@@ -446,7 +461,7 @@ export async function deleteProject(
       uncommittedWorkingCopies: uncommitted,
     },
   });
-  return { ok: true, value: null };
+  return { ok: true, value: members };
 }
 
 // ----------------------------------------------------------------------------- members

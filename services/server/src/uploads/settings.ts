@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  MARKED_FOLDERS_MAX_BYTES,
   PROJECT_HISTORY_MAX_COMMITS,
   UPLOAD_DEFAULT_MAX_FILE_BYTES,
   UPLOAD_DEFAULT_MAX_MESSAGE_BYTES,
@@ -58,6 +59,9 @@ const schema = z.object({
     .min(1, "KAIJU_PROJECT_HISTORY_MAX_COMMITS must be between 1 and 100000")
     .max(100_000, "KAIJU_PROJECT_HISTORY_MAX_COMMITS must be between 1 and 100000")
     .default(PROJECT_HISTORY_MAX_COMMITS),
+  KAIJU_MARKED_FOLDERS_MAX_BYTES: bytes("KAIJU_MARKED_FOLDERS_MAX_BYTES").default(
+    MARKED_FOLDERS_MAX_BYTES,
+  ),
   KAIJU_UPLOAD_ORPHAN_HOURS: z.coerce
     .number({ error: "KAIJU_UPLOAD_ORPHAN_HOURS must be a number" })
     .int("KAIJU_UPLOAD_ORPHAN_HOURS must be an integer")
@@ -81,6 +85,8 @@ export interface UploadSettings {
   readonly maxWaitingBytes?: number;
   /** Hard cap of commits kept per project (GV2/GV3, `PROJECT_HISTORY_MAX_COMMITS`). */
   readonly projectHistoryMaxCommits?: number;
+  /** What a Workspace's folders marked for new conversations may hold together (KOBE-1208). */
+  readonly markedFoldersMaxBytes?: number;
   /**
    * clamd to scan every upload with (KOBE-146). Absent: scanning is off (`scan: skipped`). When
    * present the scan fails closed: clamd unreachable = `scan_unavailable`, never an unscanned file.
@@ -95,6 +101,7 @@ export const DEFAULT_UPLOAD_SETTINGS: UploadSettings = {
   orphanHours: DEFAULT_ORPHAN_HOURS,
   defaultMaxObjects: DEFAULT_TEAM_MAX_OBJECTS,
   projectHistoryMaxCommits: PROJECT_HISTORY_MAX_COMMITS,
+  markedFoldersMaxBytes: MARKED_FOLDERS_MAX_BYTES,
 };
 
 /** Upload limits from the environment (Helm); invalid values fail the start, naming the variable. */
@@ -114,6 +121,7 @@ export function loadUploadSettings(
     orphanHours: e.KAIJU_UPLOAD_ORPHAN_HOURS,
     defaultMaxObjects: e.KAIJU_TEAM_MAX_OBJECTS,
     projectHistoryMaxCommits: e.KAIJU_PROJECT_HISTORY_MAX_COMMITS,
+    markedFoldersMaxBytes: e.KAIJU_MARKED_FOLDERS_MAX_BYTES,
     ...(e.KAIJU_CLAMAV_HOST
       ? {
           clamav: {

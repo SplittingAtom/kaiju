@@ -126,6 +126,14 @@ export type ResultRowWriter<T> = (
 ) => Promise<{ readonly stored: boolean; readonly value: T }>;
 
 /**
+ * Runs first in the writing transaction, before the team's storage lock: for what takes locks that
+ * others hold when they ask for that one. An answer ends it there, with nothing stored.
+ */
+export type ResultRowPrepare<T> = (
+  tx: KaijuTx,
+) => Promise<{ readonly stored: false; readonly value: T } | undefined>;
+
+/**
  * Keeps `result` at `place` (MA10): inline up to 256 KiB, a blob in the thread's tree up to 4 MiB
  * (artifacts' order: queue the key, upload, then the row and the unqueue in one transaction),
  * else `too_large`; over the team's quota (D26) `too_large`. Shared by mcp-proxy's captures and
@@ -136,11 +144,14 @@ export async function persistAppResult<T>(
   place: ResultPlace,
   result: Record<string, unknown>,
   writer: ResultRowWriter<T>,
+  prepare?: ResultRowPrepare<T>,
 ): Promise<T> {
   const json = JSON.stringify(result);
   const bytes = Buffer.byteLength(json, "utf8");
   const write = async (storage: ThreadAppResultStorage, content: ResultContent = {}) =>
     withTeam(deps.db, place.teamId, async (tx) => {
+      const refused = await prepare?.(tx);
+      if (refused) return { ...refused, kept: storage };
       // Stored bytes count against the team's quota (D26); a refusal keeps the text card.
       const fits =
         storage === "too_large" ||

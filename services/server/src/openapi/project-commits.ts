@@ -20,6 +20,7 @@ import {
   projectUploadSchema,
   promoteFolderRequestSchema,
   restoreProjectFileRequestSchema,
+  markedFolderFullErrorSchema,
   revertProjectRequestSchema,
   updateCheckoutResponseSchema,
 } from "@kaiju/protocol";
@@ -89,7 +90,7 @@ const commitAnswers = {
   ),
   "409": json(
     "CommitConflict",
-    "`commit_conflict {head_seq}` (Update first), `checkout_required`, `archived`, or `forbidden` under a legal hold. On a Repo: `repo_moved` (the default branch moved on the host: Update, then commit), `repo_unavailable` (connection, host or repository), `repo_push_rejected` (the host refused the push).",
+    "`commit_conflict {head_seq}` (Update first), `checkout_required`, `archived`, or `forbidden` under a legal hold. Revert and restore in a folder marked Attach to new conversations: `marked_folder_full {limit_bytes}`. On a Repo: `repo_moved` (the default branch moved on the host: Update, then commit), `repo_unavailable` (connection, host or repository), `repo_push_rejected` (the host refused the push).",
   ),
   "413": json("Error", "`file_too_large`."),
   "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
@@ -241,10 +242,12 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           ),
           "409": {
             description:
-              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, no_edit_access, archived, not_a_project_proposal.",
+              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, no_edit_access, archived, not_a_project_proposal; `marked_folder_full {limit_bytes}`: the folders marked Attach to new conversations would hold too much together.",
             content: {
               "application/json": {
-                schema: { oneOf: [ref("ProposalStale"), ref("ProposalNotAllowed")] },
+                schema: {
+                  oneOf: [ref("ProposalStale"), ref("ProposalNotAllowed"), ref("MarkedFolderFull")],
+                },
               },
             },
           },
@@ -325,7 +328,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           "404": json("Error", "`not_found`, or `source_missing` (no such file in My files)."),
           "409": json(
             "ProjectSaveConflict",
-            "`save_conflict {head_seq, conflicts}`. Or an Error: `checkout_required` (the project reviews changes), `archived`, `source_changed`, `upload_missing`.",
+            "`save_conflict {head_seq, conflicts}`. Or an Error: `checkout_required` (the project reviews changes), `archived`, `source_changed`, `upload_missing`, `marked_folder_full {limit_bytes}` (the folder attaches to new conversations, and those can hold no more together).",
           ),
           "413": json(
             "Error",
@@ -456,6 +459,7 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     ProjectQuotaError: schema(projectQuotaErrorSchema),
     ProjectHistory: schema(projectHistoryResponseSchema),
     ProjectCommitDetail: schema(projectCommitDetailSchema),
+    MarkedFolderFull: schema(markedFolderFullErrorSchema, "output"),
     RevertProjectBody: schema(revertProjectRequestSchema, "input"),
     RestoreProjectFileBody: schema(restoreProjectFileRequestSchema, "input"),
     ProjectUpload: schema(projectUploadSchema),

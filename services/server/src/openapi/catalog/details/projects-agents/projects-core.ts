@@ -1,5 +1,8 @@
 import {
   addProjectMemberRequestSchema,
+  attachedFoldersResponseSchema,
+  attachToNewRequestSchema,
+  folderUsedInResponseSchema,
   createProjectRequestSchema,
   importProjectFileRequestSchema,
   listProjectsQuerySchema,
@@ -34,6 +37,8 @@ import { named, type CatalogDetail } from "../../build.js";
 // ------------------------------------------------------------------------------------ Projects
 
 const Project = named("Project", projectSchema);
+
+const AttachedFolders = named("AttachedFolders", attachedFoldersResponseSchema);
 
 const ProjectFile = named("ProjectFile", projectFileSchema);
 
@@ -192,6 +197,32 @@ export const projectsCoreDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("TransferProjectOwnerBody", transferOwnerRequestSchema),
     response: named("TransferProjectOwnerResult", transferOwnerResponseSchema),
     errors: ["404", "409", "422"],
+  },
+
+  "get /v1/projects/{id}/folders": { response: AttachedFolders, errors: ["404"] },
+
+  "put /v1/projects/{id}/folders/{folder_id}": {
+    body: null,
+    response: AttachedFolders,
+    errors: ["404", "409", "422"],
+  },
+
+  "delete /v1/projects/{id}/folders/{folder_id}": {
+    response: AttachedFolders,
+    errors: ["404", "409", "422"],
+  },
+
+  "put /v1/projects/{id}/attach-to-new": {
+    body: named("AttachToNewBody", attachToNewRequestSchema),
+    response: Project,
+    errors: ["404", "409", "422"],
+  },
+
+  "delete /v1/projects/{id}/attach-to-new": { response: Project, errors: ["404"] },
+
+  "get /v1/projects/{id}/used-in": {
+    response: named("FolderUsedIn", folderUsedInResponseSchema),
+    errors: ["404", "422"],
   },
 
   "get /v1/projects/no-owner": {

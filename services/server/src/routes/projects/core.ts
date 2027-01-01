@@ -148,19 +148,23 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     });
   });
 
-  app.delete("/:id", (c) => {
+  app.delete("/:id", async (c) => {
     const query = deleteProjectQuerySchema.safeParse(c.req.query());
     if (!query.success) {
       return invalidRequest(c, "confirmed_uncommitted is a whole number of working copies.");
     }
-    return withProject(c, "manage", async (tx, access) => {
+    let members: readonly string[] | undefined;
+    const res = await withProject(c, "manage", async (tx, access) => {
       const deleted = await deleteProject(
         tx,
         viewerOf(c),
         access.project.id,
         query.data.confirmed_uncommitted ?? 0,
       );
-      if (deleted.ok) return c.body(null, 204);
+      if (deleted.ok) {
+        members = deleted.value;
+        return c.body(null, 204);
+      }
       if (deleted.error === "uncommitted_work") {
         // KOBE-780: more uncommitted work than the caller confirmed; the dialog asks again.
         const [status, code, message] = ERRORS.uncommitted_work;
@@ -171,6 +175,11 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       }
       return failure(c, deleted.error, deleted.detail);
     });
+    if (members !== undefined) {
+      const { teamId, userId } = viewerOf(c);
+      await deps.projectMounts.membersChanged(teamId, members, userId);
+    }
+    return res;
   });
 
   return app;

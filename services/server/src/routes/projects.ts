@@ -1,3 +1,4 @@
+import { projectFolderRoutes } from "./attached-folders.js";
 import { projectCoreRoutes } from "./projects/core.js";
 import { projectFileRoutes } from "./projects/files.js";
 import { projectMemberRoutes } from "./projects/members.js";
@@ -29,5 +30,6 @@ export function projectRoutes(
   app.route("/", projectCoreRoutes(kit));
   app.route("/", projectMemberRoutes(kit));
   app.route("/", projectFileRoutes(kit));
+  app.route("/", projectFolderRoutes(kit));
   return app;
 }
