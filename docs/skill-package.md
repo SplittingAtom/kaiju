@@ -216,8 +216,18 @@ it; a scorecard from another package hash is stale.
 ### Kaiju-published versions
 
 A skill is Kaiju's because its Catalog row has publisher `kaiju`, not because of its name
-(KOBE-1186): adding a directory under `services/server/builtin-skills/` is enough to ship a new one,
-with no migration and no name in code. Only the code that publishes Kaiju's packages can make or
+(KOBE-1186): a new directory in the package set is enough to ship a new one,
+with no migration and no name in code.
+
+The skills are edited in the public repository
+[KaijuSiteSkills](https://github.com/SplittingAtom/KaijuSiteSkills) (KOBE-1187), whose pull request
+check runs Kaiju's own rules (`pnpm --filter @kaiju/server skills:check <repo> --base <repo>`).
+`services/server/builtin-skills/` is a byte-exact copy of its `skills/` at the commit in
+`builtin-skills.source.json`, so an image build needs no network for it and an install without
+internet access starts with every skill. `node scripts/site-skills.mjs update` takes the newest
+commit; CI refuses a copy that differs from the repository.
+
+Only the code that publishes Kaiju's packages can make or
 rename such a row (`kaiju.skill_publish`, checked by the trigger `registry_skills_kaiju_publish`).
 Nobody else can take the name afterwards. If another Catalog skill already has the name, it keeps
 it: Kaiju's is not published there, and the audit log gets `skill.kaiju.name_taken` once. A
@@ -232,7 +242,7 @@ guide skill is `kaiju-guide`, the old `kobe-guide` renamed in place by migration
 version kept). Nobody promotes them, so their
 provenance (stored with the version) has `publisher: "kaiju"` instead of `source`, `submitter`,
 `confirmedBy`, `origin` and `scorecard`; the rest is as above. Their versions only rise: changing a
-skill's files means raising its `version` (`kaiju-packages.test.ts` holds each version's hashes),
+skill's files means raising its `version` (the repository's check refuses it otherwise),
 and a Site refuses new bytes under a semver it holds or below its newest.
 
 ### Site-published versions

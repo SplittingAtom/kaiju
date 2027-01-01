@@ -127,15 +127,13 @@ describe("the seed (ac-1)", () => {
        FROM registry_skills s JOIN registry_versions v ON v.skill_id = s.id ORDER BY s.name`,
     );
     const hashes = await runtimeHashes();
+    const semvers = Object.fromEntries((await loadKaijuPackages()).map((p) => [p.name, p.semver]));
     expect(rows).toHaveLength(KAIJU_SKILL_NAMES.length);
     for (const r of rows) {
       expect(r, r.name).toMatchObject({
         sp: "kaiju",
         vp: "kaiju",
-        // Each one's version under the new name (KOBE-833): skill-creator 1.4.0 since KOBE-962 (1.2.0 saved
-        // Workbench drafts, KOBE-442), the others 1.1.0 (agent-creator: new in KOBE-1034 as 1.0.0,
-        // 1.1.0 since KOBE-1045).
-        semver: r.name === "skill-creator" ? "1.4.0" : "1.1.0",
+        semver: semvers[r.name],
         state: "approved",
         submitted_by: null,
         reviewed_by: null,
