@@ -10,6 +10,7 @@
  * New version, Diffs and Old version (`proposal-tabs.tsx`), opening on Diffs (KOBE-920), with Commit
  * all and Discard all on the tab row; other text files keep the Diffs view alone.
  */
+import { visibleLine } from "../../lib/security/visible";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -60,7 +61,7 @@ export function ProposalBubble({ summary }: { readonly summary: string }) {
       data-kaiju-proposal-bubble=""
       className="kaiju-glow-gold bg-card m-0 w-fit max-w-full shrink-0 self-start rounded-full px-3 py-1 text-sm break-words"
     >
-      <strong>Proposed edit:</strong> {summary}
+      <strong>Proposed edit:</strong> {visibleLine(summary)}
     </p>
   );
 }

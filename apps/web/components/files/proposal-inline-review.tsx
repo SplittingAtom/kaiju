@@ -23,6 +23,7 @@ import {
 } from "../../lib/files/preview";
 import type { ProposalView, ReviewOutcome } from "../../lib/files/editor-state";
 import type { ApiError } from "../../lib/api/client";
+import { visible, visibleLine } from "../../lib/security/visible";
 import { useChatSession } from "../chat/kaiju-runtime";
 import styles from "../chat/chat.module.css";
 import { ProposalTabs, VersionView, type VersionSource } from "./proposal-tabs";
@@ -31,13 +32,16 @@ export const STALE_NOTE =
   "This file changed after the agent proposed the edit. Ask it to propose again.";
 export const NOT_ALLOWED_NOTES: Readonly<Record<string, string>> = {
   moved: "This conversation is no longer in that project, so the edit cannot be saved there.",
-  no_edit_access: "You no longer have edit access to this project.",
-  archived: "This project is archived and read-only.",
+  detached:
+    "This shared folder is no longer attached to this conversation. Attach it again to accept the edit.",
+  no_edit_access: "You can no longer change these files.",
+  archived: "It is archived, so its files can't change.",
   not_a_project_proposal: "This proposal is for your own files, not a project.",
 };
 const EXISTS_NOTE = "A file with that name now exists. Ask the agent to propose again.";
 
-type Base = { readonly status: "loading" } | { readonly status: "ready"; readonly text: string };
+type Base =
+  { readonly status: "loading" | "failed" } | { readonly status: "ready"; readonly text: string };
 export type Decision =
   | { readonly status: "idle" }
   | { readonly status: "accepting" }
@@ -80,8 +84,12 @@ function useBase(proposal: ProposalView): Base {
           ? undefined
           : await commits.downloadAt(projectId, seq, projectRelativePath(path));
       if (current) {
-        const text = file?.ok ? new TextDecoder().decode(file.data) : "";
-        setBase({ status: "ready", text });
+        // Without the file as it is now, the diff would not show what accepting removes.
+        setBase(
+          file?.ok
+            ? { status: "ready", text: new TextDecoder().decode(file.data) }
+            : { status: "failed" },
+        );
       }
     })();
     return () => {
@@ -117,7 +125,7 @@ function Diff({ rows, name }: { readonly rows: readonly DiffRow[]; readonly name
         ) : (
           <div key={i} data-diff={row.kind} className={ROW_STYLE[row.kind]}>
             {ROW_MARK[row.kind]}
-            {row.text}
+            {visible(row.text, /\t/)}
           </div>
         ),
       )}
@@ -169,6 +177,7 @@ export function ProposalInlineReview({
   threadId,
   projectName,
   direct = false,
+  folder = false,
   onDone,
   onClose,
 }: {
@@ -177,16 +186,20 @@ export function ProposalInlineReview({
   readonly projectName: string | undefined;
   /** The project saves directly (KOBE-1203): Accept is a save, not a commit. */
   readonly direct?: boolean | undefined;
+  /** A shared folder (KOBE-1213). */
+  readonly folder?: boolean | undefined;
   /** Accepted or discarded: the card shows the outcome. */
   readonly onDone: (outcome: ReviewOutcome) => void;
   readonly onClose: () => void;
 }) {
   const session = useChatSession();
   const base = useBase(proposal);
-  const [message, setMessage] = useState(proposal.summary.slice(0, COMMIT_MESSAGE_MAX));
+  // As the member sees it is how it is saved.
+  const summary = visibleLine(proposal.summary).slice(0, COMMIT_MESSAGE_MAX);
+  const [message, setMessage] = useState(summary);
   const [decision, setDecision] = useState<Decision>({ status: "idle" });
   const messageId = useId();
-  const name = fileName(proposal.path);
+  const name = visibleLine(fileName(proposal.path));
   const project = proposal.projectId !== undefined;
   const busy = decision.status === "accepting";
 
@@ -200,7 +213,7 @@ export function ProposalInlineReview({
       const res = await session.commits().commitFromProposal(proposal.projectId, {
         threadId,
         proposalId: proposal.proposalId,
-        message: message.trim() === "" ? proposal.summary : message.trim(),
+        message: message.trim() === "" ? summary : message.trim(),
       });
       if (!res.ok) return setDecision({ status: "failed", note: failure(res.error) });
       setDecision({ status: "committed", seq: res.data.seq });
@@ -225,7 +238,10 @@ export function ProposalInlineReview({
         ) : (
           <>
             {direct ? "Saved as version" : "Committed as"} #{decision.seq}.{" "}
-            <Link className="underline" href={`/me/projects/${proposal.projectId}#history`}>
+            <Link
+              className="underline"
+              href={`/me/${folder ? "folders" : "projects"}/${proposal.projectId}#history`}
+            >
               Open History
             </Link>
             {projectName === undefined ? "" : ` of ${projectName}`}
@@ -239,7 +255,11 @@ export function ProposalInlineReview({
   const rows = from === undefined ? [] : lineDiff(from, proposal.content);
   const diff =
     from === undefined ? (
-      <p className={styles.fileMeta}>Loading the project&apos;s current file…</p>
+      <p className={styles.fileMeta} role={base.status === "failed" ? "alert" : undefined}>
+        {base.status === "failed"
+          ? "The file as it is now could not be loaded, so the changes can't be shown. Close the review and open it again. If the file was deleted, ask the agent to propose it again."
+          : "Loading the current file…"}
+      </p>
     ) : (
       <Diff rows={rows} name={name} />
     );

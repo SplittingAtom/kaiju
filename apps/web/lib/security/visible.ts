@@ -23,6 +23,9 @@ function escaped(ch: string): string {
   return hex.length > 4 ? `\\u{${hex}}` : `\\u${hex.padStart(4, "0")}`;
 }
 
+/** For names and other one-line text: line breaks are escaped too. */
+export const visibleLine = (text: string): string => visible(text, /(?!)/);
+
 /** `text` with every invisible or reordering character as a visible escape. */
 export function visible(text: string, keep: RegExp = /\n/): string {
   return text.replace(PARTS, (ch, emojiPart: string | undefined) =>

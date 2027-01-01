@@ -243,7 +243,11 @@ describe("Accept", () => {
     expect(await filesOf(w.dave, id)).toEqual({ "plan.md": sha("v1\n") });
 
     await attach(c, id);
-    expect((await accept(c, id, proposalId)).status).toBe(200);
+    const done = await accept(c, id, proposalId);
+    expect(done.status).toBe(200);
+    // Asked again after a detach, it names the version it made.
+    await detach(c, id);
+    expect((await accept(c, id, proposalId)).json).toEqual(done.json);
   });
 
   it("decides under the folder's lock, by what is true then", async () => {

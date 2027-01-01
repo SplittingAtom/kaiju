@@ -127,6 +127,41 @@ describe("a proposed edit to a project file (ac-1, ac-2)", () => {
     expect(screen.queryByLabelText(/commit/i)).toBeNull();
   });
 
+  it("names the shared folder, and saves one version there (KOBE-1213)", async () => {
+    Object.assign(must(fake.projects[0]), { kind: "folder", name: "Rese\u202earch" });
+    openApp(fake, threadWith(projectEdit()));
+    expect(await screen.findByText(/plan\.md in the shared folder Rese\\u202earch/)).toBeTruthy();
+    expect(screen.getByText("Nothing is changed until you accept it.")).toBeTruthy();
+    const user = await review("Review the proposed edit to plan.md");
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByText(/Saved as version #4/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open History" }).getAttribute("href")).toBe(
+      `/me/folders/${projectId}#history`,
+    );
+  });
+
+  it("shows hidden characters in the summary and the diff, and saves the summary as shown", async () => {
+    openApp(
+      fake,
+      threadWith({ ...projectEdit(), summary: "Fix\u200b it", content: "alpha\n\tbe\u202eta\n" }),
+    );
+    expect(await screen.findByText("Fix\\u200b it")).toBeTruthy();
+    const user = await review("Review the proposed edit to plan.md");
+    const diff = await screen.findByRole("region", { name: "Proposed changes to plan.md" });
+    expect(diff.textContent).toContain("\tbe\\u202eta");
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByText(/Committed as #4/);
+    expect(fake.fromProposalRequests[0]?.message).toBe("Fix\\u200b it");
+  });
+
+  it("can't be accepted when the file as it is now could not be loaded", async () => {
+    fake.projectHeads.set(projectId, { seq: 3, files: new Map() });
+    openApp(fake, threadWith(projectEdit()));
+    await review("Review the proposed edit to plan.md");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be loaded/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Accept" }).disabled).toBe(true);
+  });
+
   it("says so when the file changed after the proposal", async () => {
     fake.nextFromProposal = {
       status: 409,

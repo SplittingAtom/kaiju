@@ -24,6 +24,7 @@ import {
   type ProposalView,
 } from "../../lib/files/editor-state";
 import { fileName } from "../../lib/files/preview";
+import { visibleLine } from "../../lib/security/visible";
 import { useShellPreferences } from "../../lib/shell/preferences";
 import { useCanvas } from "../chat/canvas-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
@@ -81,15 +82,15 @@ function useProposal(
 const isInline = (p: ProposalView | undefined): boolean =>
   p !== undefined && (p.projectId !== undefined || p.isNew === true);
 
-/** The project a proposal is for, once the member's project list has it. */
+/** The project or shared folder a proposal is for, once it is read. */
 function useProposalProject(projectId: string | undefined): Project | undefined {
   const session = useChatSession();
   const [project, setProject] = useState<Project>();
   useEffect(() => {
     if (projectId === undefined) return;
     let current = true;
-    void session.projects().then((res) => {
-      if (current && res.ok) setProject(res.data.find((p) => p.id === projectId));
+    void session.project(projectId).then((res) => {
+      if (current && res.ok) setProject(res.data);
     });
     return () => {
       current = false;
@@ -193,9 +194,11 @@ export function FileEditCard({
   const inline = isInline(found);
   const [reviewing, setReviewing] = useState(false);
   const project = useProposalProject(found?.projectId);
-  const projectName = project?.name;
+  // Names and the agent's text are data: hidden characters show as escapes (KOBE-1213, SE2).
+  const projectName = project && visibleLine(project.name);
+  const inFolder = project?.kind === "folder";
   // Where changes are saved directly nothing is called a commit (KOBE-1203, UI6).
-  const direct = project !== undefined && savesDirectly(project);
+  const direct = project === undefined || savesDirectly(project);
   const threadId = useKaijuExtras()?.state.threadId ?? undefined;
   const held = useAutoReview(
     toolCallId,
@@ -230,28 +233,28 @@ export function FileEditCard({
     panel?.openFile(proposal.path);
   };
   const inProject = proposal.projectId !== undefined;
-  const where = projectName === undefined ? "this project" : projectName;
+  // The folder on disk until its name is known.
+  const where = projectName ?? visibleLine(proposal.path.split("/")[1] ?? "");
+  const name = visibleLine(fileName(proposal.path));
   const verb = proposal.isNew ? "Proposed new file" : "Proposed edit to";
   return (
     <>
       <div className={`${styles.fileCard} kaiju-panel`} data-kaiju-file-edit={proposal.path}>
         <FilePenIcon aria-hidden className="size-4" />
         <div className={styles.fileInfo}>
-          <span className={styles.fileName} title={proposal.path}>
+          <span className={styles.fileName} title={visibleLine(proposal.path)}>
             {inProject || proposal.isNew ? (
               <>
-                <span className="text-status-failed font-semibold">{verb}</span>{" "}
-                {fileName(proposal.path)}
-                {inProject ? ` in ${where}` : ""}
+                <span className="text-status-failed font-semibold">{verb}</span> {name}
+                {inProject ? ` in ${inFolder ? "the shared folder " : ""}${where}` : ""}
               </>
             ) : (
               <>
-                <span className="text-status-failed font-semibold">Proposed edit:</span>{" "}
-                {fileName(proposal.path)}
+                <span className="text-status-failed font-semibold">Proposed edit:</span> {name}
               </>
             )}
           </span>
-          <span className={styles.fileMeta}>{proposal.summary}</span>
+          <span className={styles.fileMeta}>{visibleLine(proposal.summary)}</span>
           <span className={styles.fileMeta}>
             {outcome !== undefined
               ? direct && outcome === "committed"
@@ -274,7 +277,7 @@ export function FileEditCard({
           <button
             type="button"
             className="bg-confirm text-confirm-fg hover:bg-confirm-hover focus-visible:ring-ring rounded-md px-2 py-0.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
-            aria-label={`Review the proposed edit to ${fileName(proposal.path)}`}
+            aria-label={`Review the proposed edit to ${name}`}
             onClick={review}
           >
             Review
@@ -286,6 +289,7 @@ export function FileEditCard({
           proposal={reviews.startingPoint(proposal)}
           threadId={threadId}
           projectName={projectName}
+          folder={inFolder}
           direct={direct}
           onDone={(done) => {
             reviews.record(toolCallId, done);
