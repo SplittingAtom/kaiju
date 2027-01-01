@@ -41,7 +41,8 @@ function defined(counts: {
 
 /**
  * OpenAI-style usage: Chat Completions (`prompt_tokens` includes `cached_tokens`) or Responses
- * (`input_tokens` includes `input_tokens_details.cached_tokens`). Reasoning tokens are part of
+ * (`input_tokens` includes `input_tokens_details.cached_tokens`). Both totals include cache writes
+ * too (KOBE-1185): `cache_write_tokens`, or `cached_write_tokens` as Bifrost names them. Reasoning tokens are part of
  * the output counts in both; their split is `completion_tokens_details.reasoning_tokens` (Chat
  * Completions) or `output_tokens_details.reasoning_tokens` (Responses).
  */
@@ -52,10 +53,15 @@ export function normalizeOpenAi(usage: unknown): PartialCounts | undefined {
   const output = num(u.completion_tokens) ?? num(u.output_tokens);
   const details = obj(u.prompt_tokens_details) ?? obj(u.input_tokens_details);
   const cached = num(details?.cached_tokens) ?? 0;
+  const written = num(details?.cache_write_tokens) ?? num(details?.cached_write_tokens);
   const outDetails = obj(u.completion_tokens_details) ?? obj(u.output_tokens_details);
   return defined({
-    input: prompt === undefined ? undefined : Math.max(0, prompt - cached),
+    input: prompt === undefined ? undefined : Math.max(0, prompt - cached - (written ?? 0)),
     cacheRead: prompt === undefined ? undefined : Math.min(cached, prompt),
+    cacheWrite:
+      prompt === undefined || written === undefined
+        ? undefined
+        : Math.min(written, Math.max(0, prompt - cached)),
     output,
     reasoning: num(outDetails?.reasoning_tokens),
   });
