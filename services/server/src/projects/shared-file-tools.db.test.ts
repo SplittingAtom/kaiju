@@ -1,3 +1,4 @@
+import { reviewChanges } from "../testing/save-mode.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CAPABILITY_PROJECTS, CAPABILITY_SHARED_FILE_TOOLS } from "@kaiju/protocol";
@@ -771,6 +772,7 @@ describe("where it may save (ac-5, AT6)", () => {
   it("saves to the conversation's own project only when it saves directly", async () => {
     const w = await world();
     const project = await place(w.as, { name: "Own" });
+    await reviewChanges(fx.admin, project.id);
     await fx.admin.query(`UPDATE threads SET project_id = $2 WHERE id = $1`, [
       w.threadId,
       project.id,
