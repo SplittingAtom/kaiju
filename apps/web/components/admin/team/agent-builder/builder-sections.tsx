@@ -2,7 +2,7 @@
 
 import { slugFromName } from "@kaiju/agent-file";
 import type { AgentMemorySetting } from "@kaiju/protocol";
-import type { ReactNode, RefObject } from "react";
+import { lazy, Suspense, type ReactNode, type RefObject } from "react";
 import {
   getAgentVersion,
   setTeamAgentMemory,
@@ -19,9 +19,11 @@ import { fieldError } from "./field-errors";
 import { MemorySetting } from "./memory-setting";
 import { OrbitExportButton } from "./orbit-export-button";
 import { SkillUpdates } from "./skill-updates";
-import { AgentTestPane } from "./test-pane";
 import { VersionHistory, type MemoryChange } from "./version-history";
 import type { BuilderScope } from "./builder-model";
+
+// The whole chat comes with it, so it loads when a test chat opens (KOBE-1204).
+const AgentTestPane = lazy(() => import("./test-pane").then((m) => ({ default: m.AgentTestPane })));
 
 /** The notices above the form: a roster view, an archived or suspended agent, problems, an added skill. */
 export function BuilderNotices({
@@ -267,12 +269,14 @@ export function TestSection({
         >
           {testing ? (
             <>
-              <AgentTestPane
-                key={agent.id}
-                teamId={teamId}
-                agentId={agent.id}
-                onThreadChange={onTestThread}
-              />
+              <Suspense fallback={<p role="status">Loading the test chat…</p>}>
+                <AgentTestPane
+                  key={agent.id}
+                  teamId={teamId}
+                  agentId={agent.id}
+                  onThreadChange={onTestThread}
+                />
+              </Suspense>
               <Button onClick={() => onTestingChange(false)}>Close test chat</Button>
             </>
           ) : (

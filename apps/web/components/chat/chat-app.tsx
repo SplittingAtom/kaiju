@@ -1,12 +1,10 @@
 "use client";
 
 import "../../lib/security/zod-jitless";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { TeamInvites } from "../../app/team-invites";
 import { TeamActivation } from "../../app/team-switcher";
-import { createChatApi } from "../../lib/chat/api";
 import { browserThreadListSync, type ThreadListSync } from "../../lib/chat/thread-list-sync";
-import { ChatSession } from "../../lib/chat/session";
 import type { EventSourceFactory } from "../../lib/chat/stream";
 import type { UploadTransport } from "../../lib/chat/uploads";
 import { useActiveTeam } from "../../lib/chat/use-active-team";
@@ -27,7 +25,6 @@ import { ShellSlotsProvider } from "../shell/shell-slots";
 import { InlineLink } from "../shell/text-links";
 import { UtilityBar } from "../shell/utility-bar";
 import { WorkspacePanel } from "../shell/workspace-panel";
-import { ChatSessionContext } from "./chat-session-context";
 import { useViewportHeight } from "./use-viewport-height";
 import styles from "./chat.module.css";
 
@@ -39,12 +36,8 @@ export type { WorkspaceRoute } from "../../lib/chat/use-history-route";
  * and page without waiting for it. ChatApp starts the download on mount, alongside the team
  * lookup that has to finish before the chat renders anyway.
  */
-const loadChatWorkspace = () => import("./chat-workspace");
-// The ghost chip of a pointer drag out of an app frame (KOBE-553) reads the session's items.
-const FrameDragGhost = lazy(() =>
-  import("../apps/frame-drag-ghost").then((m) => ({ default: m.FrameDragGhost })),
-);
-const ChatWorkspace = lazy(() => loadChatWorkspace().then((m) => ({ default: m.ChatWorkspace })));
+const loadChat = () => import("./chat-session-host");
+const ChatSessionHost = lazy(() => loadChat().then((m) => ({ default: m.ChatSessionHost })));
 
 export interface ChatAppProps {
   /** Tests inject the API transport and the event stream. */
@@ -79,28 +72,11 @@ export function ChatApp({
   const route = useHistoryRoute(givenRoute);
   const team = useActiveTeam(fetchFn);
   const teamId = team.status === "ready" ? team.teamId : null;
-  const session = useMemo(
-    () =>
-      teamId === null
-        ? null
-        : new ChatSession({
-            teamId,
-            api: createChatApi(teamId, fetchFn),
-            eventSource,
-            newKey,
-            reopenDelayMs,
-            uploadTransport,
-            fetchFn,
-            listSync: threadListSync(teamId),
-          }),
-    [teamId, fetchFn, eventSource, newKey, reopenDelayMs, uploadTransport, threadListSync],
-  );
-  useEffect(() => () => session?.dispose(), [session]);
   useEffect(() => {
-    void loadChatWorkspace();
+    void loadChat();
   }, []);
   // The member's layout (CE8), for the workspace and the panel page over it (KOBE-459).
-  const layout = useLayoutPreferences(fetchFn, session !== null);
+  const layout = useLayoutPreferences(fetchFn, teamId !== null);
   const [appEl, setAppEl] = useState<HTMLDivElement | null>(null);
   useViewportHeight(appEl);
   const { pathname } = route;
@@ -152,34 +128,33 @@ export function ChatApp({
         {team.message}
       </p>
     );
-  } else if (session) {
+  } else {
     body = (
-      <ChatSessionContext.Provider value={session}>
-        <PendingDeletionContext
-          value={team.status === "ready" ? (team.pendingDeletion ?? null) : null}
+      <PendingDeletionContext value={team.pendingDeletion ?? null}>
+        <Suspense
+          fallback={
+            <p className={styles.empty} role="status">
+              Loading…
+            </p>
+          }
         >
-          <Suspense
-            fallback={
-              <p className={styles.empty} role="status">
-                Loading…
-              </p>
-            }
-          >
-            <FrameDragGhost />
-            <ChatWorkspace
-              key={session.teamId}
-              session={session}
-              teamName={team.status === "ready" ? team.teamName : ""}
-              fetchFn={fetchFn}
-              activityPollMs={activityPollMs}
-              pathname={pathname}
-              replace={route.replace}
-              onClosePanel={closePanel}
-              layout={layout}
-            />
-          </Suspense>
-        </PendingDeletionContext>
-      </ChatSessionContext.Provider>
+          <ChatSessionHost
+            teamId={team.teamId}
+            teamName={team.teamName}
+            fetchFn={fetchFn}
+            eventSource={eventSource}
+            newKey={newKey}
+            reopenDelayMs={reopenDelayMs}
+            uploadTransport={uploadTransport}
+            threadListSync={threadListSync}
+            activityPollMs={activityPollMs}
+            pathname={pathname}
+            replace={route.replace}
+            onClosePanel={closePanel}
+            layout={layout}
+          />
+        </Suspense>
+      </PendingDeletionContext>
     );
   }
 
