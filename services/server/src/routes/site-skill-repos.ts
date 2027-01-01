@@ -1,4 +1,9 @@
-import { skillRepoUpdateSchema, updateFromRepoSchema } from "@kaiju/protocol";
+import {
+  activateTopicRepoSchema,
+  addTopicRepoSchema,
+  skillRepoUpdateSchema,
+  updateFromRepoSchema,
+} from "@kaiju/protocol";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AuthVariables } from "../auth/session.js";
@@ -7,12 +12,34 @@ import type { ServerDeps } from "../deps.js";
 import { invalidRequest, notFound, param, parseBody } from "../http/request.js";
 import { logger } from "../logger.js";
 import { repoSkillDiff, repoSkillFile, updateFromRepo } from "../skills/repos/update.js";
+import {
+  activateTopicRepo,
+  addTopicRepo,
+  removeTopicRepo,
+  topicRepoChanges,
+} from "../skills/repos/topic.js";
 import { listSkillRepos, requestRepoCheck, updateSkillRepo } from "../skills/repos/store.js";
 
 const NO_STORE = {
   code: "unavailable",
   message: "This server has no object storage, so it can't read skill packages.",
 };
+
+const NO_ENVELOPE = {
+  code: "no_envelope_key",
+  message: "This Site has no envelope key, so it can't store a token.",
+};
+
+const notTopic = (c: Context, why: "not_found" | "not_topic") =>
+  why === "not_found"
+    ? notFound(c, "not_found", "No such Skills Repo.")
+    : c.json(
+        {
+          code: "site_repo",
+          message: "The Site Skills Repo belongs to no tag. It can be changed or turned off.",
+        },
+        409,
+      );
 
 const missing = (c: Context, why: "not_found" | "not_stored") =>
   why === "not_found"
@@ -41,6 +68,57 @@ export function siteSkillRepoRoutes(
 
   app.get("/", async (c) => c.json(await list()));
 
+  // A topic tag's repository (KOBE-1191): read first, and only confirmed does it decide the tag.
+  app.post("/", async (c) => {
+    const body = await parseBody(c, addTopicRepoSchema);
+    if (!body)
+      return invalidRequest(c, "Name a topic tag and an https address without credentials.");
+    const r = await addTopicRepo(db, deps.envelope, body, c.get("user").id);
+    if (r.ok) {
+      checker?.kick();
+      return c.json({ repo: await repoOf(r.id) }, 201);
+    }
+    if (r.code === "no_tag") return notFound(c, "not_found", "No active topic tag with that id.");
+    return r.code === "has_repo"
+      ? c.json({ code: "has_repo", message: "This tag already has a repository." }, 409)
+      : c.json(NO_ENVELOPE, 409);
+  });
+
+  app.delete("/:id", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const r = id.success ? await removeTopicRepo(db, id.data) : "not_found";
+    return r === "removed" ? c.body(null, 204) : notTopic(c, r);
+  });
+
+  app.get("/:id/tag-changes", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const r = id.success ? await topicRepoChanges(db, id.data) : "not_found";
+    return typeof r === "string" ? notTopic(c, r) : c.json(r);
+  });
+
+  app.post("/:id/activate", async (c) => {
+    const id = param(c, "id", z.uuid());
+    const body = await parseBody(c, activateTopicRepoSchema);
+    if (!id.success) return notTopic(c, "not_found");
+    if (!body) return invalidRequest(c, "Send the commit and the skills that lose the tag.");
+    const r = await activateTopicRepo(db, id.data, body);
+    if (r === "active") {
+      checker?.kick();
+      return c.json({ repo: await repoOf(id.data) });
+    }
+    if (r === "not_found" || r === "not_topic") return notTopic(c, r);
+    return c.json(
+      r === "changed"
+        ? {
+            code: "changed",
+            message:
+              "The repository or the tag changed since you looked. Look again, then confirm.",
+          }
+        : { code: "not_read", message: "Kaiju has to read the repository first. Check it again." },
+      409,
+    );
+  });
+
   app.patch("/:id", async (c) => {
     const id = param(c, "id", z.uuid());
     const body = await parseBody(c, skillRepoUpdateSchema);
@@ -51,14 +129,7 @@ export function siteSkillRepoRoutes(
         "Send at least one setting: an https address without credentials, a branch, a folder, a token or the switch.",
       );
     const r = await updateSkillRepo(db, deps.envelope, id.data, body, c.get("user").id);
-    if (!r.ok && r.code === "no_envelope")
-      return c.json(
-        {
-          code: "no_envelope_key",
-          message: "This Site has no envelope key, so it can't store a token.",
-        },
-        409,
-      );
+    if (!r.ok && r.code === "no_envelope") return c.json(NO_ENVELOPE, 409);
     const repo = r.ok ? await repoOf(id.data) : undefined;
     if (!repo) return notFound(c, "not_found", "No such Skills Repo.");
     checker?.kick();

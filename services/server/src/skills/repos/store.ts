@@ -20,7 +20,9 @@ import type {
 } from "@kaiju/protocol";
 import { recordAudit } from "../../audit/record.js";
 import { maskHint } from "../../connectors/mask.js";
+import { lockDefaultSet } from "../default-target.js";
 import { compareSemver } from "../semver.js";
+import { decidesTag } from "./topic.js";
 
 /**
  * The Skills Repos' records (KOBE-1188): the addresses, their sealed tokens and what the last check
@@ -74,7 +76,25 @@ export type UpdateRepoResult =
 
 type TokenChange = "none" | "kept" | "set" | "removed" | "dropped";
 
-/** Changes a repository's address, token or switch, and makes its next check due now. */
+/** A token's columns, sealed for the row and its exact address. */
+export function sealedRepoToken(
+  envelope: Envelope,
+  repoId: string,
+  url: string,
+  token: string,
+  username: string | undefined,
+) {
+  return {
+    tokenSealed: envelope.seal(token, tokenContext(repoId, url)),
+    tokenUsername: username ?? DEFAULT_USERNAME,
+    tokenHint: maskHint(token),
+  };
+}
+
+/**
+ * Changes a repository's address, token or switch, and makes its next check due now. A topic tag is
+ * set by hand again after its address changed, until a Site admin confirmed the new one (KOBE-1191).
+ */
 export async function updateSkillRepo(
   db: KaijuDb,
   envelope: Envelope | undefined,
@@ -83,6 +103,7 @@ export async function updateSkillRepo(
   userId: string,
 ): Promise<UpdateRepoResult> {
   return db.transaction(async (tx): Promise<UpdateRepoResult> => {
+    await lockDefaultSet(tx, "exclusive");
     const [row] = await tx.select().from(skillRepos).where(eq(skillRepos.id, id)).for("update");
     if (!row) return { ok: false, code: "not_found" };
     if (typeof change.token === "string" && !envelope) return { ok: false, code: "no_envelope" };
@@ -101,12 +122,12 @@ export async function updateSkillRepo(
         ...next,
         ...columns,
         // What the old address said is not this one's.
-        ...(elsewhere ? { commit: null, lastCheckedAt: null } : {}),
+        ...(elsewhere ? { commit: null, lastCheckedAt: null, activeAt: null } : {}),
         errorCode: null,
         errorMessage: null,
         failures: 0,
         nextCheckAt: null,
-        checkRequestedAt: null,
+        checkRequestedAt: next.enabled ? new Date() : null,
         revision: row.revision + 1,
         updatedBy: userId,
         updatedAt: new Date(),
@@ -134,11 +155,7 @@ function tokenColumns(
   const none = { tokenSealed: null, tokenUsername: null, tokenHint: null };
   if (typeof change.token === "string" && envelope)
     return {
-      columns: {
-        tokenSealed: envelope.seal(change.token, tokenContext(row.id, url)),
-        tokenUsername: change.tokenUsername ?? DEFAULT_USERNAME,
-        tokenHint: maskHint(change.token),
-      },
+      columns: sealedRepoToken(envelope, row.id, url, change.token, change.tokenUsername),
       token: "set",
     };
   if (row.tokenSealed === null) return { columns: {}, token: "none" };
@@ -231,6 +248,8 @@ export async function listSkillRepos(db: KaijuDb, available: boolean): Promise<S
       id: r.id,
       kind: r.kind,
       tag: r.tagId !== null && tag !== null ? { id: r.tagId, name: tag } : null,
+      direction: r.direction,
+      active: decidesTag(r),
       url: r.url,
       branch: r.branch,
       folder: r.folder,

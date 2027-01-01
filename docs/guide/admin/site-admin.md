@@ -227,7 +227,8 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
   usual rules for who may create and edit agents; the built-in **agent-creator** skill can be
   turned off like any skill, and every draft change, confirmed widening, publish and override is
   in the audit log (`agent.draft.*`, `agent.published`, `agent.orbit.overridden`).
-- **Skills Repos**: where updates of Kaiju's own skills come from. See
+- **Skills Repos**: where updates of Kaiju's own skills come from, and the git repositories of
+  topic tags ([Topic tags from a git repository](#topic-tags-from-a-git-repository)). See
   [Updates of Kaiju's own skills](#updates-of-kaijus-own-skills).
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
   review queue for submitted skills, and topic tags and site default skills. In **Skill tags**,
@@ -282,7 +283,7 @@ state:
 | **Name taken**                   | Another skill in the catalog has the name. Yours stays.                                                                                            |
 | **Can't be used**                | The package breaks a rule, the scanner blocks it, or its files changed under the same version number. The repository has to be fixed; yours stays. |
 | **Older than yours**             | The site has a higher version. Kaiju never moves a skill back.                                                                                     |
-| **Not in the repository**        | Your version keeps working. Retire it if you don't need it.                                                                                        |
+| **No longer in the repo**        | Your version keeps working. Retire it if you don't need it.                                                                                        |
 
 **Update all** brings in everything marked **Update available** or **New**. Kaiju publishes exactly
 the files the page showed: if the repository changed in between, it says so and you look again.
@@ -295,6 +296,31 @@ Under **Settings** you can point the site at your own copy (an https address, a 
 off. A private repository needs a **Token** that may read it. The token is stored encrypted, never
 shown again, and removed when you change the address. Skills are instructions and scripts that
 agents follow, so use only a repository whose writers you trust.
+
+### Topic tags from a git repository
+
+A topic tag can get its skills from a git repository. The repository alone then decides which skills
+have the tag: nobody can add or remove it by hand. Tags without a repository work as before.
+
+1. In **Skills Repos**, press **Add a repository**, choose the **Topic tag** and enter the address,
+   **Branch** and **Folder**. A private repository needs a **Token** that may read it.
+2. Kaiju reads the repository. The tag doesn't change yet: the page lists the skills that keep the tag
+   and the skills that lose it because the repository doesn't have them.
+3. Press **Let the repository decide…** and confirm. Skills that lose the tag stay in the catalog and
+   keep working. If the repository or the tag changed since you looked, Kaiju asks you to look again.
+
+A skill counts as being in the repository when it has the same name there. Kaiju's own skills and
+skills from a connector are never taken over by a topic tag's repository. Skills that are only in the
+repository are listed as **New** but can't be brought in yet.
+
+Kaiju looks at the repository once a day, and when you press **Check now**. A skill that came from it
+and is gone loses the tag and shows **No longer in the repo**, here and in **Skill tags**. It keeps
+working wherever it is installed, and gets the tag back if it returns to the repository. A check that
+can't read the repository changes nothing.
+
+Under **Settings**, another address, branch or folder has to be confirmed again; until then the tag
+is set by hand. **Remove** takes the repository off the tag: the skills keep the tag, and you set it by
+hand again. Remove the repository before you retire the tag.
 
 ### Deleting a workspace
 

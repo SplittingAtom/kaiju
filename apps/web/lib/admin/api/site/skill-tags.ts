@@ -12,6 +12,8 @@ export interface CatalogTag {
   readonly name: string;
   readonly kind: "system" | "topic";
   readonly status: "active" | "retired";
+  /** Its repository (KOBE-1191); `decides`: nobody adds or removes the tag by hand. */
+  readonly repo?: { readonly id: string; readonly decides: boolean } | null;
 }
 
 export interface SiteCatalogSkill {
@@ -28,6 +30,8 @@ export interface SiteCatalogSkill {
   readonly defaultMajor: number | null;
   /** Default skills: teams that opted out ("few" below the minimum count). */
   readonly optOuts: number | "few" | null;
+  /** The topic tag whose repository it came from; `gone`: no longer in there (KOBE-1191). */
+  readonly repo?: { readonly tag: string; readonly gone: boolean } | null;
 }
 
 /** A job's counts by outcome. */

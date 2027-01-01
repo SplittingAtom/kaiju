@@ -214,6 +214,33 @@ export const SKILLS_EVENTS = {
     enabled: z.boolean(),
     signIn: z.enum(["none", "kept", "set", "removed", "dropped"]),
   }),
+  /** A Site admin gave a topic tag a repository (KOBE-1191); it decides nothing yet. */
+  "skill.repo.added": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    direction: z.enum(["get", "back_up"]),
+    url: z.string().max(2048),
+    branch: z.string().max(100),
+    folder: z.string().max(200),
+    signIn: z.enum(["none", "set"]),
+  }),
+  /** A Site admin confirmed: from now on the repository decides which skills have the tag. */
+  "skill.repo.activated": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    kept: count,
+    lost: count,
+  }),
+  /** A Site admin took the repository off the tag; its skills keep the tag. */
+  "skill.repo.removed": event("site", {
+    repoId: id,
+    tagId: id,
+    tag: catalogName,
+    url: z.string().max(2048),
+  }),
   /**
    * A check found something else than the one before it (system): how many of the repository's
    * skills are in each state at that commit. A check that finds the same is not recorded.
@@ -537,6 +564,7 @@ export const SKILLS_EVENTS = {
     systemRemoved: z.array(catalogName).max(8),
     topicAdded: z.array(catalogName).max(16),
     topicRemoved: z.array(catalogName).max(64),
+    repoId: id.optional(),
   }),
   /** A Site admin moved untouched Default installs of a skill to a new major (SK6). */
   "skill.default.major_moved": event("site", {

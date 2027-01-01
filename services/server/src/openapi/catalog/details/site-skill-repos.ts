@@ -1,4 +1,7 @@
 import {
+  activateTopicRepoSchema,
+  addTopicRepoSchema,
+  SKILL_REPO_DIRECTIONS,
   SKILL_REPO_ENTRY_STATES,
   SKILL_REPO_ERRORS,
   SKILL_REPO_KINDS,
@@ -32,6 +35,8 @@ const repo = obj({
   id: uuid,
   kind: oneOfStrings(...SKILL_REPO_KINDS),
   tag: nullable(obj({ id: uuid, name: str })),
+  direction: nullable(oneOfStrings(...SKILL_REPO_DIRECTIONS)),
+  active: bool,
   url: str,
   branch: str,
   folder: str,
@@ -48,11 +53,32 @@ const repo = obj({
   skills: arr(entry),
 });
 
+const skillRef = obj({ id: uuid, name: str });
+
 const SkillRepoAnswer = untyped("SkillRepoAnswer", obj({ repo }));
 
 export const siteSkillReposDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/site/skill-repos": {
     response: untyped("SkillRepoList", obj({ available: bool, repos: arr(repo) })),
+  },
+  "post /v1/site/skill-repos": {
+    body: named("AddTopicRepo", addTopicRepoSchema),
+    status: 201,
+    response: SkillRepoAnswer,
+    errors: ["404", "409"],
+  },
+  "delete /v1/site/skill-repos/{id}": { status: 204, errors: ["404", "409"] },
+  "get /v1/site/skill-repos/{id}/tag-changes": {
+    response: untyped(
+      "TopicRepoChanges",
+      obj({ commit: nullable(str), keep: arr(skillRef), gain: arr(skillRef), lose: arr(skillRef) }),
+    ),
+    errors: ["404", "409"],
+  },
+  "post /v1/site/skill-repos/{id}/activate": {
+    body: named("ActivateTopicRepo", activateTopicRepoSchema),
+    response: SkillRepoAnswer,
+    errors: ["404", "409"],
   },
   "patch /v1/site/skill-repos/{id}": {
     body: named("SkillRepoUpdate", skillRepoUpdateSchema),

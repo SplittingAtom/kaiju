@@ -20,9 +20,11 @@ import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { IMPORT_DEADLINE_MS, IMPORT_PACK_CAPS } from "../import/service.js";
 import { guardPacks } from "../import/pack-guard.js";
 import { redact } from "../mirror/runner.js";
+import { lockDefaultSet } from "../default-target.js";
 import { recordShipped } from "../kaiju-seed.js";
 import { inspectSkill, plain, type InspectedSkill } from "./inspect.js";
 import { SkillRepoReadError, withSkillsRepo } from "./read.js";
+import { syncTopicTag } from "./topic.js";
 import {
   hostInCeiling,
   revealRepoToken,
@@ -33,7 +35,8 @@ import {
 /**
  * The Skills Repo check (KOBE-1188): each enabled repository once a day and on Check now, one server
  * replica at a time. A check reads the repository through the egress proxy and records what each
- * skill in it is to this Site; it never changes the Catalog, a tag or an install. A repository that
+ * skill in it is to this Site; it never changes a skill, a version or an install. Only a topic tag its
+ * repository decides (KOBE-1191) follows what the check found. A repository that
  * can't be read keeps what the last check found, says why, and is tried again with backoff.
  */
 export const SKILL_REPO_LOCK = "kaiju.skill-repos";
@@ -142,7 +145,7 @@ export class SkillRepoChecker {
       .select()
       .from(skillRepos)
       .where(
-        sql`${skillRepos.enabled} AND (${skillRepos.nextCheckAt} IS NULL
+        sql`${skillRepos.enabled} AND ${skillRepos.direction} IS DISTINCT FROM 'back_up' AND (${skillRepos.nextCheckAt} IS NULL
           OR ${skillRepos.nextCheckAt} <= ${this.now().toISOString()}::timestamptz)`,
       )
       .orderBy(sql`${skillRepos.checkRequestedAt} NULLS LAST, ${skillRepos.nextCheckAt}`);
@@ -209,6 +212,8 @@ export class SkillRepoChecker {
     skills: readonly InspectedSkill[],
   ): Promise<void> {
     await this.deps.db.transaction(async (tx) => {
+      // A topic repository's check changes tags: in the lock order of `setSkillTags`.
+      if (row.kind === "topic") await lockDefaultSet(tx, "exclusive");
       const now = await this.current(tx, row);
       if (!now) return;
       const before = await tx
@@ -223,6 +228,7 @@ export class SkillRepoChecker {
       if (row.kind === "site")
         for (const s of skills)
           if (s.state === "newer" && s.semver !== null) await recordShipped(tx, s.name, s.semver);
+      await syncTopicTag(tx, now);
       const at = this.now();
       await tx
         .update(skillRepos)

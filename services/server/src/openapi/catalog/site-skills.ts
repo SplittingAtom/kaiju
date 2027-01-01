@@ -171,6 +171,19 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "Change a Skills Repo's address, branch, folder, token or switch",
         "The token is write-only; a new address drops the old one.",
       ],
+      ["post", "/v1/site/skill-repos", "Give a topic tag a repository"],
+      ["delete", "/v1/site/skill-repos/{id}", "Take the repository off a topic tag"],
+      [
+        "get",
+        "/v1/site/skill-repos/{id}/tag-changes",
+        "List what a tag's repository would change on the tag",
+      ],
+      [
+        "post",
+        "/v1/site/skill-repos/{id}/activate",
+        "Let the repository decide which skills have the tag",
+        "Refused when the repository or the tag changed since `tag-changes` was read.",
+      ],
       ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now"],
       [
         "get",

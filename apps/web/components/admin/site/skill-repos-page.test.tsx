@@ -35,6 +35,8 @@ const repo = (over: Partial<SkillRepoView> = {}): SkillRepoView => ({
   id: "r-1",
   kind: "site",
   tag: null,
+  direction: null,
+  active: false,
   url: SITE_SKILLS_REPO_URL,
   branch: "main",
   folder: "skills",
@@ -198,7 +200,7 @@ describe("Skills Repos page (KOBE-1190)", () => {
       row("taken").getByText(/Another skill is named taken\. Nothing you must do/),
     ).toBeTruthy();
     expect(row("major").getByText(/Move Default to major 2/)).toBeTruthy();
-    expect(row("left").getByText("Not in the repository")).toBeTruthy();
+    expect(row("left").getByText("No longer in the repo")).toBeTruthy();
     for (const name of ["future", "taken", "left"])
       expect(row(name).queryByRole("button")).toBeNull();
   });

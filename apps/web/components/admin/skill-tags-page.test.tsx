@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SkillTagsPage } from "./site/skill-tags-page";
 import { renderSite, stubApi, summary } from "./testing";
@@ -13,6 +14,13 @@ const TAGS = [
   { id: "t-default", name: "default", kind: "system", status: "active" },
   { id: "t-fin", name: "finance", kind: "topic", status: "active" },
   { id: "t-old", name: "legacy", kind: "topic", status: "retired" },
+  {
+    id: "t-law",
+    name: "legal",
+    kind: "topic",
+    status: "active",
+    repo: { id: "r-1", decides: true },
+  },
 ];
 const SKILL = {
   id: "s-1",
@@ -60,6 +68,26 @@ const routes = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Skill tags in the Site console (KOBE-314)", () => {
+  it("a tag its repository decides can't be changed by hand, and says why (KOBE-1191)", async () => {
+    stubApi(
+      routes({
+        "GET /v1/site/skills/catalog": [
+          200,
+          { skills: [{ ...SKILL, topic: [], repo: { tag: "legal", gone: true } }] },
+        ],
+      }) as never,
+    );
+    renderSite(<SkillTagsPage />);
+    const tags = await screen.findByRole("table", { name: "Topic tags" });
+    expect(within(tags).getByRole("link", { name: "Its repository" })).toBeTruthy();
+    expect(await screen.findByText("No longer in the repo")).toBeTruthy();
+    expect(screen.getByText("From the repository of legal")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Edit tags of xlsx-pro" }));
+    expect(screen.getByRole("checkbox", { name: "legal" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Its repository decides which skills have it.")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "finance" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("lists topic tags, catalog skills with the Default badge, and sync progress", async () => {
     stubApi(routes() as never);
     renderSite(<SkillTagsPage />);
@@ -91,7 +119,7 @@ describe("Skill tags in the Site console (KOBE-314)", () => {
     );
     renderSite(<SkillTagsPage />);
     await screen.findByRole("table", { name: "Topic tags" });
-    expect(screen.getByRole("heading", { name: "Topic tags (2)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Topic tags (3)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add a topic tag" }));
     await screen.findByRole("dialog", { name: "Add a topic tag" });
     fireEvent.change(screen.getByLabelText("New topic tag"), { target: { value: "documents" } });

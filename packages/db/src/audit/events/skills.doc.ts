@@ -150,8 +150,9 @@ export const SKILLS_EVENT_DOCS = {
     when: "Roll back: the install returns to the version it ran before its last change (KOBE-337, SK25)",
   },
   "skill.catalog.tags_changed": {
-    fields: "`skillId`, `name`, `systemAdded`, `systemRemoved`, `topicAdded`, `topicRemoved`",
-    when: "A Site admin changed a catalog skill's tags; adding or removing Default queues a Default sync (KOBE-314, SK8)",
+    fields:
+      "`skillId`, `name`, `systemAdded`, `systemRemoved`, `topicAdded`, `topicRemoved`, `repoId`?",
+    when: "A Site admin changed a catalog skill's tags, or the tag's repository did (`repoId`, KOBE-1191); adding or removing Default queues a Default sync (KOBE-314, SK8)",
   },
   "skill.catalog.team_request_dismissed": {
     fields: "`skillId`, `name`, `requests`",
@@ -333,6 +334,14 @@ export const SKILLS_EVENT_DOCS = {
       "`changed` (registryTeamId, judgeAlias, submissionRules, evalLimits, importAllowlist, scanner, mirror), `registryTeamId?`, `judgeAlias?`",
     when: "A Site admin changed the Registry settings (KOBE-330, SK20, SK21); never URLs or rule values",
   },
+  "skill.repo.activated": {
+    fields: "`repoId`, `tagId`, `tag`, `commit`, `kept`, `lost`",
+    when: "A Site admin confirmed that the repository decides which skills have the topic tag; `lost` skills lost the tag and stay in the Catalog (KOBE-1191)",
+  },
+  "skill.repo.added": {
+    fields: "`repoId`, `tagId`, `tag`, `direction`, `url`, `branch`, `folder`, `signIn`",
+    when: "A Site admin gave a topic tag a repository; `signIn` says whether a token was stored, never the token (KOBE-1191)",
+  },
   "skill.repo.check_failed": {
     fields: "`repoId`, `host`, `error`",
     when: "A check could not read a Skills Repo (`host_not_allowed`: its host is not in the egress ceiling); the first of a streak with that reason (system, KOBE-1188)",
@@ -341,6 +350,10 @@ export const SKILLS_EVENT_DOCS = {
     fields:
       "`repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone`",
     when: "A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188)",
+  },
+  "skill.repo.removed": {
+    fields: "`repoId`, `tagId`, `tag`, `url`",
+    when: "A Site admin took the repository off a topic tag; its skills keep the tag (KOBE-1191)",
   },
   "skill.repo.skill_refused": {
     fields: "`repoId`, `name`, `semver?`, `commit`, `problem`",

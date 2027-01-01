@@ -1,10 +1,12 @@
 /** Site console: Skills Repos (`/v1/site/skill-repos`, site.skills.catalog.manage; KOBE-1190). */
 import type {
+  AddTopicRepo,
   SkillRepoEntryView,
   SkillRepoList,
   SkillRepoUpdate,
   SkillRepoUpdateResult,
   SkillRepoView,
+  TopicRepoChanges,
 } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 import type { FileDiff, RawFile, VersionDiff } from "./skill-review";
@@ -25,6 +27,27 @@ export function changeSkillRepo(
   change: SkillRepoUpdate,
 ): Promise<ApiResult<{ repo: SkillRepoView }>> {
   return apiRequest(repoPath(repoId), { method: "PATCH", json: change });
+}
+
+/** Gives a topic tag a repository (KOBE-1191); it decides the tag only once activated. */
+export function addTopicRepo(body: AddTopicRepo): Promise<ApiResult<{ repo: SkillRepoView }>> {
+  return apiRequest(BASE, { method: "POST", json: body });
+}
+
+export function removeTopicRepo(repoId: string): Promise<ApiResult<void>> {
+  return apiRequest(repoPath(repoId), { method: "DELETE" });
+}
+
+export function getTagChanges(repoId: string): Promise<ApiResult<TopicRepoChanges>> {
+  return apiRequest(`${repoPath(repoId)}/tag-changes`);
+}
+
+/** Confirms exactly what `getTagChanges` showed, or nothing. */
+export function activateTopicRepo(
+  repoId: string,
+  seen: { readonly commit: string; readonly lose: readonly string[] },
+): Promise<ApiResult<{ repo: SkillRepoView }>> {
+  return apiRequest(`${repoPath(repoId)}/activate`, { method: "POST", json: seen });
 }
 
 export function checkSkillRepo(repoId: string): Promise<ApiResult<{ repo: SkillRepoView }>> {

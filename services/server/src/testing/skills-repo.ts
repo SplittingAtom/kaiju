@@ -176,6 +176,56 @@ export class SkillsRepoFixture {
     return this.site();
   }
 
+  async topicRepo(tag: string): Promise<SkillRepoView> {
+    const { repos } = (await this.admin.get("/v1/site/skill-repos"))
+      .json as unknown as SkillRepoList;
+    const repo = repos.find((r) => r.tag?.name === tag);
+    if (!repo) throw new Error(`no repository on the tag ${tag}`);
+    return repo;
+  }
+
+  /** A topic tag (made if need be) with this repository of the local server's, read once. */
+  async addTopicRepo(tag: string, repo: string): Promise<SkillRepoView> {
+    this.git.repo(repo);
+    await this.allow(new URL(SKILLS_ORIGIN).hostname);
+    await this.admin.post("/v1/site/skills/tags", { name: tag });
+    const { rows } = await this.h.admin.query<{ id: string }>(
+      `SELECT id FROM registry_tags WHERE name = $1`,
+      [tag],
+    );
+    const res = await this.admin.post("/v1/site/skill-repos", {
+      tagId: rows[0]?.id,
+      direction: "get",
+      url: `${SKILLS_ORIGIN}/${repo}.git`,
+      token: SKILLS_TOKEN,
+    });
+    if (res.status !== 201) throw new Error(`not added: ${JSON.stringify(res.json)}`);
+    await this.checker.sweep();
+    return this.topicRepo(tag);
+  }
+
+  /** Confirms what the tag's repository changes, as the console does. */
+  async activate(tag: string): Promise<SkillRepoView> {
+    const at = `/v1/site/skill-repos/${(await this.topicRepo(tag)).id}`;
+    const { commit, lose } = (await this.admin.get(`${at}/tag-changes`)).json as {
+      commit: string;
+      lose: { id: string }[];
+    };
+    const res = await this.admin.post(`${at}/activate`, { commit, lose: lose.map((s) => s.id) });
+    if (res.status !== 200) throw new Error(`not active: ${JSON.stringify(res.json)}`);
+    await this.checker.sweep();
+    return this.topicRepo(tag);
+  }
+
+  /** Checks the tag's repository again, as its next daily check would. */
+  async checkTopic(tag: string): Promise<SkillRepoView> {
+    const { id } = await this.topicRepo(tag);
+    const res = await this.admin.post(`/v1/site/skill-repos/${id}/check`, {});
+    if (res.status !== 202) throw new Error(`not checked: ${JSON.stringify(res.json)}`);
+    await this.checker.sweep();
+    return this.topicRepo(tag);
+  }
+
   async audits(action: string): Promise<Record<string, unknown>[]> {
     const { rows } = await this.h.admin.query<{ target: Record<string, unknown> }>(
       `SELECT target FROM audit_log WHERE action = $1 ORDER BY seq`,

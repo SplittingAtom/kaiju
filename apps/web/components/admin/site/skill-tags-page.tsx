@@ -1,6 +1,7 @@
 "use client";
 
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   TAG_PATTERN,
@@ -62,7 +63,7 @@ export function SkillTagsPage() {
     <>
       <PageHeader
         title="Skill tags"
-        description="Topic tags drive catalog browsing. The Default system tag installs a skill in every team (On by default, tracking its major) except teams that removed it; new teams get it too. Removing Default keeps the skill installed in each team, as a team install."
+        description="Topic tags drive catalog browsing. The Default system tag installs a skill in every team (On by default, tracking its major) except teams that removed it; new teams get it too. A topic tag can get its skills from a git repository: add it in Skills Repos. Removing Default keeps the skill installed in each team, as a team install."
       />
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
@@ -216,6 +217,7 @@ function TopicTags({
         <TableRow>
           <TableHeader>Tag</TableHeader>
           <TableHeader>Status</TableHeader>
+          <TableHeader>Skills come from</TableHeader>
           <TableHeader>
             <span className="sr-only">Actions</span>
           </TableHeader>
@@ -229,6 +231,15 @@ function TopicTags({
             </TableRowHeader>
             <TableCell>
               {tag.status === "active" ? "Active" : <Badge tone="attention">Retired</Badge>}
+            </TableCell>
+            <TableCell>
+              {tag.repo ? (
+                <Link href="/admin/site/skill-repos">
+                  {tag.repo.decides ? "Its repository" : "By hand; repository not confirmed"}
+                </Link>
+              ) : (
+                "By hand"
+              )}
             </TableCell>
             <TableCell>
               <RowActions>

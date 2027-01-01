@@ -18,6 +18,7 @@ import { registrySkills, registryTags, scanVerdict } from "./registry.js";
 
 /** The closed sets mirror `@kaiju/protocol` skill-repos.ts (a server test keeps them equal). */
 export const SKILL_REPO_KINDS = ["site", "topic"] as const;
+export const SKILL_REPO_DIRECTIONS = ["get", "back_up"] as const;
 export const SKILL_REPO_ENTRY_STATES = [
   "new",
   "newer",
@@ -68,6 +69,13 @@ export const skillRepos = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     kind: text().$type<(typeof SKILL_REPO_KINDS)[number]>().notNull(),
     tagId: uuid().references(() => registryTags.id),
+    /** A topic tag's only (KOBE-1191): the tag's skills come from it, or are backed up to it. */
+    direction: text().$type<(typeof SKILL_REPO_DIRECTIONS)[number]>(),
+    /**
+     * `get` only: since when the repository decides which skills have the tag. Null until a Site
+     * admin saw what that changes and confirmed, and again after the address changed.
+     */
+    activeAt: ts(),
     url: text().notNull(),
     branch: text().notNull().default("main"),
     /** The folder holding one directory per skill; empty: the root. */
@@ -100,6 +108,12 @@ export const skillRepos = pgTable(
       .where(sql`${t.kind} = 'site'`),
     check("skill_repos_kind", sql`${t.kind} IN (${list(SKILL_REPO_KINDS)})`),
     check("skill_repos_tag_kind", sql`(${t.kind} = 'topic') = (${t.tagId} IS NOT NULL)`),
+    check(
+      "skill_repos_direction",
+      sql`(${t.kind} = 'topic') = (${t.direction} IS NOT NULL)
+        AND (${t.direction} IS NULL OR ${t.direction} IN (${list(SKILL_REPO_DIRECTIONS)}))
+        AND (${t.activeAt} IS NULL OR (${t.direction} IS NOT NULL AND ${t.direction} = 'get'))`,
+    ),
     check(
       "skill_repos_url",
       sql`${t.url} ~ '^https://[^/?#@[:space:]]+/[^?#[:space:]]*$' AND char_length(${t.url}) <= 2048`,

@@ -44,6 +44,7 @@ const NEXT: Readonly<Record<SkillRepoProblem, string>> = {
 };
 
 type Offered = SkillRepoEntryView & { readonly packageHash: string };
+/** A topic tag's skills wait for a Site admin's approval (KOBE-1192), not for Update. */
 const canUpdate = (s: SkillRepoEntryView): s is Offered =>
   (s.state === "new" || s.state === "newer") && !s.editedHere && s.packageHash !== null;
 
@@ -71,7 +72,7 @@ function stateOf(s: SkillRepoEntryView): { readonly label: string; readonly tone
     case "held_back":
       return { label: "Needs a newer Kaiju", tone: "attention" };
     case "gone":
-      return { label: "Not in the repository", tone: "neutral" };
+      return { label: "No longer in the repo", tone: "neutral" };
   }
 }
 
@@ -88,7 +89,8 @@ export function SkillRepoSkills({
   const [results, setResults] = useState<readonly SkillRepoUpdateResult[]>([]);
   const [shown, setShown] = useState<{ skill: Offered; diff: VersionDiff } | null>(null);
   const heading = useRef<HTMLDivElement>(null);
-  const offered = repo.skills.filter(canUpdate);
+  const site = repo.kind === "site";
+  const offered = site ? repo.skills.filter(canUpdate) : [];
 
   async function bringIn(skills: readonly Offered[], trigger: HTMLElement | null): Promise<void> {
     const [only] = skills;
@@ -136,7 +138,8 @@ export function SkillRepoSkills({
   const nameOf = (id: string) => repo.skills.find((s) => s.id === id)?.name ?? "A skill";
   return (
     <Section
-      title="Skills"
+      title={repo.tag ? `Skills for ${repo.tag.name}` : "Skills"}
+      level={repo.tag ? 3 : 2}
       actions={
         offered.length > 1 && (
           <Button
@@ -162,7 +165,12 @@ export function SkillRepoSkills({
           </ul>
         </Notice>
       )}
-      <Table caption="Skills in the repository" hideCaption>
+      <Table
+        caption={
+          repo.tag ? `Skills in the repository of ${repo.tag.name}` : "Skills in the repository"
+        }
+        hideCaption
+      >
         <TableHead>
           <TableRow>
             <TableHeader>Skill</TableHeader>
@@ -179,6 +187,7 @@ export function SkillRepoSkills({
             <SkillRow
               key={s.id}
               skill={s}
+              site={site}
               busy={update.pending || compare.pending}
               onCompare={(x) => void open(x)}
               onUpdate={(x, trigger) => void bringIn([x], trigger)}
@@ -225,11 +234,13 @@ export function SkillRepoSkills({
 
 function SkillRow({
   skill: s,
+  site,
   busy,
   onCompare,
   onUpdate,
 }: {
   readonly skill: SkillRepoEntryView;
+  readonly site: boolean;
   readonly busy: boolean;
   readonly onCompare: (s: Offered) => void;
   readonly onUpdate: (s: Offered, trigger: HTMLElement | null) => void;
@@ -255,7 +266,7 @@ function SkillRow({
         {(s.state === "new" || s.state === "newer") && s.changelog && (
           <p className="m-0 mt-1 text-sm whitespace-pre-line">{s.changelog}</p>
         )}
-        {canUpdate(s) && isNewMajor(s) && (
+        {site && canUpdate(s) && isNewMajor(s) && (
           <p className="m-0 mt-1 text-sm">
             A new major version: no Workspace gets it until you press Move Default to major{" "}
             {majorOf(s.semver)} in <Link href="/admin/site/skill-tags">Skill tags</Link>.
@@ -276,12 +287,13 @@ function SkillRow({
         )}
         {s.state === "gone" && (
           <p className="m-0 mt-1 text-sm">
-            Your version keeps working. Retire it if it isn&apos;t needed.
+            {site ? "Your" : "It lost the tag. Your"} version keeps working. Retire it if it
+            isn&apos;t needed.
           </p>
         )}
       </TableCell>
       <TableCell>
-        {canUpdate(s) && (
+        {site && canUpdate(s) && (
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" disabled={busy} onClick={() => onCompare(s)}>
               {s.state === "new" ? "View files" : "Compare"}

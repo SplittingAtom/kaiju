@@ -88,13 +88,22 @@ function levelAndVersion(files: ReadonlyMap<string, Uint8Array>): {
 /** What the Catalog has under `name` for this repository. */
 export async function catalogSide(
   db: KaijuDb,
-  repo: Pick<SkillRepoRow, "id" | "kind">,
+  repo: Pick<SkillRepoRow, "id" | "kind" | "tagId" | "activeAt">,
   name: string,
 ): Promise<CatalogSide> {
   const site = repo.kind === "site";
+  // Until the repository decides its tag, a tagged skill of that name is the one that would follow
+  // it (KOBE-1191, `touchedSkills` in topic.ts); after that only what came from it is.
+  const wouldFollow =
+    repo.tagId === null || repo.activeAt !== null
+      ? sql`false`
+      : sql`(s.publisher = 'maintainer'
+          AND EXISTS (SELECT 1 FROM registry_skill_tags t
+                       WHERE t.skill_id = s.id AND t.tag_id = ${repo.tagId})
+          AND NOT EXISTS (SELECT 1 FROM skill_repo_entries o WHERE o.skill_id = s.id))`;
   const { rows } = await db.execute<{ id: string; ours: boolean }>(sql`
     SELECT s.id, CASE WHEN ${site} THEN s.publisher = 'kaiju' ELSE EXISTS (
-             SELECT 1 FROM skill_repo_entries e WHERE e.repo_id = ${repo.id} AND e.skill_id = s.id)
+             SELECT 1 FROM skill_repo_entries e WHERE e.repo_id = ${repo.id} AND e.skill_id = s.id) OR ${wouldFollow}
            END AS ours
       FROM registry_skills s WHERE s.name = ${name}`);
   const skill = rows[0];

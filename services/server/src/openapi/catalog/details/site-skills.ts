@@ -58,6 +58,10 @@ const siteCatalogSkill = obj({
     anyOf: [int, oneOfStrings("few"), { type: "null" }],
     description: "Default skills only; `few` under the minimum-count rule.",
   },
+  repo: {
+    ...nullable(obj({ tag: str, gone: bool })),
+    description: "The topic tag whose repository it came from; `gone`: no longer in there.",
+  },
 });
 
 const syncCounts = obj({
@@ -272,7 +276,16 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404", "413", "422", "429", "503"],
   },
   "get /v1/site/skills/tags": {
-    response: named("SiteTopicTagList", z.object({ tags: z.array(registryTagSchema) })),
+    response: named(
+      "SiteTopicTagList",
+      z.object({
+        tags: z.array(
+          registryTagSchema.extend({
+            repo: z.object({ id: z.uuid(), decides: z.boolean() }).nullable(),
+          }),
+        ),
+      }),
+    ),
   },
   "post /v1/site/skills/tags": {
     body: named("CreateTopicTagBody", createTopicTagSchema),

@@ -35,7 +35,7 @@ export function changeOf(repo: SkillRepoView, d: Draft): SkillRepoUpdate | null 
 }
 
 /**
- * Where the Site Skills Repo is: KaijuSiteSkills unless an admin points it at a copy, or turns it
+ * Where a Skills Repo is. The Site one is KaijuSiteSkills unless an admin points it at a copy, or turns it
  * off. A token is write-only, and a new address drops the stored one (the server binds them).
  */
 export function SkillRepoSettings({
@@ -57,7 +57,12 @@ export function SkillRepoSettings({
     removeToken: false,
   });
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const site = repo.kind === "site";
   const change = changeOf(repo, draft);
+  // The server sets the tag back to by hand until the new place is confirmed (KOBE-1191).
+  const unconfirms =
+    repo.active &&
+    (change?.url !== undefined || change?.branch !== undefined || change?.folder !== undefined);
   const dropsToken = repo.token !== null && change?.url !== undefined && draft.token.trim() === "";
 
   async function save(e: FormEvent<HTMLFormElement>): Promise<void> {
@@ -71,14 +76,21 @@ export function SkillRepoSettings({
   }
 
   return (
-    <Section title="Settings">
+    <Section
+      title={repo.tag ? `Settings of ${repo.tag.name}` : "Settings"}
+      level={repo.tag ? 3 : 2}
+    >
       <form
-        aria-label="Skills Repo settings"
+        aria-label={repo.tag ? `Skills Repo settings of ${repo.tag.name}` : "Skills Repo settings"}
         className="flex max-w-2xl flex-col gap-3"
         onSubmit={(e) => void save(e)}
       >
         <Checkbox
-          label="Look for skill updates in this repository"
+          label={
+            site
+              ? "Look for skill updates in this repository"
+              : "Look for changes in this repository"
+          }
           checked={draft.enabled}
           onChange={(e) => set({ enabled: e.target.checked })}
         />
@@ -97,7 +109,7 @@ export function SkillRepoSettings({
             onChange={(e) => set({ url: e.target.value })}
           />
         </Field>
-        {draft.url.trim() !== SITE_SKILLS_REPO_URL && (
+        {site && draft.url.trim() !== SITE_SKILLS_REPO_URL && (
           <div>
             <Button size="sm" onClick={() => set({ url: SITE_SKILLS_REPO_URL })}>
               Use Kaiju&apos;s public repository
@@ -157,6 +169,12 @@ export function SkillRepoSettings({
           <p className="m-0 text-sm" role="status">
             Saving a new address removes the stored token. Type one here if the new repository needs
             it.
+          </p>
+        )}
+        {unconfirms && (
+          <p className="m-0 text-sm" role="status">
+            After this change the tag is set by hand until you confirm what the repository has
+            there.
           </p>
         )}
         <div>

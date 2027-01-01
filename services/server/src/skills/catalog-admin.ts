@@ -23,6 +23,8 @@ export interface SiteCatalogSkill {
   /** Default skills only. */
   readonly defaultMajor: number | null;
   readonly optOuts: number | "few" | null;
+  /** The topic tag whose repository it came from (KOBE-1191); `gone`: no longer in there. */
+  readonly repo: { readonly tag: string; readonly gone: boolean } | null;
 }
 
 /**
@@ -40,6 +42,8 @@ export async function listSiteCatalog(db: KaijuDb, viewerId: string): Promise<Si
     latest: string | null;
     system: string[] | null;
     topic: string[] | null;
+    repo_tag: string | null;
+    repo_gone: boolean | null;
   }>(sql`
     SELECT s.id, s.name, s.summary, s.publisher::text, s.status::text,
       (SELECT v.semver FROM registry_versions v
@@ -49,7 +53,12 @@ export async function listSiteCatalog(db: KaijuDb, viewerId: string): Promise<Si
         WHERE st.skill_id = s.id AND t.kind = 'system' ORDER BY t.name) AS system,
       array(SELECT t.name FROM registry_skill_tags st JOIN registry_tags t ON t.id = st.tag_id
         WHERE st.skill_id = s.id AND t.kind = 'topic' ORDER BY t.name) AS topic
-    FROM registry_skills s ORDER BY s.name`);
+      , rt.name AS repo_tag, e.state = 'gone' AS repo_gone
+    FROM registry_skills s
+    LEFT JOIN skill_repo_entries e ON e.skill_id = s.id
+    LEFT JOIN skill_repos r ON r.id = e.repo_id
+    LEFT JOIN registry_tags rt ON rt.id = r.tag_id
+    ORDER BY s.name`);
   const majors = new Map((await defaultTargets(db)).map((t) => [t.skillId, t.major]));
   const snapshot = await usageSnapshot(db);
   const viewer = await viewerTeamsOf(db, viewerId, snapshot.from);
@@ -64,6 +73,7 @@ export async function listSiteCatalog(db: KaijuDb, viewerId: string): Promise<Si
     topic: r.topic ?? [],
     defaultMajor: majors.get(r.id) ?? null,
     optOuts: majors.has(r.id) ? optOutCount(snapshot, r.id, viewer) : null,
+    repo: r.repo_tag === null ? null : { tag: r.repo_tag, gone: r.repo_gone === true },
   }));
 }
 

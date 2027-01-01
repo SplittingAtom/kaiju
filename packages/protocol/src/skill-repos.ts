@@ -17,6 +17,13 @@ export const SKILL_REPO_FOLDER = "skills";
 export const SKILL_REPO_KINDS = ["site", "topic"] as const;
 export type SkillRepoKind = (typeof SKILL_REPO_KINDS)[number];
 
+/**
+ * A topic tag's repository has one direction (KOBE-1191): `get`, the repository decides which
+ * skills have the tag; `back_up`, the tag is set by hand and Kaiju pushes its skills (KOBE-1197).
+ */
+export const SKILL_REPO_DIRECTIONS = ["get", "back_up"] as const;
+export type SkillRepoDirection = (typeof SKILL_REPO_DIRECTIONS)[number];
+
 /** What a skill in the repository is to this Site. */
 export const SKILL_REPO_ENTRY_STATES = [
   /** The Catalog has no such skill. */
@@ -100,6 +107,46 @@ export const skillRepoUpdateSchema = z
   });
 export type SkillRepoUpdate = z.infer<typeof skillRepoUpdateSchema>;
 
+/** `POST /v1/site/skill-repos`: a topic tag's repository. It decides nothing until activated. */
+export const addTopicRepoSchema = z
+  .strictObject({
+    tagId: z.uuid(),
+    direction: z.literal("get"),
+    url: importUrlSchema,
+    branch: skillRepoBranchSchema.default("main"),
+    folder: skillRepoFolderSchema.default(SKILL_REPO_FOLDER),
+    token: skillRepoTokenSchema.optional(),
+    tokenUsername: skillRepoUsernameSchema.optional(),
+  })
+  .refine((b) => b.tokenUsername === undefined || b.token !== undefined, {
+    message: "a user name goes with a token",
+    path: ["tokenUsername"],
+  });
+export type AddTopicRepo = z.infer<typeof addTopicRepoSchema>;
+
+/** `POST /v1/site/skill-repos/{id}/activate`: what the admin saw, from `…/tag-changes`. */
+export const activateTopicRepoSchema = z.strictObject({
+  commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  lose: z.array(z.uuid()).max(5_000),
+});
+
+interface NamedSkill {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What the tag's skills become once its repository decides them. */
+export interface TopicRepoChanges {
+  /** The commit this was read at; null: not read yet, or the last check failed. */
+  readonly commit: string | null;
+  /** Have the tag and are in the repository: they follow it from now on. */
+  readonly keep: readonly NamedSkill[];
+  /** Came from the repository before and get the tag back. */
+  readonly gain: readonly NamedSkill[];
+  /** Are not in the repository: they lose the tag and stay in the Catalog. */
+  readonly lose: readonly NamedSkill[];
+}
+
 /** `POST /v1/site/skill-repos/{id}/update`: the skills to bring in, each with the package shown. */
 export const updateFromRepoSchema = z.strictObject({
   skills: z
@@ -156,6 +203,10 @@ export interface SkillRepoView {
   readonly kind: SkillRepoKind;
   /** The topic tag it belongs to; null for the Site Skills Repo. */
   readonly tag: { readonly id: string; readonly name: string } | null;
+  /** Topic tags only. */
+  readonly direction: SkillRepoDirection | null;
+  /** Whether the repository decides which skills have the tag (confirmed by a Site admin). */
+  readonly active: boolean;
   readonly url: string;
   readonly branch: string;
   readonly folder: string;
