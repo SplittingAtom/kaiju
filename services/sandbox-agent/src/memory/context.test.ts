@@ -121,6 +121,7 @@ describe("memoryRunFileContent", () => {
       viewing: "",
       picksPlacement: "system",
       projectWrite: false,
+      sharedFilesWrite: false,
     });
   });
   it("memory off, absent or unreadable: no tools and no text", () => {
@@ -131,6 +132,7 @@ describe("memoryRunFileContent", () => {
       viewing: "",
       picksPlacement: "system",
       projectWrite: false,
+      sharedFilesWrite: false,
     });
     expect(memoryRunFileContent(undefined)).toEqual({
       tools: false,
@@ -139,6 +141,7 @@ describe("memoryRunFileContent", () => {
       viewing: "",
       picksPlacement: "system",
       projectWrite: false,
+      sharedFilesWrite: false,
     });
   });
 });

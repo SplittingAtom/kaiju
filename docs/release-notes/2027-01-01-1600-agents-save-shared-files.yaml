@@ -1,0 +1,5 @@
+title: Your agent can save to shared folders
+summary: The agent can add, replace, delete and move files in a shared folder attached to the conversation. A card shows the folder and a comparison of every file, and nothing is saved until you allow it.
+guide: internet-and-approvals/approvals.md#changes-to-shared-files
+audience: member
+icon: folder

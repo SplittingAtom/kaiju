@@ -96,6 +96,11 @@ export interface WorkspaceHooks {
    * manifest holds). Absent: `commit_project` answers `not_allowed`.
    */
   pushAll?(): Promise<unknown>;
+  /**
+   * Pull the server's changes now (KOBE-1211): after an agent's save, or its refusal because a
+   * shared file changed, the next read must find the new version.
+   */
+  pullNow?(): Promise<unknown>;
   /** Final push at shutdown. */
   flush(deadlineMs: number): Promise<unknown>;
   /**

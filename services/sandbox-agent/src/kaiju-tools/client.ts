@@ -2,6 +2,7 @@ import type { Duplex } from "node:stream";
 import { LineReader } from "./lines.js";
 import { parseMemoryReply } from "./memory-reply.js";
 import { parseProjectCommitReply } from "./project-reply.js";
+import { parseSharedFilesReply } from "./shared-files-tools.js";
 import { parseSkillDraftReply } from "./skill-draft-tool.js";
 import { parseSkillDraftToolReply } from "./skill-draft-agent-tools.js";
 import { parseAgentDraftToolReply } from "./agent-draft-agent-tools.js";
@@ -22,6 +23,7 @@ import {
   type ToolsRequest,
   type ToolsResponse,
   type ProjectCommitAnswer,
+  type SharedFilesAnswer,
   type SkillDraftAnswer,
   type SkillDraftToolAnswer,
   type AgentDraftToolAnswer,
@@ -38,6 +40,7 @@ export type ToolsOutcome =
   | MemoryReadAnswer
   | MemoryShowAnswer
   | ProjectCommitAnswer
+  | SharedFilesAnswer
   | SkillDraftAnswer
   | SkillDraftToolAnswer
   | AgentDraftToolAnswer
@@ -158,6 +161,7 @@ function parseResponse(line: string): ToolsResponse | undefined {
   if (!isRecord(value) || typeof value.id !== "string") return undefined;
   if (value.ok === true && "file_id" in value) return parseFileReply(value);
   if (value.ok === true && value.op === "project_commit") return parseProjectCommitReply(value);
+  if (value.ok === true && value.op === "shared_files") return parseSharedFilesReply(value);
   if (value.ok === true && value.op === "skill_draft_save") return parseSkillDraftReply(value);
   if (value.ok === true && value.op === "skill_draft_tool") return parseSkillDraftToolReply(value);
   if (value.ok === true && value.op === "agent_draft_tool") return parseAgentDraftToolReply(value);

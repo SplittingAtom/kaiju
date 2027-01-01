@@ -238,6 +238,7 @@ export class SandboxConnection implements RegisteredConnection {
         skillDraftTools: { count: 0 },
         agentDraftTools: { count: 0 },
         fileEdits: { count: 0 },
+        sharedFiles: { count: 0 },
         asks: { count: 0 },
       },
       allowed: this.#allowedArtifacts,

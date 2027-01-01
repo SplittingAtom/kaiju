@@ -1,4 +1,4 @@
-import { approvalModeSchema } from "@kaiju/protocol";
+import { approvalModeSchema, type RiskClass } from "@kaiju/protocol";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { Logger } from "pino";
 import { AppendError, appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
@@ -69,15 +69,15 @@ async function appendDenied(
   tool: string,
   runMaxEvents: number,
   code: NoPromptCode,
+  risk: RiskClass,
 ): Promise<void> {
-  // A scheduled run's report lists it (KOBE-178); the insert only takes scheduled runs. These
-  // server-side project writes are all `write` risk.
+  // A scheduled run's report lists it (KOBE-178); the insert only takes scheduled runs.
   await recordSkippedActionInTx(tx, {
     teamId: call.teamId,
     runId: call.runId,
     toolCallId: call.toolCallId,
     tool,
-    risk: "write",
+    risk,
     reason: code,
   });
   const run = await tx.execute<{ last_seq: number }>(sql`
@@ -112,9 +112,12 @@ export async function recordDeniedWrite(
   tool: string,
   runMaxEvents: number,
   code: NoPromptCode,
+  risk: RiskClass = "write",
 ): Promise<void> {
   try {
-    await withAppendTx(db, call.teamId, (tx) => appendDenied(tx, call, tool, runMaxEvents, code));
+    await withAppendTx(db, call.teamId, (tx) =>
+      appendDenied(tx, call, tool, runMaxEvents, code, risk),
+    );
   } catch (err) {
     if (!(err instanceof AppendError)) {
       log.warn({ err, run_id: call.runId }, "could not record the skipped project write");

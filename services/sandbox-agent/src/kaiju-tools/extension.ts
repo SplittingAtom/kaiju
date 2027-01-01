@@ -2,8 +2,14 @@ import { fstatSync } from "node:fs";
 import net from "node:net";
 import type { Duplex } from "node:stream";
 import { ToolsClient, type ToolsClientOptions } from "./client.js";
-import { installMemoryHooks, registerProjectHooks, type MemoryHooksApi } from "./memory-hooks.js";
+import {
+  installMemoryHooks,
+  registerProjectHooks,
+  registerSharedFilesHooks,
+  type MemoryHooksApi,
+} from "./memory-hooks.js";
 import { commitProjectTool } from "./project-commit-tool.js";
+import { sharedFilesTools } from "./shared-files-tools.js";
 import { recallTool, rememberTool, showMemoryItemTool } from "./memory-tools.js";
 import {
   MEMORY_FILE_ENV,
@@ -11,6 +17,7 @@ import {
   TOOLS_FILES_ENV,
   TOOLS_MEMORY_ENV,
   TOOLS_PROJECTS_ENV,
+  TOOLS_SHARED_FILES_ENV,
   TOOLS_SKILL_DRAFTS_ENV,
   TOOLS_SKILL_DRAFT_TOOLS_ENV,
   TOOLS_AGENT_DRAFT_TOOLS_ENV,
@@ -87,6 +94,13 @@ export function projectsEnabled(env: Record<string, string | undefined>): boolea
   return raw === "1";
 }
 
+/** Whether the agent announced `shared_file_tools` (KAIJU_TOOLS_SHARED_FILES=1, KOBE-1211); read once, removed. */
+export function sharedFilesEnabled(env: Record<string, string | undefined>): boolean {
+  const raw = env[TOOLS_SHARED_FILES_ENV];
+  Reflect.deleteProperty(env, TOOLS_SHARED_FILES_ENV);
+  return raw === "1";
+}
+
 /** Whether the agent announced `skill_drafts` (KAIJU_TOOLS_SKILL_DRAFTS=1, KOBE-442); read once, removed. */
 export function skillDraftsEnabled(env: Record<string, string | undefined>): boolean {
   const raw = env[TOOLS_SKILL_DRAFTS_ENV];
@@ -149,6 +163,8 @@ export function registerKaijuTools(
   options: {
     readonly files?: boolean;
     readonly projects?: boolean;
+    /** KOBE-1211: `save_shared_files` and `delete_shared_files`. */
+    readonly sharedFiles?: boolean;
     readonly skillDrafts?: boolean;
     /** KOBE-962: the agent skill draft tools. */
     readonly skillDraftTools?: boolean;
@@ -172,6 +188,11 @@ export function registerKaijuTools(
       pi.registerTool(commitProjectTool(transport));
       registerProjectHooks(pi as MemoryHooksApi, options.memoryFile);
     }
+  }
+  // KOBE-1211: listed only while the run has a place to save to; fail closed like the commit.
+  if (options.sharedFiles === true && pi.on && pi.getActiveTools && pi.setActiveTools) {
+    for (const tool of sharedFilesTools(transport)) pi.registerTool(tool);
+    registerSharedFilesHooks(pi as MemoryHooksApi, options.memoryFile);
   }
   if (options.skillDrafts === true) pi.registerTool(saveSkillDraftTool(transport));
   if (options.skillDraftTools === true)

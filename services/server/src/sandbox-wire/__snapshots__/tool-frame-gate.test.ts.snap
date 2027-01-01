@@ -1935,6 +1935,154 @@ exports[`tool frame gate: project.commit > refuses without the projects capabili
 }
 `;
 
+exports[`tool frame gate: shared_files.change > closes the connection for a run never leased here 1`] = `
+{
+  "answers": [],
+  "audits": [
+    {
+      "kind": "violation",
+      "reason": "unknown_run",
+    },
+  ],
+  "closed": 4007,
+  "errors": [
+    "unknown_run",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses a call the policy check did not allow (input_mismatch) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The files differ from the call that was allowed. Nothing was changed.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses a call the policy check did not allow (not_allowed) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "This tool call was not allowed for this tool. Nothing was changed.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses for a compaction run (KOBE-213) 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The run has ended. Nothing was changed.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [
+    "run_not_active",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses for a run that has ended 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "The run has ended. Nothing was changed.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [
+    "run_not_active",
+  ],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses past the in-flight cap without reaching the action 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "too_many_waiting",
+        "message": "Too many changes to shared files already wait for the user's approval, maybe in another conversation. Do not try again now: tell the user to answer those cards first. Nothing was changed.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
+exports[`tool frame gate: shared_files.change > refuses without the shared_file_tools capability 1`] = `
+{
+  "answers": [
+    {
+      "error": {
+        "code": "not_allowed",
+        "message": "This sandbox did not announce these tools.",
+      },
+      "ok": false,
+      "type": "shared_files.result",
+      "v": 1,
+    },
+  ],
+  "audits": [],
+  "closed": undefined,
+  "errors": [],
+  "executed": false,
+  "reached": [],
+}
+`;
+
 exports[`tool frame gate: skill.draft_save > closes the connection for a run never leased here 1`] = `
 {
   "answers": [],

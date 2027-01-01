@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { builtin, mcpTool } from "../testing/policy-fixtures.js";
 import {
+  allowGlobScoped,
   MAX_GLOB_SUBJECT_LENGTH,
   matchAgentToolEntry,
   matchArgPattern,
@@ -143,5 +144,14 @@ describe("agent tools.allow / tools.deny entries", () => {
     const tool = mcpTool("mcp__fs__delete", "destructive");
     expect(matchAgentToolEntry("mcp__fs__*:/etc*", tool, { path: "/tmp" }, "restrict")).toBe(true);
     expect(matchAgentToolEntry("mcp__fs__*:/tmp*", tool, { path: "/tmp" }, "loosen")).toBe(false);
+  });
+});
+
+describe("allowGlobScoped: tools that ask every time (KOBE-1211)", () => {
+  it("no allow rule can name them, in any spelling", () => {
+    for (const glob of ["save_shared_files", "delete_shared_files", "save\\_shared_files", "*"]) {
+      expect(allowGlobScoped(glob), glob).toBe(false);
+    }
+    expect(allowGlobScoped("share_file")).toBe(true);
   });
 });

@@ -133,6 +133,21 @@ export const BUILTIN_TOOLS: Readonly<Record<string, BuiltinTool>> = {
     open_world: false,
     primary_arg: "/message",
   },
+  /** KOBE-1211: shared-file-tools.ts. Both ask every time (`ALWAYS_ASK_TOOLS`). */
+  save_shared_files: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/folder",
+  },
+  delete_shared_files: {
+    source: "kaiju",
+    risk: "destructive",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/folder",
+  },
   /** KOBE-442: the member's private Workbench draft from `/workspace/skills/<folder>/`. */
   save_skill_draft: {
     source: "kaiju",

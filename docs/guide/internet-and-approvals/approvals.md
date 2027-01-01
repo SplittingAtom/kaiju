@@ -65,7 +65,8 @@ who started the run to answer."
 - An approval waits up to one hour, then expires and the run stops.
 - Stopping the run expires its waiting approvals.
 - Cards for risky actions have a red outline, a warning icon and a red **Allow**: connector tools
-  that can delete or overwrite, and admin changes that remove, revoke or turn something off.
+  that can delete or overwrite, and admin changes that remove, revoke or turn something off,
+  and deleting or moving shared files.
   Everything else uses the usual style.
 
 ### After you decide
@@ -94,7 +95,7 @@ waiting tools and asks you to confirm (**Allow all _N_** or **Deny all _N_**).
 
 - **Allow all** allows them together, each signed on its own. It is off, with the reason, when any
   of them could delete or overwrite, reaches outside Kaiju in ways that need their own decision,
-  writes project memory, commits to a project or is an admin change, or when your team turned it
+  writes project memory, commits to a project, changes shared files or is an admin change, or when your team turned it
   off.
 - **Deny all** denies each one exactly as its own **Deny** would, one after another; each denial is
   recorded on its own. If one can't be denied (it was answered meanwhile), the bar says how many
@@ -160,6 +161,28 @@ to. It always asks: rules that allow `commit_project` do not cover it, and it ca
 remembered.
 
 See [Git organizations](../admin/git-organizations.md).
+
+## Changes to shared files
+
+When the agent wants to save to a shared folder, or to a project that saves changes directly, the
+card says where, shows the agent's message and lists the files: new, replaced, deleted or moved. For a
+saved file it also says which of your files it comes from, and whether it is executable (a script or
+program).
+**Compare** shows a file as it is there now beside the agent's version (text files up to 1 MiB; a
+single file is compared at once). The exact input, with a fingerprint of every file, is below.
+
+- One card is one version: **Allow** saves all its files together, **Deny** none.
+- Only the contents you allowed are saved. If the agent's file changed while the card was open, or
+  someone changed the file in the folder, nothing is saved and the agent has to ask again.
+- It asks every time. These cards can't be remembered, no team rule allows them in advance, and they
+  are never part of **Allow all**.
+- Scheduled and automatic runs can't ask, so they never change shared files. A scheduled run lists
+  the call under **Skipped actions**.
+- Deleting, renaming and moving have a card of their own, with a red outline. Earlier versions stay
+  in the history.
+
+The agent can change only the folders attached to the conversation, and only where you can change
+them yourself.
 
 ## Remember an approval
 

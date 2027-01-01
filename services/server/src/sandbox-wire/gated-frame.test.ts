@@ -305,6 +305,7 @@ describe("tool frame types (KOBE-706)", () => {
       | "memory.read"
       | "memory.show"
       | "project.commit"
+      | "shared_files.change"
       | "file.edit_propose"
       | "file.open"
       | "notebook.run"

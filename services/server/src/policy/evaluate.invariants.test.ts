@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { APPROVAL_MODES, BUILTIN_TOOLS, type ToolDescriptor } from "@kaiju/protocol";
+import {
+  ALWAYS_ASK_TOOLS,
+  APPROVAL_MODES,
+  BUILTIN_TOOLS,
+  type ToolDescriptor,
+} from "@kaiju/protocol";
 import {
   builtin,
   ENABLED_ALL,
@@ -57,6 +62,25 @@ describe("evaluatePolicy: invariants over every combination", () => {
       });
       if (c.mode === "auto" || c.kind === "schedule") {
         expect(decision.effect, `${c.mode}/${c.kind}/${c.tool.name}`).not.toBe("require_approval");
+      }
+    }
+  });
+
+  it("a tool that asks every time is never allowed, by any rule, mode or Dangerous agent (KOBE-1211)", () => {
+    const always = combos.filter((c) => ALWAYS_ASK_TOOLS.includes(c.tool.name));
+    expect(always.length).toBeGreaterThan(0);
+    for (const c of always) {
+      for (const rules of [c.rules, allowEverything("team"), allowEverything("user")]) {
+        const { effect } = run({
+          tool: c.tool,
+          options: { mode: c.mode, kind: c.kind, dangerous: [c.tool.name] },
+          rules,
+          settings: c.settings,
+        });
+        const unattended = c.mode === "auto" || c.kind === "schedule";
+        expect(effect, `${c.mode}/${c.kind}/${c.tool.name}`).toBe(
+          unattended ? "deny" : "require_approval",
+        );
       }
     }
   });

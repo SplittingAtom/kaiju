@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ALWAYS_ASK_TOOLS,
   argPatternSchema,
   REMEMBER_SCOPE_LABELS,
   REMEMBER_SCOPES,
@@ -11,6 +12,7 @@ import {
 } from "@kaiju/protocol";
 import { eq, users, withTeam } from "@kaiju/db";
 import { threadLiveFor } from "../policy/live-rule.js";
+import { ALWAYS_ASKS_MESSAGE } from "../policy/patterns.js";
 import { rememberRefusal } from "../policy/remember.js";
 import { readTeamRememberLimits } from "../policy/remember-limits-store.js";
 import { isViewedFileAsk, VIEWED_FILE_NOT_REMEMBERED } from "../policy/viewed-file-guard.js";
@@ -68,6 +70,7 @@ export type RememberOptionsView = z.infer<typeof rememberOptionsViewSchema>;
 
 function cannotRemember(tool: ToolDescriptor | undefined): string | null {
   if (tool === undefined) return "This tool can't be remembered.";
+  if (ALWAYS_ASK_TOOLS.includes(tool.name)) return ALWAYS_ASKS_MESSAGE;
   if (tool.risk === "destructive") return "Tools that can delete data are never remembered.";
   return null;
 }

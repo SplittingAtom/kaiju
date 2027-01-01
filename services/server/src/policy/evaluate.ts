@@ -1,4 +1,5 @@
 import {
+  ALWAYS_ASK_TOOLS,
   APPROVAL_TTL_MS,
   type JsonObject,
   type PolicyDecision,
@@ -207,8 +208,15 @@ function noPromptReason(ctx: Prepared): PolicyReason {
   return { code: RISK_REASON[tool.risk], stage: "risk_class", message: `${tool.name} ${where}.` };
 }
 
+/**
+ * No allow rule counts for these (KOBE-1211). Such a rule is never loaded either
+ * (`allowGlobScoped`); this holds even if one is.
+ */
+const alwaysAsks = (ctx: Prepared): boolean => ALWAYS_ASK_TOOLS.includes(ctx.tool.name);
+
 /** The member's own remembered approval for this call, if one applies (interactive runs only). */
 function userAllow(ctx: Prepared): PolicyReason | undefined {
+  if (alwaysAsks(ctx)) return undefined;
   const binding = { thread_id: ctx.input.run.thread_id, run_id: ctx.input.run.run_id };
   const [rule] = matchingRules(
     ctx.rules.user,
@@ -225,6 +233,7 @@ function userAllow(ctx: Prepared): PolicyReason | undefined {
 
 /** Allow-listed for auto mode / scheduled runs: a team allow rule only (never a remembered one). */
 function allowListed(ctx: Prepared): PolicyReason | undefined {
+  if (alwaysAsks(ctx)) return undefined;
   const [team] = matchingRules(ctx.rules.team, "allow", ctx.tool, ctx.view, ctx.now);
   return (
     team &&
