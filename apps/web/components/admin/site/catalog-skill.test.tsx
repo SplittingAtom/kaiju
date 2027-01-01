@@ -190,7 +190,7 @@ describe("catalog skill view (ac-1)", () => {
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts).toHaveLength(1);
     // The package that was compared, so no other is published (KOBE-1189).
-    expect(JSON.parse(posts[0]?.body ?? "")).toEqual({ packageHash: "c".repeat(64) });
+    expect(JSON.parse(String(posts[0]?.body))).toEqual({ packageHash: "c".repeat(64) });
   });
 
   it("refuses editing a retired skill", async () => {
