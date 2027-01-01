@@ -7,9 +7,11 @@ import { createDraft, type DraftContext } from "../drafts/service.js";
 import { ImportError } from "../import/fetch.js";
 import { guardPacks } from "../import/pack-guard.js";
 import { checkFetchedFiles, IMPORT_PACK_CAPS } from "../import/service.js";
+import { CATALOG_JSON_PATH, readCatalogJson } from "../mirror/catalog-json.js";
 import { redact } from "../mirror/runner.js";
 import { plain } from "../repos/inspect.js";
 import { SkillRepoReadError, withSkillsRepo } from "../repos/read.js";
+import { compareSemver } from "../semver.js";
 
 /**
  * Skills back from a backup in git (KOBE-1195): what the branch holds now, and a private Workbench
@@ -75,6 +77,7 @@ export async function listBackup(
 ): Promise<BackedUpSkills> {
   const inUse = await taken();
   return reading(at, async (repo) => {
+    const index = readCatalogJson(await repo.rootFile(CATALOG_JSON_PATH));
     const skills: BackedUpSkill[] = [];
     for (const folder of repo.names) {
       const r = await checked(() => repo.files(folder));
@@ -83,13 +86,33 @@ export async function listBackup(
       skills.push({
         name: plain(folder, 64),
         description: typeof r === "string" ? null : plain(r.bundle.description, TEXT_MAX),
-        semver: typeof r === "string" ? null : (r.bundle.manifest?.version ?? null),
+        semver:
+          typeof r === "string"
+            ? null
+            : (r.bundle.manifest?.version ?? indexed(index[folder], r.bundle.packageHash)),
         exists: inUse.has(folder),
         problem: problem === null ? null : plain(problem, TEXT_MAX),
       });
     }
     return { commit: repo.commit, skills };
   });
+}
+
+/**
+ * The version the backup's index gives these exact files, for a skill without a manifest; null when
+ * someone changed them on the host. The highest, when two versions have the same files.
+ */
+function indexed(
+  versions: ReturnType<typeof readCatalogJson>[string] | undefined,
+  packageHash: string,
+): string | null {
+  return (
+    Object.entries(versions ?? {})
+      .filter(([, v]) => v.packageHash === packageHash)
+      .map(([semver]) => semver)
+      .sort(compareSemver)
+      .at(-1) ?? null
+  );
 }
 
 const WRONG_FOLDER = (name: string) => `Its SKILL.md names another skill (${name}).`;

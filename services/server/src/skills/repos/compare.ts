@@ -10,8 +10,8 @@ export interface HeldVersion {
 /** What the Catalog has under a repository skill's name. */
 export type CatalogSide =
   | { readonly kind: "free" }
-  /** Another skill, which keeps the name. */
-  | { readonly kind: "taken" }
+  /** Another skill, which keeps the name; `reserved`: Kaiju's own name, which the Catalog lacks. */
+  | { readonly kind: "taken"; readonly reserved?: boolean }
   /** The skill that came from this repository, with every version that did. */
   | { readonly kind: "ours"; readonly versions: readonly HeldVersion[] };
 
@@ -35,7 +35,9 @@ export function compare(
       state: "conflicting",
       problem: {
         code: "name_taken",
-        message: `Another skill in the Catalog is named ${name}. It stays; rename one of the two to get this one.`,
+        message: catalog.reserved
+          ? `${name} is the name of one of Kaiju's own skills, so it is not taken from this repository.`
+          : `Your Catalog already has a skill named ${name}. It stays as it is, and nothing is taken from this repository.`,
       },
     };
   if (catalog.kind === "free" || catalog.versions.length === 0) return { state: "new" };

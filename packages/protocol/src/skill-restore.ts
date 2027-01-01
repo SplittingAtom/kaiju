@@ -20,7 +20,7 @@ export type SkillRestore = z.infer<typeof skillRestoreSchema>;
 export interface BackedUpSkill {
   readonly name: string;
   readonly description: string | null;
-  /** From its kaiju.skill.yaml; null without one. */
+  /** From its kaiju.skill.yaml, else the backup's index; null when neither has it. */
   readonly semver: string | null;
   /** A skill with this name is here now, so it can't be brought back. */
   readonly exists: boolean;
