@@ -52,8 +52,9 @@ test("sections open together, resize, and are kept per member (WR-1..WR-3, WR-7)
       .locator("[data-kaiju-section]:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-kaiju-section")));
     expect(order.slice(0, 2)).toEqual(["projects", "my-files"]);
-    if (order.includes("memory")) expect(order[2]).toBe("memory");
-    for (const id of order.slice(order.includes("memory") ? 3 : 2)) expect(id).toMatch(/^app:/);
+    // Agent Notes (id `memory`) is the last section, below the apps (KOBE-1183).
+    if (order.includes("memory")) expect(order.at(-1)).toBe("memory");
+    for (const id of order.slice(2).filter((s) => s !== "memory")) expect(id).toMatch(/^app:/);
     // Each header controls its panel (aria-controls), a region named by the header.
     const panelId = await myFiles.getAttribute("aria-controls");
     await expect(page.locator(`#${panelId}`)).toHaveAttribute("role", "region");

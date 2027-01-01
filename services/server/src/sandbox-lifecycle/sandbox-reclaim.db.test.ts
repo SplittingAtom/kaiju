@@ -65,7 +65,7 @@ class Provider implements LifecycleProvider {
     return sandboxId ? { sandboxId } : {};
   };
 
-  deleteVolume = async (_team: unknown, pvc: string): Promise<void> => {
+  deleteVolume = async (_team: unknown, _userId: string, pvc: string): Promise<void> => {
     this.calls.push(`deleteVolume:${pvc}`);
   };
 }

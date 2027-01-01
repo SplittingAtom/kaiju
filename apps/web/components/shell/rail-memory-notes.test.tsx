@@ -81,7 +81,7 @@ describe("Memory in the Files panel", () => {
       ).toBe(true),
     );
     await new Promise((r) => setTimeout(r, 20));
-    expect(within(files).queryByRole("heading", { name: "Memory" })).toBeNull();
+    expect(within(files).queryByRole("heading", { name: "Agent Notes" })).toBeNull();
   });
 
   it("edits a note in the editor and saves it through the memory API, not the file API (KOBE-1055)", async () => {

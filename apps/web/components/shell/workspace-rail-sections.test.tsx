@@ -35,8 +35,8 @@ const SECTIONS: readonly RailSection[] = [
     content: <p>project rows</p>,
   },
   { id: "my-files", title: "My Files", icon: FolderIcon, keepMounted: true, content: <p>files</p> },
-  { id: "memory", title: "Memory", icon: BrainIcon, keepMounted: true, content: <p>notes</p> },
   { id: "app:lake", title: "Lake picker", icon: AppWindowIcon, content: <AppProbe /> },
+  { id: "memory", title: "Agent Notes", icon: BrainIcon, keepMounted: true, content: <p>notes</p> },
 ];
 
 function Harness({
@@ -76,13 +76,13 @@ describe("RailAccordion", () => {
       .getAllByRole("button")
       .filter((b) => b.hasAttribute("aria-expanded"))
       .map((b) => b.textContent);
-    expect(buttons).toEqual(["Projects3", "My Files", "Memory", "Lake picker"]);
+    expect(buttons).toEqual(["Projects3", "My Files", "Lake picker", "Agent Notes"]);
     const projects = header("Projects");
     expect(projects.getAttribute("aria-expanded")).toBe("true");
     const panel = document.getElementById(projects.getAttribute("aria-controls") ?? "");
     expect(panel?.getAttribute("role")).toBe("region");
     expect(panel?.getAttribute("aria-labelledby")).toBe(sectionHeaderId("projects"));
-    expect(header("Memory").getAttribute("aria-expanded")).toBe("false");
+    expect(header("Agent Notes").getAttribute("aria-expanded")).toBe("false");
     // WR-9: the header's actions sit beside the toggle, not inside it.
     expect(screen.getByRole("button", { name: "Manage projects" }).closest("h3")).toBeNull();
   });
@@ -94,7 +94,7 @@ describe("RailAccordion", () => {
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(header("My Files"));
     await user.keyboard("{End}");
-    expect(document.activeElement).toBe(header("Lake picker"));
+    expect(document.activeElement).toBe(header("Agent Notes"));
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(header("Projects"));
     await user.keyboard("{ArrowUp}{Home}");
@@ -161,8 +161,8 @@ describe("RailAccordion", () => {
     // The stored layout has two open: the phone shows the first only.
     expect(header("Projects").getAttribute("aria-expanded")).toBe("true");
     expect(header("My Files").getAttribute("aria-expanded")).toBe("false");
-    await user.click(header("Memory"));
-    expect(header("Memory").getAttribute("aria-expanded")).toBe("true");
+    await user.click(header("Agent Notes"));
+    expect(header("Agent Notes").getAttribute("aria-expanded")).toBe("true");
     expect(header("Projects").getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("separator")).toBeNull();
   });

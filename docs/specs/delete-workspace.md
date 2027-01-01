@@ -283,7 +283,9 @@ The Workspace is **read-only, not hidden** (Q3).
   connector and egress changes.
 - At approval, in this order: queued and active runs are cancelled through the existing cancel path
   (with a system message); schedules are paused with a new `paused_by = 'workspace_deletion'`;
-  sandboxes are hibernated (pods stop, claims and PVCs stay so a cancel loses nothing); run tokens
+  sandboxes are hibernated (pods stop, claims and PVCs stay so a cancel loses nothing) and the idle
+  warm-pool ones removed (KOBE-1164: nothing can use them, and the team reconcile no longer updates
+  their image; the next use after a cancel sets the pool back); run tokens
   revoked; open approvals and egress requests expire; the model sync drops the Workspace from the
   desired state, so Bifrost removes its team and virtual keys; open invitations are revoked.
 - Member notices (in Kobe and by email) at approval, 7 days before and 1 day before, and once at a

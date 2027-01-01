@@ -20,7 +20,7 @@ export const FIXED_SECTIONS: readonly FixedSectionId[] = ["projects", "my-files"
 export const SECTION_TITLES: Readonly<Record<FixedSectionId, string>> = {
   projects: "Projects",
   "my-files": "My Files",
-  memory: "Memory",
+  memory: "Agent Notes",
 };
 
 export interface RailLayout {
@@ -53,7 +53,10 @@ export function isSectionId(value: unknown): value is SectionId {
   return typeof value === "string" && SECTION_ID.test(value);
 }
 
-/** The sections on screen, in rail order (WR-1): Projects, My Files, Memory, then each app. */
+/**
+ * The sections on screen, in rail order (WR-1): Projects, My Files, each app, then
+ * Agent Notes last (KOBE-1183; its id stays `memory`, which stored layouts hold).
+ */
 export function sectionOrder(
   apps: readonly string[],
   { memory }: { readonly memory: boolean },
@@ -61,8 +64,8 @@ export function sectionOrder(
   return [
     "projects",
     "my-files",
-    ...(memory ? (["memory"] as const) : []),
     ...apps.map(appSectionId),
+    ...(memory ? (["memory"] as const) : []),
   ];
 }
 

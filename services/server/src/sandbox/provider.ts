@@ -68,6 +68,7 @@ export function createSandboxProvider(options: SandboxProviderOptions): SandboxP
   return {
     ensureTeam: team.ensureTeam,
     reconcileTeams: team.reconcileTeams,
+    stopSpares: team.stopSpares,
     ensureSandbox: claims.ensureSandbox,
     wakeSandbox: claims.wakeSandbox,
     awaitReady: readiness.awaitReady,

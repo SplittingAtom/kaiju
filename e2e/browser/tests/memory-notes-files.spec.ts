@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, filesSection, test } from "./support/chat.js";
 
 /**
- * KOBE-1053 (spec docs/specs/memory-notes-view.md MN-1, MN-2): the Workspace Rail's Memory section
+ * KOBE-1053 (spec docs/specs/memory-notes-view.md MN-1, MN-2): the Workspace Rail's Agent Notes section
  * (its own section since KOBE-1129).
  * Writes one personal note through `/v1/memory` (as the panel's own Save does), refreshes Files,
  * finds it under Memory › My notes in its folder, opens it as a tab in the artifact
@@ -54,7 +54,7 @@ test("Memory in Files: My notes in folders, a note opens read-only beside the ch
     const files = filesSection(page);
     await files.getByRole("button", { name: "Refresh files" }).click();
     // KOBE-1129 (WR-1): Memory is its own Workspace Rail section, after My Files.
-    await chat.openSection("Memory");
+    await chat.openSection("Agent Notes");
     const mine = files.getByRole("group", { name: "My notes" });
     await mine.getByRole("button", { name: folder, exact: true }).click();
     const row = mine.getByRole("button", { name: "Open note markets.md" });
@@ -79,14 +79,14 @@ test("Memory in Files: My notes in folders, a note opens read-only beside the ch
       contentType: "image/png",
     });
 
-    // A phone: the note opens from the drawer's Memory section as the full-screen sheet.
+    // A phone: the note opens from the drawer's Agent Notes section as the full-screen sheet.
     await page.getByRole("tab", { name: /markets\.md/ }).focus();
     await page.keyboard.press("Escape");
     await page.setViewportSize(PHONE);
     await page.getByRole("button", { name: "Show the Workspace Rail" }).click();
     const drawer = page.getByRole("dialog", { name: "Workspace Rail" });
     // WR-10: one section at a time on a phone; Memory may not be the one open.
-    await chat.openSection("Memory");
+    await chat.openSection("Agent Notes");
     const phoneMine = drawer.getByRole("group", { name: "My notes" });
     await expect(phoneMine).toBeVisible();
     const phoneRow = phoneMine.getByRole("button", { name: "Open note markets.md" });

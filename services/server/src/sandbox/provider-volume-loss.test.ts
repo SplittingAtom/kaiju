@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@kaiju/protocol/testing";
-import { createFakeKube, simulateAgentSandbox, type FakeKube } from "../testing/fake-kube.js";
+import {
+  createFakeKube,
+  simulateAgentSandbox,
+  type ControllerOptions,
+  type FakeKube,
+} from "../testing/fake-kube.js";
 import { SETTINGS, TEAM, USER, seedCluster } from "../testing/sandbox-fixtures.js";
 import { gateFor } from "../testing/sandbox-fixtures.js";
 import { createSandboxProvider, workspacePvcName } from "./provider.js";
@@ -17,10 +22,10 @@ const PVC = (name: string) => ({
   namespace: NS,
 });
 
-function setup() {
+function setup(options: ControllerOptions = {}) {
   const kube = createFakeKube();
   seedCluster(kube);
-  simulateAgentSandbox(kube, {});
+  simulateAgentSandbox(kube, options);
   const provider = createSandboxProvider({
     kube,
     isolation: gateFor(kube),
@@ -134,6 +139,40 @@ describe("discardLostVolume (KOBE-739)", () => {
     expect(kube.calls.some((c) => c.verb === "patch" && c.kind === "PersistentVolumeClaim")).toBe(
       false,
     );
+  });
+
+  it("discards a pool sandbox's volume only when its owners lead to the claim (KOBE-1182)", async () => {
+    const { kube, provider } = setup({ poolSandboxName: "kaiju-sandbox-wkxb9" });
+    const handle = await provider.ensureSandbox(TEAM, USER);
+    const pvc = seedLocalVolume(kube, handle.sandboxName, "compute4");
+    // No owner and no mark: refused before anything is deleted.
+    await expect(provider.discardLostVolume(TEAM, USER)).rejects.toThrow(/not.*belong/);
+    expect(kube.calls.some((c) => c.verb === "delete")).toBe(false);
+
+    const volume = kube.peek(PVC(pvc));
+    const sandbox = kube.all("Sandbox")[0];
+    if (!volume || !sandbox) throw new Error("not seeded");
+    kube.seed({
+      ...volume,
+      metadata: {
+        ...volume.metadata,
+        ownerReferences: [
+          {
+            apiVersion: sandbox.apiVersion,
+            kind: "Sandbox",
+            name: sandbox.metadata.name,
+            uid: sandbox.metadata.uid as string,
+            controller: true,
+          },
+        ],
+      },
+    });
+    await expect(provider.discardLostVolume(TEAM, USER)).resolves.toEqual({
+      sandboxId: handle.sandboxId,
+      pvc,
+    });
+    expect(kube.all("SandboxClaim")).toHaveLength(0);
+    expect(kube.peek(PVC(pvc))).toBeUndefined();
   });
 
   it("force-deletes a pod stuck on a missing node (it can never finish terminating)", async () => {

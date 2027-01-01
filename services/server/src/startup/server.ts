@@ -445,7 +445,9 @@ export async function startServer(
       : undefined;
   if (lifecycle) waker.set(lifecycle.waker);
   // An approved Workspace deletion hibernates the Workspace's sandboxes (KOBE-790).
-  if (lifecycle && deps) deps.teamHibernator.set(lifecycle);
+  if (lifecycle && deps) {
+    deps.teamHibernator.set(lifecycle, providerRuntime?.provider);
+  }
   // KOBE-931: the System health routes reach this process's runner through the handle.
   const systemHealth =
     isServer && deps
