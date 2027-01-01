@@ -10,11 +10,11 @@ import { compareSemver } from "./semver.js";
 import { sha256Hex } from "./storage.js";
 
 /**
- * Every Kaiju skill version ever published, by name and semver, with its bytes (KOBE-317, review
- * S5). **Append only: never edit or remove a line.** A Site that holds a version refuses other
- * bytes under it (kaiju-seed.ts `version_reused`), so changing a published version's files would
- * leave Sites with different content under one name@semver. To change a skill: raise `version`
- * in its manifest and add a line here; the newest line must be what ships.
+ * The Kaiju skill versions published before the skills moved to the KaijuSiteSkills repository
+ * (KOBE-1187), by name and semver, with their bytes (KOBE-317, review S5). **Never edit a line.** A
+ * Site that holds a version refuses other bytes under it (kaiju-seed.ts `version_reused`). Later
+ * versions need no line: that repository's pull request check refuses changed files under an
+ * unchanged version (`repo-rules.ts`).
  */
 const PUBLISHED: Record<string, Record<string, { runtime: string; package: string }>> = {
   "data-analysis": {
@@ -150,17 +150,18 @@ describe("the Kaiju package set (KOBE-317)", () => {
     }
   });
 
-  it("ships the newest published version of each skill, with that version's bytes", async () => {
+  it("never ships other bytes under a published version, nor an older version", async () => {
     for (const p of await loadKaijuPackages()) {
       const versions = PUBLISHED[p.name] ?? {};
       const newest = Object.keys(versions).sort(compareSemver).at(-1);
-      expect(p.semver, `${p.name}: ship the newest line, or add a line for ${p.semver}`).toBe(
-        newest,
-      );
-      expect(
-        { runtime: sha256Hex(p.bundle.zip), package: p.bundle.packageHash },
-        `${p.name}@${p.semver} changed its bytes: raise its version instead`,
-      ).toEqual(versions[p.semver]);
+      if (newest !== undefined)
+        expect(compareSemver(p.semver, newest), p.name).toBeGreaterThanOrEqual(0);
+      const published = versions[p.semver];
+      if (published)
+        expect(
+          { runtime: sha256Hex(p.bundle.zip), package: p.bundle.packageHash },
+          `${p.name}@${p.semver} changed its bytes: raise its version instead`,
+        ).toEqual(published);
     }
   });
 

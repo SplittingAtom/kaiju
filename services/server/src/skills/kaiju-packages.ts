@@ -9,7 +9,8 @@ import { validateZipBundle, type ValidBundle } from "./bundle.js";
  * directory per skill under `services/server/builtin-skills/<name>/`, shipped with the server
  * image (so a Kaiju release updates them without a sandbox image rebuild). Each holds the skill's
  * files and a manifest (`kaiju.skill.yaml` since KOBE-833) whose `version` is the catalog semver:
- * changing a skill's files means raising it (`kaiju-packages.test.ts` holds each version's hash).
+ * changing a skill's files means raising it. The directory is a copy of the KaijuSiteSkills
+ * repository at a fixed commit (KOBE-1187, `scripts/site-skills.mjs`): the skills are edited there.
  *
  * Every package goes through the upload's own checks (`validateZipBundle`: limits, paths,
  * SKILL.md, manifest), so a Kaiju skill is held to the rules a member's upload is.

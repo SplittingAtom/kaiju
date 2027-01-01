@@ -112,6 +112,8 @@ jobs:
         run: node --test scripts/eslint/no-test-sleep.test.mjs
       - name: The web vitals' page list matches the web app's pages (KOBE-1082)
         run: node --test scripts/web-routes.test.mjs
+      - name: The Site default skills are the KaijuSiteSkills repository's, at the recorded commit (KOBE-1187)
+        run: node scripts/site-skills.mjs check --remote
       - name: The ledger index generator (KOBE-1051)
         run: node --test scripts/ledger-index.test.mjs
       - run: pnpm format:check
