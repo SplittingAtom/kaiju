@@ -128,7 +128,9 @@ describe("project API", () => {
     ).toBe(true);
     expect(projectSchema.safeParse({ ...project, repo_conversion: "running" }).success).toBe(true);
     expect(projectSchema.safeParse({ ...project, repo_conversion: "failed" }).success).toBe(true);
-    expect(projectSchema.safeParse({ ...project, kind: "folder" }).success).toBe(false);
+    // KOBE-1201 (SF1): a shared folder is the third kind.
+    expect(projectSchema.safeParse({ ...project, kind: "folder" }).success).toBe(true);
+    expect(projectSchema.safeParse({ ...project, kind: "other" }).success).toBe(false);
     expect(projectSchema.safeParse({ ...project, repo_conversion: "completed" }).success).toBe(
       false,
     );
