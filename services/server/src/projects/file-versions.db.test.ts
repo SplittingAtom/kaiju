@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { sql, withTeam } from "@kaiju/db";
+import { lockLegalHolds, sql, withTeam, type KaijuTx } from "@kaiju/db";
 import { deleteReleasedBlobs } from "../retention/blobs.js";
 import { blobRecorder } from "../retention/job.js";
 import {
@@ -194,6 +194,83 @@ describe("versions stored as changes (KOBE-1199)", () => {
       });
     },
   );
+
+  it("keeps every kept version exact while writers and a pruner run at once (ac-5)", async () => {
+    const w = await world();
+    const { team, project } = w;
+    const lockProject = (tx: KaijuTx) =>
+      tx.execute(sql`SELECT 1 FROM projects WHERE team_id = ${team} AND id = ${project.id}
+                        FOR UPDATE`);
+    const written = new Map<string, Tree>();
+    const dropped = new Set<string>();
+    const writer = async (seed: number) => {
+      const pick = random(seed);
+      for (let i = 0; i < 30; i += 1) {
+        const [id, tree] = await withTeam(fx.db, team, async (tx) => {
+          await lockProject(tx);
+          const next = new Map(await currentTree(tx, team, project.id));
+          for (let edits = 0; edits < 3; edits += 1) {
+            const path = `f${pick(20)}.md`;
+            if (pick(4) === 0) next.delete(path);
+            else next.set(path, file(w, path, `content ${pick(30)}`));
+          }
+          const { commitId } = await writeCommit(tx, {
+            teamId: team,
+            projectId: project.id,
+            tree: next,
+            author: { userId: w.people.alice.id, kind: "user" },
+            message: "save",
+          });
+          return [commitId, next] as const;
+        });
+        written.set(id, tree);
+      }
+    };
+    // As the retention job does: the hold lock, then the project, then any versions but the head.
+    const prune = async (pick: (n: number) => number) => {
+      const gone = await withTeam(fx.db, team, async (tx) => {
+        await lockLegalHolds(tx);
+        await lockProject(tx);
+        const old = await tx.execute<{ id: string }>(sql`
+          SELECT c.id FROM project_commits c JOIN projects p
+              ON p.team_id = c.team_id AND p.id = c.project_id
+           WHERE c.team_id = ${team} AND c.project_id = ${project.id} AND c.id <> p.head_commit_id
+           ORDER BY c.seq`);
+        const doomed = old.rows.map((r) => r.id).filter(() => pick(3) === 0);
+        const res = await dropCommits(tx, team, project.id, doomed);
+        await refreshProjectStorage(tx, team, project.id);
+        await queueProjectBlobs(tx, team, project.id, w.people.alice.id, res.released);
+        return res.commits;
+      });
+      for (const id of gone) dropped.add(id);
+    };
+    let writing = true;
+    const pruner = async () => {
+      const pick = random(99);
+      while (writing) await prune(pick);
+    };
+    const writers = Promise.all([1, 2, 3].map(writer)).finally(() => {
+      writing = false;
+    });
+    await Promise.all([writers, pruner()]);
+
+    expect(written.size).toBe(90);
+    expect(dropped.size).toBeGreaterThan(0);
+    const kept = [...written].filter(([id]) => !dropped.has(id));
+    const named = new Set<string>();
+    for (const [id, tree] of kept) {
+      expect(await at(w, id)).toEqual(plain(tree));
+      for (const f of tree.values()) named.add(f.blobRef);
+    }
+    const queued = await fx.admin.query<{ key: string }>(
+      `SELECT key FROM retention_blob_deletions WHERE team_id = $1`,
+      [team],
+    );
+    expect(queued.rows.map((r) => r.key).filter((k) => named.has(k))).toEqual([]);
+    const counted = await counters(w);
+    await withTeam(fx.db, team, (tx) => refreshProjectStorage(tx, team, project.id));
+    expect(counted).toEqual(await counters(w));
+  });
 
   it("writes rows for the change, not the folder: one file of 1,000 (ac-1)", async () => {
     const w = await world();
