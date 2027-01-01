@@ -23,6 +23,7 @@ import { redact } from "../mirror/runner.js";
 import { lockDefaultSet } from "../default-target.js";
 import { recordShipped } from "../kaiju-seed.js";
 import { inspectSkill, plain, type InspectedSkill } from "./inspect.js";
+import { dueBackups, pushTopicRepo } from "./push.js";
 import { SkillRepoReadError, withSkillsRepo } from "./read.js";
 import { syncTopicTag } from "./topic.js";
 import {
@@ -120,7 +121,8 @@ export class SkillRepoChecker {
 
   private async sweepLocked(): Promise<SweepCounts> {
     const due = await this.due();
-    if (due.length === 0) return { checked: 0, failed: 0 };
+    if (due.length === 0 && (await dueBackups(this.deps.db, this.now())).length === 0)
+      return { checked: 0, failed: 0 };
     const lock = createPgReconcileLock(
       this.deps.pool,
       (err) => logger.warn({ err }, "skills repo lock connection problem"),
@@ -131,6 +133,9 @@ export class SkillRepoChecker {
       // Read again under the lock: another replica may just have checked them.
       const rows = await this.due();
       for (const row of rows) if (!(await this.check(row))) failed += 1;
+      // The tags backed up to their repository, under the same lock (KOBE-1197).
+      for (const row of await dueBackups(this.deps.db, this.now()))
+        if (!(await pushTopicRepo(this.deps, row, () => this.now()))) failed += 1;
       return { checked: rows.length, failed };
     });
     return r.ran ? r.value : { checked: 0, failed: 0 };
@@ -277,7 +282,7 @@ export class SkillRepoChecker {
 
   private async recordFailure(
     row: SkillRepoRow,
-    code: SkillRepoError,
+    code: Exclude<SkillRepoError, "push_failed">,
     message: string,
   ): Promise<void> {
     logger.warn({ skillRepoId: row.id, code, error: message }, "skills repo could not be read");

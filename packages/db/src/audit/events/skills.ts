@@ -234,6 +234,34 @@ export const SKILLS_EVENTS = {
     kept: count,
     lost: count,
   }),
+  /** A Site admin changed the direction of a tag's repository (KOBE-1197); `get` decides nothing yet. */
+  "skill.repo.direction_changed": event("site", {
+    repoId: id,
+    tagId: id,
+    direction: z.enum(["get", "back_up"]),
+  }),
+  /** A Site admin said that the tag's skills may go to a repository anyone can read. */
+  "skill.repo.public_confirmed": event("site", { repoId: id, url: z.string().max(2048) }),
+  /** A Catalog version of a tagged skill was pushed to the tag's repository (system, KOBE-1197). */
+  "skill.repo.pushed": event("site", {
+    repoId: id,
+    registryVersionId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  }),
+  /** A skill without the tag, or withdrawn, was removed from the repository in a new commit (system). */
+  "skill.repo.push_removed": event("site", {
+    repoId: id,
+    name: catalogName,
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  }),
+  /** A push failed: a version's, or without one the whole repository's; the first of a streak (system). */
+  "skill.repo.push_failed": event("site", {
+    repoId: id,
+    registryVersionId: id.optional(),
+    error: z.string().max(500),
+  }),
   /** A Site admin took the repository off the tag; its skills keep the tag. */
   "skill.repo.removed": event("site", {
     repoId: id,
@@ -458,8 +486,44 @@ export const SKILLS_EVENTS = {
     semver: z.string().max(32),
     error: z.string().max(500),
   }),
+  /** A Site admin stored or removed the backup's token (KOBE-1193); never the token. */
+  "registry.mirror.token_changed": event("site", {
+    host: z.string().max(253),
+    signIn: z.enum(["set", "removed"]),
+  }),
+  /** A Site admin said that the backup's repository may be public, before the first push to it. */
+  "registry.mirror.public_confirmed": event("site", { url: z.string().max(512) }),
+  /** A Site admin brought a skill back from the Catalog's backup as their own draft (KOBE-1195). */
+  "registry.mirror.restored": event("site", {
+    draftId: id,
+    teamId: id,
+    name: catalogName,
+    commit: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
   /** A Site admin asked the mirror to retry its failed versions now (KOBE-343). */
   "registry.mirror.retried": event("site", { versions: count }),
+  /**
+   * A Workspace's backup of its own skills to git (KOBE-1194), by ids only: the repository's and the
+   * skills' names stay in the Workspace. `failed` is recorded on the first failure of a streak.
+   */
+  "skill.backup.set": event("team", { connectionId: id, hostRepoId: z.string().max(64) }),
+  "skill.backup.removed": event("team", { connectionId: id, hostRepoId: z.string().max(64) }),
+  "skill.backup.pushed": event("team", {
+    skillId: id,
+    version: z.number().int().positive(),
+    commitSha: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
+  "skill.backup.failed": event("team", {
+    skillId: id.optional(),
+    version: z.number().int().positive().optional(),
+  }),
+  /** A Workspace admin brought a skill back from the backup as their own draft (KOBE-1195). */
+  "skill.backup.restored": event("team", {
+    draftId: id,
+    connectionId: id,
+    hostRepoId: z.string().max(64),
+    commitSha: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
   /** A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23). */
   "registry.evals_rerun": event("site", { registryVersionId: id, evalRunId: id, teamId: id }),
   /** A reviewer cancelled a re-run; the version's history keeps it (KOBE-335 review M3). */
@@ -859,7 +923,7 @@ export const SKILLS_EVENTS = {
   "skill.draft.created": event("team", {
     draftId: id,
     name: catalogName,
-    startedFrom: z.enum(["blank", "template", "thread", "fork", "upload", "git"]),
+    startedFrom: z.enum(["blank", "template", "thread", "fork", "upload", "git", "backup"]),
     /** A fork's parent: the version copied (KOBE-322 review N3). */
     parent: z
       .strictObject({

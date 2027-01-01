@@ -52,13 +52,25 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`registryVersionId`, `name`, `semver`, `error`",
     when: "The git mirror could not push a version; recorded on the first failure of a streak, retries back off silently; the error never holds the token (system; KOBE-343)",
   },
+  "registry.mirror.public_confirmed": {
+    fields: "`url`",
+    when: "A Site admin confirmed that the Catalog's backup may go to a repository anyone can read, before the first push (KOBE-1193)",
+  },
   "registry.mirror.pushed": {
     fields: "`registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?`",
     when: "The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29)",
   },
+  "registry.mirror.restored": {
+    fields: "`draftId`, `teamId` (the Workspace of the draft), `name`, `commit`",
+    when: "A Site admin brought a skill back from the Catalog's backup as a private draft (KOBE-1195)",
+  },
   "registry.mirror.retried": {
     fields: "`versions`",
     when: "A Site admin asked the mirror to retry its failed versions now (KOBE-343)",
+  },
+  "registry.mirror.token_changed": {
+    fields: "`host`, `signIn` (set or removed)",
+    when: "A Site admin stored or removed the token of the Catalog's backup in the console; never the token (KOBE-1193)",
   },
   "registry.rejected": {
     fields: "`registryVersionId`, `blocked`",
@@ -104,6 +116,26 @@ export const SKILLS_EVENT_DOCS = {
   "skill.access.changed": {
     fields: "`skillId`, `slug`, `access`, `previous`",
     when: "A team skill's access mode changed: Available, On by default, Required (Team admins only) or Hidden (KOBE-316)",
+  },
+  "skill.backup.failed": {
+    fields: "`skillId?`, `version?`",
+    when: "The Workspace's skill backup could not push a version, or (without one) could not reach the repository; recorded on the first failure of a streak, never with names or the error (system; KOBE-1194)",
+  },
+  "skill.backup.pushed": {
+    fields: "`skillId`, `version`, `commitSha`",
+    when: "The Workspace's skill backup pushed a published version to git (system; KOBE-1194)",
+  },
+  "skill.backup.removed": {
+    fields: "`connectionId`, `hostRepoId`",
+    when: "A Workspace admin turned the Workspace's skill backup off; what was pushed stays in the repository (KOBE-1194)",
+  },
+  "skill.backup.restored": {
+    fields: "`draftId`, `connectionId`, `hostRepoId`, `commitSha`",
+    when: "A Workspace admin brought a skill back from the Workspace's backup as a private draft (KOBE-1195)",
+  },
+  "skill.backup.set": {
+    fields: "`connectionId`, `hostRepoId`",
+    when: "A Workspace admin chose the repository that the Workspace's published skills are backed up to (KOBE-1194)",
   },
   "skill.blocklist.added": {
     fields: "`bundleHash`",
@@ -350,6 +382,26 @@ export const SKILLS_EVENT_DOCS = {
     fields:
       "`repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone`",
     when: "A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188)",
+  },
+  "skill.repo.direction_changed": {
+    fields: "`repoId`, `tagId`, `direction`",
+    when: "A Site admin changed whether a topic tag gets its skills from its repository or is backed up to it (KOBE-1197)",
+  },
+  "skill.repo.public_confirmed": {
+    fields: "`repoId`, `url`",
+    when: "A Site admin confirmed that a topic tag's skills may go to a repository anyone can read, before the first push (KOBE-1197)",
+  },
+  "skill.repo.push_failed": {
+    fields: "`repoId`, `registryVersionId?`, `error`",
+    when: "A push to a topic tag's repository failed, for one version or for all; the first of a streak, and the error never holds the token (system, KOBE-1197)",
+  },
+  "skill.repo.push_removed": {
+    fields: "`repoId`, `name`, `commit`",
+    when: "A skill that lost the topic tag or was withdrawn was removed from the tag's repository in a new commit (system, KOBE-1197)",
+  },
+  "skill.repo.pushed": {
+    fields: "`repoId`, `registryVersionId`, `name`, `semver`, `commit`",
+    when: "An approved Catalog version of a tagged skill was pushed to the topic tag's repository (system, KOBE-1197)",
   },
   "skill.repo.removed": {
     fields: "`repoId`, `tagId`, `tag`, `url`",

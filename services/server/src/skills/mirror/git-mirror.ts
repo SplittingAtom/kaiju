@@ -36,6 +36,10 @@ export interface MirrorVersionInput {
   readonly semver: string;
   readonly runtimeHash: string;
   readonly packageHash: string;
+  /** Another tag than `<name>/v<semver>`, for a second skill that got a freed name (KOBE-1194). */
+  readonly tag?: string;
+  /** A newer version is there already: that one stays in `skills/<name>/` (KOBE-1194). */
+  readonly behind?: boolean;
   /** The package files, `provenance.json` included, as they go under `skills/<name>/`. */
   readonly files: PackageFiles;
 }
@@ -56,12 +60,25 @@ export class MirrorVersionError extends Error {
   }
 }
 
+export interface MirrorLabels {
+  readonly about: string;
+  readonly trailer: string;
+}
+
+const CATALOG_LABELS: MirrorLabels = {
+  about:
+    "An approved Kaiju catalog version, mirrored one way: Kaiju never reads this repository back.",
+  trailer: "Kobe-Registry-Version",
+};
+
 export interface MirrorRemote {
   readonly url: string;
   readonly branch: string;
   readonly http: HttpClient;
   readonly author: MirrorAuthor;
   readonly now?: () => Date;
+  /** What the commits say they hold, and the trailer naming a version; default: the Catalog's. */
+  readonly labels?: MirrorLabels;
   /** `name@semver` versions to leave out of `catalog.json` (withdrawn, see mirror-store.ts). */
   readonly withdrawn?: ReadonlySet<string>;
 }
@@ -130,7 +147,7 @@ export class MirrorSession {
 
   /** Mirrors one version: its commit (new or found) and its tag, both on the remote. */
   async mirror(v: MirrorVersionInput): Promise<MirroredVersion> {
-    const tagName = mirrorTagName(v.name, v.semver);
+    const tagName = v.tag ?? mirrorTagName(v.name, v.semver);
     const tagRef = `refs/tags/${tagName}`;
     const tree = await this.writeFiles(v.files);
     const existingTag = this.tags.get(tagRef);
@@ -144,9 +161,23 @@ export class MirrorSession {
       await this.commitCatalog(this.catalogEntry(v, tagName), `${v.name} v${v.semver} listed`);
       return { commit, tag: tagName, tree, existing: true };
     }
+    const newer = v.behind && this.head ? await this.skillTreeAt(this.head, v.name) : null;
     const commit = (await this.findCommitted(v, tree)) ?? (await this.commit(v, tree, tagName));
     await this.pushTag(v, tagName, commit);
+    if (newer && newer !== tree) await this.restoreSkill(v.name, newer);
     return { commit, tag: tagName, tree, existing: false };
+  }
+
+  /** A commit that puts a newer version of a skill back after an older one got its tag. */
+  private async restoreSkill(name: string, tree: string): Promise<void> {
+    const base = (await git.readCommit({ fs, dir: this.dir, oid: this.head as string })).commit;
+    const root = await this.setPath(base.tree, ["skills", name], {
+      mode: TREE,
+      path: name,
+      type: "tree",
+      oid: tree,
+    });
+    await this.commitTree(root, [`${name}: back to its newest version`, ""]);
   }
 
   /**
@@ -155,6 +186,52 @@ export class MirrorSession {
    */
   async withdrawFromCatalog(): Promise<string | null> {
     return this.commitCatalog(null, "Withdraw versions from catalog.json");
+  }
+
+  /**
+   * Makes `skills/<name>/` exactly this version's files (KOBE-1197): after an older version got its
+   * tag, when a version was withdrawn, or when a skill came back whose tags were there already.
+   */
+  async place(v: MirrorVersionInput): Promise<void> {
+    const tree = await this.writeFiles(v.files);
+    if (!this.head || (await this.skillTreeAt(this.head, v.name)) === tree) return;
+    await this.restoreSkill(v.name, tree);
+  }
+
+  /**
+   * Takes skills out of the branch and `catalog.json` in one new commit (KOBE-1197); their older
+   * commits and tags stay. Null: none of them was there.
+   */
+  async remove(names: readonly string[]): Promise<string | null> {
+    if (!this.head) return null;
+    const base = (await git.readCommit({ fs, dir: this.dir, oid: this.head })).commit.tree;
+    const rootEntries = (await git.readTree({ fs, dir: this.dir, oid: base })).tree;
+    const skills = rootEntries.find((e) => e.path === "skills" && e.type === "tree");
+    const entries = skills ? (await git.readTree({ fs, dir: this.dir, oid: skills.oid })).tree : [];
+    const gone = entries.filter((e) => names.includes(e.path)).map((e) => e.path);
+    if (gone.length === 0) return null;
+    const kept = entries.filter((e) => !gone.includes(e.path));
+    const without = await this.setPath(base, ["skills"], {
+      mode: TREE,
+      path: "skills",
+      type: "tree",
+      oid: await git.writeTree({ fs, dir: this.dir, tree: kept }),
+    });
+    const index = readCatalogJson(await this.readCatalog(base));
+    const root = await this.setPath(without, [CATALOG_JSON_PATH], {
+      mode: BLOB,
+      path: CATALOG_JSON_PATH,
+      type: "blob",
+      oid: await git.writeBlob({
+        fs,
+        dir: this.dir,
+        blob: writeCatalogJson(
+          Object.fromEntries(Object.entries(index).filter(([name]) => !gone.includes(name))),
+          null,
+        ),
+      }),
+    });
+    return this.commitTree(root, [`Remove ${gone.join(", ")}`, ""]);
   }
 
   private catalogEntry(v: MirrorVersionInput, tagName: string): CatalogEntry {
@@ -266,7 +343,7 @@ export class MirrorSession {
   /** A commit on the fetched branch for this version with exactly this tree, if any. */
   private async findCommitted(v: MirrorVersionInput, tree: string): Promise<string | null> {
     if (!this.head) return null;
-    const trailer = `Kobe-Registry-Version: ${v.registryVersionId}`;
+    const trailer = this.trailer(v);
     let log: Awaited<ReturnType<typeof git.log>>;
     try {
       log = await git.log({ fs, dir: this.dir, ref: this.head, depth: MIRROR_HISTORY_DEPTH });
@@ -280,6 +357,14 @@ export class MirrorSession {
       if ((await this.skillTreeAt(entry.oid, v.name)) === tree) return entry.oid;
     }
     return null;
+  }
+
+  private get labels(): MirrorLabels {
+    return this.remote.labels ?? CATALOG_LABELS;
+  }
+
+  private trailer(v: MirrorVersionInput): string {
+    return `${this.labels.trailer}: ${v.registryVersionId}`;
   }
 
   private signature() {
@@ -346,9 +431,9 @@ export class MirrorSession {
     return this.commitTree(root, [
       `${v.name} v${v.semver}`,
       "",
-      "An approved Kaiju catalog version, mirrored one way: Kaiju never reads this repository back.",
+      this.labels.about,
       "",
-      `Kobe-Registry-Version: ${v.registryVersionId}`,
+      this.trailer(v),
       `Kobe-Runtime-Hash: ${v.runtimeHash}`,
       `Kobe-Package-Hash: ${v.packageHash}`,
       "",
@@ -367,7 +452,7 @@ export class MirrorSession {
         message: [
           `${v.name} ${v.semver}`,
           "",
-          `Kobe-Registry-Version: ${v.registryVersionId}`,
+          this.trailer(v),
           `Kobe-Runtime-Hash: ${v.runtimeHash}`,
           `Kobe-Package-Hash: ${v.packageHash}`,
           "",

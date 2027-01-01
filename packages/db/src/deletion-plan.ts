@@ -195,6 +195,9 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   team_skill_optouts: batch("agents-skills", 11),
   team_skill_blocks: batch("agents-skills", 12),
   member_skill_enablements: batch("agents-skills", 13),
+  // Goes with the git connection (memberships step), so nothing is pushed after that.
+  team_skill_backups: cascade("git_connections"),
+  team_skill_backup_versions: cascade("team_skill_backups"),
   team_skill_reviews: batch("agents-skills", 14),
   team_skill_settings: batch("agents-skills", 15),
   team_agent_roster: batch("agents-skills", 16),

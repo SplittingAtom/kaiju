@@ -22,13 +22,14 @@ import {
 import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
-import { SkillMirrorStatusPanel } from "./skill-mirror-status";
+import { SkillBackup } from "./skill-backup";
 import { SKILL_REVIEWERS_HREF } from "./skill-review-evidence";
 
 /**
  * Registry settings (KOBE-330, SK20, SK21): the Registry team that runs all site-side work (until
  * it is named the Registry is "not ready" and Approve is disabled), the Site judge, the submission
- * rules, eval limits, the import allowlist, the external scanner and the git mirror. Site admins
+ * rules, eval limits, the import allowlist, the external scanner and the backup to git
+ * (its own form, KOBE-1193). Site admins
  * only; every save is audited.
  */
 export const NOT_READY =
@@ -68,7 +69,7 @@ export function SkillRegistryPage() {
               onSaved={reload}
             />
             <MutationStatus error={mutation.error} notice={mutation.notice} />
-            {settings.mirror.enabled && <SkillMirrorStatusPanel key={settings.updatedAt} />}
+            <SkillBackup />
           </>
         )}
       </ResourceView>
@@ -104,9 +105,6 @@ function draftOf(s: RegistrySettings): Draft {
     requireFreshScorecard: String(s.submissionRules.requireFreshScorecard),
     importAllowlist: s.importAllowlist.join("\n"),
     external: String(s.scanner.external),
-    mirrorEnabled: String(s.mirror.enabled),
-    mirrorUrl: s.mirror.url ?? "",
-    mirrorBranch: s.mirror.branch ?? "",
   };
 }
 
@@ -139,11 +137,6 @@ export function updateOf(saved: RegistrySettings, d: Draft): RegistrySettingsUpd
       .map((h) => h.trim().toLowerCase())
       .filter((h) => h !== ""),
     scanner: { external: bool("external") },
-    mirror: {
-      enabled: bool("mirrorEnabled"),
-      ...(d.mirrorUrl?.trim() ? { url: d.mirrorUrl.trim() } : {}),
-      ...(d.mirrorBranch?.trim() ? { branch: d.mirrorBranch.trim() } : {}),
-    },
   };
   const before = {
     judgeAlias: saved.judgeAlias,
@@ -151,7 +144,6 @@ export function updateOf(saved: RegistrySettings, d: Draft): RegistrySettingsUpd
     evalLimits: saved.evalLimits,
     importAllowlist: saved.importAllowlist,
     scanner: saved.scanner,
-    mirror: saved.mirror,
   };
   const same = (a: unknown, b: unknown) => stable(a) === stable(b);
   return Object.fromEntries(
@@ -224,7 +216,7 @@ function RegistryForm({
           </Field>
         ))}
       </ChoiceGroup>
-      <ChoiceGroup legend="Import, scanner and mirror" stacked className="my-4">
+      <ChoiceGroup legend="Import and scanner" stacked className="my-4">
         <Field
           label="Import allowlist (one host per line)"
           hint="Skills can be imported only from these: a host (github.com) or a host and an owner (github.com/acme). Add each host to the egress ceiling too: imports go through the egress proxy."
@@ -236,17 +228,6 @@ function RegistryForm({
           checked={draft.external === "true"}
           onChange={toggle("external")}
         />
-        <Checkbox
-          label="Mirror the catalog to git"
-          checked={draft.mirrorEnabled === "true"}
-          onChange={toggle("mirrorEnabled")}
-        />
-        <Field label="Mirror URL (https)">
-          <TextInput value={draft.mirrorUrl} onChange={set("mirrorUrl")} />
-        </Field>
-        <Field label="Mirror branch">
-          <TextInput value={draft.mirrorBranch} onChange={set("mirrorBranch")} />
-        </Field>
       </ChoiceGroup>
       <Button type="submit" variant="primary" disabled={mutation.pending || !dirty}>
         Save

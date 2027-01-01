@@ -476,8 +476,11 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `registry.evals_rerun` | site | `registryVersionId`, `evalRunId`, `teamId` | A reviewer started the Registry team's re-run of a version's evals (KOBE-335, SK23) |
 | `registry.finding_acknowledged` | site | `registryVersionId`, `finding` (`rule@file:line`) | A reviewer acknowledged one Caution finding; Approve needs all of them (KOBE-334, SK32) |
 | `registry.mirror.failed` | site | `registryVersionId`, `name`, `semver`, `error` | The git mirror could not push a version; recorded on the first failure of a streak, retries back off silently; the error never holds the token (system; KOBE-343) |
+| `registry.mirror.public_confirmed` | site | `url` | A Site admin confirmed that the Catalog's backup may go to a repository anyone can read, before the first push (KOBE-1193) |
 | `registry.mirror.pushed` | site | `registryVersionId`, `name`, `semver`, `commit`, `tag`, `existing?` | The git mirror pushed an approved version: its commit and annotated tag are on the remote; `existing` when the remote already had exactly that tag and tree (system; KOBE-343, SK29) |
+| `registry.mirror.restored` | site | `draftId`, `teamId` (the Workspace of the draft), `name`, `commit` | A Site admin brought a skill back from the Catalog's backup as a private draft (KOBE-1195) |
 | `registry.mirror.retried` | site | `versions` | A Site admin asked the mirror to retry its failed versions now (KOBE-343) |
+| `registry.mirror.token_changed` | site | `host`, `signIn` (set or removed) | A Site admin stored or removed the token of the Catalog's backup in the console; never the token (KOBE-1193) |
 | `registry.rejected` | site | `registryVersionId`, `blocked` | A reviewer rejected the version; `blocked`: a Site admin also blocklisted its runtime hash (KOBE-334) |
 | `registry.rerun_cancelled` | site | `registryVersionId`, `evalRunId` | A reviewer cancelled a re-run; the version's history keeps it (KOBE-335) |
 | `registry.retracted` | site | `registryVersionId`, `reason?` (workspace_deletion) | The submitter took back their submission before a decision (KOBE-334); `reason: workspace_deletion` (system): the Workspace that submitted it was deleted (KOBE-796) |
@@ -553,6 +556,11 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `site.system_health.test_override` | site | `checks` (the check ids it names), `minutes` (how long it lasts; 0 when cleared or expired), `expired?` (true when it ran out: the runner removed it and re-ran those checks, system actor) | The test-only System health threshold override was set, cleared or expired (KOBE-931, KOBE-951; test installs with `systemHealth.testOverrides.enabled` only) |
 | `site.tracing.updated` | site | `enabled`, `capture` (the Capture content switch), `endpointHost` (the collector's host and port, null without an endpoint), `headers` (set, cleared, kept), `headerNames` (names only; values are never recorded) | Tracing changed in Site console → System → Observability (KOBE-643) |
 | `skill.access.changed` | team | `skillId`, `slug`, `access`, `previous` | A team skill's access mode changed: Available, On by default, Required (Team admins only) or Hidden (KOBE-316) |
+| `skill.backup.failed` | team | `skillId?`, `version?` | The Workspace's skill backup could not push a version, or (without one) could not reach the repository; recorded on the first failure of a streak, never with names or the error (system; KOBE-1194) |
+| `skill.backup.pushed` | team | `skillId`, `version`, `commitSha` | The Workspace's skill backup pushed a published version to git (system; KOBE-1194) |
+| `skill.backup.removed` | team | `connectionId`, `hostRepoId` | A Workspace admin turned the Workspace's skill backup off; what was pushed stays in the repository (KOBE-1194) |
+| `skill.backup.restored` | team | `draftId`, `connectionId`, `hostRepoId`, `commitSha` | A Workspace admin brought a skill back from the Workspace's backup as a private draft (KOBE-1195) |
+| `skill.backup.set` | team | `connectionId`, `hostRepoId` | A Workspace admin chose the repository that the Workspace's published skills are backed up to (KOBE-1194) |
 | `skill.blocklist.added` | site | `bundleHash` | Bundle hash put on the site skill blocklist (KOBE-81); the reason is stored with the entry, not here |
 | `skill.blocklist.removed` | site | `bundleHash` | Bundle hash taken off the blocklist (KOBE-81) |
 | `skill.catalog.blocked` | team | `skillId`, `name`, `addsRemoved` | A Team admin blocked a catalog skill in the team: members' adds removed, new ones refused (KOBE-338, SK25) |
@@ -611,6 +619,11 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.repo.added` | site | `repoId`, `tagId`, `tag`, `direction`, `url`, `branch`, `folder`, `signIn` | A Site admin gave a topic tag a repository; `signIn` says whether a token was stored, never the token (KOBE-1191) |
 | `skill.repo.check_failed` | site | `repoId`, `host`, `error` | A check could not read a Skills Repo (`host_not_allowed`: its host is not in the egress ceiling); the first of a streak with that reason (system, KOBE-1188) |
 | `skill.repo.checked` | site | `repoId`, `commit`, `new`, `newer`, `unchanged`, `conflicting`, `invalid`, `heldBack`, `gone` | A check of a Skills Repo found something else than the one before it: how many skills are in each state (system, KOBE-1188) |
+| `skill.repo.direction_changed` | site | `repoId`, `tagId`, `direction` | A Site admin changed whether a topic tag gets its skills from its repository or is backed up to it (KOBE-1197) |
+| `skill.repo.public_confirmed` | site | `repoId`, `url` | A Site admin confirmed that a topic tag's skills may go to a repository anyone can read, before the first push (KOBE-1197) |
+| `skill.repo.push_failed` | site | `repoId`, `registryVersionId?`, `error` | A push to a topic tag's repository failed, for one version or for all; the first of a streak, and the error never holds the token (system, KOBE-1197) |
+| `skill.repo.push_removed` | site | `repoId`, `name`, `commit` | A skill that lost the topic tag or was withdrawn was removed from the tag's repository in a new commit (system, KOBE-1197) |
+| `skill.repo.pushed` | site | `repoId`, `registryVersionId`, `name`, `semver`, `commit` | An approved Catalog version of a tagged skill was pushed to the topic tag's repository (system, KOBE-1197) |
 | `skill.repo.removed` | site | `repoId`, `tagId`, `tag`, `url` | A Site admin took the repository off a topic tag; its skills keep the tag (KOBE-1191) |
 | `skill.repo.skill_approved` | site | `repoId`, `skillId`, `name`, `semver`, `commit`, `packageHash`, `created` | A Site admin approved a skill or an update from a topic tag's repository; it is published in the Catalog (KOBE-1192) |
 | `skill.repo.skill_refused` | site | `repoId`, `name`, `semver?`, `commit`, `problem` | A check refused a Skills Repo's skill, once per skill, version and reason (system, KOBE-1188) |

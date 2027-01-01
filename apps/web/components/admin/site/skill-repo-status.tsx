@@ -31,7 +31,8 @@ export function RepoFacts({ repo }: { readonly repo: SkillRepoView }) {
         <code>{repo.url}</code>
       </p>
       <p className="m-0 mt-1 text-sm text-console-muted">
-        Last check: {repo.lastCheckedAt ? <DateTime value={repo.lastCheckedAt} /> : "never"}
+        {repo.direction === "back_up" ? "Last change pushed" : "Last check"}:{" "}
+        {repo.lastCheckedAt ? <DateTime value={repo.lastCheckedAt} /> : "never"}
         {repo.commit && (
           <>
             {" "}
@@ -53,13 +54,16 @@ export function RepoProblem({
 }) {
   const allow = useMutation();
   const [allowed, setAllowed] = useState(false);
+  const backUp = repo.direction === "back_up";
   if (!repo.enabled)
     return (
       <Notice tone="info">
         <p>
           {repo.kind === "site"
             ? "This repository is off: Kaiju doesn't look for updates. The skills you have keep working, and a Kaiju upgrade still brings its own copies."
-            : "This repository is off: Kaiju doesn't look for changes, and the tag stays on the skills that have it now."}
+            : backUp
+              ? "This backup is off: Kaiju pushes nothing. What is in the repository stays there."
+              : "This repository is off: Kaiju doesn't look for changes, and the tag stays on the skills that have it now."}
         </p>
       </Notice>
     );
@@ -91,7 +95,7 @@ export function RepoProblem({
               })
           }
         >
-          Allow {name} and check
+          Allow {name} and {backUp ? "back up" : "check"}
         </Button>
         <MutationStatus error={allow.error} notice={null} />
       </Notice>
@@ -102,7 +106,19 @@ export function RepoProblem({
   if (repo.error.code === "host_not_allowed")
     return (
       <Notice tone="info">
-        <p>{repo.host.name} is allowed now. Press Check now to read the repository.</p>
+        <p>
+          {repo.host.name} is allowed now. Press{" "}
+          {backUp ? "Back up now" : "Check now to read the repository"}.
+        </p>
+      </Notice>
+    );
+  if (backUp)
+    return (
+      <Notice tone="warn">
+        <p>
+          The last backup stopped. {repo.error.message} Kaiju tries again by itself. You can also
+          press Back up now.
+        </p>
       </Notice>
     );
   return (

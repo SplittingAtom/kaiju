@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { registryMirrorBranchSchema, registryMirrorUrlSchema } from "./skill-registry-settings.js";
+import { skillRepoTokenSchema, skillRepoUsernameSchema } from "./skill-repos.js";
 
 /**
  * The catalog's optional one-way git mirror (KOBE-343, spec SK29, U36). Each approved catalog
@@ -50,17 +52,51 @@ export interface SkillMirrorFailure {
   readonly nextAttemptAt: string | null;
 }
 
+/** `token_unreadable`: the stored token can't be opened with this server's key. */
+export const SKILL_MIRROR_MISSING = ["token", "token_unreadable", "egress_proxy"] as const;
+export type SkillMirrorMissing = (typeof SKILL_MIRROR_MISSING)[number];
+
+/**
+ * `PUT /v1/site/skills/registry/mirror` (KOBE-1193): the Catalog's backup, set up in the console.
+ * `token`: a new one, or null to remove the stored one. Another address drops the stored token.
+ */
+export const skillBackupUpdateSchema = z
+  .strictObject({
+    enabled: z.boolean(),
+    url: registryMirrorUrlSchema,
+    branch: registryMirrorBranchSchema.default("main"),
+    token: skillRepoTokenSchema.nullable().optional(),
+    tokenUsername: skillRepoUsernameSchema.optional(),
+  })
+  .refine((b) => b.tokenUsername === undefined || typeof b.token === "string", {
+    message: "a user name goes with a token",
+    path: ["tokenUsername"],
+  });
+export type SkillBackupUpdate = z.infer<typeof skillBackupUpdateSchema>;
+
+/** `POST …/mirror/confirm-public`: the address the admin was warned about. */
+export const confirmPublicBackupSchema = z.strictObject({ url: registryMirrorUrlSchema });
+
 /** `GET /v1/site/skills/registry/mirror`: what the Site console shows. */
 export interface SkillMirrorStatus {
   readonly enabled: boolean;
   readonly url: string | null;
   readonly branch: string;
   /**
-   * Whether this server can push at all: the egress proxy is configured and the token Secret is
-   * mounted. `missing` names what is not.
+   * Whether this server can push at all: the egress proxy is configured and there is a token.
+   * `missing` names what is not.
    */
   readonly ready: boolean;
-  readonly missing: readonly ("token" | "egress_proxy")[];
+  readonly missing: readonly SkillMirrorMissing[];
+  /** Where the token comes from: this console (with a masked hint) or the chart's Secret. */
+  readonly token:
+    | { readonly from: "console"; readonly username: string; readonly hint: string }
+    | { readonly from: "helm" }
+    | null;
+  /** Whether anyone can read the repository, as last seen; null: not known yet. */
+  readonly public: boolean | null;
+  /** It is public and nothing was pushed yet: a Site admin has to say that this is fine. */
+  readonly confirmPublic: boolean;
   /** The remote's host is in the site egress ceiling (pushes go through the egress proxy). */
   readonly hostInCeiling: boolean | null;
   readonly pushed: number;

@@ -67,6 +67,8 @@ export const SKILL_REPO_ERRORS = [
   "too_large",
   "timed_out",
   "fetch_failed",
+  /** `back_up`: Kaiju could not push to it. */
+  "push_failed",
 ] as const;
 export type SkillRepoError = (typeof SKILL_REPO_ERRORS)[number];
 
@@ -98,6 +100,8 @@ export const skillRepoUpdateSchema = z
     branch: skillRepoBranchSchema.optional(),
     folder: skillRepoFolderSchema.optional(),
     enabled: z.boolean().optional(),
+    /** Topic tags only. `get` decides nothing until it is confirmed (`…/activate`). */
+    direction: z.enum(SKILL_REPO_DIRECTIONS).optional(),
     /** null removes it. */
     token: skillRepoTokenSchema.nullable().optional(),
     tokenUsername: skillRepoUsernameSchema.optional(),
@@ -113,7 +117,7 @@ export type SkillRepoUpdate = z.infer<typeof skillRepoUpdateSchema>;
 export const addTopicRepoSchema = z
   .strictObject({
     tagId: z.uuid(),
-    direction: z.literal("get"),
+    direction: z.enum(SKILL_REPO_DIRECTIONS),
     url: importUrlSchema,
     branch: skillRepoBranchSchema.default("main"),
     folder: skillRepoFolderSchema.default(SKILL_REPO_FOLDER),
@@ -123,6 +127,10 @@ export const addTopicRepoSchema = z
   .refine((b) => b.tokenUsername === undefined || b.token !== undefined, {
     message: "a user name goes with a token",
     path: ["tokenUsername"],
+  })
+  .refine((b) => b.direction === "get" || b.folder === SKILL_REPO_FOLDER, {
+    message: `a backup is always in ${SKILL_REPO_FOLDER}/`,
+    path: ["folder"],
   });
 export type AddTopicRepo = z.infer<typeof addTopicRepoSchema>;
 
@@ -219,6 +227,29 @@ export interface SkillRepoEntryView {
   readonly packageHash: string | null;
 }
 
+/** How the backup of a topic tag to its repository is doing (KOBE-1197). */
+export interface TopicBackupView {
+  readonly pushed: number;
+  /** Versions to push and skills to remove. */
+  readonly pending: number;
+  readonly failures: readonly {
+    readonly registryVersionId: string;
+    readonly name: string;
+    readonly semver: string;
+    readonly attempts: number;
+    readonly lastError: string;
+    readonly nextAttemptAt: string | null;
+  }[];
+  readonly lastPushedAt: string | null;
+  /** Anyone can read the repository; null: not known yet. */
+  readonly public: boolean | null;
+  /** Nothing is pushed until a Site admin confirms the public repository. */
+  readonly confirmPublic: boolean;
+}
+
+/** `POST /v1/site/skill-repos/{id}/confirm-public`: the address the admin saw. */
+export const confirmPublicRepoSchema = z.strictObject({ url: importUrlSchema });
+
 export interface SkillRepoView {
   readonly id: string;
   readonly kind: SkillRepoKind;
@@ -243,6 +274,8 @@ export interface SkillRepoView {
   readonly commit: string | null;
   readonly error: { readonly code: SkillRepoError; readonly message: string } | null;
   readonly skills: readonly SkillRepoEntryView[];
+  /** The direction `back_up` only. */
+  readonly backup: TopicBackupView | null;
 }
 
 export interface SkillRepoList {

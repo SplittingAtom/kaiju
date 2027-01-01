@@ -372,7 +372,8 @@ server:
   # names the https remote in the Site console (Skills > Registry); this holds what stays out of
   # the database: the remote's token, read from an existing Secret (never a value here), and the
   # commit identity. Pushes go through the egress proxy: add the remote's host to the site egress
-  # ceiling. Without a token Secret the console shows the mirror as unable to push.
+  # ceiling. The token can be entered in the console instead (KOBE-1193);
+  # the Secret is used while the console has none.
   skillMirror:
     tokenSecret:
       # Secret name in the release namespace; empty = no token (mirror can't push).

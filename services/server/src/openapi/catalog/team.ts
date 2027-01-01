@@ -10,6 +10,7 @@ import { teamSummaryDetails } from "./details/admin-summary.js";
 import { teamDetails } from "./details/team/index.js";
 import { teamAdminDetails } from "./details/team-admin.js";
 import { teamGitDetails } from "./details/team-git.js";
+import { teamSkillBackupDetails } from "./details/team-skill-backup.js";
 import { teamWorkspaceRebuildDetails } from "./details/workspace-rebuild.js";
 
 /**
@@ -25,6 +26,7 @@ export const teamAreas: readonly CatalogArea[] = [
       ...teamDetails,
       ...teamAdminDetails,
       ...teamGitDetails,
+      ...teamSkillBackupDetails,
       ...teamWorkspaceRebuildDetails,
       ...teamAttentionDetails,
       ...teamSummaryDetails,

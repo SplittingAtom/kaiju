@@ -12,6 +12,7 @@ import {
 import type { AddTopicRepo, TopicRepoChanges } from "@kaiju/protocol";
 import { recordAudit } from "../../audit/record.js";
 import { lockDefaultSet } from "../default-target.js";
+import { addressTaken, lockRepoRoles } from "./same-repo.js";
 import { sealedRepoToken, type SkillRepoRow } from "./store.js";
 
 /**
@@ -30,7 +31,7 @@ export const decidesTag = (row: Pick<SkillRepoRow, "kind" | "direction" | "activ
 
 export type AddRepoResult =
   | { readonly ok: true; readonly id: string }
-  | { readonly ok: false; readonly code: "no_tag" | "has_repo" | "no_envelope" };
+  | { readonly ok: false; readonly code: "no_tag" | "has_repo" | "no_envelope" | "is_backup" };
 
 export async function addTopicRepo(
   db: KaijuDb,
@@ -53,6 +54,8 @@ export async function addTopicRepo(
       .for("update");
     if (!tag) return { ok: false, code: "no_tag" };
     const url = new URL(input.url).href;
+    await lockRepoRoles(tx);
+    if (await addressTaken(tx, url, input.direction)) return { ok: false, code: "is_backup" };
     const { direction, branch, folder } = input;
     const [row] = await tx
       .insert(skillRepos)

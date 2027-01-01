@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { skillPackageHashes } from "@kaiju/protocol/node";
+import { Envelope } from "@kaiju/db";
 import { validateZipBundle } from "../bundle.js";
 import { ensureObject } from "../kaiju-seed.js";
 import { mirrorHttpClient } from "./http-client.js";
@@ -33,7 +35,11 @@ let adminId = "";
 let clock = new Date("2026-10-22T10:00:00.000Z");
 let mirror: SkillMirror;
 let kicks = 0;
+const envelope = new Envelope("e".repeat(48));
+/** The token of the chart's Secret. */
+let helm: typeof CREDS | null = CREDS;
 
+const MIRROR = "/v1/site/skills/registry/mirror";
 const versionIds: Record<string, string> = {};
 
 async function publish(name: string, semver: string, state = "approved"): Promise<string> {
@@ -137,10 +143,14 @@ function filesAtTag(repo: string, tag: string, name: string): Map<string, Uint8A
 
 beforeAll(async () => {
   cert = selfSignedCert("localhost");
-  git = await startGitServer({ credentials: CREDS, tls: cert });
+  git = await startGitServer({ credentials: CREDS, tls: cert, publicRepos: new Set(["open"]) });
   // The app gets a handle that counts kicks (sweeps run explicitly here, for determinism).
-  h = await openHarness({ blobs }, () => ({
-    skillMirror: { kick: () => void (kicks += 1), missing: () => mirror.missing() },
+  h = await openHarness({ blobs, envelope }, () => ({
+    skillMirror: {
+      kick: () => void (kicks += 1),
+      access: (url) => mirror.access(url),
+      reader: (url, at) => mirror.reader(url, at),
+    },
   }));
   adminId = await h.createUser("admin@mirror.test", "admin");
   await h.createUser("member@mirror.test");
@@ -152,12 +162,15 @@ beforeAll(async () => {
     db: h.deps.database.db,
     pool: h.deps.database.pool,
     blobs,
-    credentials: CREDS,
+    get credentials() {
+      return helm;
+    },
+    envelope,
     egress: null,
     author: { name: "Kaiju Registry", email: "registry@kaiju.invalid" },
     now: () => clock,
-    transport: (remote) =>
-      mirrorHttpClient({ remote, credentials: CREDS, proxy: null, ca: cert.cert }),
+    transport: (remote, credentials) =>
+      mirrorHttpClient({ remote, credentials, proxy: null, ca: cert.cert }),
   });
 });
 afterAll(async () => {
@@ -436,7 +449,165 @@ describe("the catalog's git mirror (KOBE-343)", () => {
     ]);
   });
 
+  const PATH = "/v1/site/skills/registry/mirror";
+  const status = async () => (await admin.get(PATH)).json as Record<string, unknown>;
+  const commits = (repo: string) =>
+    execFileSync("git", ["rev-list", "--all"], {
+      cwd: path.join(git.root, `${repo}.git`),
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter(Boolean);
+
+  it("is set up in the console alone; the token is sealed and bound to the address (KOBE-1193 ac-1)", async () => {
+    helm = null;
+    const url = git.repo("console");
+    const wrong = await admin.put(PATH, { enabled: true, url, token: "not-the-token-1" });
+    expect(wrong.status, JSON.stringify(wrong.json)).toBe(200);
+    expect(await mirror.sweep()).toMatchObject({ ran: true, pushed: 0, failed: 1 });
+    expect((await admin.put(PATH, { enabled: true, url, token: CREDS.token })).status).toBe(200);
+    clock = new Date(clock.getTime() + 7 * 3600_000);
+    const swept = await mirror.sweep();
+    expect(swept).toMatchObject({ ran: true, failed: 0 });
+    expect(swept.ran && swept.pushed).toBeGreaterThan(0);
+    const s = await status();
+    expect(s).toMatchObject({
+      ready: true,
+      public: false,
+      confirmPublic: false,
+      token: { from: "console", username: "x-access-token" },
+    });
+    expect(JSON.stringify(s)).not.toContain(CREDS.token);
+    const row = await h.admin.query<{ t: string }>(`SELECT b::text AS t FROM skill_backup b`);
+    expect(row.rows[0]?.t).not.toContain(CREDS.token);
+    expect(await audits("registry.mirror.token_changed")).toEqual([
+      { host: "localhost", signIn: "set" },
+      { host: "localhost", signIn: "set" },
+    ]);
+    // Another address never gets the token.
+    const before = git.requests.length;
+    expect((await admin.put(PATH, { enabled: true, url: git.repo("other") })).status).toBe(200);
+    expect(await mirror.sweep()).toEqual({ ran: false, reason: "not_ready" });
+    expect(git.requests.length).toBe(before);
+    expect(await status()).toMatchObject({ missing: ["token"], token: null });
+  });
+
+  it("the chart's token keeps working until the console has one, and after that is removed (ac-2)", async () => {
+    helm = CREDS;
+    const url = `${git.origin}/console.git`;
+    await setMirror(url);
+    expect(await status()).toMatchObject({ ready: true, token: { from: "helm" } });
+    await publish("quarterly-report", "3.0.0");
+    expect(await mirror.sweep()).toMatchObject({ ran: true, pushed: 1, failed: 0 });
+    await admin.put(PATH, { enabled: true, url, token: "another-token-9" });
+    expect(await status()).toMatchObject({ token: { from: "console" } });
+    await admin.put(PATH, { enabled: true, url, token: null });
+    expect(await status()).toMatchObject({ token: { from: "helm" } });
+  });
+
+  it("a public repository gets nothing until a Site admin says so (ac-4); nothing is forced (ac-5)", async () => {
+    const url = git.repo("open");
+    await admin.put(PATH, { enabled: true, url });
+    expect(await mirror.sweep()).toEqual({ ran: false, reason: "public" });
+    expect(commits("open")).toEqual([]);
+    expect(await status()).toMatchObject({ public: true, confirmPublic: true });
+    const confirm = `${PATH}/confirm-public`;
+    expect((await member.post(confirm, { url })).status).toBe(403);
+    expect((await admin.post(confirm, { url: `${git.origin}/console.git` })).status).toBe(409);
+    expect((await admin.post(confirm, { url })).status).toBe(200);
+    expect(await audits("registry.mirror.public_confirmed")).toEqual([{ url }]);
+    const first = await mirror.sweep();
+    expect(first.ran && first.pushed).toBeGreaterThan(0);
+    expect(await status()).toMatchObject({ public: true, confirmPublic: false });
+    const then = commits("open");
+    await publish("quarterly-report", "3.1.0");
+    expect(await mirror.sweep()).toMatchObject({ ran: true, pushed: 1, failed: 0 });
+    expect(commits("open")).toEqual(expect.arrayContaining(then));
+  });
+
+  it("refuses a repository that Kaiju gets skills from, both ways round (ac-3)", async () => {
+    const source = (
+      await h.admin.query<{ id: string; url: string }>(`SELECT id, url FROM skill_repos`)
+    ).rows[0] as { id: string; url: string };
+    const same = source.url.replace(/\.git$/, "").replace("KaijuSiteSkills", "kaijusiteskills");
+    expect(same).not.toBe(source.url);
+    for (const url of [source.url, `${same}/`]) {
+      const r = await admin.put(PATH, { enabled: true, url });
+      expect(r.status, url).toBe(409);
+      expect(r.json).toMatchObject({ code: "is_source" });
+    }
+    const url = "https://git.skills-host.test/backup.git";
+    expect((await admin.put(PATH, { enabled: true, url })).status).toBe(200);
+    const back = await admin.patch(`/v1/site/skill-repos/${source.id}`, { url });
+    expect(back.status).toBe(409);
+    expect(back.json).toMatchObject({ code: "is_backup" });
+  });
+
+  it("restores Catalog skills as the Site admin's drafts, also while the backup is off (KOBE-1195)", async () => {
+    await publish("restore-me", "1.0.0");
+    await publish("still-here", "1.0.0");
+    const url = git.repo("restore");
+    await setMirror(url);
+    await mirror.sweep();
+    await admin.put("/v1/site/skills/registry/settings", { mirror: { enabled: false, url } });
+    // As on a new Site, whose Catalog doesn't have it.
+    await h.admin.query(
+      `UPDATE registry_skills SET name = 'renamed-away' WHERE name = 'restore-me'`,
+    );
+    const team = randomUUID();
+    await h.admin.query(`INSERT INTO teams (id, slug, name) VALUES ($1, 'restore', 'Restore')`, [
+      team,
+    ]);
+    await h.admin.query(
+      `INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'member')`,
+      [team, adminId],
+    );
+    const before = admin.team;
+    await admin.put("/v1/me/teams/active", { teamId: team });
+    admin.team = team;
+    try {
+      const list = await admin.get(`${MIRROR}/skills`);
+      expect(list.status, JSON.stringify(list.json)).toBe(200);
+      const named = (n: string) =>
+        (list.json.skills as { name: string }[]).find((s) => s.name === n);
+      expect(named("restore-me")).toMatchObject({ semver: "1.0.0", exists: false, problem: null });
+      expect(named("still-here")).toMatchObject({ exists: true });
+      const back = await admin.post(`${MIRROR}/restore`, { names: ["restore-me", "still-here"] });
+      expect(back.status, JSON.stringify(back.json)).toBe(200);
+      expect(back.json.skills).toMatchObject([
+        { name: "restore-me", draftId: expect.any(String) },
+        { name: "still-here", draftId: null },
+      ]);
+      const drafts = await h.admin.query(
+        `SELECT team_id, owner_user_id, name, started_from, shared FROM skill_drafts WHERE team_id = $1`,
+        [team],
+      );
+      expect(drafts.rows).toEqual([
+        {
+          team_id: team,
+          owner_user_id: adminId,
+          name: "restore-me",
+          started_from: "backup",
+          shared: false,
+        },
+      ]);
+      expect(await audits("registry.mirror.restored")).toMatchObject([
+        { teamId: team, name: "restore-me" },
+      ]);
+      helm = null;
+      expect((await admin.get(`${MIRROR}/skills`)).json.code).toBe("no_backup");
+    } finally {
+      helm = CREDS;
+      admin.team = before;
+    }
+    expect((await member.get(`${MIRROR}/skills`)).status).toBe(403);
+    expect((await member.post(`${MIRROR}/restore`, { names: ["x"] })).status).toBe(403);
+  });
+
   it("is for Site admins only", async () => {
+    expect(
+      (await member.put(PATH, { enabled: true, url: `${git.origin}/console.git` })).status,
+    ).toBe(403);
     expect((await member.get("/v1/site/skills/registry/mirror")).status).toBe(403);
     expect((await member.post("/v1/site/skills/registry/mirror/retry", {})).status).toBe(403);
     await setMirror(null);

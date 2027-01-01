@@ -1,6 +1,7 @@
 import {
   activateTopicRepoSchema,
   addTopicRepoSchema,
+  confirmPublicRepoSchema,
   reviewRepoSkillSchema,
   SKILL_REPO_DIRECTIONS,
   SKILL_REPO_ENTRY_STATES,
@@ -52,6 +53,28 @@ const repo = obj({
   commit: nullable(str),
   error: nullable(obj({ code: oneOfStrings(...SKILL_REPO_ERRORS), message: str })),
   skills: arr(entry),
+  backup: {
+    ...nullable(
+      obj({
+        pushed: { type: "integer" },
+        pending: { type: "integer" },
+        failures: arr(
+          obj({
+            registryVersionId: uuid,
+            name: str,
+            semver: str,
+            attempts: { type: "integer" },
+            lastError: str,
+            nextAttemptAt: nullable(str),
+          }),
+        ),
+        lastPushedAt: nullable(str),
+        public: nullable(bool),
+        confirmPublic: bool,
+      }),
+    ),
+    description: "How the backup is doing; only for the direction `back_up`.",
+  },
 });
 
 const skillRef = obj({ id: uuid, name: str });
@@ -78,6 +101,11 @@ export const siteSkillReposDetails: Readonly<Record<string, CatalogDetail>> = {
   },
   "post /v1/site/skill-repos/{id}/activate": {
     body: named("ActivateTopicRepo", activateTopicRepoSchema),
+    response: SkillRepoAnswer,
+    errors: ["404", "409"],
+  },
+  "post /v1/site/skill-repos/{id}/confirm-public": {
+    body: named("ConfirmPublicRepo", confirmPublicRepoSchema),
     response: SkillRepoAnswer,
     errors: ["404", "409"],
   },

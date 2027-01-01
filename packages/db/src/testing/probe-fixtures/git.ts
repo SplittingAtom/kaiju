@@ -13,7 +13,7 @@ import {
 import type { git } from "../../tenancy/git.js";
 import type { ProbeFixture } from "./types.js";
 
-async function insertConnection(tx: KaijuTx, teamId: string) {
+export async function insertConnection(tx: KaijuTx, teamId: string) {
   const userId = randomUUID();
   await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
   const [connection] = await tx

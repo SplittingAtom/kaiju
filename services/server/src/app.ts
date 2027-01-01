@@ -139,6 +139,7 @@ import { meAgentSuggestionRoutes } from "./routes/me-agent-suggestions.js";
 import { teamAuditRoutes } from "./routes/team-audit.js";
 import { teamEgressRoutes } from "./routes/team-egress.js";
 import { teamGitRoutes } from "./routes/team-git.js";
+import { teamSkillBackupRoutes } from "./routes/team-skill-backup.js";
 import { teamBreakGlassRoutes } from "./routes/team-break-glass.js";
 import { teamInvitesRoutes } from "./routes/team-invites.js";
 import { teamAppsRoutes } from "./routes/team-apps.js";
@@ -360,6 +361,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/audit", teamAuditRoutes(deps));
   api.route("/team/egress", teamEgressRoutes(deps));
   api.route("/team/git", teamGitRoutes(deps));
+  api.route("/team/skill-backup", teamSkillBackupRoutes(deps));
   api.route("/team/models", teamModelsRoutes(deps));
   api.route("/model-logos", modelLogoFileRoutes(deps));
   api.route("/team/connectors", teamConnectorsRoutes(deps));

@@ -11,7 +11,7 @@ import {
   type SkillImportRequest,
 } from "@kaiju/protocol";
 import { SKILL_LIMITS } from "../limits.js";
-import { validateZipBundle, type BundleError } from "../bundle.js";
+import { validateZipBundle, type BundleError, type ValidBundle } from "../bundle.js";
 import { readRegistrySettings } from "../registry/settings.js";
 import { DRAFT_LIMITS } from "../drafts/files.js";
 import { createDraft, type DraftContext } from "../drafts/service.js";
@@ -104,33 +104,52 @@ export async function importSkill(
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-    // The package rules before the zip (they name the paths): git-reserved names, case
-    // collisions, an authored provenance.json, a missing SKILL.md.
-    const problems = checkPackagePaths(files.keys());
-    if (problems.length > 0)
-      return invalid({
-        code: "unsafe_path",
-        message: `The skill's files break the package rules: ${problems
-          .slice(0, 5)
-          .map((p) => `${p.path} (${p.problem})`)
-          .join(", ")}.`,
-      });
-    // Re-hashed: the draft is exactly these bytes, whatever any ref says now.
-    const zip = canonicalZip(files);
-    const valid = validateZipBundle(zip, BUNDLE_LIMITS);
-    if (!valid.ok) return invalid(valid.error);
-    const draftFiles = packageFiles(valid.value);
+    const checked = checkFetchedFiles(files);
+    if (!checked.ok) return invalid(checked.error);
     return createDraft(ctx, {
-      name: valid.value.name,
+      name: checked.bundle.name,
       startedFrom: "git",
-      files: draftFiles,
-      origin: origin(ctx, request, sha256(zip), sha256(canonicalZip(draftFiles)), now),
+      files: checked.files,
+      origin: origin(ctx, request, sha256(checked.zip), sha256(canonicalZip(checked.files)), now),
     });
   } catch (err) {
     if (err instanceof ImportError)
       return { ok: false, error: "import_failed", code: err.code, message: err.message };
     throw err;
   }
+}
+
+export type CheckedFiles =
+  | {
+      readonly ok: true;
+      readonly bundle: ValidBundle;
+      readonly files: Map<string, Uint8Array>;
+      readonly zip: Uint8Array;
+    }
+  | { readonly ok: false; readonly error: BundleError };
+
+/** Files read from git, held to an upload's rules, as a draft takes them. */
+export function checkFetchedFiles(files: ReadonlyMap<string, Uint8Array>): CheckedFiles {
+  // The package rules before the zip (they name the paths): git-reserved names, case
+  // collisions, an authored provenance.json, a missing SKILL.md.
+  const problems = checkPackagePaths(files.keys());
+  if (problems.length > 0)
+    return {
+      ok: false,
+      error: {
+        code: "unsafe_path",
+        message: `The skill's files break the package rules: ${problems
+          .slice(0, 5)
+          .map((p) => `${p.path} (${p.problem})`)
+          .join(", ")}.`,
+      },
+    };
+  // Re-hashed: the draft is exactly these bytes, whatever any ref says now.
+  const zip = canonicalZip(files);
+  const valid = validateZipBundle(zip, BUNDLE_LIMITS);
+  return valid.ok
+    ? { ok: true, bundle: valid.value, files: packageFiles(valid.value), zip }
+    : { ok: false, error: valid.error };
 }
 
 function origin(

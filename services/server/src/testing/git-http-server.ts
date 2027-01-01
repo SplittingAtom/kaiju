@@ -34,6 +34,8 @@ export interface GitServer {
 
 export interface GitServerOptions {
   readonly credentials?: { readonly username: string; readonly token: string };
+  /** Repositories anyone can read; pushing still needs the credentials. */
+  readonly publicRepos?: ReadonlySet<string>;
   readonly tls?: { readonly key: string; readonly cert: string };
 }
 
@@ -127,7 +129,12 @@ export async function startGitServer(options: GitServerOptions = {}): Promise<Gi
       url: req.url ?? "",
       authorization: req.headers.authorization,
     });
-    if (expected && req.headers.authorization !== expected) {
+    const name = /^\/([^/]+)\.git\//.exec(req.url ?? "")?.[1];
+    const open =
+      name !== undefined &&
+      options.publicRepos?.has(name) === true &&
+      !(req.url ?? "").includes("git-receive-pack");
+    if (expected && !open && req.headers.authorization !== expected) {
       res.writeHead(401, { "WWW-Authenticate": 'Basic realm="git"' });
       res.end();
       return;

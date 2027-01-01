@@ -1,0 +1,5 @@
+title: Back up a workspace's skills to git
+summary: Workspace admins can copy every approved version of the workspace's own skills to a private repository of one of its git connections. Members' personal skills are not included.
+guide: agents/skills.md#back-up-the-workspaces-skills-to-git
+audience: admin
+icon: wand

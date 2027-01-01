@@ -1,0 +1,5 @@
+title: Restore skills from a backup
+summary: Admins can list the skills in the catalog's or a workspace's git backup and bring chosen ones back as private drafts. Skills that already exist are never overwritten.
+guide: agents/skills.md#restore-skills-from-the-workspaces-backup
+audience: admin
+icon: wand

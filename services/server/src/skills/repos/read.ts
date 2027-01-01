@@ -34,7 +34,7 @@ export const SKILL_REPO_MAX_SKILLS = 200;
 /** A check that could not read the repository; `message` is safe to show and holds no token. */
 export class SkillRepoReadError extends Error {
   constructor(
-    readonly code: SkillRepoError,
+    readonly code: Exclude<SkillRepoError, "push_failed">,
     message: string,
   ) {
     super(message);
@@ -60,11 +60,12 @@ export async function withSkillsRepo<T>(
   http: HttpClient,
   at: RepoAddress,
   use: (repo: OpenSkillsRepo) => Promise<T>,
+  maxSkills = SKILL_REPO_MAX_SKILLS,
 ): Promise<T> {
   const commit = await branchCommit(http, at);
   const dir = await mkdtemp(path.join(tmpdir(), "kaiju-skill-repo-"));
   try {
-    const { fetched, trees } = await openFolder(http, at, commit, dir);
+    const { fetched, trees } = await openFolder(http, at, commit, dir, maxSkills);
     return await use({
       commit,
       names: [...trees.keys()],
@@ -101,6 +102,7 @@ async function openFolder(
   at: RepoAddress,
   commit: string,
   dir: string,
+  maxSkills: number,
 ): Promise<{ fetched: FetchedCommit; trees: Map<string, string> }> {
   const noSkills = () =>
     new SkillRepoReadError(
@@ -118,10 +120,10 @@ async function openFolder(
         .sort(([a], [b]) => (a < b ? -1 : 1)),
     );
     if (trees.size === 0) throw noSkills();
-    if (trees.size > SKILL_REPO_MAX_SKILLS)
+    if (trees.size > maxSkills)
       throw new SkillRepoReadError(
         "too_large",
-        `The repository has ${trees.size} skills; Kaiju reads at most ${SKILL_REPO_MAX_SKILLS}.`,
+        `The repository has ${trees.size} skills; Kaiju reads at most ${maxSkills}.`,
       );
     return { fetched, trees };
   } catch (err) {
@@ -129,7 +131,7 @@ async function openFolder(
   }
 }
 
-const IMPORT_CODES: Partial<Record<ImportError["code"], SkillRepoError>> = {
+const IMPORT_CODES: Partial<Record<ImportError["code"], SkillRepoReadError["code"]>> = {
   path_not_found: "folder_not_found",
   too_large: "too_large",
   timed_out: "timed_out",

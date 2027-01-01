@@ -50,7 +50,16 @@ const PARENT_REF_MAX_BYTES = 4096;
 const ORIGIN_MAX_BYTES = 4096;
 
 /** How a draft was started (SK10); `blank` is a bare SKILL.md skeleton. */
-export const SKILL_DRAFT_STARTS = ["blank", "template", "thread", "fork", "upload", "git"] as const;
+export const SKILL_DRAFT_STARTS = [
+  "blank",
+  "template",
+  "thread",
+  "fork",
+  "upload",
+  "git",
+  /** Brought back from a backup in git (KOBE-1195). */
+  "backup",
+] as const;
 export type SkillDraftStart = (typeof SKILL_DRAFT_STARTS)[number];
 
 const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));

@@ -17,6 +17,9 @@ export const agents = defineDomain({
     // The Site Skills Catalog in teams (KOBE-311).
     "team_skill_installs",
     "team_skill_optouts",
+    // Where the Workspace backs its own skills up to, and what was pushed (KOBE-1194).
+    "team_skill_backups",
+    "team_skill_backup_versions",
     "team_skill_blocks",
     "member_skill_enablements",
     // Workbench drafts (KOBE-320).
@@ -86,6 +89,9 @@ export const agents = defineDomain({
     "skill_repos",
     "skill_repo_entries",
     "skill_repo_rejections",
+    "skill_repo_pushes",
+    // The Catalog's backup to git: its token and whether the repository is public (KOBE-1193).
+    "skill_backup",
     // Personal agents assigned to the site roster (KOBE-565).
     "site_agent_roster",
     // Agent builder scenarios (KOBE-1032): personal and gallery agents' scenarios, beside
@@ -150,6 +156,8 @@ export const agents = defineDomain({
     skill_repos: ALL_PRIVILEGES,
     skill_repo_entries: ALL_PRIVILEGES,
     skill_repo_rejections: ALL_PRIVILEGES,
+    skill_repo_pushes: ALL_PRIVILEGES,
+    skill_backup: ALL_PRIVILEGES,
     // The site roster (KOBE-565): references to personal agents with a version rule; entries
     // change state and are removed by site admins and owners (the server decides). No team data.
     site_agent_roster: ALL_PRIVILEGES,

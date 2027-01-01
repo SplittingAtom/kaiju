@@ -47,6 +47,7 @@ export * from "./registry.js";
 export * from "./grants.js";
 export * from "./installs.js";
 export * from "./skill-repos.js";
+export * from "./team-skill-backup.js";
 export * from "./skill-rescans.js";
 export * from "./skill-default-syncs.js";
 export * from "./skill-drafts.js";

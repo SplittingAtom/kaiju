@@ -20,6 +20,7 @@ import {
   TableRowHeader,
 } from "../../../ui/console";
 import { useTeamAccess } from "../../console-context";
+import { SkillBackupSection } from "./skill-backup-section";
 import { CatalogInstallsSection } from "./catalog-installs-section";
 import { CatalogSwitchesSection } from "./catalog-switches";
 import { MemberAddsSection } from "./member-adds-section";
@@ -130,6 +131,7 @@ export function SkillsPage() {
       {canManage && <TeamUsageSection />}
       <CatalogSwitchesSection />
       <PromotionRequestsSection />
+      {access.permissions.includes("team.git.manage") && <SkillBackupSection />}
     </>
   );
 }

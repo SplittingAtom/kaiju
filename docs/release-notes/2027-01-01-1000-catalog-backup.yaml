@@ -1,0 +1,5 @@
+title: Back up the skill catalog to git from the console
+summary: Site admins can set up the catalog's backup in Skill Registry, token included, without changing the Helm values. Kaiju warns before the first push to a repository that anyone can read.
+guide: admin/site-admin.md#back-up-the-catalog-to-git
+audience: admin
+icon: wand

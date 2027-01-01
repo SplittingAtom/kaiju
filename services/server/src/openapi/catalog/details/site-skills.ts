@@ -1,6 +1,9 @@
 import {
   DEFAULT_SYNC_KINDS,
   DEFAULT_SYNC_STATUSES,
+  SKILL_MIRROR_MISSING,
+  confirmPublicBackupSchema,
+  skillBackupUpdateSchema,
   REGISTRY_SKILL_STATUSES,
   createTopicTagSchema,
   moveDefaultMajorSchema,
@@ -25,6 +28,7 @@ import { siteSkillsEditDetails } from "./site-skills-edit.js";
 import { siteSkillsQuickSetupDetails } from "./site-skills-quick-setup.js";
 import { siteSkillReposDetails } from "./site-skill-repos.js";
 import { publisher } from "./site-skills-json.js";
+import { listBackupDetail, restoreBackupDetail } from "./skill-restore.js";
 
 /**
  * Request and response schemas of the "Site: skills" catalog area (KOBE-771): the blocklist and
@@ -222,7 +226,15 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
         url: nullable(str),
         branch: str,
         ready: bool,
-        missing: arr(oneOfStrings("token", "egress_proxy")),
+        missing: arr(oneOfStrings(...SKILL_MIRROR_MISSING)),
+        token: nullable({
+          anyOf: [
+            obj({ from: { const: "console" }, username: str, hint: str }),
+            obj({ from: { const: "helm" } }),
+          ],
+        }),
+        public: nullable(bool),
+        confirmPublic: bool,
         hostInCeiling: nullable(bool),
         pushed: int,
         withdrawn: int,
@@ -233,6 +245,18 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
       }),
     ),
   },
+  "put /v1/site/skills/registry/mirror": {
+    body: named("SkillBackupUpdate", skillBackupUpdateSchema),
+    response: untyped("SkillBackupSaved", obj({ saved: { const: true } })),
+    errors: ["409"],
+  },
+  "post /v1/site/skills/registry/mirror/confirm-public": {
+    body: named("ConfirmPublicBackup", confirmPublicBackupSchema),
+    response: untyped("SkillBackupConfirmed", obj({ confirmed: { const: true } })),
+    errors: ["409"],
+  },
+  "get /v1/site/skills/registry/mirror/skills": listBackupDetail,
+  "post /v1/site/skills/registry/mirror/restore": restoreBackupDetail,
   "post /v1/site/skills/registry/mirror/retry": {
     body: null,
     response: untyped(

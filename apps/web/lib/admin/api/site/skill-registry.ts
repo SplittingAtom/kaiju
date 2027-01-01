@@ -6,6 +6,9 @@ import type {
   RegistrySettings,
   RegistrySettingsUpdate,
   RegistryTeamCreate,
+  BackedUpSkills,
+  SkillBackupUpdate,
+  SkillRestoreResult,
   SkillMirrorStatus,
 } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
@@ -35,12 +38,38 @@ export type { SkillMirrorStatus } from "@kaiju/protocol";
 
 const MIRROR_PATH = "/v1/site/skills/registry/mirror";
 
-/** The catalog git mirror's status (KOBE-343): pushed, pending, failing, and what blocks it. */
+/** The Catalog's backup to git (KOBE-343): pushed, pending, failing, and what blocks it. */
 export function getSkillMirrorStatus(): Promise<ApiResult<SkillMirrorStatus>> {
   return apiRequest(MIRROR_PATH);
+}
+
+/** Saves the backup's repository, switch and token together (KOBE-1193); the token is write-only. */
+export function putSkillBackup(backup: SkillBackupUpdate): Promise<ApiResult<{ saved: true }>> {
+  return apiRequest(MIRROR_PATH, { method: "PUT", json: backup });
+}
+
+/** Says that a public repository is fine, before the first push to it. */
+export function confirmPublicBackup(url: string): Promise<ApiResult<{ confirmed: true }>> {
+  return apiRequest(`${MIRROR_PATH}/confirm-public`, { method: "POST", json: { url } });
 }
 
 /** Makes every failed version due now (audited). */
 export function retrySkillMirror(): Promise<ApiResult<{ versions: number }>> {
   return apiRequest(`${MIRROR_PATH}/retry`, { method: "POST", json: {} });
+}
+
+/** The skills in the Catalog's backup, and the chosen ones as the caller's drafts (KOBE-1195). */
+export function listCatalogBackupSkills(): Promise<ApiResult<BackedUpSkills>> {
+  return apiRequest("/v1/site/skills/registry/mirror/skills");
+}
+
+export function restoreCatalogBackupSkills(
+  teamId: string,
+  names: readonly string[],
+): Promise<ApiResult<SkillRestoreResult>> {
+  return apiRequest("/v1/site/skills/registry/mirror/restore", {
+    method: "POST",
+    json: { names },
+    teamId,
+  });
 }

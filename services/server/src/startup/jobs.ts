@@ -38,6 +38,8 @@ import { GIT_HEALTH_LOCK, GitHealthJob, runGitHealthPass } from "../git/health-j
 import { conversionDeps } from "../git/conversion/deps.js";
 import { GitConversionSweep, sweepGitConversions } from "../git/conversion/job.js";
 import { mirrorDeps } from "../git/mirror/deps.js";
+import { teamBackupDeps } from "../routes/team-skill-backup.js";
+import { sweepTeamBackups, TeamSkillBackupJob } from "../skills/team-backup/runner.js";
 import { GIT_MIRROR_LOCK, GitMirrorJob, sweepGitMirrors } from "../git/mirror/job.js";
 import { endSsoSessionsWhenOff, seedHelmProviders } from "../sso/providers.js";
 import { notifySsoRequiredOff } from "../sso/required-notify.js";
@@ -658,6 +660,19 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
         return () => mirrorJob.stop();
       },
       () => sweepGitMirrors(mirror),
+    ),
+  );
+  // A Workspace's own skills to the repository its admin chose (KOBE-1194), one push each at a time.
+  const teamBackup = { ...teamBackupDeps(deps), log: o.logger };
+  const backupJob = new TeamSkillBackupJob(teamBackup);
+  jobs.push(
+    job(
+      "team-skill-backup",
+      () => {
+        backupJob.start();
+        return () => backupJob.stop();
+      },
+      () => sweepTeamBackups(teamBackup),
     ),
   );
   // Header values sealed with a previous header secret are re-sealed with the current one.
