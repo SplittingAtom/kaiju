@@ -202,7 +202,7 @@ describe("nothing of someone else's is lost", () => {
     const user = await mount();
     await choose("plan.md", "Delete");
     await screen.findByText(/^Delete plan\.md from Notes/);
-    let arrive = () => undefined as void;
+    let arrive = () => {};
     filesGate = new Promise((resolve) => (arrive = resolve));
     await choose("old", "Delete");
     const confirm = await screen.findByRole("alertdialog");

@@ -72,7 +72,6 @@ async function answersWhileLocked(
   let work: Promise<void> | undefined;
   await whileLocked(w.team, w.people[who].id, async () => {
     work = fn();
-    // eslint-disable-next-line kaiju/no-test-sleep -- the bound under test
     const late = new Promise((r) => setTimeout(() => r("no answer"), 4_000));
     expect(await Promise.race([work, late])).toBeUndefined();
   }).finally(() => work);

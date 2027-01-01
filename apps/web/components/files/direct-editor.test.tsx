@@ -195,7 +195,7 @@ describe("the file moved on (ac-2)", () => {
   });
 
   it("a later conflict starts afresh after a save that went through", async () => {
-    const { user, v, save } = await editing("plan.md", "one\n", "mine\n");
+    const { user, save } = await editing("plan.md", "one\n", "mine\n");
     const others = (text: string) => fake.workspaceFiles.set(`${ROOT}plan.md`, enc(text));
     others("theirs\n");
     await save();

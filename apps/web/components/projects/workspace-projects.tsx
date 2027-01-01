@@ -97,7 +97,7 @@ export function WorkspaceProjectsProvider({
 }) {
   const projects = useMemo(() => createProjectsApi(teamId, fetchFn), [teamId, fetchFn]);
   const commits = useMemo(() => createCommitsApi(teamId, fetchFn), [teamId, fetchFn]);
-  const reloadRef = useRef(() => undefined as void);
+  const reloadRef = useRef<() => void>(() => undefined);
   const direct = useMemo(() => {
     const saves = createDirectSaveApi(teamId, fetchFn);
     return createDirectFiles(
