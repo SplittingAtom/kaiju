@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { projectPermissions } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { isFolder } from "../../lib/projects/words";
-import { FolderView } from "../folders/folder-page";
 import { worded, type Project, type ProjectInput, type SaveMode } from "../../lib/projects/api";
 import { savesDirectly } from "../../lib/projects/workspace";
 import { useTeamAccess } from "../admin/console-context";
@@ -39,6 +38,11 @@ import { useNavigate } from "../shell/use-navigate";
 import { SuggestionsReview } from "../memory/suggestions/suggestions-review";
 import { isUuid } from "../../lib/memory/ids";
 
+// Rare here: a folder has a page of its own, so a project's page does not load it.
+const FolderView = lazy(() =>
+  import("../folders/folder-page").then((m) => ({ default: m.FolderView })),
+);
+
 /**
  * One project (`/v1/projects/:id`, KOBE-161/162/163; Workspaces KOBE-581): Overview (settings,
  * visibility and people, files, storage, conversations) and History (commits, diffs, downloads
@@ -55,7 +59,9 @@ export function ProjectDetailPage({ projectId }: { readonly projectId: string })
       {(project) =>
         // A link that names a shared folder as a project still opens the folder (KOBE-1204).
         isFolder(project) ? (
-          <FolderView folder={project} onChanged={reload} />
+          <Suspense fallback={<p role="status">Loading the shared folder…</p>}>
+            <FolderView folder={project} onChanged={reload} />
+          </Suspense>
         ) : (
           <ProjectView project={project} back={back} onChanged={reload} />
         )
