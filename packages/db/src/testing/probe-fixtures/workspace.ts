@@ -6,6 +6,7 @@ import {
   files,
   memoryDocVersions,
   memoryDocs,
+  projectAttachedFolders,
   projectCheckouts,
   projectCommits,
   projectFiles,
@@ -16,6 +17,7 @@ import {
   teamMemorySettings,
   teamMembers,
   teamStorageQuotas,
+  threadAttachedFolders,
   threads,
   users,
   workspaceRailLayouts,
@@ -78,6 +80,25 @@ async function insertProject(tx: KaijuTx, teamId: string) {
     .returning({ id: projects.id });
   if (!project) throw new Error("probe: project insert returned nothing");
   return { projectId: project.id, userId };
+}
+
+/** A shared folder, to attach (KOBE-1208). */
+async function insertSharedFolder(tx: KaijuTx, teamId: string, createdBy: string) {
+  const [folder] = await tx
+    .insert(projects)
+    .values({
+      teamId,
+      slug: `folder-${createdBy.slice(0, 8)}`,
+      name: "Probe folder",
+      kind: "folder",
+      saveMode: "direct",
+      editAccess: "contributors",
+      attachToNew: true,
+      createdBy,
+    })
+    .returning({ id: projects.id });
+  if (!folder) throw new Error("probe: folder insert returned nothing");
+  return folder.id;
 }
 
 /** A project with commit 1, for tree entries and checkouts to hang off. */
@@ -168,15 +189,7 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
   projects: async (tx, teamId) => {
     const { userId } = await insertProject(tx, teamId);
     // KOBE-1201: a shared folder is a project row too.
-    await tx.insert(projects).values({
-      teamId,
-      slug: `folder-${userId.slice(0, 8)}`,
-      name: "Probe folder",
-      kind: "folder",
-      saveMode: "direct",
-      editAccess: "contributors",
-      createdBy: userId,
-    });
+    await insertSharedFolder(tx, teamId, userId);
   },
   project_members: async (tx, teamId) => {
     const { projectId, userId } = await insertProject(tx, teamId);
@@ -216,6 +229,20 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
   project_checkouts: async (tx, teamId) => {
     const { projectId, userId, commitId } = await insertCommit(tx, teamId);
     await tx.insert(projectCheckouts).values({ teamId, projectId, userId, baseCommitId: commitId });
+  },
+  project_attached_folders: async (tx, teamId) => {
+    const { projectId, userId } = await insertProject(tx, teamId);
+    const folderId = await insertSharedFolder(tx, teamId, userId);
+    await tx
+      .insert(projectAttachedFolders)
+      .values({ teamId, projectId, folderId, attachedBy: userId });
+  },
+  thread_attached_folders: async (tx, teamId) => {
+    const { userId, threadId } = await insertThreadAndRun(tx, teamId);
+    const folderId = await insertSharedFolder(tx, teamId, userId);
+    await tx
+      .insert(threadAttachedFolders)
+      .values({ teamId, threadId, folderId, attachedBy: userId });
   },
   workspace_rail_layouts: async (tx, teamId) => {
     const userId = randomUUID();
