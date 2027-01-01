@@ -222,6 +222,44 @@ describe("workspace sync with project checkouts (CM4)", () => {
     expect(server.content("kaiju-moved/projects/acme/scratch/tmp.md")).toBe("never pushed");
   });
 
+  it("vouches for a checkout only when the server has all of it (KOBE-1201)", async () => {
+    mountProjects();
+    checkOut();
+    const root = await volume();
+    const sync = await started(root);
+    const brief = path.join(root, "projects/acme/brief.md");
+    await writeFile(brief, "not pushed yet");
+    expect(await sync.syncNow(ACME.project_id)).toBe(true);
+    expect(server.content("projects/acme/brief.md")).toBe("not pushed yet");
+    await rm(path.join(root, "projects/acme/docs/spec.md"));
+    expect(await sync.syncNow(ACME.project_id)).toBe(true);
+    expect(server.livePaths()).not.toContain("projects/acme/docs/spec.md");
+
+    // A project this member has not checked out is read-only here: nothing to lose.
+    expect(await sync.syncNow("22222222-2222-4222-8222-222222222222")).toBe(true);
+
+    // The server refuses the file: the push itself "succeeds", but the edit is only here.
+    await writeFile(brief, "refused by the server");
+    endCheckout();
+    expect(await sync.syncNow()).toBe(true);
+    expect(await sync.syncNow(ACME.project_id)).toBe(false);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "does not vouch for a checkout with a file it cannot read (KOBE-1201)",
+    async () => {
+      mountProjects();
+      checkOut();
+      const root = await volume();
+      const sync = await started(root);
+      const file = path.join(root, "projects/acme/private.md");
+      await writeFile(file, "a tool's owner-only file");
+      await chmod(file, 0o000);
+      expect(await sync.syncNow()).toBe(true);
+      expect(await sync.syncNow(ACME.project_id)).toBe(false);
+    },
+  );
+
   it("recomputes checkouts after hibernation: kept while listed, relocked when it ended meanwhile", async () => {
     mountProjects();
     checkOut();

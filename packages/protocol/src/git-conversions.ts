@@ -63,6 +63,8 @@ export type GitConversionFailure = (typeof GIT_CONVERSION_FAILURES)[number];
  */
 export const GIT_CONVERSION_REFUSALS = [
   "already_repo",
+  /** A shared folder is never converted (KOBE-1201, SF2). */
+  "shared_folder",
   "conversion_in_progress",
   "archived",
   "legal_hold",

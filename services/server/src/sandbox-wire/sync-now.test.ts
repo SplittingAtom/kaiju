@@ -73,6 +73,21 @@ describe("sync now requests (KOBE-599)", () => {
     await expect(answer).resolves.toBe("not_synced");
   });
 
+  it("asks for one project's checkout with a hint of its own (KOBE-1201)", async () => {
+    const project = "5e6f7081-5555-4666-8777-d88899990000";
+    const h = harness(CONN);
+    const answer = h.requests.request(owner, 5000, project);
+    await tick();
+    const hint = h.sent[0];
+    expect(hint).toMatchObject({ kind: "syncp", id: CONN, project });
+    if (hint?.kind !== "syncp") throw new Error("no hint");
+    expect(decodeBusHint(encodeBusHint(hint))).toEqual(hint);
+    expect(decodeBusHint(`syncp:${CONN}:${hint.request}`)).toBeUndefined();
+    expect(decodeBusHint(`syncp:${CONN}:${hint.request}:x`)).toBeUndefined();
+    h.requests.answered(hint.request, true);
+    await expect(answer).resolves.toBe("synced");
+  });
+
   it("round-trips the two-id sync hint and the answers on the bus, refusing malformed ones", () => {
     const req = "5e6f7081-5555-4666-8777-d88899990000";
     const sync: BusHint = { kind: "sync", id: CONN, request: req };

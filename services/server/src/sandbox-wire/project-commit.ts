@@ -129,6 +129,11 @@ export function replyOf(result: CommitResult, repoCommits = true): Reply {
         "checkout_required",
         "The project is not checked out. Ask the user to check it out, then commit.",
       );
+    case "saves_directly":
+      return failed(
+        "not_allowed",
+        "This project saves changes directly, so there is nothing to commit. To change one of its files, call propose_file_edit.",
+      );
     case "archived":
       return failed("not_allowed", "The project is archived.");
     case "too_many_files":

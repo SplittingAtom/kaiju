@@ -554,8 +554,9 @@ async function finishStep(
       kind: string;
       head_commit_id: string | null;
       archived_at: Date | null;
+      save_mode: string;
     }>(sql`
-      SELECT kind, head_commit_id, archived_at FROM projects
+      SELECT kind, head_commit_id, archived_at, save_mode FROM projects
        WHERE team_id = ${lease.teamId} AND id = ${row.projectId} FOR UPDATE`);
     const p = project.rows[0];
     if (!p) throw new LeaseLost();
@@ -563,8 +564,17 @@ async function finishStep(
       throw new ConversionStepError("project_changed");
     }
     await tx.execute(sql`
-      UPDATE projects SET kind = 'repo', updated_at = now()
+      UPDATE projects SET kind = 'repo', save_mode = 'review', updated_at = now()
        WHERE team_id = ${lease.teamId} AND id = ${row.projectId}`);
+    // KOBE-1201 (SV5): a Repo is always on review.
+    if (p.save_mode === "direct") {
+      await recordAudit(tx, {
+        action: "project.save_mode_changed",
+        actor: SYSTEM_ACTOR,
+        teamId: lease.teamId,
+        target: { projectId: row.projectId, from: "direct", to: "review" },
+      });
+    }
     await tx.execute(sql`
       UPDATE git_repositories
          SET project_id = ${row.projectId}, default_branch = ${plan.branch},

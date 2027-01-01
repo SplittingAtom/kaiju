@@ -149,9 +149,15 @@ export interface SandboxWire {
   onUserRevalidate(listener: (userId: string) => void): () => void;
   /**
    * Refresh in the Files panel (KOBE-599): ask the member's running sandbox to push now and wait
-   * for it, at most `timeoutMs` (`sync-now.ts`). Never rejects for sandbox-side problems.
+   * for it, at most `timeoutMs` (`sync-now.ts`). Never rejects for sandbox-side problems. With
+   * `projectId` (KOBE-1201), `synced` also means the member's checkout of that project then held
+   * nothing the server does not have.
    */
-  syncWorkspace(target: SyncNowTarget, timeoutMs: number): Promise<WorkspaceSyncStatus>;
+  syncWorkspace(
+    target: SyncNowTarget,
+    timeoutMs: number,
+    projectId?: string,
+  ): Promise<WorkspaceSyncStatus>;
   /** One lost-sandbox sweep + command expiry now. */
   sweep(): Promise<SweepResult>;
   metrics(): WireMetrics & { readonly connections: number; readonly waiting: number };
@@ -243,6 +249,9 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
         return;
       case "sync":
         registry.get(hint.id)?.workspaceSyncNow(hint.request);
+        return;
+      case "syncp":
+        registry.get(hint.id)?.workspaceSyncNow(hint.request, hint.project);
         return;
       case "synced":
       case "unsynced":
@@ -640,8 +649,8 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
       userListeners.add(listener);
       return () => userListeners.delete(listener);
     },
-    syncWorkspace: (target, timeoutMs) =>
-      closed ? Promise.resolve("not_synced") : syncNow.request(target, timeoutMs),
+    syncWorkspace: (target, timeoutMs, projectId) =>
+      closed ? Promise.resolve("not_synced") : syncNow.request(target, timeoutMs, projectId),
     sweep,
     metrics() {
       return { ...metrics, connections: registry.size, waiting: router.waiting };

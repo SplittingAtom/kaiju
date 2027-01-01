@@ -11,6 +11,7 @@ import { currentEntry, listLive, lockWorkspace } from "../workspace-sync/store.j
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import type { ProjectMounts } from "./mounts.js";
 import type { ProjectRow } from "./access.js";
+import { saveModeOf } from "./save-mode.js";
 import { fitsMount } from "./paths.js";
 import {
   diffVersions,
@@ -254,7 +255,7 @@ async function writeTreeInto(
 
 export type CheckoutOutcome =
   | { readonly ok: true; readonly checkout: ProjectCheckout; readonly created: boolean }
-  | { readonly ok: false; readonly error: "archived" };
+  | { readonly ok: false; readonly error: "archived" | "saves_directly" };
 
 /**
  * CM2 Checkout (editor+, checked by the caller): base = head; idempotent. The folder is the
@@ -270,6 +271,7 @@ export async function checkout(
   const existing = await readCheckout(tx, owner.teamId, project.id, owner.userId);
   if (existing) return { ok: true, checkout: toProtocol(existing), created: false };
   if (project.archivedAt !== null) return { ok: false, error: "archived" };
+  if (saveModeOf(project) === "direct") return { ok: false, error: "saves_directly" };
   const head = await headOf(tx, owner.teamId, project.id);
   await tx.execute(sql`
     INSERT INTO project_checkouts (team_id, project_id, user_id, base_commit_id)
@@ -320,13 +322,18 @@ export async function checkoutWithDiff(
  * CM5 Discard: the checkout ends and the folder is reconciled like any mount (KOBE-578): back to
  * the head as new server rows plus tombstones while a conversation keeps the project open, gone
  * otherwise. The sandbox relocks it at its next pull (the slug leaves `checkouts`). Audited
- * `project.checkout_discarded {reason: discarded}`. False when there was no checkout.
+ * `project.checkout_discarded {reason: discarded}`. False when there was no checkout. `because`:
+ * the project's switch to saving directly ends it instead (KOBE-1201), by who switched.
  */
 export async function discard(
   tx: KaijuTx,
   mounts: ProjectMounts,
   owner: WorkspaceOwner,
   projectId: string,
+  because: { readonly reason: "discarded" | "saves_directly"; readonly actorId: string } = {
+    reason: "discarded",
+    actorId: owner.userId,
+  },
 ): Promise<boolean> {
   const gone = await tx.execute(sql`
     DELETE FROM project_checkouts
@@ -335,9 +342,9 @@ export async function discard(
   if (gone.rows.length === 0) return false;
   await recordAudit(tx, {
     action: "project.checkout_discarded",
-    actor: { kind: "user", id: owner.userId },
+    actor: { kind: "user", id: because.actorId },
     teamId: owner.teamId,
-    target: { projectId, userId: owner.userId, reason: "discarded" },
+    target: { projectId, userId: owner.userId, reason: because.reason },
   });
   await mounts.reconcileUserIn(tx, owner.teamId, owner.userId);
   return true;

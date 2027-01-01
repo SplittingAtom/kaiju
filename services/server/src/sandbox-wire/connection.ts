@@ -4,6 +4,7 @@ import {
   CAPABILITY_TRACE_SPANS,
   CAPABILITY_WORKSPACE_MOVES,
   CAPABILITY_WORKSPACE_SYNC_NOW,
+  CAPABILITY_WORKSPACE_SYNC_PROJECT,
   SANDBOX_CLOSE_CODES,
   decodeSandboxFrame,
   type HelloFrame,
@@ -338,11 +339,13 @@ export class SandboxConnection implements RegisteredConnection {
    * Refresh in the Files panel (KOBE-599): ask the agent to push now. The answer
    * (`workspace.synced`) goes back to the requester as a bus hint; an agent that cannot (older, not
    * ready, too many asks in flight) is answered `unsynced` at once, so the requester lists without
-   * waiting.
+   * waiting. `projectId` (KOBE-1201) needs an agent that can vouch for that checkout.
    */
-  workspaceSyncNow(requestId: string): void {
-    const ready = this.#state === "ready" && this.hasCapability(CAPABILITY_WORKSPACE_SYNC_NOW);
-    this.#syncAsks.ask(requestId, ready);
+  workspaceSyncNow(requestId: string, projectId?: string): void {
+    const needs =
+      projectId === undefined ? CAPABILITY_WORKSPACE_SYNC_NOW : CAPABILITY_WORKSPACE_SYNC_PROJECT;
+    const ready = this.#state === "ready" && this.hasCapability(needs);
+    this.#syncAsks.ask(requestId, ready, projectId);
   }
 
   workspaceMoved(): void {

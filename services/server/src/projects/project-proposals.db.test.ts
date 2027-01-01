@@ -413,6 +413,32 @@ describe("Accept commits the proposal (KOBE-591, ac-3)", () => {
     );
   });
 
+  it("commits in a project that saves directly, for an edit and a new file (KOBE-1201)", async () => {
+    const w = await world();
+    const { id } = w.project;
+    await projectUpload(w.as.alice, id, "plan.md", "v1\n");
+    expect((await w.as.alice.patch(`/v1/projects/${id}`, { save_mode: "direct" })).status).toBe(
+      200,
+    );
+    const c = await conversation(w, "bob");
+    for (const [name, content] of [
+      ["plan.md", "v2\n"],
+      ["new.md", "N\n"],
+    ] as const) {
+      const res = await accept(
+        w.as.bob,
+        id,
+        c,
+        await proposed(w, c, projectPath(w, name), content),
+      );
+      expect([res.status, res.json.status], JSON.stringify(res.json)).toEqual([200, "committed"]);
+    }
+    expect(treeOf(await detail(w.as.carol, id, await headSeq(id)))).toEqual({
+      "plan.md": sha("v2\n"),
+      "new.md": sha("N\n"),
+    });
+  });
+
   it("adds a new file, with the edited message", async () => {
     const w = await world();
     const { id } = w.project;

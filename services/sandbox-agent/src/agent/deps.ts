@@ -111,9 +111,10 @@ export interface WorkspaceHooks {
   /**
    * Push every local change now and resolve whether it committed (`workspace.sync_now`,
    * KOBE-599: the Files panel's Refresh). Never rejects. Present: the agent announces
-   * `workspace_sync_now`.
+   * `workspace_sync_now`. With `projectId` (KOBE-1201) true also means that project's checkout
+   * then holds nothing the server does not have.
    */
-  syncNow?(): Promise<boolean>;
+  syncNow?(projectId?: string): Promise<boolean>;
   /**
    * Hear about conflict copies the sync makes (KOBE-492). Present (with kaiju-tools, which tells
    * the model): the agent announces `sync_conflicts` and reports each one to the server.

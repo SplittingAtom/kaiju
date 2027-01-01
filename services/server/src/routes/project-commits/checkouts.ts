@@ -8,6 +8,7 @@ import {
   projectCheckouts,
   update,
 } from "../../projects/checkouts.js";
+import { SAVES_DIRECTLY_MESSAGE } from "../../projects/save-mode.js";
 import { fail, noStorage, type CommitKit } from "./shared.js";
 
 /** The caller's checkout of a project: take, read, discard, update; and everyone's (owners). */
@@ -22,6 +23,9 @@ export function projectCheckoutRoutes(kit: CommitKit): Hono<{ Variables: TeamVar
       "edit",
       async (tx, access) => {
         const done = await checkout(tx, sync, owner(c), access.project);
+        if (!done.ok && done.error === "saves_directly") {
+          return fail(c, 409, done.error, SAVES_DIRECTLY_MESSAGE);
+        }
         if (!done.ok) return fail(c, 409, "archived", "The project is archived.");
         return c.json(done.checkout, 200);
       },
@@ -60,6 +64,9 @@ export function projectCheckoutRoutes(kit: CommitKit): Hono<{ Variables: TeamVar
       c,
       "edit",
       async (tx, access) => {
+        if (access.saveMode === "direct") {
+          return fail(c, 409, "saves_directly", SAVES_DIRECTLY_MESSAGE);
+        }
         const row = await findCheckout(
           tx,
           access.project.teamId,

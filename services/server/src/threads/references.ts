@@ -8,7 +8,8 @@ import { loadAccess, memberProjectIds } from "../projects/access.js";
  * - `viewerProjectIds`: the active team's projects (every workspace member reads every project,
  *   RV1); threads shared to those projects are readable.
  * - `canCreateInProject`: the viewer may use the project (member, or team admin) and it is not
- *   archived. Non-members get the same answer as for a missing project.
+ *   archived. Non-members get the same answer as for a missing project, and so does a shared
+ *   folder (`converse` is never allowed there, KOBE-1201, SF2): create, move and fork all ask here.
  *
  * Agent pins (D19) are no longer a seam: `agents/versions.ts` (KOBE-46) resolves them.
  */

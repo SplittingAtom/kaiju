@@ -2,6 +2,7 @@ import { isExcludedPath } from "@kaiju/protocol";
 import { type RunStartFrame } from "@kaiju/protocol/sandbox-wire";
 import { MoveReplay } from "./moves.js";
 import { NO_CHECKOUTS, statLocal, type Checkouts } from "./fs.js";
+import { checkoutSynced } from "./sync/folder-synced.js";
 import { pull } from "./sync/pull.js";
 import { planPush, push, pushOne } from "./sync/push.js";
 import { restoreUntilDone } from "./sync/restore.js";
@@ -110,6 +111,7 @@ export class WorkspaceSync {
       rehashed: 0,
       restoreStarted: 0,
       checkouts: NO_CHECKOUTS,
+      checkoutSlugs: new Map(),
     };
   }
 
@@ -258,8 +260,18 @@ export class WorkspaceSync {
    * not started yet share it; a request made while it runs waits for the next one. Resolves true
    * once the push committed (or found nothing to push), false when sync is off, stopping, still
    * restoring after `restoreWaitMs`, or the push failed. Never rejects.
+   *
+   * With `projectId` (KOBE-1201) true also means that project's checkout matches the server's copy
+   * after the push (`sync/folder-synced.ts`): a push alone may leave a file out.
    */
-  syncNow(): Promise<boolean> {
+  syncNow(projectId?: string): Promise<boolean> {
+    const pushed = this.#pushNow();
+    return projectId === undefined
+      ? pushed
+      : pushed.then((ok) => ok && checkoutSynced(this.#s, projectId));
+  }
+
+  #pushNow(): Promise<boolean> {
     if (!this.enabled || this.#s.stopped) return Promise.resolve(false);
     if (this.#nowQueued) return this.#nowQueued;
     const previous = this.#nowRunning ?? Promise.resolve(true);

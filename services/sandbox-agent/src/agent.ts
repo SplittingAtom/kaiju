@@ -385,9 +385,9 @@ export class Agent {
    * `workspace.sync_now` (KOBE-599): push now, then answer `workspace.synced` with the same id.
    * An answer that cannot be sent (the connection dropped) is lost; the server's wait is bounded.
    */
-  #syncNow(requestId: string): void {
+  #syncNow(requestId: string, projectId?: string): void {
     const hooks = this.#deps.workspace;
-    const pushed = hooks?.syncNow ? hooks.syncNow() : Promise.resolve(false);
+    const pushed = hooks?.syncNow ? hooks.syncNow(projectId) : Promise.resolve(false);
     void pushed.then((ok) => {
       this.#wire.send({ v: 1, type: "workspace.synced", request_id: requestId, ok });
     });
@@ -518,7 +518,7 @@ export class Agent {
         this.#deps.workspace?.movedOnServer?.();
         return;
       case "workspace.sync_now":
-        this.#syncNow(frame.request_id);
+        this.#syncNow(frame.request_id, frame.project_id);
         return;
       case "workspace.conflict_note":
         void this.#threads.conflictNote(frame).then((told) => {

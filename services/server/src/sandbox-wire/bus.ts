@@ -33,6 +33,16 @@ export type BusHint =
    * with `request` (a random id the requester waits on; two ids, nothing else).
    */
   | { readonly kind: "sync"; readonly id: string; readonly request: string }
+  /**
+   * The same, vouching for one project's checkout (KOBE-1201). A kind of its own: a replica from
+   * before it drops the hint (the requester times out) instead of answering for a plain push.
+   */
+  | {
+      readonly kind: "syncp";
+      readonly id: string;
+      readonly request: string;
+      readonly project: string;
+    }
   /** The sync asked for by request `id` finished (`synced`) or could not run (`unsynced`). */
   | { readonly kind: "synced"; readonly id: string }
   | { readonly kind: "unsynced"; readonly id: string };
@@ -52,12 +62,14 @@ const KINDS = new Set([
 const uuid = z.uuid();
 
 export function encodeBusHint(hint: BusHint): string {
-  return hint.kind === "sync" ? `sync:${hint.id}:${hint.request}` : `${hint.kind}:${hint.id}`;
+  if (hint.kind === "sync") return `sync:${hint.id}:${hint.request}`;
+  if (hint.kind === "syncp") return `syncp:${hint.id}:${hint.request}:${hint.project}`;
+  return `${hint.kind}:${hint.id}`;
 }
 
 /** Never throws; undefined for anything that is not a well-formed hint. */
 export function decodeBusHint(payload: string | undefined): BusHint | undefined {
-  if (payload === undefined || payload.length > 96) return undefined;
+  if (payload === undefined || payload.length > 128) return undefined;
   const sep = payload.indexOf(":");
   const kind = payload.slice(0, sep);
   const id = payload.slice(sep + 1);
@@ -66,6 +78,12 @@ export function decodeBusHint(payload: string | undefined): BusHint | undefined 
     if (rest.length > 0 || !uuid.safeParse(connection).success) return undefined;
     if (!uuid.safeParse(request).success) return undefined;
     return { kind, id: connection.toLowerCase(), request: request.toLowerCase() };
+  }
+  if (kind === "syncp") {
+    const ids = id.toLowerCase().split(":");
+    if (ids.length !== 3 || !ids.every((v) => uuid.safeParse(v).success)) return undefined;
+    const [connection = "", request = "", project = ""] = ids;
+    return { kind, id: connection, request, project };
   }
   if (payload.length > 64) return undefined;
   if (sep < 0 || !KINDS.has(kind) || !uuid.safeParse(id).success) return undefined;

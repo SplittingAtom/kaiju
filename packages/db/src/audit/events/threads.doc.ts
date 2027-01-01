@@ -12,8 +12,8 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.checkout_discarded": {
     fields:
-      "`projectId`, `userId`, `reason` (discarded, member_removed, access_lost, project_deleted)",
-    when: "A working copy ended without a commit (CM5 Discard, or the member left the workspace or was deactivated, PJ3/MT4; deactivation is recorded with the system actor, KOBE-578; or a role change took away edit, `access_lost`, KOBE-579); or the project was deleted, `project_deleted`, KOBE-780",
+      "`projectId`, `userId`, `reason` (discarded, member_removed, access_lost, project_deleted, saves_directly)",
+    when: "A working copy ended without a commit (CM5 Discard, or the member left the workspace or was deactivated, PJ3/MT4; deactivation is recorded with the system actor, KOBE-578; or a role change took away edit, `access_lost`, KOBE-579); or the project was deleted, `project_deleted`, KOBE-780; or it was switched to saving directly, `saves_directly`, by the actor, KOBE-1201",
   },
   "project.commit_reverted": {
     fields: "`projectId`, `commitId`, `seq`, `revertedSeq`",
@@ -26,13 +26,17 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.created": {
     fields:
-      "`projectId`; rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
-    when: "Project created (D23, KOBE-161); never its name or instructions",
+      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
+    when: "Project or shared folder created (D23, KOBE-161); never its name or instructions",
   },
   "project.deleted": {
     fields:
       "`projectId`, `workingCopies`, `uncommittedWorkingCopies` (KOBE-780; absent on older rows)",
     when: "Project deleted (refused while threads, memory or files remain)",
+  },
+  "project.edit_access_changed": {
+    fields: "`projectId`, `from`, `to` (contributors, chosen)",
+    when: "An owner or team admin changed who may edit a shared folder: every contributor, or only the people chosen (KOBE-1201)",
   },
   "project.file_added": {
     fields:
@@ -42,6 +46,10 @@ export const THREADS_EVENT_DOCS = {
   "project.file_removed": {
     fields: "`projectId`, `fileId`",
     when: "A file left a project (KOBE-162)",
+  },
+  "project.file_restored": {
+    fields: "`projectId`, `commitId`, `seq`, `restoredSeq`",
+    when: "One file was put back to its version at `restoredSeq` as a new commit (KOBE-1201); never its name",
   },
   "project.history_pruned": {
     fields:
@@ -65,6 +73,10 @@ export const THREADS_EVENT_DOCS = {
     fields:
       "`projectId`, `toUserId`, `fromUserId` (the handing owner; null when a team admin assigned)",
     when: "Ownership handed to another member by an owner (who becomes editor; `fromUserId` = the owner) or assigned by a team admin (`fromUserId` null, nobody demoted) (PR5, KOBE-578)",
+  },
+  "project.save_mode_changed": {
+    fields: "`projectId`, `from`, `to` (direct, review)",
+    when: "An owner or team admin switched how a project saves changes, or its conversion to a Repo set review (system actor) (KOBE-1201)",
   },
   "project.storage_settings_changed": {
     fields:
