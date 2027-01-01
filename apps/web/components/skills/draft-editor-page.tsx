@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { SkillSaved } from "../../lib/admin/api/team/skills";
 import type { ApiError } from "../../lib/api/client";
 import { deleteDraft, type Destination } from "../../lib/skills/drafts-api";
@@ -29,7 +29,6 @@ import { NewFileEditor } from "./new-file-editor";
 import { SaveVersionDialog } from "./save-version-dialog";
 import { SkillMdEditor } from "./skill-md-editor";
 import { EvalsPanel } from "./evals-panel";
-import { SkillTestPane } from "./test-pane";
 import { useDraftEditor, type DraftEditor } from "./use-draft-editor";
 import { DraftNotices } from "./draft-notices";
 import { OpenBesideChat } from "./open-beside-chat";
@@ -37,6 +36,9 @@ import { DefineLayout } from "./define-layout";
 import { useSavedSkillRuns } from "./use-saved-skill-runs";
 import { WorkbenchTabs } from "./workbench-tabs";
 import { useNavigate } from "../shell/use-navigate";
+
+// The whole chat comes with it, so it loads when Test opens (KOBE-1204).
+const SkillTestPane = lazy(() => import("./test-pane").then((m) => ({ default: m.SkillTestPane })));
 
 export const WORKBENCH_HREF = "/me/skills?tab=workbench";
 
@@ -229,12 +231,14 @@ function Editor({ editor, tab }: { readonly editor: DraftEditor; readonly tab: D
               <ScanPanel state={scan} />
             </DefineLayout>
           ) : t === "test" ? (
-            <SkillTestPane
-              teamId={teamId}
-              draftId={draft.id}
-              flush={editor.flush}
-              editor={editor}
-            />
+            <Suspense fallback={<p role="status">Loading the test chat…</p>}>
+              <SkillTestPane
+                teamId={teamId}
+                draftId={draft.id}
+                flush={editor.flush}
+                editor={editor}
+              />
+            </Suspense>
           ) : (
             <EvalTab teamId={teamId} editor={editor} active={shown} refresh={savedSeq} />
           )
