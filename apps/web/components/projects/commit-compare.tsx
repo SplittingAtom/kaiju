@@ -34,6 +34,7 @@ import {
   TableRow,
   TableRowHeader,
 } from "../ui/console";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { useCommitsApi } from "./use-projects";
 
 const CHANGE_LABEL: Readonly<Record<TreeChange, string>> = {
@@ -56,6 +57,7 @@ export function CommitCompare({
   onClose(): void;
 }) {
   const api = useCommitsApi();
+  const word = savesDirectly(project) ? "version" : "commit";
   const older = Math.min(...seqs);
   const newer = Math.max(...seqs);
   const { state } = useResource(async () => {
@@ -73,11 +75,11 @@ export function CommitCompare({
       <Button size="sm" onClick={onClose}>
         Close Compare
       </Button>
-      <ResourceView state={state} label="the commits">
+      <ResourceView state={state} label={`the ${word}s`}>
         {(trees) => {
           const changes = treeChanges(trees.older, trees.newer);
           if (changes.length === 0) {
-            return <p className="m-0 text-sm">The files are the same in both commits.</p>;
+            return <p className="m-0 text-sm">The files are the same in both {word}s.</p>;
           }
           return (
             <>
@@ -186,7 +188,7 @@ function FileCompare({
     };
   }, [api, project.id, path, which]);
   const heading = `${path}: #${newer.seq} compared with #${older.seq}`;
-  if (texts === null) return <p role="status">Loading the file at both commits…</p>;
+  if (texts === null) return <p role="status">Loading both files…</p>;
   const html = previewOf(path).kind === "html";
   const source = (side: Side, text: Text): VersionSource =>
     side.entry === undefined || text.kind === "note"

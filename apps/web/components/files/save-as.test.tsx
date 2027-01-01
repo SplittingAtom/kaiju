@@ -105,6 +105,26 @@ describe("Save As (ac-3)", () => {
     expect(await screen.findByRole("tab", { name: "other.md", selected: true })).toBeTruthy();
   });
 
+  it("into a project that saves directly: one version, and a taken name asks (KOBE-1203)", async () => {
+    const project = fake.addDirectProject("Plans");
+    fake.workspaceFiles.set("projects/plans/a.md", enc("theirs\n"));
+    openApp(fake, threadWithFile("projects/plans/notes.md", "mine\n"));
+    await screen.findByRole("region", { name: "Project Plans" });
+    const user = userEvent.setup();
+    const { dialog, input } = await openSaveAs(user, "notes.md");
+    expect((input as HTMLInputElement).value).toBe("projects/plans/notes-copy.md");
+    await user.clear(input);
+    await user.type(input, "projects/plans/a.md");
+    await user.click(within(dialog).getByRole("button", { name: "Save copy" }));
+    const replace = await within(dialog).findByRole("button", { name: "Replace" });
+    expect(dec(fake.workspaceFiles.get("projects/plans/a.md"))).toBe("theirs\n");
+    await user.click(replace);
+    await waitFor(() => expect(dec(fake.workspaceFiles.get("projects/plans/a.md"))).toBe("mine\n"));
+    expect(project.versions).toMatchObject([
+      [{ op: "put", path: "a.md", base_sha256: await sha256Hex(enc("theirs\n")) }],
+    ]);
+  });
+
   it("a file that changed again before Replace is refused again, never overwritten", async () => {
     fake.workspaceFiles.set("other.md", enc("v1\n"));
     const thread = threadWithFile("notes.md", "mine\n");

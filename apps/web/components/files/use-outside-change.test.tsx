@@ -36,6 +36,7 @@ function setup() {
   );
   return {
     hook,
+    drafts,
     reread,
     list: (sha: string) => (listed = sha),
     rerender: (p: { hint?: ChangeHint | null; remote?: WorkspaceFileChange; known?: string }) =>
@@ -108,5 +109,16 @@ describe("useOutsideChange: whose agent (KOBE-496 review)", () => {
     // No read of the old path: the panel retargets the tab to the new one.
     expect(t.reread).not.toHaveBeenCalled();
     expect(t.hook.result.current.outside).toBeNull();
+  });
+
+  it("the tab's own save heard back while the member typed on leaves no banner (KOBE-1203)", async () => {
+    const t = setup();
+    t.drafts.set(PATH, { text: "typed on", baseSha256: "v1" });
+    const own = { ...agentChange("v2", 2), actor: { kind: "user", name: "Ada" } as const };
+    t.rerender({ remote: own });
+    await waitFor(() => expect(t.hook.result.current.outside?.kind).toBe("changed"));
+    t.drafts.set(PATH, { text: "typed on", baseSha256: "v2" });
+    t.rerender({ remote: own, known: "v2" });
+    await waitFor(() => expect(t.hook.result.current.outside).toBeNull());
   });
 });

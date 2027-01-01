@@ -221,7 +221,7 @@ function Settings({
               value={draft.keep}
               onChange={(e) => set({ keep: e.target.value as HistoryKeep["mode"] })}
             >
-              <option value="all">Every commit</option>
+              <option value="all">Up to the usual limits</option>
               <option value="commits">The newest N commits</option>
               <option value="days">The last N days</option>
             </Select>

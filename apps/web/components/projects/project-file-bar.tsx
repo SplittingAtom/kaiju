@@ -4,8 +4,10 @@
  * The editor's project controls (Workspaces CM8, FP3; KOBE-581), above a file from `projects/`:
  * in a project the member checked out, its name, the "Changes" count, Commit…, Update and
  * Discard; in one they may edit but have not checked out, "Check out to edit"; for a reader, a
- * read-only notice. Nothing for files outside projects.
+ * read-only notice. Where changes are saved directly (KOBE-1203): who sees a save, and the History.
+ * Nothing for files outside projects.
  */
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { changesLabel } from "../../lib/projects/commits-api";
 import { projectFileAccess, projectSlugOf } from "../../lib/projects/workspace";
@@ -63,6 +65,14 @@ export function ProjectFileBar({
     >
       {access.kind === "checked_out" ? (
         <CheckedOut project={ref} version={version} />
+      ) : access.kind === "direct" ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate font-medium">{ref.name}</span>
+          <span className="text-muted-foreground">Saves are visible to everyone here</span>
+          <Link className="underline" href={`/me/projects/${ref.id}#history`}>
+            History
+          </Link>
+        </div>
       ) : access.kind === "editable" ? (
         <CheckOut project={ref} />
       ) : (

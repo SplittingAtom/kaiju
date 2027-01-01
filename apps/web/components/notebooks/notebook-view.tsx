@@ -34,6 +34,7 @@ import {
   withSavedResults,
   type Notebook,
 } from "../../lib/notebooks/ipynb";
+import { useDirectConflict } from "../files/direct-conflict";
 import { SaveNotices, useDraft, useReview, useSave } from "../files/editor-save";
 import { FileToolbar } from "../files/file-toolbar";
 import { FOLD, type ToolbarAction, type ToolGroup } from "../../lib/files/toolbar";
@@ -200,6 +201,19 @@ function NotebookBody(
     if (saveState.status === "saved") reset();
   };
 
+  const refused = useDirectConflict({
+    api: props.files,
+    path,
+    text: serializeNotebook(notebook),
+    base,
+    drafts,
+    state: saveState,
+    saver: { save, reset },
+    onDraft: (next) => base !== undefined && drafts.set(path, { text: next, baseSha256: base }),
+    onShow: props.onSaved,
+    onOpenPath: props.onOpenPath,
+  });
+
   /** The notebook as the server will read it: unsaved edits and new cell ids saved first. */
   const ensureSaved = useCallback(async (): Promise<boolean> => {
     if (draft === undefined && !idsAdded) return true;
@@ -285,7 +299,7 @@ function NotebookBody(
           path={path}
           text={serializeNotebook(notebook)}
           truncated={false}
-          checkedOut={projects?.checkedOut}
+          checkedOut={projects?.writable}
           onSaved={(to) => {
             setSavingAs(false);
             drafts.clear(path);
@@ -302,7 +316,8 @@ function NotebookBody(
           {blocked}
         </p>
       )}
-      <SaveNotices state={saveState} onReload={props.onReload} />
+      {refused?.notice ?? <SaveNotices state={saveState} onReload={props.onReload} />}
+      {refused?.compare}
       <KernelNotices wiring={props.kernel} note={k.note} execs={k.execs} path={path} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto">
         {notebook.cells.map((cell, i) => {

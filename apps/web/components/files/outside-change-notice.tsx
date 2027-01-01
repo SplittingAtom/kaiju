@@ -35,8 +35,8 @@ function changeSentence(by: ChangedBy | undefined, tail: string): string {
       return `You changed this file in another tab or device ${tail}.`;
     case "sync":
       return actor.name === null
-        ? `This project file was updated ${tail}.`
-        : `${actor.name} updated this project file ${tail}.`;
+        ? `This project file was changed ${tail}.`
+        : `${actor.name} changed this project file ${tail}.`;
     default:
       return `This file changed outside this tab ${tail}.`;
   }
@@ -105,6 +105,7 @@ export interface Theirs {
 export function OutsideChoices({
   mode,
   by,
+  direct = false,
   busy,
   comparing,
   onCompare,
@@ -115,6 +116,8 @@ export function OutsideChoices({
   readonly mode: "banner" | "conflict";
   /** Who changed it, when the change stream said (KOBE-496); the agent otherwise. */
   readonly by?: ChangedBy | undefined;
+  /** The file is saved directly: anyone may have changed it, so the agent isn't assumed. */
+  readonly direct?: boolean | undefined;
   readonly busy: boolean;
   readonly comparing: boolean;
   onCompare(): void;
@@ -125,7 +128,7 @@ export function OutsideChoices({
     <div role="alert" className="rounded-md border p-2 text-sm">
       <p>
         {mode === "banner"
-          ? `${bannerText(by)} Nothing was replaced.`
+          ? `${bannerText(by, direct)} Nothing was replaced.`
           : `${SAVE_CONFLICT_NOTICE} Keep mine saves your version over it.`}
       </p>
       <div className="mt-1 flex flex-wrap gap-1">
@@ -149,14 +152,14 @@ export function OutsideChoices({
   );
 }
 
-function bannerText(by: ChangedBy | undefined): string {
+function bannerText(by: ChangedBy | undefined, direct: boolean): string {
   const kind = by?.actor?.kind;
-  if (kind === undefined || kind === "agent") return AGENT_CHANGED_BANNER;
+  if (kind === "agent" || (kind === undefined && !direct)) return AGENT_CHANGED_BANNER;
   return changeSentence(by, "while you were editing here");
 }
 
 /** Reads the file's current synced content for Compare (the whole text, or an error). */
-async function readTheirs(api: FilesApi, path: string): Promise<Theirs | ApiError> {
+export async function readTheirs(api: FilesApi, path: string): Promise<Theirs | ApiError> {
   const read = await api.read(path, TEXT_PREVIEW_MAX_BYTES);
   if (!read.ok) return describeFileError(read.error);
   const text = read.data.truncated ? null : decodePreviewText(read.data.bytes, false);
@@ -166,42 +169,46 @@ async function readTheirs(api: FilesApi, path: string): Promise<Theirs | ApiErro
   return { text, sha256: await sha256Hex(read.data.bytes) };
 }
 
-/** The member's draft (editable) against the agent's version. */
+/** The member's draft (editable) against the agent's version, or `whose`. */
 export function CompareView({
-  api,
+  read,
+  whose = "the agent's version",
   path,
   name,
   draft,
   onDraft,
   onTheirs,
 }: {
-  readonly api: FilesApi;
+  read(): Promise<Theirs | ApiError>;
+  readonly whose?: string | undefined;
   readonly path: string;
   readonly name: string;
   readonly draft: string;
   onDraft(text: string): void;
   /** The version compared against: Keep mine saves over exactly this one. */
-  onTheirs(theirs: Theirs): void;
+  onTheirs?(theirs: Theirs): void;
 }) {
   const [state, setState] = useState<Theirs | ApiError | null>(null);
   // Read once per Compare, not again when the caller re-renders.
   const report = useRef(onTheirs);
   report.current = onTheirs;
+  const reader = useRef(read);
+  reader.current = read;
   useEffect(() => {
     let current = true;
-    void readTheirs(api, path).then((res) => {
+    void reader.current().then((res) => {
       if (!current) return;
       setState(res);
-      if ("sha256" in res) report.current(res);
+      if ("sha256" in res) report.current?.(res);
     });
     return () => {
       current = false;
     };
-  }, [api, path]);
+  }, [path]);
   if (state === null) {
     return (
-      <p role="status" aria-live="polite" aria-label={`Loading the agent's version of ${name}`}>
-        Loading the agent&apos;s version…
+      <p role="status" aria-live="polite" aria-label={`Loading ${whose} of ${name}`}>
+        Loading {whose}…
       </p>
     );
   }
@@ -209,15 +216,15 @@ export function CompareView({
   return (
     <section aria-label={`Compare ${name}`} className="flex min-h-0 flex-1 flex-col gap-2">
       <p className="text-muted-foreground text-xs">
-        Your version against the agent&apos;s: Accept keeps your text at a change, Reject takes the
-        agent&apos;s. The result stays unsaved until you save.
+        Your version against {whose}: Accept keeps your text at a change, Reject takes the other.
+        The result stays unsaved until you save.
       </p>
       <Suspense fallback={<EditorFallback />}>
         <CodeEditor
           value={draft}
           original={state.text}
           language={editorLanguage(previewOf(path))}
-          label={`Your ${name} against the agent's version`}
+          label={`Your ${name} against ${whose}`}
           onChange={onDraft}
         />
       </Suspense>

@@ -31,9 +31,11 @@ import {
   CompareView,
   LIVE_OFF_NOTE,
   OutsideChoices,
+  readTheirs,
   TAKE_THEIRS_PROMPT,
   UPDATED_NOTE,
 } from "./outside-change-notice";
+import { useDirectConflict } from "./direct-conflict";
 import { useDraft, useReview, useSave, type SaveState } from "./editor-save";
 import { viewTool, type ToolbarAction } from "./editor-toolbar";
 import { FileToolbar } from "./file-toolbar";
@@ -256,7 +258,6 @@ export function FileEditor(props: FileEditorProps) {
     else drafts.set(path, { text: latest.text, baseSha256: version });
     props.onSaved(saved, version);
   });
-  const outside = useOutsideChoices(props, draft, state, { save, reset });
   const projects = useWorkspaceProjects() ?? undefined;
   const blocked =
     editBlockReason(path, truncated, projects) ??
@@ -270,6 +271,21 @@ export function FileEditor(props: FileEditorProps) {
     else drafts.set(path, { text: next, baseSha256: base });
     if (state.status === "saved") reset();
   };
+  const isDirect = props.api.direct?.targetOf(path) !== undefined;
+  const refused = useDirectConflict({
+    api: props.api,
+    path,
+    text: current,
+    base,
+    drafts,
+    state,
+    saver: { save, reset },
+    onDraft: edit,
+    onShow: props.onSaved,
+    onSettled: props.onOutsideDismiss,
+    onOpenPath: props.onOpenPath,
+  });
+  const outside = useOutsideChoices(props, draft, state, { save, reset });
 
   if (review !== undefined) {
     return (
@@ -311,8 +327,9 @@ export function FileEditor(props: FileEditorProps) {
       tools: [
         ...(blocked === undefined ? [saveAction(state, canSave, saveNow)] : []),
         saveAsAction(() => setSavingAs(true)),
-        // Only files the member may write keep versions (their own files and checkouts).
-        ...(blocked === undefined
+        // Only files the member may write keep versions (their own files and checkouts); where
+        // they save directly, the project's History does (KOBE-1203).
+        ...(blocked === undefined && !isDirect
           ? [historyAction(historyOpen, () => setHistoryOpen((o) => !o))]
           : []),
       ],
@@ -334,7 +351,7 @@ export function FileEditor(props: FileEditorProps) {
   const updated =
     props.outside?.kind === "updated" && props.outside.sha256 === sha256 && draft === undefined;
   const body =
-    historyOpen && blocked === undefined ? (
+    historyOpen && blocked === undefined && !isDirect ? (
       <FileHistory
         path={path}
         api={props.api}
@@ -345,9 +362,12 @@ export function FileEditor(props: FileEditorProps) {
         onClose={() => setHistoryOpen(false)}
         onOpenThread={props.onOpenThread}
       />
-    ) : outside.comparing && draft !== undefined ? (
+    ) : refused?.compare != null ? (
+      refused.compare
+    ) : outside.comparing && draft !== undefined && refused === null ? (
       <CompareView
-        api={props.api}
+        read={() => readTheirs(props.api, path)}
+        whose={isDirect ? "the current version" : undefined}
         path={path}
         name={name}
         draft={current}
@@ -398,7 +418,7 @@ export function FileEditor(props: FileEditorProps) {
           path={path}
           text={current}
           truncated={truncated}
-          checkedOut={projects?.checkedOut}
+          checkedOut={projects?.writable}
           onSaved={savedCopy}
           onCancel={() => setSavingAs(false)}
         />
@@ -434,8 +454,10 @@ export function FileEditor(props: FileEditorProps) {
         </p>
       )}
       {state.status === "error" && <ErrorNotice error={state.error} />}
-      {outside.mode !== null && (
+      {refused?.notice}
+      {outside.mode !== null && refused === null && (
         <OutsideChoices
+          direct={isDirect}
           mode={outside.mode}
           by={props.outside?.kind === "changed" ? props.outside.by : undefined}
           busy={state.status === "saving"}
@@ -480,7 +502,8 @@ function useOutsideChoices(
   const [theirs, setTheirs] = useState<{ readonly sha256: string } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const conflict = state.status === "conflict";
-  const banner = outside?.kind === "changed" && draft !== undefined;
+  // While a save runs, the change heard may be that save itself: its answer says (KOBE-1203).
+  const banner = outside?.kind === "changed" && draft !== undefined && state.status !== "saving";
   // A refused save: name the version that is there now.
   useEffect(() => {
     if (!conflict) return;

@@ -4,7 +4,11 @@ import {
   projectFilesResponseSchema,
   projectHistoryResponseSchema,
   projectListResponseSchema,
+  projectSaveConflictSchema,
+  projectSaveRequestSchema,
+  projectSaveResponseSchema,
   projectSchema,
+  projectUploadSchema,
 } from "@kaiju/protocol";
 import { describe, expect, it } from "vitest";
 import { FakeKaiju } from "../fake-kaiju";
@@ -33,6 +37,29 @@ describe("fake projects area: answers parse with the protocol (KOBE-717)", () =>
     await expectContract(fake, projectSchema, "POST", "/v1/projects/from-folder", {
       name: "Hiring",
     });
+  });
+
+  it("saves directly: uploads, one version per save, conflicts (KOBE-1203)", async () => {
+    const fake = new FakeKaiju();
+    const { id } = fake.addDirectProject("Notes");
+    await expectContract(fake, projectListResponseSchema, "GET", "/v1/projects");
+    const stage = await fake.fetch(`/v1/projects/${id}/uploads?path=a.md`, {
+      method: "POST",
+      headers: { "x-kaiju-team": fake.teamId },
+      body: new TextEncoder().encode("A"),
+    });
+    const upload = projectUploadSchema.parse(await stage.json());
+    const body = {
+      changes: [
+        { op: "put", path: "a.md", base_sha256: null, content: { from: "upload", ...upload } },
+      ],
+    };
+    projectSaveRequestSchema.parse(body);
+    await expectContract(fake, projectSaveResponseSchema, "POST", `/v1/projects/${id}/save`, body);
+    await expectContract(fake, projectFilesResponseSchema, "GET", `/v1/projects/${id}/files`);
+    const again = await call(fake, "POST", `/v1/projects/${id}/save`, body);
+    expect(again.status).toBe(409);
+    expect(projectSaveConflictSchema.parse(again.body).conflicts[0]?.reason).toBe("name_taken");
   });
 
   it("fails on a deliberate drift", async () => {

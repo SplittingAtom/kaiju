@@ -38,8 +38,12 @@ Projects are shared and versioned, so their limits are tighter than My files:
 
 - **Largest file:** 50 MiB (or the site's attachment limit, if lower).
 - **Files:** 500 in a project's file tree.
-- **History:** at most 1,000 commits are kept per project; a team admin can keep fewer (by count or
-  by age) under **Workspace settings → Storage and history**.
+- **History:** where changes are [saved directly](workspaces-and-projects.md#save-directly), every
+  version is kept for 30 days after it was replaced, then the last one of each day for a year. Where
+  changes are reviewed, the newest 1,000 commits are kept. A team admin can keep less (by count or by
+  age) under **Workspace settings → Storage and history**.
+- **One action:** at most 1,000 files uploaded, moved or deleted at once in a project that saves
+  directly.
 - **Paths:** a file's path, counted as it appears in sandboxes (`projects/<slug>/<folder>/<name>`),
   is at most 1,024 bytes. A file and a folder cannot have the same name (no file inside a file).
   Names like `notes.conflict-resolution.md` are fine; only real conflict copies

@@ -37,7 +37,7 @@ and your agent see it. Every conversation you have runs in your own sandbox with
   notification says the folder could not be created and the field stays open to correct it. Folder names follow the same rules as file
   names (no `/`, not `.` or `..`). Kaiju keeps an empty folder with an empty file named `.keep`
   inside it, which you and your agent see; the folder goes away when you delete it or its last
-  file. Not offered in `uploads/` (it takes files only) or in a project you have not checked out.
+  file. Not offered in `uploads/` (it takes files only) or where a project is read-only for you.
 - **Upload** (the upload icon in the **My Files** header, named **Upload a file to** _the folder_)
   adds files to the folder you are in. A file's **⋯** menu has **Open**, **Mention in message**,
   **Download**, **History** (text files, see
@@ -68,18 +68,19 @@ role with the pencil icon (**Change the role of** the person, then **Save role**
 someone with the red icon (**Remove** the person, after a confirmation); **Transfer ownership**
 stays below the list. Editors and owners upload with the **+** beside **Files** (**Add a file**:
 the file and an optional folder, then **Upload file**) and delete a file with the red bin icon
-(**Delete** the file, after a confirmation). Every icon names what it does in a tooltip, on hover
+(**Delete** the file, after a confirmation). Where changes are saved directly, **Add a file** never
+replaces a file that is there already. Every icon names what it does in a tooltip, on hover
 and on keyboard focus; **Escape** closes a side panel and asks first if you typed something not yet
 saved.
 
 Every member of the workspace can read every project. Keep confidential work in My files or in a
 separate workspace.
 
-| Role       | Can                                                                                                                                                              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Reader** | Browse the files and history, read shared conversations and project memory, and start conversations on the project. The agent cannot change the project's files. |
-| **Editor** | Everything a reader can, plus check out, edit and commit files, and accept the agent's proposed edits.                                                           |
-| **Owner**  | Everything an editor can, plus change the project's settings (instructions, default agent), add and remove people, hand over ownership, archive or delete it.    |
+| Role       | Can                                                                                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Reader** | Browse the files and history, read shared conversations and project memory, and start conversations on the project. The agent cannot change the project's files.                   |
+| **Editor** | Everything a reader can, plus add, change, move and delete files, and accept the agent's proposed edits.                                                                           |
+| **Owner**  | Everything an editor can, plus change the project's settings (instructions, default agent, how files are saved), add and remove people, hand over ownership, archive or delete it. |
 
 Team admins can do everything in every project of their workspace. Everyone not named as an owner
 or editor is a reader.
@@ -108,6 +109,43 @@ the name shortened with an ellipsis. Hover a row to read what is hidden (for exa
 row.
 
 ## Change project files
+
+A project saves changes in one of two ways. Its page shows which under **How files are saved**, and
+its owners (and team admins) can change it there:
+
+- **Save directly**: every save is a version that everyone in the project sees at once. New projects
+  start this way.
+- **Review changes**: editors check the project out, change files on their own and commit when they
+  are done. Projects made before this choice existed work this way, and Repos always do.
+
+Changing to **Save directly** is refused while someone has changes they have not committed; Kaiju
+names them, so you can ask them to commit or discard first.
+
+### Save directly
+
+Editors and owners change files where they see them, with nothing to do first:
+
+- **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly) saves the file for
+  everyone. The bar above it links to the project's **History**.
+- In the Workspace Rail, drop files on the project or one of its folders, or use **Upload a file
+  to** and **New folder in** in the **My Files** header with a folder of the project selected. The
+  **⋯** menu of a file or folder has **Rename**, **Move to…** and **Delete**.
+
+Each of these is one version, however many files it touches. If part of it can't be done, nothing
+of it is saved. One action takes at most 1,000 files.
+
+Kaiju never overwrites or deletes something you have not seen. If a file you upload has the name of
+one that is there, nothing is uploaded until you choose: **Keep both** (yours becomes
+`plan-copy.md`), **Replace** or **Cancel**. If someone changed a file just before you deleted or
+renamed it, Kaiju says so and leaves it. What was replaced or deleted stays in the History.
+
+You can move a single file between My files and such a project. Folders move only inside one project.
+An empty folder holds a file named `.keep`, as in My files.
+
+The agent sees these files read-only and proposes its changes; see
+[Proposed edits](file-editor.md#review-the-agents-proposed-edit).
+
+### Review changes
 
 The mounted folder is read-only until you check it out:
 
@@ -151,7 +189,7 @@ named `repos/` stays an ordinary synced folder. (Before the rename that area was
 sandbox moved it, with any unpushed work, the first time it started on the new version.)
 
 In a project conversation an editor's agent can also propose an edit to a project file; **Accept**
-commits it at once, with no checkout. The agent can commit a checkout itself with its
+saves it to the project at once, with no checkout. Where changes are reviewed, the agent can commit a checkout itself with its
 `commit_project` tool, after your approval or a team rule allows it. See
 [Editing files](file-editor.md).
 
@@ -163,10 +201,26 @@ the delete goes through, Kaiju asks again with the new count.
 An archived project's files are frozen: uploads, deletes, commits, reverts and accepted proposals
 are all refused until an owner unarchives it.
 
-**History** on the project page lists every commit, newest first. Open a commit to see its changes,
-download a file as of that commit or the whole project with **Download as zip**, and **Revert** to
-add a new commit equal to an earlier one. History is never rewritten; a workspace setting may prune
-old commits.
+### History
+
+**History** on the project page lists every version (a **commit**, where changes are reviewed), newest
+first. Open one to see its changes, download a file as it was then or the whole project with
+**Download as zip**, and **Revert** to make the files equal to an earlier version. That adds a new
+version; nothing in the History is rewritten. Where changes are saved directly,
+the revert is refused if someone saved after you opened the History, so you never undo a change you
+have not seen.
+
+How long versions are kept depends on how the project saves:
+
+- **Save directly**: every version for 30 days after it was replaced, then the last one of each day
+  for a year.
+- **Review changes**: the newest 1,000 commits.
+
+When an owner changes how files are saved, nothing is dropped at once: for 30 days a version stays
+if either rule keeps it. After that the new rule covers the whole History, older versions too. So a
+long History on **Review changes** is thinned to one version a day, for a year, 30 days after
+changing to **Save directly**. A team admin can keep less for the whole Workspace; see
+[Storage limits](storage-limits.md#projects).
 
 **Memory** on the project page lists readers' suggestions for the project's notes: editors, owners
 and Team admins approve (adds the line under `## Learned` in the project's `MEMORY.md`) or dismiss

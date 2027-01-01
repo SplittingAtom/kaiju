@@ -30,6 +30,33 @@ function mount(path: string, routes: Parameters<typeof routedFetch>[0]) {
 
 afterEach(cleanup);
 
+describe("where changes are saved directly (KOBE-1203)", () => {
+  const routes = (over: Record<string, unknown>) => ({
+    "GET /v1/projects": [
+      200,
+      { projects: [wireProject("budget", { save_mode: "direct", ...over })] },
+    ] as const,
+    "GET /v1/me/checkouts": [200, { checkouts: [] }] as const,
+  });
+
+  it("an editor sees the project and its History, and no checkout, commit or update", async () => {
+    mount("projects/budget/plan.md", routes({}));
+    const bar = await screen.findByRole("region", { name: "Project Budget plan" });
+    expect(within(bar).getByRole("link", { name: "History" }).getAttribute("href")).toBe(
+      "/me/projects/p-budget#history",
+    );
+    expect(within(bar).queryAllByRole("button")).toEqual([]);
+    expect(bar.textContent).not.toMatch(/check|commit|update|discard/i);
+  });
+
+  it("a reader still reads only", async () => {
+    mount("projects/budget/plan.md", routes({ my_role: "reader" }));
+    const bar = await screen.findByRole("region", { name: "Project Budget plan" });
+    expect(bar.textContent).toMatch(/read/i);
+    expect(bar.textContent).not.toMatch(/check|commit|update|discard/i);
+  });
+});
+
 describe("a file in a checked-out project (CM8)", () => {
   const routes = {
     "GET /v1/projects": [200, { projects: [wireProject("budget")] }] as const,

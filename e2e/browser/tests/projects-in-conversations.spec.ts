@@ -130,6 +130,9 @@ test("owner: draft in a project, switch, remove, add back, send; title, Files li
     ids.push(a.id);
     const b = await makeProject(page, `${stem} B`, { [README]: "other project\n" });
     ids.push(b.id);
+    // B on Review changes: its files are read-only here (a new project saves directly, KOBE-1203).
+    const reviewed = await pageApi(page, "PATCH", `/v1/projects/${b.id}`, { save_mode: "review" });
+    expect(reviewed.status, JSON.stringify(reviewed.json)).toBe(200);
 
     // NC1: a new conversation started from a project says which one.
     await page.goto(`/?project=${a.id}`);

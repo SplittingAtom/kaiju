@@ -25,6 +25,7 @@ import { RepoPanel } from "../projects/repo-panel";
 import type { RepoPanelKind } from "./file-row-menus";
 import { createProjectsApi } from "../../lib/projects/api";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
+import { useDirectFilesApi } from "../projects/use-direct-files";
 import { useNavigate } from "../shell/use-navigate";
 import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import {
@@ -35,6 +36,7 @@ import {
   UploadButton,
   takesUploads,
 } from "./file-browser-parts";
+import { UploadTaken } from "./direct-dialogs";
 import { FileBrowserDialog } from "./file-browser-dialogs";
 import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
@@ -152,7 +154,7 @@ export function FileBrowser({
   fileLinks,
   sections,
 }: FileBrowserProps) {
-  const heads = useProjectHeads(api);
+  const heads = useProjectHeads(useDirectFilesApi(api));
   const tree = useFileTree(heads, expandedKey(api.teamId));
   const workspaceProjects = useWorkspaceProjects();
   const { reloadAll } = tree;
@@ -206,7 +208,8 @@ export function FileBrowser({
     [workspaceProjects?.projects, api.teamId],
   );
   const act = useFileActions({
-    api,
+    api: heads,
+    onWritten: heads.forget,
     tree,
     mentionRefusal: work.mentionRefusal,
     retryProjects: work.retry,
@@ -349,6 +352,14 @@ export function FileBrowser({
       <VolumeLostNotice api={api.rebuild} mode="check" />
       <FolderErrors tree={tree} />
       {act.actionError && <ErrorNotice error={act.actionError} />}
+      {act.taken && (
+        <UploadTaken
+          pending={act.taken.pending}
+          busy={act.busy}
+          onChoose={(how) => void act.finishUpload(how)}
+          onCancel={act.cancelUpload}
+        />
+      )}
       {sections === undefined && (
         <WorkspaceHeader name={workspaceName} onRefresh={onRefresh} syncing={syncing} />
       )}
@@ -369,7 +380,7 @@ export function FileBrowser({
       )}
       {work.failed && (
         <p role="alert" className="m-0 text-xs">
-          Your projects could not be read, so none shows as checked out.{" "}
+          Your projects could not be read, so their files are read-only here.{" "}
           <button type="button" className="underline" onClick={work.retry}>
             Try again
           </button>
@@ -433,11 +444,12 @@ export function FileBrowser({
       )}
       <FileBrowserDialog
         dialog={act.dialog}
+        direct={heads.direct}
         busy={act.busy}
         checkedOut={checkedOut}
         folders={tree.knownFolders}
         projectsApi={projectsApi}
-        onRemove={(entry) => void act.remove(entry)}
+        onRemove={(entry, seen) => void act.remove(entry, seen)}
         onMove={(from, to, verb) => void act.move(from, to, verb)}
         onPromoted={act.promoted}
         onClose={act.closeDialog}

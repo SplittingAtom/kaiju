@@ -33,8 +33,14 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { CommitCompare } from "./commit-compare";
 import { useCommitsApi, useRoster } from "./use-projects";
+
+/** One entry of the history: a commit, or a version where changes are saved directly (UI6). */
+export const entryWord = (project: Project): "version" | "commit" =>
+  savesDirectly(project) ? "version" : "commit";
+const capital = (word: string) => `${word[0]?.toUpperCase()}${word.slice(1)}`;
 
 const CHANGE_LABEL = { added: "Added", modified: "Modified", deleted: "Deleted" } as const;
 
@@ -52,6 +58,7 @@ export function ProjectHistory({
   readonly canRevert: boolean;
 }) {
   const api = useCommitsApi();
+  const word = entryWord(project);
   const roster = useRoster();
   const [before, setBefore] = useState<number | null>(null);
   const [older, setOlder] = useState<readonly ProjectCommit[]>([]);
@@ -87,22 +94,22 @@ export function ProjectHistory({
   }
 
   return (
-    <Section title="History" description="Every commit of the project's files, newest first.">
+    <Section title="History" description={`Every ${word} of the project's files, newest first.`}>
       <ResourceView state={state} label="the history">
         {(page) => {
           const firstIds = new Set(page.commits.map((c) => c.id));
           const commits = [...page.commits, ...older.filter((c) => !firstIds.has(c.id))];
           const next = before === null ? page.nextBefore : before === -1 ? null : before;
-          if (commits.length === 0) return <EmptyState title="No commits yet." />;
+          if (commits.length === 0) return <EmptyState title={`No ${word}s yet.`} />;
           return (
             <>
-              <Table caption="Commits" hideCaption>
+              <Table caption={`${capital(word)}s`} hideCaption>
                 <TableHead>
                   <TableRow>
                     <TableHeader>
                       <span className="sr-only">Compare</span>
                     </TableHeader>
-                    <TableHeader>Commit</TableHeader>
+                    <TableHeader>{capital(word)}</TableHeader>
                     <TableHeader>Message</TableHeader>
                     <TableHeader>Author</TableHeader>
                     <TableHeader numeric>Files</TableHeader>
@@ -145,13 +152,13 @@ export function ProjectHistory({
               <Button
                 className="mt-2"
                 disabled={chosen.length !== 2}
-                title={chosen.length !== 2 ? "Choose two commits to compare." : undefined}
+                title={chosen.length !== 2 ? `Choose two ${word}s to compare.` : undefined}
                 onClick={() => {
                   const [a, b] = chosen;
                   if (a !== undefined && b !== undefined) setComparing([a, b]);
                 }}
               >
-                Compare<span className="sr-only"> the chosen commits</span>
+                Compare<span className="sr-only"> the chosen {word}s</span>
               </Button>
               {comparing !== null && (
                 <CommitCompare
@@ -164,7 +171,7 @@ export function ProjectHistory({
               {olderError && <ErrorNotice error={olderError} />}
               {next !== null && (
                 <Button className="mt-2" disabled={loadingOlder} onClick={() => void more(next)}>
-                  Show older commits
+                  Show older {word}s
                 </Button>
               )}
               {open !== null && (
@@ -172,6 +179,7 @@ export function ProjectHistory({
                   key={open}
                   project={project}
                   seq={open}
+                  headSeq={savesDirectly(project) ? (page.commits[0]?.seq ?? open) : undefined}
                   canRevert={canRevert && project.archivedAt === null}
                   onReverted={() => {
                     setOpen(null);
@@ -192,15 +200,19 @@ export function ProjectHistory({
 function CommitView({
   project,
   seq,
+  headSeq,
   canRevert,
   onReverted,
 }: {
   readonly project: Project;
   readonly seq: number;
+  /** Where changes are saved directly, the newest version listed: a newer one is never undone unseen. */
+  readonly headSeq: number | undefined;
   readonly canRevert: boolean;
   onReverted(): void;
 }) {
   const api = useCommitsApi();
+  const word = entryWord(project);
   const { state } = useResource(() => api.commitDetail(project.id, seq));
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
@@ -219,7 +231,7 @@ function CommitView({
     const yes = await confirm(
       {
         title: `Revert ${project.name} to #${seq}?`,
-        description: `A new commit makes the files as they were at #${seq}. Nothing in the history is removed.`,
+        description: `A new ${word} makes the files as they were at #${seq}. Nothing in the history is removed.`,
         confirmLabel: "Revert",
       },
       trigger,
@@ -227,7 +239,7 @@ function CommitView({
     if (!yes) return;
     const done = await mutation.run(
       async () => {
-        const res = await api.revert(project.id, seq);
+        const res = await api.revert(project.id, seq, headSeq);
         return res.ok
           ? res
           : {
@@ -241,12 +253,13 @@ function CommitView({
   }
 
   return (
-    <Section title={`Commit #${seq}`} level={3}>
+    <Section title={`${capital(word)} #${seq}`} level={3}>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <ResourceView state={state} label="the commit">
+      <ResourceView state={state} label={`the ${word}`}>
         {(detail) => (
           <CommitDetailView
             detail={detail}
+            word={word}
             pending={mutation.pending}
             onDownload={(path) => void download(path)}
           />
@@ -268,10 +281,12 @@ function CommitView({
 
 function CommitDetailView({
   detail,
+  word,
   pending,
   onDownload,
 }: {
   readonly detail: ProjectCommitDetail;
+  readonly word: string;
   readonly pending: boolean;
   onDownload(path: string): void;
 }) {
@@ -279,9 +294,9 @@ function CommitDetailView({
     <>
       <p className="m-0 mb-2 text-sm">{detail.commit.message}</p>
       {detail.diff.length === 0 ? (
-        <p className="m-0 text-sm text-console-muted">No file changed in this commit.</p>
+        <p className="m-0 text-sm text-console-muted">No file changed in this {word}.</p>
       ) : (
-        <Table caption="Changes in this commit">
+        <Table caption={`Changes in this ${word}`}>
           <TableHead>
             <TableRow>
               <TableHeader>File</TableHeader>
@@ -311,14 +326,20 @@ function CommitDetailView({
         </Table>
       )}
       <details className="mt-2 text-sm">
-        <summary>All {detail.tree.length} files at this commit</summary>
+        <summary>
+          All {detail.tree.length} files at this {word}
+        </summary>
         <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
           {detail.tree.map((f) => (
             <li key={f.path} className="flex flex-wrap items-center gap-2">
               <span className="break-all">{f.path}</span>
               <span className="text-console-muted">{formatBytes(f.sizeBytes)}</span>
               <Button size="sm" disabled={pending} onClick={() => onDownload(f.path)}>
-                Download<span className="sr-only"> {f.path} at this commit</span>
+                Download
+                <span className="sr-only">
+                  {" "}
+                  {f.path} at this {word}
+                </span>
               </Button>
             </li>
           ))}

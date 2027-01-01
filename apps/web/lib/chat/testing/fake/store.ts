@@ -2,6 +2,7 @@
  * What the fake server holds (KOBE-717: the fields of `FakeKaiju`, out of `fake-kaiju.ts`). Tests
  * read and set these on `FakeKaiju` as before; the area handlers read them through `FakeCore`.
  */
+import type { FakeDirectProject } from "./direct-saves";
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import type { FakeEventSource } from "../fake-kaiju";
 import { FakeFileLinks } from "../fake-file-links";
@@ -289,6 +290,9 @@ export class FakeStore {
 
   /** `GET /v1/projects` (the caller's live projects): a move may target these only (CE19). */
   readonly projects: Json[] = [];
+
+  /** Projects that save directly (KOBE-1203), by id; made with `addDirectProject`. */
+  readonly directProjects = new Map<string, FakeDirectProject>();
 
   /** `GET /v1/me/checkouts` (Workspaces CM2). */
   readonly checkouts: Json[] = [];

@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { listTeamMembers, type TeamMember } from "../../lib/admin/api/team/members";
 import { createProjectsApi, type ProjectAgent, type ProjectsApi } from "../../lib/projects/api";
 import { createCommitsApi, type ProjectCommitsApi } from "../../lib/projects/commits-api";
+import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
+import { createDirectSaveApi } from "../../lib/projects/direct-save";
 import { useTeamAccess } from "../admin/console-context";
 import { useResource, type ResourceState } from "../admin/use-resource";
 
@@ -17,6 +19,13 @@ export function useProjectsApi(): ProjectsApi {
 export function useCommitsApi(): ProjectCommitsApi {
   const teamId = useTeamAccess().team.id;
   return useMemo(() => createCommitsApi(teamId), [teamId]);
+}
+
+/** Files of a project or shared folder that saves directly (KOBE-1203), by its id. */
+export function useDirectFiles(): DirectFiles {
+  const teamId = useTeamAccess().team.id;
+  const { files } = useProjectsApi();
+  return useMemo(() => createDirectFiles(createDirectSaveApi(teamId), files), [teamId, files]);
 }
 
 /** Team people by id, so member lists show names. Failure only means ids are shown instead. */

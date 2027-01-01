@@ -38,14 +38,15 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../ui/console";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { useProjectsApi, useRoster } from "./use-projects";
 
 /** Listed roles only (RV1): every workspace member who is not listed is a reader. */
 const ROLES = PROJECT_MEMBER_ROLES;
 
 /** What each role may do (PR3), shown under the list. */
-const ROLES_NOTE =
-  "Owners manage the project and its people; editors check out, edit and commit its files. Everyone else in the workspace is a reader: they browse, read history and start conversations in it.";
+const rolesNote = (project: Project) =>
+  `Owners manage the project and its people; editors ${savesDirectly(project) ? "add and change" : "check out, edit and commit"} its files. Everyone else in the workspace is a reader: they browse, read history and start conversations in it.`;
 
 /** The section's heading: focus lands here when a removal empties the list. */
 const HEADING = "project-members";
@@ -120,7 +121,7 @@ export function ProjectMembers({
         count={ready ? ready.members.length : null}
         {...(editable ? { addLabel: "Add a member", onAdd: openAdd } : {})}
         addRef={panel.addRef}
-        description={ROLES_NOTE}
+        description={rolesNote(project)}
       />
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="members">

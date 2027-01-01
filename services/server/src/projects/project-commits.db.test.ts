@@ -1,3 +1,4 @@
+import { reviewChanges } from "../testing/save-mode.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   PREFIX,
@@ -266,6 +267,7 @@ describe("refusals and sources (ac-1)", () => {
     const other = await w.as.alice.post("/v1/projects", { name: "Other" });
     expect(other.status).toBe(201);
     const q = other.json as { id: string; slug: string };
+    await reviewChanges(fx.admin, q.id);
     await projectUpload(w.as.alice, q.id, "x.md", "X1");
     expect((await w.as.alice.post(`/v1/projects/${id}/checkout`, {})).status).toBe(200);
     expect((await w.as.alice.post(`/v1/projects/${q.id}/checkout`, {})).status).toBe(200);

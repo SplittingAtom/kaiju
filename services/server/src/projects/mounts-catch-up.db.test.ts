@@ -1,3 +1,4 @@
+import { removeFile } from "../testing/direct-save-fixture.js";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
@@ -77,13 +78,13 @@ describe("deleting the project before its last change reached everyone", () => {
     const w = await world();
     const f = await folder(w.as.alice);
     await thread(w.as.bob, { folder_ids: [f.id] });
-    const file = await projectUpload(w.as.alice, f.id, "secret.md", "secret");
+    await projectUpload(w.as.alice, f.id, "secret.md", "secret");
     const path = `projects/${f.slug}/secret.md`;
     await mountsSettled();
     expect(await readFile(w.as.bob, path)).toBe(200);
 
     await whileBusy(w, async () => {
-      expect((await del(w.as.alice, `/v1/projects/${f.id}/files/${file.id}`)).status).toBe(204);
+      expect((await removeFile(w.as.alice, f.id, "secret.md")).status).toBe(200);
       expect((await del(w.as.alice, `/v1/projects/${f.id}`)).status).toBe(204);
       expect(await readFile(w.as.bob, path)).toBe(200);
     });

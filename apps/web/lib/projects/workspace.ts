@@ -25,10 +25,23 @@ export const effectiveRole = (project: Pick<Project, "myRole">): ProjectRole =>
 /** Editors and owners check out, edit and commit; readers read and converse (PR3). */
 export const mayEdit = (role: ProjectRole): boolean => role !== "reader";
 
+/**
+ * Changes are saved directly (KOBE-1203): a shared folder always, a Repo never, a project by its
+ * setting. An answer without the setting is an older server's, which has checkouts.
+ */
+export const savesDirectly = (project: Pick<Project, "kind" | "saveMode">): boolean =>
+  project.kind === "folder" || (project.kind !== "repo" && project.saveMode === "direct");
+
+/** The member may change the project's files now, each save being a version. */
+export const editsDirectly = (project: Project): boolean =>
+  savesDirectly(project) && project.archivedAt === null && mayEdit(effectiveRole(project));
+
 /** What the member may do with a project's file right now (FP3, CM8). */
 export type ProjectFileAccess =
   /** Not a project path. */
   | { readonly kind: "none" }
+  /** The member may edit and the project saves directly: no checkout (KOBE-1203). */
+  | { readonly kind: "direct"; readonly slug: string; readonly project: Project }
   /** Checked out by the member: writable, with Commit… / Update / Discard. */
   | { readonly kind: "checked_out"; readonly slug: string; readonly project: Project }
   /** The member may edit but has not checked out: "Check out to edit". */
@@ -46,6 +59,7 @@ export function projectFileAccess(
   const project = bySlug.get(slug);
   // An unknown or archived project is readable whatever checkout row exists.
   if (!project || project.archivedAt !== null) return { kind: "readable", slug, project };
+  if (editsDirectly(project)) return { kind: "direct", slug, project };
   if (checkedOut.has(slug)) return { kind: "checked_out", slug, project };
   if (mayEdit(effectiveRole(project))) return { kind: "editable", slug, project };
   return { kind: "readable", slug, project };
@@ -66,7 +80,9 @@ export const ROLE_LABELS: Readonly<Record<ProjectRole, string>> = {
 
 /** Why a project file opens read-only (FP3), or undefined inside the member's checkout. */
 export function projectReadOnlyReason(access: ProjectFileAccess): string | undefined {
-  if (access.kind === "none" || access.kind === "checked_out") return undefined;
+  if (access.kind === "none" || access.kind === "checked_out" || access.kind === "direct") {
+    return undefined;
+  }
   if (access.kind === "editable") {
     return "Project files are read-only until you check the project out.";
   }

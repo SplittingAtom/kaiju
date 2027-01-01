@@ -166,8 +166,11 @@ export interface ProjectCommitsApi {
     id: string,
     body: { readonly threadId: string; readonly proposalId: string; readonly message?: string },
   ): Promise<ApiResult<FromProposalResult>>;
-  /** A new commit whose tree is the tree at `seq` (editor+); answers like a commit. */
-  revert(id: string, seq: number): Promise<ApiResult<CommitResult>>;
+  /**
+   * A new commit whose tree is the tree at `seq` (editor+); answers like a commit. `headSeq`: the
+   * newest one the member saw; 409 `commit_conflict` when there is a newer one.
+   */
+  revert(id: string, seq: number, headSeq?: number): Promise<ApiResult<CommitResult>>;
 }
 
 const enc = encodeURIComponent;
@@ -242,7 +245,12 @@ export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): Projec
         proposal_id: proposalId,
         ...(message === undefined ? {} : { message }),
       }),
-    revert: (id, seq) => call(`${base(id)}/commits/${seq}/revert`, "POST", {}),
+    revert: (id, seq, headSeq) =>
+      call(
+        `${base(id)}/commits/${seq}/revert`,
+        "POST",
+        headSeq === undefined ? {} : { head_seq: headSeq },
+      ),
   };
 }
 

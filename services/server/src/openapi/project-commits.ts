@@ -263,7 +263,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
       post: op(
         "revertProject",
         "Revert to a commit (editor+; a shared folder: owners and team admins)",
-        "Writes a new commit whose tree is the tree at `seq` (history stays append-only). Audited `project.commit_reverted`.",
+        "Writes a new commit whose tree is the tree at `seq` (history stays append-only). `head_seq` is the newest commit you saw: 409 `commit_conflict` when there is a newer one. Required where changes are saved directly. Audited `project.commit_reverted`.",
         commitAnswers,
         { requestBody: body("RevertProjectBody") },
         [id, seq],
@@ -273,7 +273,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
       post: op(
         "restoreProjectFile",
         "Restore one file from a commit (editor+)",
-        "Writes a new commit in which `path` is as it was at `seq` (also a file deleted since); every other file stays. Only where changes are saved directly: 409 `checkout_required` otherwise. 404 `not_found` when the commit has no such file. Audited `project.file_restored`.",
+        "Writes a new commit in which `path` is as it was at `seq` (also a file deleted since); every other file stays. `base_sha256` is the file you see at `path` now (`null`: none): 409 `commit_conflict` when it is another one. Only where changes are saved directly: 409 `checkout_required` otherwise. 404 `not_found` when the commit has no such file. Audited `project.file_restored`.",
         commitAnswers,
         { requestBody: body("RestoreProjectFileBody") },
         [id, seq],

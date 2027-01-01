@@ -23,6 +23,9 @@ import {
   type ProjectCheckout,
   type ProjectCommitsApi,
 } from "../../lib/projects/commits-api";
+import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
+import { createDirectSaveApi } from "../../lib/projects/direct-save";
+import { editsDirectly } from "../../lib/projects/workspace";
 import type { RepoApi } from "../../lib/projects/repo-api";
 import {
   useWorkspaceRepos,
@@ -37,6 +40,10 @@ export interface WorkspaceProjects {
   /** The member's checkouts by slug. */
   readonly checkouts: ReadonlyMap<string, ProjectCheckout>;
   readonly checkedOut: ReadonlySet<string>;
+  /** Slugs whose folders take the member's changes: checked out, or saved directly (KOBE-1203). */
+  readonly writable: ReadonlySet<string>;
+  /** Saving directly: what the tree, the editor and the pages change files with (KOBE-1203). */
+  readonly direct: DirectFiles;
   /** Projects the member can read (not archived): the "All projects (n)" link. */
   readonly total: number;
   readonly projects: ProjectsApi;
@@ -83,6 +90,10 @@ export function WorkspaceProjectsProvider({
 }) {
   const projects = useMemo(() => createProjectsApi(teamId, fetchFn), [teamId, fetchFn]);
   const commits = useMemo(() => createCommitsApi(teamId, fetchFn), [teamId, fetchFn]);
+  const direct = useMemo(
+    () => createDirectFiles(createDirectSaveApi(teamId, fetchFn), projects.files),
+    [teamId, fetchFn, projects],
+  );
   const [status, setStatus] = useState<WorkspaceProjects["status"]>("idle");
   const [loaded, setLoaded] = useState<Loaded>({ projects: [], checkouts: [] });
   const seq = useRef(0);
@@ -133,7 +144,11 @@ export function WorkspaceProjectsProvider({
     // Only a known, live project's checkout makes its folder writable (an archived or unknown
     // one stays read-only, as the server would refuse its writes).
     const writable = [...checkouts.keys()].filter((slug) => bySlug.get(slug)?.archivedAt === null);
+    const savedDirectly = loaded.projects.filter(editsDirectly).map((p) => p.slug);
+    const all = [...writable, ...savedDirectly];
     return {
+      writable: all.length === 0 ? EMPTY_SET : new Set(all),
+      direct,
       status,
       bySlug,
       checkouts,
@@ -145,7 +160,7 @@ export function WorkspaceProjectsProvider({
       ensure,
       reload,
     };
-  }, [status, loaded, projects, commits, repoState, ensure, reload]);
+  }, [status, loaded, projects, commits, direct, repoState, ensure, reload]);
 
   return <Context value={value}>{children}</Context>;
 }

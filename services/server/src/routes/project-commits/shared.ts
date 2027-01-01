@@ -82,6 +82,18 @@ export function commitAnswer(
   }
 }
 
+/** A revert or restore: nobody checked anything out, so a newer version is said in other words. */
+export const historyAnswer = (c: Ctx, result: Parameters<typeof commitAnswer>[1]): Response =>
+  result.status === "commit_conflict"
+    ? fail(
+        c,
+        409,
+        "commit_conflict",
+        `Someone changed this since you looked: it is now at #${result.headSeq}. Look at the history again, then go back to an earlier version.`,
+        { head_seq: result.headSeq },
+      )
+    : commitAnswer(c, result);
+
 export function refusal(c: Ctx, r: Extract<CommitResult, { status: "refused" }>): Response {
   const named = r.path === undefined ? "" : ` (${r.path})`;
   switch (r.error) {
@@ -93,6 +105,8 @@ export function refusal(c: Ctx, r: Extract<CommitResult, { status: "refused" }>)
       return fail(c, 409, "checkout_required", "Check the project out first.");
     case "saves_directly":
       return fail(c, 409, "saves_directly", SAVES_DIRECTLY_MESSAGE);
+    case "version_required":
+      return fail(c, 422, "invalid_input", "Give head_seq: the newest version you saw.");
     case "archived":
       return fail(c, 409, "archived", "The project is archived.");
     case "too_many_files":

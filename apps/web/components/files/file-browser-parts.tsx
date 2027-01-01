@@ -111,7 +111,7 @@ export function FolderNote({
       {folder === WORKSPACE_DROP_FOLDER
         ? "Drop files on the Workspace Rail to add them here. Files your threads attached are read-only."
         : projectSlugOf(folder) !== undefined
-          ? "This project is read-only here: check it out to change its files."
+          ? "This project is read-only here."
           : "This folder is read-only: files here cannot be uploaded or deleted."}
     </p>
   );
