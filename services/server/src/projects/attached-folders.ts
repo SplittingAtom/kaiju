@@ -48,8 +48,11 @@ export interface MarkedFolder {
   readonly size_bytes: number;
 }
 export type MarkRefusal =
-  | { readonly error: "not_a_folder" | "folder_archived" }
-  | { readonly error: "marked_folder_limit"; readonly folders: readonly MarkedFolder[] }
+  | { readonly error: "not_a_folder" | "folder_archived" | "marked_folder_not_yours" }
+  | {
+      readonly error: "marked_folder_limit";
+      readonly folders: readonly (MarkedFolder & { readonly can_replace: boolean })[];
+    }
   | {
       readonly error: "marked_folder_size";
       readonly limitBytes: number;
@@ -515,19 +518,24 @@ const setMark = (tx: KaijuTx, teamId: string, folderId: string, attachToNew: boo
     .where(and(eq(projects.teamId, teamId), eq(projects.id, folderId)));
 
 /**
- * Which marked folders whoever may mark a folder can take the mark from: all of them, whoever owns
- * them (AT9 as written). The one place of this rule.
+ * Whether the member may take the mark from a marked folder to give it to another: an owner of it,
+ * or a Workspace admin (Chris, 2027-01-01), like taking the mark away. The right to mark the other
+ * folder is not enough. The one place of this rule; read after {@link lockForMarking}, so it is
+ * the member's role at the moment of the change.
  */
-const replaceable = (marked: readonly MarkedFolder[]): readonly MarkedFolder[] => marked;
+const replaceable = async (tx: KaijuTx, viewer: Viewer, folderId: string): Promise<boolean> =>
+  (await loadAccess(tx, viewer, folderId))?.can.manage === true;
 
 /**
  * Marks the folder, and in the same step takes the mark from `replace`. Refused with the folders
  * marked now when there is no room and `replace` is not one of them, and when the marked folders
- * would together hold more than `maxBytes`. The caller took {@link lockForMarking} and checked
+ * would together hold more than `maxBytes`, and when `replace` is not the member's to replace
+ * ({@link replaceable}). The caller took {@link lockForMarking} and checked
  * `manage` after it.
  */
 export async function markFolder(
   tx: KaijuTx,
+  viewer: Viewer,
   access: ProjectAccess,
   replace: string | undefined,
   maxBytes: number,
@@ -543,9 +551,16 @@ export async function markFolder(
     .orderBy(projects.name, projects.id);
   const sizes = await folderSizes(tx, teamId, [id, ...rows.map((r) => r.id)]);
   const marked = rows.map((r) => ({ ...r, size_bytes: sizes.get(r.id) ?? 0 }));
-  const replaces = replaceable(marked).find((f) => f.id === replace)?.id;
+  const replaces = marked.find((f) => f.id === replace)?.id;
+  if (replaces !== undefined && !(await replaceable(tx, viewer, replaces))) {
+    return { error: "marked_folder_not_yours" };
+  }
   if (replaces === undefined && marked.length >= MARKED_FOLDERS_MAX) {
-    return { error: "marked_folder_limit", folders: marked };
+    const offered = [];
+    for (const f of marked) {
+      offered.push({ ...f, can_replace: await replaceable(tx, viewer, f.id) });
+    }
+    return { error: "marked_folder_limit", folders: offered };
   }
   const beside = marked.filter((f) => f.id !== replaces);
   const sizeBytes = sizes.get(id) ?? 0;

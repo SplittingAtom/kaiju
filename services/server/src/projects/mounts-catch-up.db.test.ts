@@ -151,6 +151,7 @@ describe("a member whose workspace is busy", () => {
         "projects",
       );
       update = mounts().reconcileUser(w.team, owner.userId);
+      // eslint-disable-next-line kaiju/no-test-sleep -- the update looks while the older state is uncommitted; it must not return
       await new Promise((r) => setTimeout(r, 300));
     });
     expect(await update).toBe(true);

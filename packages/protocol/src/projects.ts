@@ -491,6 +491,7 @@ export const PROJECT_ERROR_CODES = [
   "folder_archived", // 409 an archived folder is attached nowhere new and not marked (KOBE-1208)
   "folder_limit", // 409 folderLimitErrorSchema (attached-folders.ts)
   "marked_folder_limit", // 409 markedFoldersErrorSchema (attached-folders.ts)
+  "marked_folder_not_yours", // 403 `replace` names a folder of other owners (attached-folders.ts)
   "marked_folder_size", // 409 markedFolderSizeErrorSchema (attached-folders.ts)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;

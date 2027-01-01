@@ -64,6 +64,11 @@ const REFUSALS = {
     "folder_archived",
     "The folder is archived: it stays where it is attached but can't be attached anywhere new.",
   ],
+  marked_folder_not_yours: [
+    403,
+    "marked_folder_not_yours",
+    "Only an owner of that folder or a Workspace admin can replace it. Ask a Workspace admin.",
+  ],
 } as const;
 
 /** "1.2 GiB", "300 MiB". */
@@ -79,7 +84,11 @@ export function attachRefusal(c: Context, refused: AttachRefusal | MarkRefusal) 
     return c.json(
       {
         code: refused.error,
-        message: `At most ${MARKED_FOLDERS_MAX} shared folders can attach to new conversations. Choose which one to replace.`,
+        message: `At most ${MARKED_FOLDERS_MAX} shared folders can attach to new conversations. ${
+          refused.folders.some((f) => f.can_replace)
+            ? "Choose which one to replace."
+            : "None of them is yours to replace. Ask a Workspace admin."
+        }`,
         limit: MARKED_FOLDERS_MAX,
         folders: refused.folders,
       },
@@ -190,6 +199,7 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
       if (on) {
         const refused = await markFolder(
           tx,
+          viewer,
           access,
           replace,
           deps.projectMounts.markedFoldersMaxBytes,

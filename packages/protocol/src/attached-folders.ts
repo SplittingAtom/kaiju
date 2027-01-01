@@ -85,7 +85,8 @@ export type FolderLimitError = z.infer<typeof folderLimitErrorSchema>;
 
 /**
  * `replace`: the marked folder that loses its mark in the same step. Without room and without a
- * folder in `replace` that is marked now: 409 {@link markedFoldersErrorSchema}.
+ * folder in `replace` that is marked now: 409 {@link markedFoldersErrorSchema}. Only an owner of the
+ * replaced folder or a Workspace admin may: otherwise 403 `marked_folder_not_yours`.
  */
 export const attachToNewRequestSchema = z.strictObject({ replace: uuidSchema.optional() });
 
@@ -99,8 +100,13 @@ export const markedFoldersErrorSchema = z.strictObject({
   code: z.literal("marked_folder_limit"),
   message: z.string().max(2000),
   limit: z.number().int().positive(),
-  /** The folders marked now, by name: ask which one to replace. */
-  folders: z.array(markedFolderSchema),
+  /** The folders marked now, by name: offer those with `can_replace`. */
+  folders: z.array(
+    markedFolderSchema.extend({
+      /** Whether this member may take its mark: an owner of it, or a Workspace admin. */
+      can_replace: z.boolean(),
+    }),
+  ),
 });
 export type MarkedFoldersError = z.infer<typeof markedFoldersErrorSchema>;
 

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
+import { markedFoldersErrorSchema } from "@kaiju/protocol";
 import { createThread } from "../threads/repository.js";
 import type { TestBrowser } from "../testing/browser.js";
 import {
@@ -577,6 +579,134 @@ describe("Attach to new conversations (AT9, ac-2)", () => {
     });
     expect((await start(w, {})).thread_id).toBeDefined();
   }, 60_000);
+});
+
+describe("who may replace a marked folder (Chris, 2027-01-01): its owner or a Workspace admin", () => {
+  type Who = "admin" | "alice" | "bob";
+  const markedIn = async (w: World) =>
+    (
+      await fx.admin.query<{ id: string }>(
+        `SELECT id FROM projects WHERE team_id = $1 AND attach_to_new ORDER BY name`,
+        [w.team],
+      )
+    ).rows.map((r) => r.id);
+  const replace = (w: World, who: Who, next: Folder, old: Folder) =>
+    put(w.as[who], markOf(next.id), { replace: old.id });
+  const teamRole = (w: World, userId: string, role: string) =>
+    fx.admin.query(`UPDATE team_members SET role = $3 WHERE team_id = $1 AND user_id = $2`, [
+      w.team,
+      userId,
+      role,
+    ]);
+  /** alice's five marked folders, then one of bob's that is not. */
+  async function full() {
+    const w = await world();
+    await teamRole(w, w.people.bob.id, "contributor");
+    const five = await folders(w.as.alice, 5);
+    for (const f of five) await ok(put(w.as.alice, markOf(f.id)));
+    return { w, five, first: five[0] as Folder, bobs: await folder(w.as.bob, "Bob's") };
+  }
+  const ownerOf = (w: World, f: Folder, who: "bob") =>
+    w.as.alice.post(`/v1/projects/${f.id}/members`, { user_id: w.people[who].id, role: "owner" });
+
+  it("an owner replaces their own, and only an admin someone else's", async () => {
+    const { w, five, first, bobs } = await full();
+    const before = await markedIn(w);
+    const refused = await replace(w, "bob", bobs, first);
+    expect(refused.status).toBe(403);
+    expect(refused.json.code).toBe("marked_folder_not_yours");
+    // Also when there is room without it.
+    await ok(del(w.as.alice, markOf((five[4] as Folder).id)));
+    expect((await replace(w, "bob", bobs, first)).status).toBe(403);
+    await ok(put(w.as.alice, markOf((five[4] as Folder).id)));
+    expect(await markedIn(w)).toEqual(before);
+
+    await ok(replace(w, "admin", bobs, first));
+    expect(await markedIn(w)).toContain(bobs.id);
+    expect(await markedIn(w)).not.toContain(first.id);
+    await ok(replace(w, "bob", await folder(w.as.bob, "Bob's second"), bobs));
+    expect(await markedIn(w)).not.toContain(bobs.id);
+    // Taking the mark away follows the same rule.
+    expect((await del(w.as.bob, markOf((five[1] as Folder).id))).status).toBe(403);
+    await ok(del(w.as.admin, markOf((five[1] as Folder).id)));
+  });
+
+  it("says which of the five this member may replace, and whom to ask when it is none", async () => {
+    const { w, five, first, bobs } = await full();
+    const offered = async (who: Who) => {
+      const res = await put(w.as[who], markOf(bobs.id));
+      expect(res.status).toBe(409);
+      const list = markedFoldersErrorSchema.parse(res.json);
+      return {
+        ids: list.folders.filter((f) => f.can_replace).map((f) => f.id),
+        message: list.message,
+      };
+    };
+    const none = await offered("bob");
+    expect(none.ids).toEqual([]);
+    expect(none.message).toContain("Ask a Workspace admin");
+    expect((await offered("admin")).ids).toEqual(five.map((f) => f.id));
+    // Each of several owners may.
+    expect((await ownerOf(w, first, "bob")).status).toBe(201);
+    const one = await offered("bob");
+    expect(one.ids).toEqual([first.id]);
+    expect(one.message).toContain("Choose which one to replace");
+    await ok(replace(w, "bob", bobs, first));
+  });
+
+  it("only an admin replaces one without an owner", async () => {
+    const { w, first, bobs } = await full();
+    await fx.admin.query(`DELETE FROM project_members WHERE project_id = $1`, [first.id]);
+    for (const who of ["bob", "alice"] as const) {
+      const mine = who === "bob" ? bobs : await folder(w.as.alice, "Alice's sixth");
+      expect((await replace(w, who, mine, first)).status, who).toBe(403);
+    }
+    await ok(replace(w, "admin", bobs, first));
+  });
+
+  it("goes by the role at the moment of the change, not when the request came in", async () => {
+    const { w, first, bobs } = await full();
+    await ownerOf(w, first, "bob");
+    const before = await markedIn(w);
+    const lock = new pg.Client({ connectionString: fx.database.adminUrl });
+    await lock.connect();
+    /** The request waits for the replaced folder's row; the right is lost; then it goes on. */
+    const losing = async (who: Who, lose: () => Promise<unknown>) => {
+      await lock.query("BEGIN");
+      await lock.query(`SELECT 1 FROM projects WHERE id = $1 FOR UPDATE`, [first.id]);
+      const request = replace(w, who, bobs, first);
+      await expect
+        .poll(
+          async () =>
+            (
+              await fx.admin.query(
+                `SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+                  AND wait_event_type = 'Lock' AND query LIKE '%for no key update%'`,
+              )
+            ).rowCount,
+          { timeout: 5_000 },
+        )
+        .toBe(1);
+      await lose();
+      await lock.query("COMMIT");
+      return (await request).status;
+    };
+    try {
+      expect(
+        await losing("bob", () =>
+          fx.admin.query(
+            `UPDATE project_members SET role = 'editor' WHERE project_id = $1 AND user_id = $2`,
+            [first.id, w.people.bob.id],
+          ),
+        ),
+      ).toBe(403);
+      await teamRole(w, w.people.bob.id, "team_admin");
+      expect(await losing("bob", () => teamRole(w, w.people.bob.id, "contributor"))).toBe(403);
+    } finally {
+      await lock.end();
+    }
+    expect(await markedIn(w)).toEqual(before);
+  });
 });
 
 describe("archived folders (SF7)", () => {
