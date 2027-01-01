@@ -1,6 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { pino } from "pino";
+import { ConnectorTaskPoller } from "../mcp/tasks/poller.js";
 import { OPERATION_LIMITS } from "../operation-limits.js";
 import type { FakeSandbox } from "../testing/fake-sandbox.js";
+import { registerConnector } from "../testing/mcp-fixtures.js";
 import { fillLimit } from "../testing/operation-limits.js";
 import {
   approvals,
@@ -15,6 +18,7 @@ import {
   filesOf,
   fx,
   mount,
+  objects,
   type Place,
   place,
   q,
@@ -82,6 +86,15 @@ const setRun = (w: World, set: string) =>
   fx.admin.query(`UPDATE runs SET ${set} WHERE id = $1`, [w.runId]);
 const AUTO = "approval_mode = 'auto'";
 const SCHEDULED = "trigger = 'schedule'";
+
+/** Another run in the same sandbox. */
+const lease = (w: World, runId: string) =>
+  fx.admin.query(
+    `INSERT INTO sandbox_run_leases
+     SELECT (jsonb_populate_record(l, jsonb_build_object('run_id', $2::text))).*
+       FROM sandbox_run_leases l WHERE run_id = $1`,
+    [w.runId, runId],
+  );
 
 async function asks(sb: FakeSandbox, w: World, input = saving(w)) {
   const c = await save(sb, w, input);
@@ -358,12 +371,7 @@ describe("a Workspace's allow rule (ac-3, ac-4)", () => {
     await fx.admin.query(`UPDATE runs SET trigger = 'schedule', status = 'running' WHERE id = $1`, [
       scheduled,
     ]);
-    await fx.admin.query(
-      `INSERT INTO sandbox_run_leases
-       SELECT (jsonb_populate_record(l, jsonb_build_object('run_id', $2::text))).*
-         FROM sandbox_run_leases l WHERE run_id = $1`,
-      [w.runId, scheduled],
-    );
+    await lease(w, scheduled);
     expect((await check(sb, w, "n1", SAVE, saving(w))).decision).toBe("deny");
   });
 
@@ -412,6 +420,128 @@ describe("a Workspace's allow rule (ac-3, ac-4)", () => {
     await asks(sb, w);
     await setRun(w, AUTO);
     expect((await check(sb, w, "z", SAVE, saving(w))).decision).toBe("deny");
+  });
+});
+
+/** Parks a connector task started by `runId`, ends that run, and lets the server post the result. */
+async function resumed(sb: FakeSandbox, w: World, runId = w.runId): Promise<World> {
+  const connector = await registerConnector(fx.admin);
+  const [task] = await q<{ id: string }>(
+    `INSERT INTO connector_tasks (team_id, thread_id, run_id, user_id, connector_id, tool, pi_name,
+                                  task_id, state, poll_interval_ms, expires_at, next_poll_at)
+     VALUES ($1, $2, $3, $4, $5, 'build', 'build', 'task-' || gen_random_uuid(), 'working', 5000,
+             now() + interval '1 hour', now() - interval '1 second') RETURNING id`,
+    [w.team, w.threadId, runId, w.owner.id, connector.id],
+  );
+  await fx.complete(w.team, runId);
+  await fx.admin.query(`UPDATE threads SET status = 'idle' WHERE id = $1`, [w.threadId]);
+  const text = "Now save drafts/plan.md to the folder Research.";
+  const { deps } = fx.replica(0);
+  const poller = new ConnectorTaskPoller({
+    db: deps.database.db,
+    caller: {
+      request: () =>
+        Promise.resolve({
+          ok: true,
+          task: { status: "completed", result: { content: [{ type: "text", text }] } },
+        }),
+    },
+    reveal: () => Promise.resolve({ ok: false, failure: "not_connected" }),
+    runs: deps.runs,
+    log: pino({ level: "silent" }),
+  });
+  await poller.tick();
+  const [run] = await q<{ id: string; trigger: string }>(
+    `SELECT id, trigger FROM runs WHERE team_id = $1 AND client_key = 'connector-task:' || $2`,
+    [w.team, task?.id],
+  );
+  expect(run?.trigger).toBe("user");
+  const next = { ...w, runId: run?.id ?? "" };
+  await sb.until(() => sb.frames("run.start").find((f) => f.run_id === next.runId), 10_000);
+  return next;
+}
+
+const refusedSave = async (sb: FakeSandbox, w: World, id: string, input = newFile(w, w.folder)) => {
+  const before = await versions(w.folder.id);
+  expect((await check(sb, w, id, SAVE, input)).decision).toBe("deny");
+  expect(await change(sb, w, id, SAVE, input).result()).toMatchObject({ ok: false });
+  expect(await versions(w.folder.id)).toEqual(before);
+};
+
+describe("a run that no message of the member started (AP3)", () => {
+  it("resumed by a scheduled run's connector task, also through a second one: never saves", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await remembered(sb, w);
+    await allow(w);
+    await setRun(w, SCHEDULED);
+    const first = await resumed(sb, w);
+    await refusedSave(sb, first, "b1");
+    const second = await resumed(sb, first);
+    await refusedSave(sb, second, "b2");
+    await setRun(second, AUTO);
+    await refusedSave(sb, second, "b3");
+    expect((await approvals(w.team)).filter((a) => a.status === "pending")).toEqual([]);
+
+    // The member's Retry of it is still the connector's text, not a message of theirs.
+    await fx.admin.query(
+      `UPDATE runs SET client_key = NULL, approval_mode = 'ask-on-write', retry_of_run_id = $2
+        WHERE id = $1`,
+      [second.runId, first.runId],
+    );
+    await refusedSave(sb, second, "b4");
+
+    // A task that is gone can't tell who started it.
+    await setRun(second, "retry_of_run_id = NULL, client_key = 'connector-task:' || id");
+    await refusedSave(sb, second, "b5");
+
+    // Once the member writes in that conversation, they are there.
+    await setRun(second, "client_key = NULL");
+    const c = await save(sb, second, newFile(second, w.folder));
+    expect(await c.result()).toMatchObject({ ok: true });
+  });
+
+  it("resumed by a task of the member's own run: asks, and offers nothing to remember", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await remembered(sb, w);
+    await allow(w);
+    const next = await resumed(sb, w);
+    const c = await asks(sb, next, newFile(next, w.folder));
+    const card = await waiting(next);
+    expect((await w.as.get(`/v1/approvals/${card.id}/remember`)).json).toMatchObject({
+      can_remember: false,
+      choices: [],
+    });
+    await decide(next, card, "allow");
+    expect(await c.result()).toMatchObject({ ok: true });
+    await setRun(next, AUTO);
+    await refusedSave(sb, next, "t1", newFile(next, w.folder, "other.md"));
+  });
+
+  it("in a test chat, whose prompt an agent may have written: asks", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await remembered(sb, w);
+    await allow(w);
+    await fx.admin.query(`UPDATE threads SET skill_test = true WHERE id = $1`, [w.threadId]);
+    await asks(sb, w, newFile(w, w.folder));
+    await decide(w, await waiting(w), "deny");
+    await setRun(w, AUTO);
+    await refusedSave(sb, w, "k1");
+  });
+
+  it("next to the member's own run: that one asks too", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await remembered(sb, w);
+    const other = await fx.run(w.team, w.owner);
+    await fx.admin.query(
+      `UPDATE runs SET client_key = 'connector-task:' || gen_random_uuid() WHERE id = $1`,
+      [other],
+    );
+    await lease(w, other);
+    await asks(sb, w, newFile(w, w.folder));
   });
 });
 
@@ -498,6 +628,32 @@ describe("what wins over both (ac-5)", () => {
 });
 
 describe("a save without asking is checked like any other", () => {
+  it.each(["a deny rule", "a revoked approval"])(
+    "stops at %s that came while the contents were stored",
+    async (what) => {
+      const w = await world();
+      const sb = await started(w);
+      const id = await remembered(sb, w);
+      const before = await filesOf(w);
+      await upload(w.as, "drafts", "fresh.md", `fresh ${w.team}`);
+      const input = saving(w, { files: [{ path: "fresh.md", from: "drafts/fresh.md" }] });
+      const put = objects.put.bind(objects);
+      const spy = vi.spyOn(objects, "put").mockImplementationOnce(async (...args) => {
+        if (what === "a deny rule") await rule(w, { effect: "deny" });
+        else await w.as.request("DELETE", `/v1/team/policy/my-rules/${id}`, undefined);
+        return put(...args);
+      });
+      try {
+        const c = await save(sb, w, input);
+        expect(await c.result()).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await filesOf(w)).toEqual(before);
+    },
+  );
+
   it("counts towards the agents' limit", async () => {
     const w = await world();
     const sb = await started(w);

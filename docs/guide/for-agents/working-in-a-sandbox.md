@@ -484,7 +484,7 @@ of these calls in 10 minutes.
 The member's skill draft lives in Kaiju, not in your workspace: the draft tools work on that one
 copy, which the member sees and edits in the skill builder beside the chat (it opens by itself
 when you start a draft in their conversation) or in the Workbench. Every change you make shows
-there at once as a diff they can undo.
+there at once as a diff they can undo. A scheduled run can't use the draft tools.
 
 - **Start early.** `edit_skill_draft` without `draft_id`, with `create` changes for `SKILL.md`
   (frontmatter `name` and `description`) and any other files, starts a private draft from this

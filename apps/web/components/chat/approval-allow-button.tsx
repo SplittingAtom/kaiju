@@ -90,11 +90,12 @@ export function AllowButton({
           >
             {options.covers && (
               <p id={coversNote} className="text-muted-foreground m-0 border-b px-2 py-1.5 text-xs">
-                Agents then save to the {PLACE_KIND[options.covers.kind]}{" "}
+                For as long as you pick, agents can save to the {PLACE_KIND[options.covers.kind]}{" "}
                 <strong className="text-foreground">{visible(options.covers.name, NEVER)}</strong>{" "}
-                without asking you, and nowhere else. You give up seeing each change first: text in
-                a file the agent reads could make it copy something there that others then read.
-                Deleting, renaming and moving still ask.
+                without asking you, in runs that a message of yours starts. You give up seeing each
+                change first: text in a file the agent reads could make it copy something there that
+                others then read. It still asks in Ask for every tool, while a scheduled or Auto run
+                of yours goes, and to delete, rename or move.
               </p>
             )}
             {options.choices.map((c) => (

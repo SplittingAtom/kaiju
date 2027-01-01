@@ -64,7 +64,8 @@ import type { SandboxTarget } from "./types.js";
  *     the save must still be there. Its use is recorded (`recordRuleApplied`);
  *  7. the save (`saveDirectly`), pinned to the hashes of step 3, asked or not. Inside its
  *     transactions the place is looked up again and what is about to be written is compared with
- *     what was approved. The version's audit row names what allowed it.
+ *     what was approved. The policy is asked once more between copying the contents and the
+ *     transaction that writes the version, whose audit row names what allowed it.
  *
  * So a file that changed in My files while the card was open is refused, never saved.
  * Exactly one `shared_files.result` per frame.
@@ -395,6 +396,12 @@ async function appliedRule(
   return team === undefined ? undefined : { ruleId: team, ruleScope: "team" };
 }
 
+const noLongerAllowed = (): Reply =>
+  failed(
+    "not_allowed",
+    `Saving here without asking was turned off meanwhile. ${NOTHING} Call again, so the user is asked.`,
+  );
+
 async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<Reply> {
   const { deps } = c;
   const { db, limits } = deps.commit;
@@ -404,7 +411,7 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
   const call = { teamId, userId, runId, toolCallId };
   const agent: AgentRun = { owner, threadId, runId };
 
-  const noPrompt = await noPromptCode(db, call);
+  const noPrompt = await noPromptCode(db, call, tool === SAVE_SHARED_FILES_TOOL);
   // A Workspace's allow rule may let an Auto mode run save; nothing lets a schedule, or a delete.
   const mayBeListed = tool === SAVE_SHARED_FILES_TOOL && noPrompt === "mode_auto_not_allowlisted";
   if (noPrompt && !mayBeListed) {
@@ -473,12 +480,7 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
   if (last.effect === "deny") return deniedBy(last);
   const allowedBy =
     approvalId === undefined ? await appliedRule(deps, call, tool, last) : { approvalId };
-  if (allowedBy === undefined) {
-    return failed(
-      "not_allowed",
-      `Saving here without asking was turned off meanwhile. ${NOTHING} Call again, so the user is asked.`,
-    );
-  }
+  if (allowedBy === undefined) return noLongerAllowed();
 
   const approved = new Map(preview.written.map((w) => [w.path, w]));
   let stopped: Reply | undefined;
@@ -497,12 +499,27 @@ async function run(c: SharedFilesConnection, frame: SharedFilesFrame): Promise<R
       throw new SaveStopped();
     }
   };
+  // Asked again once the contents are stored, which can take a while: right before the version.
+  const beforeWrite = async () => {
+    const now = await c.decide(frame, target);
+    if (now.effect === "deny") {
+      stopped = await deniedBy(now);
+      throw new SaveStopped();
+    }
+    const ruleId = "ruleId" in allowedBy ? allowedBy.ruleId : undefined;
+    const holds = now.effect === "allow" && now.reasons.some((r) => r.rule_id === ruleId);
+    if (ruleId !== undefined && !holds) {
+      stopped = noLongerAllowed();
+      throw new SaveStopped();
+    }
+  };
   try {
     const result = await saveDirectly(deps.commit, {
       ...base,
       changes: asked.changes,
       author: { userId, kind: "agent", threadId, runId, allowedBy },
       check,
+      beforeWrite,
     });
     if (result.status !== "saved") {
       deps.log.warn({ run_id: runId, status: result.status }, "allowed save not written");

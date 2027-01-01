@@ -406,6 +406,8 @@ read them.
   [remember a folder](../internet-and-approvals/approvals.md#saving-to-a-folder-without-asking) for
   themselves.
 - An agent saves only to folders attached to its conversation, and only where its member may edit.
+- It counts only in runs that a message of the member starts: not when the agent goes on by itself after
+  a connector's long-running task, and not in test chats.
 - No allow rule lets a scheduled run save. While a member's scheduled run is going, their agents in
   **Auto** mode can't save either, because Kaiju can't tell which run a call came from.
 - Deleting, renaming and moving always ask, so an **Auto** agent can't do them.

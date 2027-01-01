@@ -22,7 +22,8 @@ export type AgentToolOutcome =
       readonly code: string;
       readonly message: string;
       /** Set when the refusal is a security event the caller audits. */
-      readonly refusal?: "run_not_active" | "not_own_run" | "test_or_eval_thread";
+      readonly refusal?:
+        "run_not_active" | "not_own_run" | "not_interactive" | "test_or_eval_thread";
     };
 
 export const refused = (
@@ -38,7 +39,8 @@ export const refused = (
 
 /**
  * The member's draft context for this call, after the server's own checks (SB-D2): the run is this
- * member's message run on this thread and still active, the thread is neither a skill eval's nor a
+ * member's message run on this thread, still active and not a scheduled one (KOBE-1212: a test prompt
+ * would start a run that no longer counts as scheduled), the thread is neither a skill eval's nor a
  * Workbench test chat's (a draft under test never edits or tests itself), and the member is still in
  * the team. Their team role then decides which drafts they may edit (records.ts `canEdit`).
  */
@@ -52,11 +54,12 @@ export async function agentDraftContext(
     tx.execute<{
       status: string;
       kind: string;
+      trigger: string;
       owner_user_id: string;
       skill_test: boolean;
       skill_eval: boolean;
     }>(sql`
-      SELECT r.status, r.kind, t.owner_user_id, t.skill_test, t.skill_eval
+      SELECT r.status, r.kind, r.trigger, t.owner_user_id, t.skill_test, t.skill_eval
         FROM runs r JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
        WHERE r.team_id = ${target.teamId} AND r.id = ${target.runId}
          AND t.team_id = ${target.teamId} AND r.thread_id = ${target.threadId}`),
@@ -69,6 +72,12 @@ export async function agentDraftContext(
       "not_allowed",
       "Skill drafts work only in your own conversations.",
       "not_own_run",
+    );
+  if (row.trigger !== "user")
+    return refused(
+      "not_allowed",
+      "Skill drafts are never read, changed or tested by a scheduled run.",
+      "not_interactive",
     );
   if (row.skill_test || row.skill_eval)
     return refused(

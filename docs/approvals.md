@@ -213,7 +213,8 @@ writes (`isProjectWrite`), so Approve all leaves them out.
 The handler, in order: the limit; the place (`projects/agent-places.ts`); the policy for that place
 (`decideServerCall`, the policy check's own decision with all its guards and the sandbox's other runs);
 a dry run; the approval, unless a rule allows the save; **the policy again**; the save
-(`projects/save.ts`).
+(`projects/save.ts`), which asks the policy a last time between storing the contents and the
+transaction that writes the version. A rule changed during that transaction counts from the next call.
 
 - The approval is over an input the server builds: the place, the message, the version compared with,
   and for each file the path, the SHA-256 of the new content and of the version it replaces.
@@ -247,8 +248,15 @@ sandbox can't send one. An allow rule for `save_shared_files` must have exactly 
   this exact action", so a team that allows only exact actions can't remember a save.
 - "Ask for every tool" wins: a remembered save doesn't lift it (for other tools it does). Nothing can be
   remembered from a card that a rule or that mode asked for, as it would be ignored.
-- A team allow rule is for `auto` runs, as always, and never for a scheduled one
-  (`actor.kind === "schedule"`), whatever its mode. The handler refuses a scheduled run by itself too.
+- A team allow rule is for `auto` runs, as always, and never for a scheduled one, whatever its mode.
+  The handler refuses a scheduled run by itself too.
+- **Both count only in a run that the member's own message started.** A run's `trigger` says `user` also
+  where the server posted the message, so the save asks `runs/started-by.ts`: `member`; `schedule` for a
+  scheduled run and any run that goes back to one through connector tasks or Retry, refused like the
+  schedule itself; `server` for every other one (a connector task of the member's own run, a test, eval
+  or scenario conversation), where a save always asks (`run_not_from_member`) and `auto` refuses it. An
+  origin that can't be followed counts as `schedule`. New code that starts a run without a person must be
+  known there. Other tools don't look at this.
 - While a scheduled run shares the sandbox, a save of another run asks (or, in `auto`, is refused): the
   server can't tell which run a call came from (`decideAcrossRuns`).
 - Uses of a remembered approval are recorded as for other tools (`policy.rule.applied`). The version's

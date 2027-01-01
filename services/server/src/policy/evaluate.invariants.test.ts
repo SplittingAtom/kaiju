@@ -99,6 +99,7 @@ describe("evaluatePolicy: invariants over every combination", () => {
       kind: "user" | "schedule",
       rules: PolicyRule[],
       place: { kind: "folder" | "project"; id: string } | undefined,
+      startedBy: "member" | "schedule" | "server" | undefined = "member",
     ) => {
       const input = policyInput(builtin(SAVE), SAMPLE_INPUTS[SAVE], {
         mode,
@@ -106,7 +107,11 @@ describe("evaluatePolicy: invariants over every combination", () => {
         dangerous: [SAVE],
       });
       return evaluatePolicy({
-        input: { ...input, context: { ...input.context, ...(place ? { place } : {}) } },
+        input: {
+          ...input,
+          run: { ...input.run, ...(startedBy ? { started_by: startedBy } : {}) },
+          context: { ...input.context, ...(place ? { place } : {}) },
+        },
         tool: builtin(SAVE),
         rules: ruleSet(rules),
         connector: undefined,
@@ -121,6 +126,15 @@ describe("evaluatePolicy: invariants over every combination", () => {
     expect(decide("ask-all", "user", everyAllow(id), folder)).toBe("require_approval");
     expect(decide("ask-on-write", "user", everyAllow(id), folder)).toBe("allow");
     expect(decide("auto", "user", everyAllow(id), folder)).toBe("allow");
+    // A run that no message of the member started uses no rule; one that goes back to a schedule can't
+    // ask either. Unknown is never the member.
+    for (const by of ["server", undefined] as const) {
+      expect(decide("ask-on-write", "user", everyAllow(id), folder, by)).toBe("require_approval");
+      expect(decide("auto", "user", everyAllow(id), folder, by)).toBe("deny");
+    }
+    for (const mode of APPROVAL_MODES) {
+      expect(decide(mode, "user", everyAllow(id), folder, "schedule"), mode).toBe("deny");
+    }
     // Without a place the server found, or for another one, no rule counts.
     const [named, , mine] = everyAllow("6b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44");
     const others = [named, mine].filter((r) => r !== undefined);

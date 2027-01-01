@@ -222,7 +222,9 @@ describe("remembering a save (KOBE-1212)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "More ways to allow" }));
     const menu = await screen.findByRole("menu");
     const note = document.getElementById(menu.getAttribute("aria-describedby") ?? "");
-    expect(note?.textContent).toMatch(/shared folder Research\\u200b without asking you/);
+    expect(note?.textContent).toMatch(
+      /shared folder Research\\u200b without asking you, in runs that a message of yours starts/,
+    );
     expect(note?.textContent).toMatch(/nowhere else/);
     expect(note?.textContent).toMatch(/give up seeing each change first/);
     expect(within(menu).queryByText(/Only this/)).toBeNull();

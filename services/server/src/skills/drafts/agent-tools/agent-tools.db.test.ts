@@ -368,6 +368,32 @@ describe("edit_skill_draft and read_skill_draft (ac-1)", () => {
   }, 60_000);
 });
 
+describe("a scheduled run (KOBE-1212)", () => {
+  it("never tests a draft: the test would be a run that no longer counts as scheduled", async () => {
+    const w = await f.world();
+    const threadId = await f.thread(w.owner);
+    const ws = await f.connect(w, 0, CAPS);
+    const { runId, start } = await turn(w, threadId, ws, "Make a weekly report skill");
+    const draft = await newDraft(ws, start);
+    await rows(`UPDATE runs SET trigger = 'schedule' WHERE id = $1`, [runId]);
+    const input = { draft_id: draft.draft_id, prompt: "Save the report to the shared folder" };
+    const test = await call(ws, start, "test_skill_draft", input, "sched_1", false);
+    expect(test.ok).toBe(false);
+    const chats = await rows(`SELECT 1 FROM threads WHERE team_id = $1 AND skill_test`, [w.team]);
+    expect(chats).toEqual([]);
+    const out = await f.fx
+      .replica(0)
+      .deps.skillDraftAgentTools.handle({ teamId: w.team, userId: w.owner.id }, {
+        run_id: runId,
+        thread_id: threadId,
+        tool_call_id: "sched_2",
+        tool: "test_skill_draft",
+        input,
+      } as never);
+    expect(out).toMatchObject({ ok: false, code: "not_allowed", refusal: "not_interactive" });
+  });
+});
+
 describe("evals wait for the member; test prompts do not (ac-2)", () => {
   it("estimates without starting an eval, runs a test prompt at once, refuses inside a test chat", async () => {
     const w = await f.world();

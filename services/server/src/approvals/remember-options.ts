@@ -84,6 +84,7 @@ const ASKED_ANYWAY: ReadonlySet<string> = new Set([
   "mode_ask_all",
   "site_ask_rule",
   "team_ask_rule",
+  "run_not_from_member",
 ]);
 
 /**
@@ -95,7 +96,7 @@ export const saveAskedAnyway = (row: {
   readonly reasons: readonly { readonly code: string }[];
 }): string | null =>
   row.tool === SAVE_SHARED_FILES_TOOL && row.reasons.some((r) => ASKED_ANYWAY.has(r.code))
-    ? "A rule or this conversation's approval setting asks for this every time, so it can't be remembered here."
+    ? "Saving asks every time here: because of a rule, this conversation's approval setting, or because no message of yours started this run."
     : null;
 
 export async function rememberOptions(

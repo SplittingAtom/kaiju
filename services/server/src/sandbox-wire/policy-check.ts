@@ -3,6 +3,7 @@ import {
   APPROVAL_TTL_MS,
   MEMORY_TOOLS,
   PROJECT_TOOLS,
+  SAVE_SHARED_FILES_TOOL,
   SHARED_FILE_TOOLS,
   SKILL_DRAFT_AGENT_TOOLS,
   AGENT_DRAFT_AGENT_TOOLS,
@@ -26,6 +27,7 @@ import { isArtifactTool } from "../artifacts/allowed.js";
 import { logger } from "../logger.js";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { readApprovalFloor, strictestApprovalMode } from "../policy/approval-floor.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import { neverPromptReason } from "../policy/evaluate.js";
 import { appliedUserRule, recordRuleApplied } from "../policy/rule-applied.js";
 import {
@@ -370,10 +372,15 @@ async function buildInput(
       runId: frame.run_id,
       threadId: row.thread_id,
     });
-    return { row, context };
+    // KOBE-1212: a run the server started on a schedule's behalf is a `user` run too.
+    const startedBy =
+      frame.tool === SAVE_SHARED_FILES_TOOL
+        ? (await runsStartedBy(tx, target.teamId, [frame.run_id])).get(frame.run_id)
+        : undefined;
+    return { row, context, startedBy };
   });
   if (!loaded) return denyReason("run_not_active", "The run was not found.");
-  const { row, context } = loaded;
+  const { row, context, startedBy } = loaded;
   if (row.owner_user_id !== target.userId || row.thread_id !== frame.thread_id) {
     return denyReason("run_not_active", "The run does not belong to this sandbox.");
   }
@@ -415,7 +422,12 @@ async function buildInput(
       tools_deny: [...(context.toolsDeny ?? [])],
       dangerous_tools: dangerousToolsFor(context),
     },
-    run: { run_id: frame.run_id, thread_id: row.thread_id, approval_mode: mode },
+    run: {
+      run_id: frame.run_id,
+      thread_id: row.thread_id,
+      approval_mode: mode,
+      ...(startedBy === undefined ? {} : { started_by: startedBy }),
+    },
     tool,
     tool_call_id: frame.tool_call_id,
     ...(frame.parent_tool_call_id === undefined
@@ -557,7 +569,9 @@ async function acrossSandboxRuns(
   named: PolicyDecision,
 ): Promise<PolicyDecision> {
   if (!decidedAcrossRuns(input.tool) || named.effect === "deny") return named;
-  const loaded = await loadActiveRuns(deps.db, deps.runContext, target);
+  const loaded = await loadActiveRuns(deps.db, deps.runContext, target, {
+    startedBy: input.tool.name === SAVE_SHARED_FILES_TOOL,
+  });
   if (!loaded.ok) {
     const message = "Too many active runs in this sandbox; try again.";
     return { effect: "deny", risk: named.risk, reasons: [denyReason("run_not_active", message)] };

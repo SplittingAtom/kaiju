@@ -73,6 +73,13 @@ export function currentReasonCode(code: string): string {
     : code;
 }
 
+/**
+ * Who is behind a run (`runs/started-by.ts` in the server): the member's own message, a schedule (also
+ * through a connector task it started), or something else the server sent.
+ */
+export const runStartedBySchema = z.enum(["member", "schedule", "server"]);
+export type RunStartedBy = z.infer<typeof runStartedBySchema>;
+
 /** The thing being decided. Built by the server from its own state; `tool` from its registry. */
 export const policyInputSchema = z
   .strictObject({
@@ -104,6 +111,11 @@ export const policyInputSchema = z
       thread_id: uuidSchema,
       /** Effective mode after intersecting agent, thread and floor (never looser than the floor). */
       approval_mode: approvalModeSchema,
+      /**
+       * KOBE-1212: who is behind the run, for saving shared files only. Without it no rule lets a
+       * save run without asking.
+       */
+      started_by: runStartedBySchema.optional(),
     }),
     /** Server-derived (tools.ts). Never built from anything the sandbox sent besides the name. */
     tool: toolDescriptorSchema,
@@ -181,6 +193,9 @@ export const POLICY_REASON_CODES = [
   // KOBE-493: Pi write/edit to the run's viewed file: deny (stage site_deny) when the agent can
   // propose_file_edit, else ask (stage ask_rule); in every mode. Never remembered.
   "viewed_file",
+  // KOBE-1212: save_shared_files in a run that no message of the member started → ask (stage
+  // prompt); nothing remembered counts there.
+  "run_not_from_member",
   // KOBE-848: editor_run / editor_read on anything but the run's viewed .py file → deny (stage
   // site_deny), in every mode.
   "editor_file",

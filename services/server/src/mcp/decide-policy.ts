@@ -38,7 +38,12 @@ export function policyInputFor(
       tools_deny: run.toolsDeny,
       dangerous_tools: [...(run.dangerousTools ?? [])],
     },
-    run: { run_id: run.runId, thread_id: run.threadId, approval_mode: run.mode },
+    run: {
+      run_id: run.runId,
+      thread_id: run.threadId,
+      approval_mode: run.mode,
+      ...(run.startedBy === undefined ? {} : { started_by: run.startedBy }),
+    },
     tool,
     tool_call_id: toolCallId,
     input,

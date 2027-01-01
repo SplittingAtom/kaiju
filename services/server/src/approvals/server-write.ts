@@ -4,6 +4,7 @@ import type { Logger } from "pino";
 import { AppendError, appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { readApprovalFloor, strictestApprovalMode } from "../policy/approval-floor.js";
 import { recordSkippedActionInTx } from "../policy/skipped-actions.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import { loadApprovalForCall } from "./store.js";
 import type { ApprovalVerifier } from "./verify.js";
 
@@ -46,11 +47,18 @@ export const approvalHolds = async (
 
 export type NoPromptCode = "scheduled_run_no_prompt" | "mode_auto_not_allowlisted";
 
-/** Why this run may not ask a person, if it may not (scheduled run or `auto` approval mode). */
-export async function noPromptCode(db: KaijuDb, call: CallRef): Promise<NoPromptCode | undefined> {
+/**
+ * Why this run may not ask a person, if it may not (scheduled run or `auto` approval mode). For a save
+ * of shared files (`byOrigin`), a run that goes back to a scheduled one is scheduled (KOBE-1212).
+ */
+export async function noPromptCode(
+  db: KaijuDb,
+  call: CallRef,
+  byOrigin = false,
+): Promise<NoPromptCode | undefined> {
   // The effective mode, as the policy check computes it: scheduled runs are `auto`; otherwise the
   // run's mode clamped to the site floor as it is now (the floor may have risen since).
-  const { trigger, mode, floor } = await withTeam(db, call.teamId, async (tx) => {
+  const { trigger, mode, floor, startedBy } = await withTeam(db, call.teamId, async (tx) => {
     const res = await tx.execute<{ trigger: string; approval_mode: string }>(sql`
       SELECT trigger, approval_mode FROM runs WHERE team_id = ${call.teamId} AND id = ${call.runId}`);
     const run = res.rows[0];
@@ -58,9 +66,12 @@ export async function noPromptCode(db: KaijuDb, call: CallRef): Promise<NoPrompt
       trigger: run?.trigger,
       mode: approvalModeSchema.safeParse(run?.approval_mode),
       floor: await readApprovalFloor(tx),
+      startedBy: byOrigin
+        ? (await runsStartedBy(tx, call.teamId, [call.runId])).get(call.runId)
+        : undefined,
     };
   });
-  if (trigger === "schedule") return "scheduled_run_no_prompt";
+  if (trigger === "schedule" || startedBy === "schedule") return "scheduled_run_no_prompt";
   const requested = mode.success ? mode.data : "ask-on-write";
   return strictestApprovalMode(requested, floor) === "auto"
     ? "mode_auto_not_allowlisted"

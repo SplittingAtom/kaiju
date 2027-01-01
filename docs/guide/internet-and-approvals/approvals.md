@@ -195,6 +195,8 @@ You give up part of a protection with it: you no longer see each change first, a
 agent reads could make it copy something into that folder, where others read it. The menu says so.
 Every save is still a version you can go back from, and the audit log says what allowed it.
 
+- It counts only in runs that a message of yours starts. When the agent goes on by itself because a
+  connector's long-running task finished, or in a test chat, a save asks and can't be remembered.
 - It still asks in a conversation set to **Ask for every tool**, where your Workspace or site has an
   ask rule for saving, and while a scheduled run of yours is going.
 - Where the Workspace allows only exact actions to be remembered, a save can't be.
@@ -206,7 +208,8 @@ An agent in **Auto** mode can't ask, so it saves only where a team admin added a
 refused.
 
 Scheduled runs never change shared files, whatever is remembered or allowed. They list the call under
-**Skipped actions**.
+**Skipped actions**. The same goes for a save in a run that continues a scheduled one, when a
+connector's task it started finishes later.
 
 ## Remember an approval
 
