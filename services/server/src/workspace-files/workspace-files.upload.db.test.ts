@@ -119,7 +119,7 @@ describe("POST /v1/workspace/files (upload)", () => {
     const tiny = createApp(fx.replica(0).deps, {
       workspaceFiles: {
         sync: Object.assign(Object.create(sync) as WorkspaceSync, {
-          quota: limitsQuota({ ...LIMITS, maxFiles: 1 }),
+          memberQuota: limitsQuota({ ...LIMITS, maxFiles: 1 }),
         }),
         waker: { wake: () => Promise.resolve() },
       },

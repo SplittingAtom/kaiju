@@ -4,6 +4,7 @@ import { CAPABILITY_FILES, sharedFileSchema, type PolicyEngine } from "@kaiju/pr
 import { withTeam } from "@kaiju/db";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
+import { AUDIT_LOCK, againstStorageLast } from "../testing/storage-lock-order.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { blobRecorder } from "../retention/job.js";
 import { deleteReleasedBlobs, purgeThreads } from "../retention/index.js";
@@ -414,6 +415,27 @@ describe("file.share: refusals", () => {
     expect(objects.keys(`${PREFIX}teams/${w.team}/threads/`)).toEqual([]);
     expect(await refusals(w.team)).toEqual(["quota_exceeded"]);
   });
+
+  it("never holds the storage lock while it waits for the run or the audit log (KOBE-1219)", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const pushed = await push(w, "a.txt", "a");
+    // Policy is asked first: it is not part of the write.
+    for (const [id, held] of [
+      ["call-1", AUDIT_LOCK],
+      ["call-2", `SELECT 1 FROM runs WHERE id = '${w.runId}' FOR UPDATE`],
+    ] as const) {
+      expect((await check(sb, w, id, { path: "a.txt" })).decision).toBe("allow");
+      const res = await againstStorageLast(
+        fx.database.adminUrl,
+        w.team,
+        () => share(sb, w, id, { path: "a.txt" }, pushed),
+        held,
+      );
+      expect(res, JSON.stringify(res)).toMatchObject({ ok: true });
+    }
+    expect(await fileCount(w.team)).toBe(2);
+  }, 20_000);
 
   it("refuses a tool call id another run already used", async () => {
     const w = await world();

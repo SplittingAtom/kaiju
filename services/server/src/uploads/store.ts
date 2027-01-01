@@ -13,7 +13,14 @@ import { threadKey, type BlobStore } from "../retention/blobs.js";
 import { uploadBlobKey } from "./keys.js";
 import { UploadMeter, UploadTooLargeError } from "./meter.js";
 import { resolveMime } from "./mime.js";
-import { storageLimit, storageUsed, teamObjectsAllow, teamStorageAllows } from "./quota.js";
+import {
+  StorageFull,
+  checkTeamStorage,
+  lockTeamStorage,
+  storageLimit,
+  storageUsed,
+  teamObjectsAllow,
+} from "./quota.js";
 import { DEFAULT_TEAM_MAX_OBJECTS } from "./settings.js";
 import type { UploadSettings } from "./settings.js";
 
@@ -30,8 +37,8 @@ import type { UploadSettings } from "./settings.js";
  *     queue deletes in, and the orphan sweep takes it once old and unreferenced (KOBE-740);
  *  3. the optional virus scan (`uploads/clamd.ts`, KOBE-146): a hit or an unreachable scanner
  *     deletes the object, audits `workspace.upload_scan_refused` and refuses (422 / 503);
- *  4. one transaction under the team's storage lock: usage + size against the quota, then the
- *     `files` row and the audit event. Over quota: the object is deleted, nothing is written.
+ *  4. one transaction: the `files` row, the audit event, then usage against the quota under the
+ *     team's storage lock (last: KOBE-1219). Over quota: it rolls back and the object is deleted.
  */
 
 export type ScanOutcome = "none" | "clean" | "rejected" | "unavailable";
@@ -206,7 +213,6 @@ async function discard(deps: UploadDeps, key: string): Promise<void> {
   }
 }
 
-class QuotaError extends Error {}
 /** The team's object budget is used up (Workspaces GV2, KOBE-579). */
 class ObjectBudgetError extends Error {}
 
@@ -241,11 +247,6 @@ async function commit(
 ): Promise<UploadResponse> {
   const { teamId, userId } = caller;
   return withTeam(deps.db, teamId, async (tx: KaijuTx) => {
-    if (!(await teamStorageAllows(tx, teamId, deps.settings.defaultQuotaBytes, s.size))) {
-      throw new QuotaError();
-    }
-    const maxObjects = deps.settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS;
-    if (!(await teamObjectsAllow(tx, teamId, maxObjects))) throw new ObjectBudgetError();
     const [row] = await tx
       .insert(files)
       .values({
@@ -276,6 +277,11 @@ async function commit(
         bytes: s.size,
       },
     });
+    // An empty file fits whatever the team holds. The row above counts in both checks.
+    if (s.size > 0) await checkTeamStorage(tx, teamId, deps.settings.defaultQuotaBytes);
+    else await lockTeamStorage(tx, teamId);
+    const maxObjects = deps.settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS;
+    if (!(await teamObjectsAllow(tx, teamId, maxObjects, 0))) throw new ObjectBudgetError();
     return {
       file_id: s.fileId,
       name: input.name,
@@ -350,7 +356,7 @@ export async function storeUpload(
     };
   } catch (err) {
     await discard(deps, key);
-    if (err instanceof QuotaError) return refuse(deps, caller, "quota_exceeded", size);
+    if (err instanceof StorageFull) return refuse(deps, caller, "quota_exceeded", size);
     if (err instanceof ObjectBudgetError) {
       await auditRefused(deps, caller, "quota_exceeded", size);
       return OBJECT_BUDGET;
