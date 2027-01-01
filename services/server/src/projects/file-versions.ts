@@ -52,6 +52,18 @@ export const atVersion = (e: string, c: string) => {
 };
 
 /**
+ * SQL: entry `e` was a file just before commit `c` (at the seq before its own), also when that
+ * version is no longer kept. What a commit changed is the difference between this and
+ * {@link atVersion}. Missing from it: files only dropped versions had.
+ */
+export const beforeVersion = (e: string, c: string) => {
+  const [entry, commit] = [sql.identifier(e), sql.identifier(c)];
+  return sql`(${entry}.team_id = ${commit}.team_id AND ${entry}.project_id = ${commit}.project_id
+    AND ${entry}.from_seq < ${commit}.seq
+    AND (${entry}.until_seq IS NULL OR ${entry}.until_seq >= ${commit}.seq))`;
+};
+
+/**
  * SQL: the seq of the oldest kept commit that has entry `e` (`from_seq` itself may be pruned); null
  * when none has. One index lookup per entry, whatever the planner thinks of the range.
  */
@@ -82,6 +94,23 @@ export async function loadTree(
      WHERE c.team_id = ${teamId} AND c.id = ${commitId}
      ORDER BY e.path`);
   return toTree(res.rows);
+}
+
+/**
+ * The newest kept version before `seq`, or null (none is left). `parent_id` cannot tell: it is
+ * cleared when the parent is dropped, which happens anywhere in history (KOBE-1200).
+ */
+export async function previousVersion(
+  tx: KaijuTx,
+  teamId: string,
+  projectId: string,
+  seq: number,
+): Promise<string | null> {
+  const res = await tx.execute<{ id: string }>(sql`
+    SELECT id FROM project_commits
+     WHERE team_id = ${teamId} AND project_id = ${projectId} AND seq < ${seq}
+     ORDER BY seq DESC LIMIT 1`);
+  return res.rows[0]?.id ?? null;
 }
 
 /** Every stored field, not only what a diff compares: a version keeps the exact row it was given. */

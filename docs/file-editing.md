@@ -430,8 +430,9 @@ agent unlocks it to 0664/0775 and workspace sync may push into it; the server ac
   refused in auto and scheduled runs (D32). `propose_project_file` no longer exists.
 - **History** on the project page lists the commits; a commit's diff and files can be opened and
   downloaded, and **Revert** adds a new commit equal to an earlier tree (history is never
-  rewritten). Retention (all by default, or the last N commits or days per workspace, hard cap 1000)
-  prunes history, never the head, a checkout's base or anything under legal hold.
+  rewritten). Retention (all by default, or the last N commits or days per workspace, hard cap 1000;
+  by time instead of the cap where changes save directly, `docs/specs/workspaces.md` GV3) prunes
+  history, never the head, a checkout's base or anything under legal hold.
 - **Audit:** `project.checked_out`, `project.checkout_discarded` (reason `discarded`,
   `member_removed`, `access_lost`), `project.committed`, `project.commit_reverted` and
   `project.history_pruned` (see `docs/audit-log.md`). A member demoted to reader, or removed, loses

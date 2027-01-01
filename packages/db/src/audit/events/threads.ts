@@ -285,7 +285,7 @@ export const THREADS_EVENTS = {
     commits: count,
     treeEntries: count,
     blobsQueued: count,
-    rule: z.enum(["commits", "days", "hard_cap"]),
+    rule: z.enum(["commits", "days", "hard_cap", "time"]),
   }),
   /**
    * GV2/GV3/MT3 (KOBE-579): a team admin changed the workspace's storage settings; the values in

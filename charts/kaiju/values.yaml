@@ -357,7 +357,8 @@ server:
     # Object budget per workspace (team) when it has none of its own (Workspaces GV2): S3 objects
     # of scratchspaces, uploads and projects together; pushes beyond it and commits are refused.
     teamMaxObjects: 2000000
-    # Commits kept per project at most, whatever the workspace's history setting (GV2/GV3).
+    # Commits kept per project at most, whatever the workspace's history setting (GV2/GV3). Not for
+    # shared folders and projects that save directly: they keep by time (KOBE-1200).
     projectHistoryMaxCommits: 1000
   # Extra CA certificates the server trusts for its outgoing TLS (KOBE-182): a syslog or OTLP
   # collector (auditForwarding), an OIDC issuer or S3 endpoint signed by a private CA. Name one
