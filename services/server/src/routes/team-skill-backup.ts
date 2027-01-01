@@ -146,7 +146,7 @@ export function teamSkillBackupRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
   const source = async (teamId: string) => {
     const row = await withTeam(db, teamId, (tx) => readTeamBackup(tx, teamId));
     if (!row) return null;
-    const host = await backupHost(backup, teamId, row.connectionId, { id: row.hostRepoId });
+    const host = await backupHost(backup(), teamId, row.connectionId, { id: row.hostRepoId });
     const wire = await host.open();
     const at: BackupAt = {
       url: host.repo.cloneUrl,
