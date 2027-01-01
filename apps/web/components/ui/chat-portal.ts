@@ -51,6 +51,8 @@ export function ensureConsolePortal(): HTMLElement | undefined {
   root.setAttribute("data-kaiju-console", "");
   root.setAttribute(CONSOLE_PORTAL, "");
   root.setAttribute("data-kaiju-portal", "");
+  // On <body>, outside every root that sets the app's font (KOBE-1198).
+  root.className = "font-sans";
   document.body.append(root);
   return root;
 }

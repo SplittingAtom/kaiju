@@ -1,5 +1,5 @@
 {
-  "id": "5fe72082-09b2-48dd-8bda-48bfebe9b208",
+  "id": "ccba31b8-0937-4e26-993b-7e268947893a",
   "prevId": "d03705d5-7814-42dc-973e-fad32c1263a7",
   "version": "7",
   "dialect": "postgresql",
@@ -14176,7 +14176,7 @@
         },
         "project_commits_counts": {
           "name": "project_commits_counts",
-          "value": "\"project_commits\".\"file_count\" BETWEEN 0 AND 1000 AND \"project_commits\".\"bytes\" >= 0"
+          "value": "\"project_commits\".\"file_count\" BETWEEN 0 AND 500 AND \"project_commits\".\"bytes\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -14531,8 +14531,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "project_id": {
-          "name": "project_id",
+        "commit_id": {
+          "name": "commit_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -14542,18 +14542,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "from_seq": {
-          "name": "from_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "until_seq": {
-          "name": "until_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "sha256": {
           "name": "sha256",
@@ -14588,34 +14576,6 @@
         }
       },
       "indexes": {
-        "project_tree_entries_current_unique": {
-          "name": "project_tree_entries_current_unique",
-          "columns": [
-            {
-              "expression": "team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"project_tree_entries\".\"until_seq\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "project_tree_entries_blob_ref_idx": {
           "name": "project_tree_entries_blob_ref_idx",
           "columns": [
@@ -14652,13 +14612,13 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "project_tree_entries_project_fk": {
-          "name": "project_tree_entries_project_fk",
+        "project_tree_entries_commit_fk": {
+          "name": "project_tree_entries_commit_fk",
           "tableFrom": "project_tree_entries",
-          "tableTo": "projects",
+          "tableTo": "project_commits",
           "columnsFrom": [
             "team_id",
-            "project_id"
+            "commit_id"
           ],
           "columnsTo": [
             "team_id",
@@ -14669,23 +14629,18 @@
         }
       },
       "compositePrimaryKeys": {
-        "project_tree_entries_team_id_project_id_path_from_seq_pk": {
-          "name": "project_tree_entries_team_id_project_id_path_from_seq_pk",
+        "project_tree_entries_team_id_commit_id_path_pk": {
+          "name": "project_tree_entries_team_id_commit_id_path_pk",
           "columns": [
             "team_id",
-            "project_id",
-            "path",
-            "from_seq"
+            "commit_id",
+            "path"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "project_tree_entries_range": {
-          "name": "project_tree_entries_range",
-          "value": "\"project_tree_entries\".\"from_seq\" >= 1 AND (\"project_tree_entries\".\"until_seq\" IS NULL OR \"project_tree_entries\".\"until_seq\" > \"project_tree_entries\".\"from_seq\")"
-        },
         "project_tree_entries_path": {
           "name": "project_tree_entries_path",
           "value": "char_length(\"project_tree_entries\".\"path\") BETWEEN 1 AND 1024 AND \"project_tree_entries\".\"path\" !~ '(^/|//|/$|\\\\)' AND \"project_tree_entries\".\"path\" !~ '(^|/)\\.\\.?(/|$)'"
@@ -14756,6 +14711,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'project'"
+        },
+        "save_mode": {
+          "name": "save_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'review'"
+        },
+        "edit_access": {
+          "name": "edit_access",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'chosen'"
         },
         "head_commit_id": {
           "name": "head_commit_id",
@@ -14917,7 +14886,27 @@
         },
         "projects_kind": {
           "name": "projects_kind",
-          "value": "\"projects\".\"kind\" IN ('project', 'repo')"
+          "value": "\"projects\".\"kind\" IN ('project', 'repo', 'folder')"
+        },
+        "projects_save_mode": {
+          "name": "projects_save_mode",
+          "value": "\"projects\".\"save_mode\" IN ('direct', 'review')"
+        },
+        "projects_save_mode_kind": {
+          "name": "projects_save_mode_kind",
+          "value": "(\"projects\".\"kind\" <> 'folder' OR \"projects\".\"save_mode\" = 'direct') AND (\"projects\".\"kind\" <> 'repo' OR \"projects\".\"save_mode\" = 'review')"
+        },
+        "projects_edit_access": {
+          "name": "projects_edit_access",
+          "value": "\"projects\".\"edit_access\" IN ('contributors', 'chosen')"
+        },
+        "projects_edit_access_kind": {
+          "name": "projects_edit_access_kind",
+          "value": "\"projects\".\"kind\" = 'folder' OR \"projects\".\"edit_access\" = 'chosen'"
+        },
+        "projects_folder_plain": {
+          "name": "projects_folder_plain",
+          "value": "\"projects\".\"kind\" <> 'folder' OR (\"projects\".\"instructions\" = '' AND \"projects\".\"default_agent_id\" IS NULL)"
         },
         "projects_instructions": {
           "name": "projects_instructions",

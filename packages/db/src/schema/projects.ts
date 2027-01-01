@@ -42,6 +42,22 @@ export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLE_VALUES)[number];
 export const PROJECT_VISIBILITY_VALUES = ["workspace", "restricted"] as const;
 export type ProjectVisibility = (typeof PROJECT_VISIBILITY_VALUES)[number];
 
+/**
+ * How a change to the files is saved (KOBE-1201, Shared Folders section 4; protocol
+ * `PROJECT_SAVE_MODES`): `direct` = each save is a new version, no checkout; `review` = check out,
+ * commit, update.
+ */
+export const PROJECT_SAVE_MODE_VALUES = ["direct", "review"] as const;
+export type ProjectSaveMode = (typeof PROJECT_SAVE_MODE_VALUES)[number];
+
+/**
+ * Who may edit besides owners and Workspace admins (KOBE-1201, SF3; protocol
+ * `PROJECT_EDIT_ACCESS`): `contributors` = every Workspace contributor and the named editors;
+ * `chosen` = the named editors only. Projects and Repos are always `chosen`.
+ */
+export const PROJECT_EDIT_ACCESS_VALUES = ["contributors", "chosen"] as const;
+export type ProjectEditAccess = (typeof PROJECT_EDIT_ACCESS_VALUES)[number];
+
 /** Who wrote a commit (CM1): a person (web, editor) or an agent's `commit_project` call. */
 export const PROJECT_COMMIT_AUTHOR_KINDS = ["user", "agent"] as const;
 export type ProjectCommitAuthorKind = (typeof PROJECT_COMMIT_AUTHOR_KINDS)[number];
@@ -89,9 +105,14 @@ export const projects = pgTable(
     /**
      * `project`, or `repo` (Workspace git G15, KOBE-757): a project whose record is a repository on
      * a connected git host (`git_repositories.project_id`); Kaiju keeps a mirror of its default
-     * branch (G17). Set once by the conversion (G16); never back.
+     * branch (G17). Set once by the conversion (G16); never back. Or `folder` (KOBE-1201, SF1): a
+     * shared folder, set at creation and never converted.
      */
     kind: text().$type<ProjectKind>().notNull().default("project"),
+    /** Folders always `direct`, Repos always `review` (`projects_save_mode_kind`). */
+    saveMode: text().$type<ProjectSaveMode>().notNull().default("review"),
+    /** Only a folder may be open to every contributor (`projects_edit_access_kind`). */
+    editAccess: text().$type<ProjectEditAccess>().notNull().default("chosen"),
     /**
      * The current commit (CM1): `project_files` is its tree. Null until the first commit. The
      * SQL-only key (team_id, id, head_commit_id) -> project_commits (team_id, project_id, id) refuses deleting the head (GV3
@@ -129,6 +150,24 @@ export const projects = pgTable(
     check(
       "projects_kind",
       sql`${t.kind} IN (${sql.raw(PROJECT_KIND_VALUES.map((k) => `'${k}'`).join(", "))})`,
+    ),
+    check(
+      "projects_save_mode",
+      sql`${t.saveMode} IN (${sql.raw(PROJECT_SAVE_MODE_VALUES.map((m) => `'${m}'`).join(", "))})`,
+    ),
+    check(
+      "projects_save_mode_kind",
+      sql`(${t.kind} <> 'folder' OR ${t.saveMode} = 'direct') AND (${t.kind} <> 'repo' OR ${t.saveMode} = 'review')`,
+    ),
+    check(
+      "projects_edit_access",
+      sql`${t.editAccess} IN (${sql.raw(PROJECT_EDIT_ACCESS_VALUES.map((a) => `'${a}'`).join(", "))})`,
+    ),
+    check("projects_edit_access_kind", sql`${t.kind} = 'folder' OR ${t.editAccess} = 'chosen'`),
+    // SF2: a folder has no instructions and no default agent.
+    check(
+      "projects_folder_plain",
+      sql`${t.kind} <> 'folder' OR (${t.instructions} = '' AND ${t.defaultAgentId} IS NULL)`,
     ),
     check(
       "projects_instructions",

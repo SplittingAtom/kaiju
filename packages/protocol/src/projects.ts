@@ -140,10 +140,11 @@ export function canAddToProject(
 // ----------------------------------------------------------------------------- REST: projects
 
 /**
- * What a project is (workspace-git G15): an ordinary project, or a Repo (converted to a repository
- * on a git host, which is then the record; KOBE-765). Repeats `@kaiju/db`'s `PROJECT_KIND_VALUES`.
+ * What a project is (workspace-git G15): an ordinary project, a Repo (converted to a repository
+ * on a git host, which is then the record; KOBE-765), or a shared folder (KOBE-1201, SF1: files
+ * only, no conversations, instructions or memory). Repeats `@kaiju/db`'s `PROJECT_KIND_VALUES`.
  */
-export const PROJECT_KINDS = ["project", "repo"] as const;
+export const PROJECT_KINDS = ["project", "repo", "folder"] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 /** A Convert to repo attempt that holds the project's writes (KOBE-765): running, or failed. */
