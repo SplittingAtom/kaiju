@@ -22,6 +22,7 @@ import {
   failure,
   FILE_ERRORS,
   IMPORT_ERRORS,
+  markedFolderFull,
   MULTIPART_OVERHEAD,
   idParam,
   type ProjectContext,
@@ -42,6 +43,9 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
     error: ProjectFileFailure,
     about?: { readonly kind: ProjectRow["kind"]; readonly path: string | undefined },
   ) => {
+    if (error === "marked_folder_full") {
+      return markedFolderFull(c, deps.projectMounts.markedFoldersMaxBytes);
+    }
     const [status, code, plain] = FILE_ERRORS[error];
     const message =
       error === "file_too_large"
@@ -99,6 +103,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         maxFileBytes: settings.maxFileBytes,
         teamQuotaDefaultBytes: settings.defaultQuotaBytes,
         teamMaxObjectsDefault: settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS,
+        markedFoldersMaxBytes: deps.projectMounts.markedFoldersMaxBytes,
       },
       { teamId: viewer.teamId, projectId: access.project.id, userId: viewer.userId },
       {
@@ -138,6 +143,7 @@ export function projectFileRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         maxFileBytes: settings.maxFileBytes,
         teamQuotaDefaultBytes: settings.defaultQuotaBytes,
         teamMaxObjectsDefault: settings.defaultMaxObjects ?? DEFAULT_TEAM_MAX_OBJECTS,
+        markedFoldersMaxBytes: deps.projectMounts.markedFoldersMaxBytes,
       },
       viewer,
       id.data,

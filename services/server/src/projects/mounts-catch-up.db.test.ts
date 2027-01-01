@@ -12,6 +12,7 @@ import {
   world,
   type World,
 } from "../testing/project-commits-fixture.js";
+import { put } from "../testing/direct-save-fixture.js";
 import { lockWorkspace } from "../workspace-sync/store.js";
 import { checkMounts, MOUNT_CHECK_CURSOR_KEY } from "./mount-check.js";
 
@@ -123,6 +124,23 @@ describe("a member whose workspace is busy", () => {
     expect(await names(w, "carol", first.slug)).toEqual([]);
     mounts().retryFailed();
     expect(await names(w, "carol", first.slug)).toEqual(["a.md"]);
+  }, 20_000);
+
+  it("nor after a direct save: the saver first, the others in the background", async () => {
+    const w = await world();
+    const f = await folder(w.as.alice);
+    await thread(w.as.alice, { folder_ids: [f.id] });
+    await thread(w.as.bob, { folder_ids: [f.id] });
+    await thread(w.as.carol, { folder_ids: [f.id] });
+    await whileLocked(w.team, w.people.carol.id, async () => {
+      const saved = await put(w.as.alice, f.id, "a.md", "a");
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      expect(await names(w, "alice", f.slug)).toEqual(["a.md"]);
+      expect(await names(w, "bob", f.slug)).toEqual(["a.md"]);
+    });
+    expect(await names(w, "carol", f.slug)).toEqual([]);
+    mounts().retryFailed();
+    expect(await names(w, "carol", f.slug)).toEqual(["a.md"]);
   }, 20_000);
 
   it("is not taken for up to date while an older state is being written", async () => {

@@ -9,6 +9,7 @@ import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import { UploadMeter, UploadTooLargeError } from "../uploads/meter.js";
 import { loadAccess } from "./access.js";
 import { maxFileBytesOf } from "./limits.js";
+import { MarkedFoldersFull } from "./marked-size.js";
 import { clashesInTree, fitsMount } from "./paths.js";
 import { checkLimitsAfterWrite, DEFAULT_TEAM_MAX_OBJECTS, OverLimit } from "./storage.js";
 import { commitFiles, queueProjectBlobs } from "./tree.js";
@@ -32,6 +33,8 @@ export type ProjectFileFailure =
   | "quota_exceeded"
   | "object_budget"
   | "project_full"
+  /** KOBE-1208: the folders marked for new conversations would hold too much together. */
+  | "marked_folder_full"
   | "archived"
   /** KOBE-1202: the user lost the project, or the right to edit it, while the bytes came in. */
   | "not_found"
@@ -53,6 +56,8 @@ export interface ProjectFileDeps {
   readonly teamQuotaDefaultBytes: number;
   /** Site default of the object budget (GV2); default {@link DEFAULT_TEAM_MAX_OBJECTS}. */
   readonly teamMaxObjectsDefault?: number;
+  /** What the folders marked for new conversations may hold together (KOBE-1208). */
+  readonly markedFoldersMaxBytes: number;
 }
 
 /** Add to project (KOBE-585): what a file was copied from, for the audit row (ids only). */
@@ -173,7 +178,10 @@ class Refused extends Error {
  */
 export async function insertProjectFile(
   tx: KaijuTx,
-  deps: Pick<ProjectFileDeps, "teamQuotaDefaultBytes" | "teamMaxObjectsDefault">,
+  deps: Pick<
+    ProjectFileDeps,
+    "teamQuotaDefaultBytes" | "teamMaxObjectsDefault" | "markedFoldersMaxBytes"
+  >,
   target: FileTarget,
   file: {
     readonly id: string;
@@ -238,9 +246,11 @@ export async function insertProjectFile(
     },
   });
   // Every change of the files is a commit (KOBE-579, CM1): `project_files` stays the head tree.
-  await commitFiles(tx, teamId, projectId, { userId, kind: "user" }, `Add ${file.path}`);
   // The team quota under its lock, after the history aggregate (P2-44); a refusal rolls back.
   try {
+    const author = { userId, kind: "user" } as const;
+    const message = `Add ${file.path}`;
+    await commitFiles(tx, teamId, projectId, author, message, deps.markedFoldersMaxBytes);
     await checkLimitsAfterWrite(
       tx,
       teamId,
@@ -251,6 +261,7 @@ export async function insertProjectFile(
       { bytes: file.size, objects: 1 },
     );
   } catch (err) {
+    if (err instanceof MarkedFoldersFull) throw new Refused("marked_folder_full");
     if (err instanceof OverLimit) {
       throw new Refused(err.limit === "bytes" ? "quota_exceeded" : "object_budget");
     }
@@ -405,6 +416,7 @@ export async function removeProjectFile(
     teamId,
     target: { projectId, fileId },
   });
-  await commitFiles(tx, teamId, projectId, { userId: actorId, kind: "user" }, `Remove ${row.path}`);
+  const author = { userId: actorId, kind: "user" } as const;
+  await commitFiles(tx, teamId, projectId, author, `Remove ${row.path}`);
   return row.blobRef;
 }

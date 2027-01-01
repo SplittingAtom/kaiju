@@ -10,6 +10,7 @@ import type { WorkspaceSync } from "../../workspace-sync/service.js";
 import { type ProjectFileFailure } from "../../projects/files.js";
 import { type ProjectFailure } from "../../projects/repository.js";
 import { param } from "../../http/request.js";
+import { markedFolderFullMessage } from "../../projects/limits.js";
 import {
   PROJECT_WRITE_BLOCK_CODES,
   PROJECT_WRITE_BLOCK_MESSAGES,
@@ -104,7 +105,21 @@ export const FILE_ERRORS = {
   storage_failed: [503, "storage_unavailable", "File storage is not available. Try again."],
   repo: [409, PROJECT_WRITE_BLOCK_CODES.repo, PROJECT_WRITE_BLOCK_MESSAGES.repo],
   converting: [409, PROJECT_WRITE_BLOCK_CODES.converting, PROJECT_WRITE_BLOCK_MESSAGES.converting],
-} as const satisfies Record<ProjectFileFailure, readonly [number, string, string]>;
+} as const satisfies Record<
+  Exclude<ProjectFileFailure, "marked_folder_full">,
+  readonly [number, string, string]
+>;
+
+/** KOBE-1208 (`markedFolderFullErrorSchema`): the same answer on every path that adds bytes. */
+export const markedFolderFull = (c: Context, limitBytes: number) =>
+  c.json(
+    {
+      code: "marked_folder_full",
+      message: markedFolderFullMessage(limitBytes),
+      limit_bytes: limitBytes,
+    },
+    409,
+  );
 
 /** Add to project (KOBE-585): the refusals before the copy; the rest are {@link FILE_ERRORS}. */
 export const IMPORT_ERRORS = {

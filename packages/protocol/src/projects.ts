@@ -503,6 +503,7 @@ export const PROJECT_ERROR_CODES = [
   "folder_limit", // 409 folderLimitErrorSchema (attached-folders.ts)
   "marked_folder_limit", // 409 markedFoldersErrorSchema (attached-folders.ts)
   "marked_folder_not_yours", // 403 `replace` names a folder of other owners (attached-folders.ts)
+  "marked_folder_full", // 409 markedFolderFullErrorSchema: a write, not a mark (attached-folders.ts)
   "marked_folder_size", // 409 markedFolderSizeErrorSchema (attached-folders.ts)
   ...PROJECT_COMMIT_ERROR_CODES,
 ] as const;

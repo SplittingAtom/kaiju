@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
+import { MARKED_FOLDERS_MAX_BYTES } from "@kaiju/protocol";
 import { withTeam, type KaijuTx } from "@kaiju/db";
 import { type TeamVariables } from "../../authz/middleware.js";
 import type { ServerDeps } from "../../deps.js";
@@ -18,6 +19,7 @@ import { SAVES_DIRECTLY_MESSAGE } from "../../projects/save-mode.js";
 import { DEFAULT_TEAM_MAX_OBJECTS, DEFAULT_UPLOAD_SETTINGS } from "../../uploads/settings.js";
 import type { WorkspaceSync } from "../../workspace-sync/service.js";
 import { param } from "../../http/request.js";
+import { markedFolderFull } from "../projects/shared.js";
 
 export type Ctx = Context<{ Variables: TeamVariables }>;
 export type ProjectAction = "view" | "edit" | "manage";
@@ -95,6 +97,8 @@ export function refusal(c: Ctx, r: Extract<CommitResult, { status: "refused" }>)
       return fail(c, 409, "archived", "The project is archived.");
     case "too_many_files":
       return fail(c, 422, "invalid_input", tooManyFilesMessage(r.kind ?? "project", r.path));
+    case "marked_folder_full":
+      return markedFolderFull(c, r.limitBytes ?? MARKED_FOLDERS_MAX_BYTES);
     case "file_too_large":
       return fail(c, 413, "file_too_large", `A file is larger than a project file may be${named}.`);
     case "conflict_file":
@@ -190,6 +194,7 @@ export function proposalAnswer(c: Ctx, result: ProposalResult): Response {
         error: result.error,
         ...(result.kind === undefined ? {} : { kind: result.kind }),
         ...(result.path === undefined ? {} : { path: result.path }),
+        ...(result.limitBytes === undefined ? {} : { limitBytes: result.limitBytes }),
       });
     case "blocked":
       return refusal(c, { status: "refused", error: result.block });

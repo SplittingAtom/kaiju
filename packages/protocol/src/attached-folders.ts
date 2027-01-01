@@ -124,6 +124,18 @@ export const markedFolderSizeErrorSchema = z.strictObject({
 export type MarkedFolderSizeError = z.infer<typeof markedFolderSizeErrorSchema>;
 
 /**
+ * 409 of every write that makes a marked folder larger (save, upload, Add to project, accepted
+ * proposal, revert, restore): the marked ones would hold more than `limit_bytes` together. Nothing
+ * was saved.
+ */
+export const markedFolderFullErrorSchema = z.strictObject({
+  code: z.literal("marked_folder_full"),
+  message: z.string().max(2000),
+  limit_bytes: z.number().int().nonnegative(),
+});
+export type MarkedFolderFullError = z.infer<typeof markedFolderFullErrorSchema>;
+
+/**
  * Where a folder is attached (UI5, SF7, SF8): projects by name. Conversations are never part of it,
  * not even how many: they are private to their owners.
  */

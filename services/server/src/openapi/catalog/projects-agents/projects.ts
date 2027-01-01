@@ -81,7 +81,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "put",
         "/v1/projects/{id}/attach-to-new",
         "Attach a shared folder to every new conversation",
-        "The folder's owners and team admins, never an agent (403 `member_session_required`). Conversations members start afterwards have the folder; their owner can detach it. At most 5 per Workspace: 409 `marked_folder_limit` with the `folders` marked now; send one with `can_replace` as `replace` to take its place in one step. Only an owner of the replaced folder or a team admin may (403 `marked_folder_not_yours`). Together they can hold 2 GiB unless the install sets another limit: 409 `marked_folder_size` with the sizes.",
+        "The folder's owners and team admins, never an agent (403 `member_session_required`). Conversations members start afterwards have the folder; their owner can detach it. At most 5 per Workspace: 409 `marked_folder_limit` with the `folders` marked now; send one with `can_replace` as `replace` to take its place in one step. Only an owner of the replaced folder or a team admin may (403 `marked_folder_not_yours`). Together they can hold 2 GiB unless the install sets another limit: 409 `marked_folder_size` with the sizes. A later write that makes a marked folder larger and passes it is refused too: 409 `marked_folder_full {limit_bytes}` (save, upload, import, accepted proposal, revert, restore).",
       ],
       [
         "delete",

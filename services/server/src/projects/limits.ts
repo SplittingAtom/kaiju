@@ -31,6 +31,10 @@ export function fileTooLargeMessage(maxBytes: number, path?: ProjectFile["path"]
     : `${path} is too large: a file here can be at most ${size(maxBytes)}.`;
 }
 
+/** A write that would take the folders marked Attach to new conversations past their limit. */
+export const markedFolderFullMessage = (maxBytes: number): string =>
+  `This folder is marked Attach to new conversations, so every member's sandbox gets a copy. Folders with that mark can hold ${size(maxBytes)} together, and this would pass it. Nothing was saved: remove files from one of them, or take the mark away first.`;
+
 export const uploadsWaitingMessage = (maxBytes: number, maxUploads: number): string =>
   `You have too many uploads that are not saved: one member can have at most ${size(maxBytes)} and ${maxUploads.toLocaleString("en-US")} uploads here. ` +
   "Save them first, or try again tomorrow: uploads nobody saves are removed.";

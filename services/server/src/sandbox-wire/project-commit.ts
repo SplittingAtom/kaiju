@@ -138,6 +138,8 @@ export function replyOf(result: CommitResult, repoCommits = true): Reply {
       return failed("not_allowed", "The project is archived.");
     case "too_many_files":
       return failed("too_many_files", "A project holds at most 500 files.");
+    case "marked_folder_full": // never for a checkout: a shared folder has none
+      return failed("not_allowed", "The shared folder can't hold any more.");
     case "file_too_large":
       return failed("too_large", `A file is larger than a project file may be${named}.`);
     case "conflict_file":

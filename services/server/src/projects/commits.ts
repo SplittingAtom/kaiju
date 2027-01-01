@@ -24,6 +24,7 @@ import type { ProjectMounts } from "./mounts.js";
 import { clashesInTree, fitsMount, isConflictCopy } from "./paths.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
 import { checkLimitsAfterWrite, OverLimit, type TeamLimits } from "./storage.js";
+import { MarkedFoldersFull, markedMaxBytesOf } from "./marked-size.js";
 import {
   diffHash,
   diffVersions,
@@ -60,7 +61,8 @@ export interface CommitDeps {
   readonly db: KaijuDb;
   readonly blobs: BlobStore | undefined;
   /** Reconciles other mounted members after a commit; absent in tests without workspaces. */
-  readonly mounts: Pick<ProjectMounts, "projectChanged" | "workspace"> | undefined;
+  readonly mounts:
+    Pick<ProjectMounts, "projectChanged" | "workspace" | "markedFoldersMaxBytes"> | undefined;
   readonly limits: TeamLimits & { readonly maxFileBytes: number };
   readonly log: Pick<Logger, "warn" | "error">;
 }
@@ -73,6 +75,8 @@ export type CommitRefusal =
   | "saves_directly"
   | "archived"
   | "too_many_files"
+  /** KOBE-1208: `limitBytes` is what the folders marked for new conversations hold together. */
+  | "marked_folder_full"
   | "file_too_large"
   | "conflict_file"
   | "invalid_path"
@@ -120,6 +124,7 @@ export type CommitResult =
       /** The file a path or size refusal names (shown to the member and the model). */
       readonly path?: string;
       readonly limit?: "bytes" | "objects";
+      readonly limitBytes?: number;
       /** With `too_many_files`: whose limit it is (a folder holds more than a project). */
       readonly kind?: ProjectRow["kind"];
       /** KOBE-767: why a Repo commit was refused, in words (never a credential or host body). */
@@ -160,7 +165,7 @@ export interface Plan {
 
 const refused = (
   error: CommitRefusal,
-  extra: { path?: string; limit?: "bytes" | "objects"; kind?: ProjectRow["kind"] } = {},
+  extra: Omit<Extract<CommitResult, { status: "refused" }>, "status" | "error"> = {},
 ): CommitResult => ({ status: "refused", error, ...extra });
 
 /** Contents the project already holds, by hash: a key, its mime type and its size. */
@@ -476,7 +481,8 @@ export async function previewCommit(
 /**
  * CM7 Revert (`revert`: editor+; a shared folder: owners and team admins, SF9): a new commit whose
  * tree is the tree at `seq` (append-only). Its objects are all held already, so no copy and no
- * quota check. Audited `project.commit_reverted`.
+ * quota check; a marked folder can't grow past the marked folders' limit (KOBE-1208). Audited
+ * `project.commit_reverted`.
  *
  * With `path` (KOBE-1201, SF9), only that file goes back to its version at `seq`, or returns when
  * it was deleted since: anyone who may edit, where changes are saved directly. Audited
@@ -538,6 +544,7 @@ export async function revertTo(
                 ? `Revert to #${seq}`
                 : `Restore ${path} from #${seq}`.slice(0, PROJECT_COMMIT_MESSAGE_MAX)),
             audit: false,
+            markedFoldersMaxBytes: markedMaxBytesOf(deps.mounts),
           }),
         );
         const commit = { projectId, commitId: written.commitId, seq: written.seq };
@@ -552,6 +559,9 @@ export async function revertTo(
       } catch (err) {
         if (isLegalHoldViolation(err)) return refused("legal_hold");
         if (err instanceof ProjectWriteBlocked) return refused(err.block);
+        if (err instanceof MarkedFoldersFull) {
+          return refused("marked_folder_full", { limitBytes: err.limitBytes });
+        }
         throw err;
       }
     },

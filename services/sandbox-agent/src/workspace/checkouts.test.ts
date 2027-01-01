@@ -35,7 +35,9 @@ beforeAll(async () => {
 });
 afterAll(() => server.stop());
 afterEach(async () => {
-  for (const s of syncs.splice(0)) await s.flush(10);
+  // Wait for a restore, pull or push still in flight: after a 10 ms deadline it kept writing into
+  // the folder while it was being removed (ENOTEMPTY, as in sync.test.ts, KOBE-1138).
+  for (const s of syncs.splice(0)) await s.flush(5_000);
   for (const r of roots.splice(0)) {
     await chmodTree(r);
     await rm(r, { recursive: true, force: true });

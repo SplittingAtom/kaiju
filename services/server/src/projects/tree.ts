@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql, type KaijuTx } from "@kaiju/db";
 import {
   canonicalJson,
+  MARKED_FOLDERS_MAX_BYTES,
   PROJECT_COMMIT_MESSAGE_MAX,
   type ProjectCommit,
   type ProjectDiffEntry,
@@ -10,6 +11,7 @@ import {
 import { recordAudit } from "../audit/record.js";
 import { recordLinks } from "../thread-file-links/record.js";
 import { countVersion, currentTree, isCurrent, recordVersion } from "./file-versions.js";
+import { checkMarkedFolders } from "./marked-size.js";
 import { projectWriteBlock, ProjectWriteBlocked } from "./repo-state.js";
 
 /**
@@ -278,6 +280,12 @@ export async function writeCommit(
      * it; a project being converted stays blocked.
      */
     readonly mirror?: boolean;
+    /**
+     * KOBE-1208: the install's limit for the folders marked for new conversations, for every write
+     * that can add to a shared folder (default: {@link MARKED_FOLDERS_MAX_BYTES}). Throws
+     * {@link MarkedFoldersFull}.
+     */
+    readonly markedFoldersMaxBytes?: number | undefined;
   },
 ): Promise<WrittenCommit> {
   const { teamId, projectId, tree, author } = input;
@@ -290,7 +298,7 @@ export async function writeCommit(
   const changes = diffVersions(before, tree);
   const seq = (head?.seq ?? 0) + 1;
   const files = [...tree.values()];
-  const bytes = files.reduce((n, f) => n + f.size, 0);
+  const bytes = bytesOf(tree);
   const inserted = await tx.execute<{ id: string }>(sql`
     INSERT INTO project_commits
       (team_id, project_id, seq, parent_id, author_user_id, author_kind, thread_id, run_id,
@@ -304,6 +312,13 @@ export async function writeCommit(
   await countVersion(tx, teamId, projectId, before, tree);
   await recordVersion(tx, teamId, projectId, seq, before, tree);
   await rewriteFiles(tx, teamId, projectId, tree, author.userId);
+  await checkMarkedFolders(tx, {
+    teamId,
+    projectId,
+    before: bytesOf(before),
+    after: bytes,
+    maxBytes: input.markedFoldersMaxBytes ?? MARKED_FOLDERS_MAX_BYTES,
+  });
   await tx.execute(sql`
     UPDATE projects SET head_commit_id = ${commitId}, updated_at = now()
      WHERE team_id = ${teamId} AND id = ${projectId}`);
@@ -378,6 +393,10 @@ export async function filesTree(tx: KaijuTx, teamId: string, projectId: string):
   );
 }
 
+/** What the files take on a volume: each one, also two with the same content. */
+export const bytesOf = (tree: ReadonlyMap<string, { readonly size: number }>): number =>
+  [...tree.values()].reduce((n, f) => n + f.size, 0);
+
 /** A single-file write (upload, import, proposal, removal) recorded as a commit of the new files. */
 export async function commitFiles(
   tx: KaijuTx,
@@ -385,6 +404,7 @@ export async function commitFiles(
   projectId: string,
   author: CommitAuthor,
   message: string,
+  markedFoldersMaxBytes?: number,
 ): Promise<WrittenCommit> {
   return writeCommit(tx, {
     teamId,
@@ -392,6 +412,7 @@ export async function commitFiles(
     tree: await filesTree(tx, teamId, projectId),
     author,
     message,
+    markedFoldersMaxBytes,
   });
 }
 

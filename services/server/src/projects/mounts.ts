@@ -40,9 +40,10 @@ import { fitsMount, mountPathOf } from "./paths.js";
  *   deletes what no longer belongs (a removed member, a deleted file, a project that was left).
  *   It is idempotent and a no-op when nothing differs, so it runs at every run start (the
  *   authoritative refresh) and after any change that affects a user.
- * - {@link ProjectMounts.reconcileProject} does that for everyone who has the project open (file
- *   added or removed); {@link ProjectMounts.reconcileUsers} for named users (member removed,
- *   thread created, moved, trashed or restored).
+ * - {@link ProjectMounts.projectChanged} does that for everyone who has the project open (file
+ *   added or removed), all but the member who did it in the background;
+ *   {@link ProjectMounts.reconcileUsers} for named users (member removed, thread created, moved,
+ *   trashed or restored).
  *
  * Failures are logged and never thrown to the caller: the next run start reconciles again, and so
  * does the periodic check (`mount-check.ts`).
@@ -58,7 +59,6 @@ export interface ProjectMounts {
   /** The reconcile methods resolve true only when every workspace was brought in line. */
   reconcileUser(teamId: string, userId: string): Promise<boolean>;
   reconcileUsers(teamId: string, userIds: readonly string[]): Promise<boolean>;
-  reconcileProject(teamId: string, projectId: string): Promise<boolean>;
   /**
    * After a member's request changed the project's files, or where a folder is attached (KOBE-1208):
    * brings that member's own workspace in line, then everyone else's in the background, so the
@@ -509,17 +509,6 @@ export function createProjectMounts(
         return ok;
       } catch (err) {
         log.warn({ err, teamId }, "project files: could not list the team to update");
-        return false;
-      }
-    },
-    async reconcileProject(teamId, projectId) {
-      if (!sync) return true;
-      try {
-        const { ok } = await reconcileUsers(teamId, await projectUsers(teamId, projectId)());
-        await tellPanels(teamId);
-        return ok;
-      } catch (err) {
-        log.warn({ err, teamId }, "project files: could not list the members to update");
         return false;
       }
     },

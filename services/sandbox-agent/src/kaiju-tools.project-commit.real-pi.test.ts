@@ -61,7 +61,7 @@ async function chmodTree(dir: string): Promise<void> {
 afterEach(async () => {
   try {
     expect(h?.server.violations ?? []).toEqual([]);
-    await ws?.flush(10);
+    await ws?.flush(5_000);
     if (h !== undefined) await chmodTree(h.workspace);
     await h?.close();
   } finally {

@@ -20,6 +20,7 @@ import {
   type FolderUsedInResponse,
 } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
+import { lockMarkedSizes } from "./marked-size.js";
 import { loadAccess, type ProjectAccess, type ProjectRow } from "./access.js";
 import { folderSizes, type FolderMounts } from "./member-folders.js";
 
@@ -549,6 +550,8 @@ export async function markFolder(
     .from(projects)
     .where(and(eq(projects.teamId, teamId), eq(projects.attachToNew, true), ne(projects.id, id)))
     .orderBy(projects.name, projects.id);
+  // After the folder rows: nobody adds to another marked folder between this sum and the mark.
+  await lockMarkedSizes(tx, teamId);
   const sizes = await folderSizes(tx, teamId, [id, ...rows.map((r) => r.id)]);
   const marked = rows.map((r) => ({ ...r, size_bytes: sizes.get(r.id) ?? 0 }));
   const replaces = marked.find((f) => f.id === replace)?.id;
