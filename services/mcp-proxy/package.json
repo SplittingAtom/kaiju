@@ -26,7 +26,7 @@
     "@kaiju/protocol": "workspace:*",
     "@kaiju/session-token": "workspace:*",
     "@kaiju/telemetry": "workspace:*",
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "hono": "^4.13.28",
     "pino": "^10.4.0",
     "undici": "^8.12.2",
