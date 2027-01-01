@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { PROJECT_FILES_MAX } from "@kaiju/protocol";
 import { type FileEditProposeFrame } from "@kaiju/protocol/sandbox-wire";
+import { dropCommits } from "./file-versions.js";
 import { createFileEditBases } from "../sandbox-wire/file-edit-bases.js";
 import { proposeFileEdit, type ProposeOutcome } from "../sandbox-wire/file-edit-propose.js";
 import { RawBody, type TestBrowser } from "../testing/browser.js";
+import { withTeam } from "@kaiju/db";
 import { must } from "../testing/event-stream-fixture.js";
 import {
   PREFIX,
@@ -414,6 +416,33 @@ describe("Accept commits the proposal (KOBE-591, ac-3)", () => {
     expect((await rows(w.team, w.people.alice.id, w.project.slug)).get("plan.md")?.sha256).toBe(
       sha("v2\n"),
     );
+  });
+
+  it("a second accept finds the commit when versions around it were pruned (KOBE-1200)", async () => {
+    const w = await world();
+    const { id } = w.project;
+    const drop = (seq: number) =>
+      withTeam(fx.db, w.team, async (tx) => {
+        const { rows: found } = await fx.admin.query<{ id: string }>(
+          `SELECT id FROM project_commits WHERE project_id = $1 AND seq = $2`,
+          [id, seq],
+        );
+        await dropCommits(tx, w.team, id, [must(found[0], "commit").id]);
+      });
+    await projectUpload(w.as.alice, id, "plan.md", "v1\n");
+    await projectUpload(w.as.alice, id, "keep.md", "K\n");
+    const c = await conversation(w, "bob");
+    const proposalId = await proposed(w, c, projectPath(w, "plan.md"), "v2\n");
+    const first = await accept(w.as.bob, id, c, proposalId);
+    expect(first.json).toMatchObject({ status: "committed", seq: 3 });
+    // Its parent goes; version 1 still has the file it was based on. Then that one goes too.
+    for (const seq of [2, 1]) {
+      await drop(seq);
+      const again = await accept(w.as.bob, id, c, proposalId);
+      expect(again.status, JSON.stringify(again.json)).toBe(200);
+      expect(again.json).toEqual(first.json);
+    }
+    expect(await headSeq(id)).toBe(3);
   });
 
   it("commits in a project that saves directly, for an edit and a new file (KOBE-1201)", async () => {

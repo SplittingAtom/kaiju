@@ -14,7 +14,7 @@ import { verifyingStream, type ObjectStore } from "../workspace-sync/object-stor
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { loadAccess, type ProjectRow } from "./access.js";
 import { heldContents, type CommitDeps } from "./commits.js";
-import { atVersion } from "./file-versions.js";
+import { atVersion, beforeVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
 import { clashesInTree, fitsMount, isConflictCopy } from "./paths.js";
 import { checkLimitsAfterWrite, OverLimit } from "./storage.js";
@@ -119,7 +119,11 @@ async function findProposal(
   return parsed.success ? { runId: row.run_id, proposal: parsed.data } : undefined;
 }
 
-/** The commit an earlier accept of this proposal wrote, if any (idempotency without a column). */
+/**
+ * The commit an earlier accept of this proposal wrote, if any (idempotency without a column): the
+ * same author, run, file and content, on the proposal's base. When the version before it was pruned
+ * (KOBE-1200) the base may be gone with it, and the rest decides.
+ */
 async function acceptedBefore(
   tx: KaijuTx,
   teamId: string,
@@ -134,13 +138,16 @@ async function acceptedBefore(
     SELECT c.id, c.seq FROM project_commits c
       JOIN project_tree_entries e
         ON ${atVersion("e", "c")} AND e.path = ${rel} AND e.sha256 = ${sha256}
-      LEFT JOIN project_commits p ON p.team_id = c.team_id AND p.id = c.parent_id
       LEFT JOIN project_tree_entries pe
-        ON ${atVersion("pe", "p")} AND pe.path = ${rel}
+        ON ${beforeVersion("pe", "c")} AND pe.path = ${rel}
      WHERE c.team_id = ${teamId} AND c.project_id = ${projectId} AND c.run_id = ${runId}
        AND c.thread_id = ${req.threadId} AND c.author_kind = 'user'
        AND c.author_user_id = ${req.owner.userId}
-       AND pe.sha256 IS NOT DISTINCT FROM ${base ?? null}
+       AND (pe.sha256 IS NOT DISTINCT FROM ${base ?? null}
+            OR (pe.path IS NULL AND c.seq > 1 AND NOT EXISTS (
+                  SELECT 1 FROM project_commits p
+                   WHERE p.team_id = c.team_id AND p.project_id = c.project_id
+                     AND p.seq = c.seq - 1)))
      ORDER BY c.seq
      LIMIT 1`);
   const row = res.rows[0];

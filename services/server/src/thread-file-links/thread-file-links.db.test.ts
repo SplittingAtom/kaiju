@@ -4,6 +4,7 @@ import { createDb, withTeam, type KaijuDatabase } from "@kaiju/db";
 import { approvalKeyring } from "../approvals/index.js";
 import { createPolicyEngine } from "../policy/engine.js";
 import { createDbRuleSource, createDbSettingsSource } from "../policy/rule-store.js";
+import { dropCommits } from "../projects/file-versions.js";
 import { writeCommit, type TreeFile } from "../projects/tree.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
@@ -289,6 +290,60 @@ describe("backfill from stored tool calls (TFM3)", () => {
     expect(again.done).toBe(true);
     expect(await linksOf(w.threadId)).toEqual(expected);
     expect(await linksOf(secondThread)).toEqual(expected);
+  });
+
+  it("links only what a thread's commit changed when versions before it were pruned (KOBE-1200)", async () => {
+    const w = await world();
+    const projectId = await project(w.team, w.owner, `m-${randomBytes(2).toString("hex")}`);
+    const ids: string[] = [];
+    const commit = async (contents: Record<string, string>, threadId?: string) => {
+      const tree = new Map(
+        Object.entries(contents).map(([path, c]): [string, TreeFile] => [
+          path,
+          {
+            path,
+            sha256: c.repeat(64),
+            blobRef: `blob-${path}-${c}`,
+            size: 1,
+            mime: "text/plain",
+            executable: false,
+          },
+        ]),
+      );
+      const made = await withTeam(fx.db, w.team, (tx) =>
+        writeCommit(tx, {
+          teamId: w.team,
+          projectId,
+          tree,
+          author: { userId: w.owner.id, kind: "agent", ...(threadId ? { threadId } : {}) },
+          message: "test",
+        }),
+      );
+      ids.push(made.commitId);
+    };
+    const drop = (...seqs: number[]) =>
+      withTeam(fx.db, w.team, (tx) =>
+        dropCommits(
+          tx,
+          w.team,
+          projectId,
+          seqs.map((n) => must(ids[n - 1], "commit")),
+        ),
+      );
+    const relink = async () => {
+      await fx.admin.query(`DELETE FROM thread_file_links WHERE thread_id = $1`, [w.threadId]);
+      await backfillThreadFileLinks(fx.db, { restart: true });
+      return (await linksOf(w.threadId)).map((l) => l.path);
+    };
+    await commit({ "a.md": "a", "b.md": "a", "c.md": "a" });
+    // Someone else's save, then the thread's.
+    await commit({ "a.md": "a", "b.md": "b", "c.md": "a" });
+    await commit({ "a.md": "c", "b.md": "b", "c.md": "a" }, w.threadId);
+    expect(await relink()).toEqual(["a.md"]);
+    await drop(2);
+    expect(await relink()).toEqual(["a.md"]);
+    await drop(1);
+    expect(await relink()).toEqual(["a.md"]);
   });
 
   it.each(["pending_deletion", "deleting"])(

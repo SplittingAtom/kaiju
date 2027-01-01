@@ -1,5 +1,5 @@
 import { sql, withTeam, type KaijuDb, type KaijuTx, type ThreadFileAccess } from "@kaiju/db";
-import { atVersion } from "../projects/file-versions.js";
+import { atVersion, beforeVersion } from "../projects/file-versions.js";
 import { threadAttachmentPaths } from "../uploads/attach-list.js";
 import { LINK_TOOLS, toolCallLink } from "./paths.js";
 import { recordLinks, resolveTarget, type LinkInput, type LinkTarget } from "./record.js";
@@ -210,7 +210,12 @@ async function attachmentUses(tx: KaijuTx, teamId: string, threadId: string): Pr
   });
 }
 
-/** Paths each commit made from the thread changed (against its parent), as project links. */
+/**
+ * Paths each commit made from the thread changed, as project links. Compared with the files just
+ * before the commit, not with its parent or the previous kept version: either may have been pruned
+ * (KOBE-1200), and the changes of pruned commits in between are not this thread's. A commit with
+ * nothing left from before it says nothing about what it changed, so it links nothing.
+ */
 async function commitLinks(tx: KaijuTx, teamId: string, threadId: string): Promise<LinkInput[]> {
   const res = await tx.execute<{
     project_id: string;
@@ -220,15 +225,19 @@ async function commitLinks(tx: KaijuTx, teamId: string, threadId: string): Promi
     n: string | number;
   }>(sql`
     WITH c AS (
-      SELECT team_id, id, parent_id, project_id, seq, created_at FROM project_commits
-       WHERE team_id = ${teamId} AND thread_id = ${threadId}),
+      SELECT c.team_id, c.id, c.project_id, c.seq, c.created_at FROM project_commits c
+       WHERE c.team_id = ${teamId} AND c.thread_id = ${threadId}
+         AND (c.seq = 1
+              OR EXISTS (SELECT 1 FROM project_commits p
+                          WHERE p.team_id = c.team_id AND p.project_id = c.project_id
+                            AND p.seq < c.seq)
+              OR EXISTS (SELECT 1 FROM project_tree_entries e WHERE ${beforeVersion("e", "c")}))),
     n AS (
       SELECT c.id AS cid, e.path, e.sha256 FROM c
         JOIN project_tree_entries e ON ${atVersion("e", "c")}),
     o AS (
       SELECT c.id AS cid, e.path, e.sha256 FROM c
-        JOIN project_commits p ON p.team_id = c.team_id AND p.id = c.parent_id
-        JOIN project_tree_entries e ON ${atVersion("e", "p")}),
+        JOIN project_tree_entries e ON ${beforeVersion("e", "c")}),
     changed AS (
       SELECT COALESCE(n.cid, o.cid) AS cid, COALESCE(n.path, o.path) AS path
         FROM n FULL JOIN o ON o.cid = n.cid AND o.path = n.path

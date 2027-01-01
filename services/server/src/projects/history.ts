@@ -7,6 +7,7 @@ import {
 } from "@kaiju/protocol";
 import { logger } from "../logger.js";
 import type { BlobStore } from "../retention/blobs.js";
+import { previousVersion } from "./file-versions.js";
 import {
   COMMIT_COLUMNS,
   diffVersions,
@@ -54,7 +55,11 @@ async function commitAt(
   return res.rows[0];
 }
 
-/** The commit, its tree and the diff to its parent (all added when the parent was pruned). */
+/**
+ * The commit, its tree and the diff to the kept version before it: its parent, or an older one when
+ * versions in between were pruned (KOBE-1200), so the diff then covers their changes too. All added
+ * when no older version is left.
+ */
 export async function commitDetail(
   tx: KaijuTx,
   teamId: string,
@@ -64,7 +69,8 @@ export async function commitDetail(
   const row = await commitAt(tx, teamId, projectId, seq);
   if (!row) return undefined;
   const tree = await loadTree(tx, teamId, row.id);
-  const parent = await loadTree(tx, teamId, row.parent_id);
+  const before = await previousVersion(tx, teamId, projectId, seq);
+  const parent = await loadTree(tx, teamId, before);
   return {
     commit: toCommit(row),
     tree: [...tree.values()].map(toTreeEntry),
