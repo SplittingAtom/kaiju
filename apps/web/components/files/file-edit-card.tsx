@@ -198,7 +198,7 @@ export function FileEditCard({
   const projectName = project && visibleLine(project.name);
   const inFolder = project?.kind === "folder";
   // Where changes are saved directly nothing is called a commit (KOBE-1203, UI6).
-  const direct = project === undefined || savesDirectly(project);
+  const direct = project ? savesDirectly(project) : found?.projectId !== undefined;
   const threadId = useKaijuExtras()?.state.threadId ?? undefined;
   const held = useAutoReview(
     toolCallId,
