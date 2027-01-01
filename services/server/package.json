@@ -33,7 +33,7 @@
     "@better-auth/passkey": "1.7.31",
     "@cfworker/json-schema": "4.1.1",
     "@fastify/busboy": "^3.2.7",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.2.0",
     "@kaiju/address-policy": "workspace:*",
     "@kaiju/agent-file": "workspace:*",
     "@kaiju/db": "workspace:*",
