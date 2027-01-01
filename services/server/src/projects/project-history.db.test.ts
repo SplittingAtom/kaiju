@@ -182,10 +182,11 @@ describe("history pruning (ac-4, GV3)", () => {
     );
     expect(swept).toEqual({ blobs: 1, kept: 0 });
     expect(objects.objects.has(f1Key)).toBe(false);
+    // treeEntries: file rows no kept commit has (KOBE-1199): f1 is the only file that went.
     const pruned = await audits(w.team, "project.history_pruned");
     expect(pruned).toEqual([
-      { projectId: id, commits: 2, treeEntries: 2, blobsQueued: 0, rule: "commits" },
-      { projectId: id, commits: 1, treeEntries: 2, blobsQueued: 1, rule: "commits" },
+      { projectId: id, commits: 2, treeEntries: 0, blobsQueued: 0, rule: "commits" },
+      { projectId: id, commits: 1, treeEntries: 1, blobsQueued: 1, rule: "commits" },
     ]);
     // The counters follow: f1's object is no longer the project's.
     const counters = await fx.admin.query(

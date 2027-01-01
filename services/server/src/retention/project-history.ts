@@ -1,7 +1,8 @@
 import { lockLegalHolds, SYSTEM_ACTOR, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { historyKeep, type HistoryKeep } from "../projects/storage.js";
-import { queueProjectBlobs, referencedKeys, refreshProjectStorage } from "../projects/tree.js";
+import { dropCommits } from "../projects/file-versions.js";
+import { queueProjectBlobs, refreshProjectStorage } from "../projects/tree.js";
 
 /**
  * Project history retention (KOBE-579, Workspaces GV3) in the retention job. Per project, commits
@@ -19,6 +20,7 @@ import { queueProjectBlobs, referencedKeys, refreshProjectStorage } from "../pro
 export interface HistoryPruneCounts {
   readonly projects: number;
   readonly commits: number;
+  /** Stored file versions that went: rows only the pruned commits had (KOBE-1199). */
   readonly treeEntries: number;
   readonly blobsQueued: number;
 }
@@ -99,19 +101,15 @@ async function pruneProject(
                           AND k.base_commit_id = c.id)`);
   const ids = doomed.rows.map((r) => r.id);
   if (ids.length === 0) return NO_HISTORY_PRUNE;
-  const refs = await tx.execute<{ key: string; entries: string }>(sql`
-    SELECT blob_ref AS key, count(*) AS entries FROM project_tree_entries
-     WHERE team_id = ${teamId} AND commit_id IN ${ids} GROUP BY blob_ref`);
-  const treeEntries = refs.rows.reduce((n, r) => n + Number(r.entries), 0);
-  await tx.execute(sql`
-    DELETE FROM project_commits WHERE team_id = ${teamId} AND project_id = ${projectId}
-       AND id IN ${ids}`);
-  const keys = refs.rows.map((r) => r.key);
-  const still = await referencedKeys(tx, teamId, projectId, keys);
-  const released = keys.filter((k) => !still.has(k));
-  await queueProjectBlobs(tx, teamId, projectId, h.created_by, released);
+  const gone = await dropCommits(tx, teamId, projectId, ids);
+  await queueProjectBlobs(tx, teamId, projectId, h.created_by, gone.released);
   await refreshProjectStorage(tx, teamId, projectId);
-  const counts = { projects: 1, commits: ids.length, treeEntries, blobsQueued: released.length };
+  const counts = {
+    projects: 1,
+    commits: gone.commits.length,
+    treeEntries: gone.entries,
+    blobsQueued: gone.released.length,
+  };
   await recordAudit(tx, {
     action: "project.history_pruned",
     actor: SYSTEM_ACTOR,
@@ -119,7 +117,7 @@ async function pruneProject(
     target: {
       projectId,
       commits: counts.commits,
-      treeEntries,
+      treeEntries: counts.treeEntries,
       blobsQueued: counts.blobsQueued,
       rule: limit.rule,
     },

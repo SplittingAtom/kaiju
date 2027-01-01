@@ -73,11 +73,12 @@ describe("mount path length (P2-8)", () => {
       [w.team, id, randomUUID(), long],
     );
     await fx.admin.query(
-      `INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
-                                         mime_type, executable)
-       SELECT e.team_id, e.commit_id, $3, e.sha256, e.blob_ref, e.size_bytes, e.mime_type, false
-         FROM project_tree_entries e JOIN projects p ON p.head_commit_id = e.commit_id
-        WHERE e.team_id = $1 AND p.id = $2`,
+      `INSERT INTO project_tree_entries (team_id, project_id, path, from_seq, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       SELECT e.team_id, e.project_id, $3, e.from_seq, e.sha256, e.blob_ref, e.size_bytes,
+              e.mime_type, false
+         FROM project_tree_entries e
+        WHERE e.team_id = $1 AND e.project_id = $2 AND e.until_seq IS NULL`,
       [w.team, id, long],
     );
     // The owner sees which file does not reach workspaces.
@@ -113,11 +114,12 @@ describe("mount path length (P2-8)", () => {
     await projectUpload(w.as.alice, id, "ok.md", "OK1");
     const long = `${LONG_FOLDER}/${LONG_NAME}`;
     await fx.admin.query(
-      `INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
-                                         mime_type, executable)
-       SELECT e.team_id, e.commit_id, $3, e.sha256, e.blob_ref, e.size_bytes, e.mime_type, false
-         FROM project_tree_entries e JOIN projects p ON p.head_commit_id = e.commit_id
-        WHERE e.team_id = $1 AND p.id = $2`,
+      `INSERT INTO project_tree_entries (team_id, project_id, path, from_seq, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       SELECT e.team_id, e.project_id, $3, e.from_seq, e.sha256, e.blob_ref, e.size_bytes,
+              e.mime_type, false
+         FROM project_tree_entries e
+        WHERE e.team_id = $1 AND e.project_id = $2 AND e.until_seq IS NULL`,
       [w.team, id, long],
     );
     await projectUpload(w.as.alice, id, "two.md", "T");

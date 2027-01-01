@@ -475,8 +475,7 @@ async function storeFiles(
     const res = await tx.execute<{ sha256: string; blob_ref: string }>(sql`
       SELECT DISTINCT ON (sha256) sha256, blob_ref FROM (
         SELECT e.sha256, e.blob_ref FROM project_tree_entries e
-          JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-         WHERE e.team_id = ${row.teamId} AND c.project_id = ${row.projectId}
+         WHERE e.team_id = ${row.teamId} AND e.project_id = ${row.projectId}
         UNION ALL
         SELECT sha256, blob_ref FROM project_files
          WHERE team_id = ${row.teamId} AND project_id = ${row.projectId}) h

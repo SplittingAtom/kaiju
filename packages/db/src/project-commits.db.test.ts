@@ -92,21 +92,26 @@ async function commit(teamId: string, projectId: string, o: CommitOpts = {}): Pr
 
 interface EntryOpts {
   path?: string;
+  from?: number;
+  until?: number | null;
   sha?: string;
   size?: number;
 }
 
-const entry = (teamId: string, commitId: string, o: EntryOpts = {}) =>
+const entry = (teamId: string, projectId: string, o: EntryOpts = {}) =>
   admin.query(
-    `INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes, mime_type)
-     VALUES ($1, $2, $3, $4, $5, $6, 'text/plain')`,
+    `INSERT INTO project_tree_entries (team_id, project_id, path, sha256, blob_ref, size_bytes, mime_type,
+                                       from_seq, until_seq)
+     VALUES ($1, $2, $3, $4, $5, $6, 'text/plain', $7, $8)`,
     [
       teamId,
-      commitId,
+      projectId,
       o.path ?? "a.txt",
       o.sha ?? "a".repeat(64),
       `teams/${teamId}/projects/x/blobs/${"a".repeat(64)}`,
       o.size ?? 5,
+      o.from ?? 1,
+      o.until ?? null,
     ],
   );
 
@@ -167,9 +172,9 @@ describe("project_commits", () => {
     expect(await bad({ message: "   " })).toBe("23514");
     expect(await bad({ message: "m".repeat(501) })).toBe("23514");
     expect(await bad({ fileCount: -1 })).toBe("23514");
-    expect(await bad({ fileCount: 501 })).toBe("23514");
+    expect(await bad({ fileCount: 1001 })).toBe("23514");
     expect(await bad({ bytes: -1 })).toBe("23514");
-    expect(await bad({ message: "m".repeat(500), fileCount: 500, authorKind: "agent" })).toBe(
+    expect(await bad({ message: "m".repeat(500), fileCount: 1000, authorKind: "agent" })).toBe(
       undefined,
     );
   });
@@ -187,7 +192,7 @@ describe("project_commits", () => {
     const t = await team();
     const p = await project(t);
     const c1 = await commit(t, p);
-    await entry(t, c1);
+    await entry(t, p);
     await setHead(t, p, c1);
     expect(
       await errorCode(admin.query(`DELETE FROM project_commits WHERE team_id = $1`, [t])),
@@ -258,11 +263,15 @@ describe("project_commits", () => {
 });
 
 describe("project_tree_entries", () => {
-  it("holds one row per commit and path, with the project file rules", async () => {
+  it("holds one current row per path and ranges that start before they end, with the project file rules", async () => {
     const t = await team();
-    const c = await commit(t, await project(t));
+    const c = await project(t);
     expect(await errorCode(entry(t, c, { path: "docs/a.txt" }))).toBeUndefined();
     expect(await errorCode(entry(t, c, { path: "docs/a.txt" }))).toBe("23505");
+    // A second current row for the path, and ranges that hold no commit.
+    expect(await errorCode(entry(t, c, { path: "docs/a.txt", from: 4 }))).toBe("23505");
+    expect(await errorCode(entry(t, c, { path: "r", from: 3, until: 3 }))).toBe("23514");
+    expect(await errorCode(entry(t, c, { path: "r", from: 0 }))).toBe("23514");
     for (const path of ["", "/abs", "a//b", "a/", "../x", "a/../b", "./x", "a\\b"]) {
       expect(await errorCode(entry(t, c, { path })), path).toBe("23514");
     }
@@ -331,9 +340,9 @@ describe("project history under a legal hold", () => {
   async function history(t: string) {
     const p = await project(t);
     const c1 = await commit(t, p);
-    await entry(t, c1);
+    await entry(t, p, { from: 1, until: 2 });
     const c2 = await commit(t, p, { seq: 2, parentId: c1 });
-    await entry(t, c2);
+    await entry(t, p, { from: 2 });
     await setHead(t, p, c2);
     return { p, c1, c2 };
   }
@@ -349,10 +358,7 @@ describe("project history under a legal hold", () => {
     expect(await errorCode(pruneCommit)).toBe(LEGAL_HOLD_SQLSTATE);
     expect(
       await errorCode(
-        admin.query(`DELETE FROM project_tree_entries WHERE team_id = $1 AND commit_id = $2`, [
-          t,
-          c1,
-        ]),
+        admin.query(`DELETE FROM project_tree_entries WHERE team_id = $1 AND until_seq = 2`, [t]),
       ),
     ).toBe(LEGAL_HOLD_SQLSTATE);
     expect(await errorCode(admin.query(`TRUNCATE project_tree_entries`))).toBe(LEGAL_HOLD_SQLSTATE);

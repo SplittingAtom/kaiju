@@ -70,8 +70,7 @@ async function projectStored(
 ): Promise<StoredBase | undefined> {
   const res = await tx.execute<{ blob_ref: string; size_bytes: string | number }>(sql`
     SELECT e.blob_ref, e.size_bytes FROM project_tree_entries e
-      JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-     WHERE e.team_id = ${teamId} AND c.team_id = ${teamId} AND c.project_id = ${projectId}
+     WHERE e.team_id = ${teamId} AND e.project_id = ${projectId}
        AND e.sha256 = ${sha256}
      ORDER BY e.blob_ref
      LIMIT 1`);

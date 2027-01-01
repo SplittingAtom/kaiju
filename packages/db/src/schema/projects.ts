@@ -48,8 +48,11 @@ export type ProjectCommitAuthorKind = (typeof PROJECT_COMMIT_AUTHOR_KINDS)[numbe
 
 /** Protocol `PROJECT_COMMIT_MESSAGE_MAX` (characters). */
 export const PROJECT_COMMIT_MESSAGE_MAX = 500;
-/** Protocol `PROJECT_FILES_MAX`: files per tree. */
-export const PROJECT_TREE_FILES_MAX = 500;
+/**
+ * Most files a version may hold in the database: a shared folder's limit (Shared Folders §9). The
+ * server refuses a project over the protocol's `PROJECT_FILES_MAX` (500) first.
+ */
+export const PROJECT_TREE_FILES_MAX = 1000;
 /** Protocol `PROJECT_FILE_MAX_BYTES`. */
 export const PROJECT_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -285,17 +288,27 @@ export const projectCommits = pgTable(
 );
 
 /**
- * The whole tree of a commit (CM1: a snapshot, not a delta), one row per file. `blob_ref` is the
- * S3 key (listed in `blob-refs.ts`): `files/<id>` keys of imported files (MG4) or the new
- * content-addressed `teams/<t>/projects/<p>/blobs/<sha256>`, shared between commits. Rows go with
- * their commit; the legal-hold guard refuses that while a hold covers the team.
+ * The files of every version of a project (KOBE-1199, Shared Folders SV7), stored as changes: one
+ * row per content a path had, valid for the commits `from_seq <= seq < until_seq` (`until_seq`
+ * null = still current). A commit therefore writes rows only for the paths it changed, and "the
+ * files at version N" are the rows whose range holds N, with no chain of changes to replay. Ranges
+ * name seqs, not commits: pruning a commit from anywhere in history changes no row, and a row goes
+ * only when no kept commit lies in its range (`services/server/src/projects/file-versions.ts`, the
+ * one place that reads, writes and prunes these rows by version). `blob_ref` is the S3 key
+ * (listed in `blob-refs.ts`): `files/<id>` keys of imported files (MG4) or the content-addressed
+ * `teams/<t>/projects/<p>/blobs/<sha256>`, shared between versions. Rows go with their project;
+ * the legal-hold guard refuses any delete while a hold covers the team.
  */
 export const projectTreeEntries = pgTable(
   "project_tree_entries",
   {
     teamId: teamRef(),
-    commitId: uuid().notNull(),
+    projectId: uuid().notNull(),
     path: text().notNull(),
+    /** The first commit (`project_commits.seq`) with this content at this path. */
+    fromSeq: integer().notNull(),
+    /** The first later commit without it; null while it is in the head. */
+    untilSeq: integer(),
     sha256: text().notNull(),
     blobRef: text().notNull(),
     sizeBytes: bigint({ mode: "number" }).notNull(),
@@ -303,14 +316,22 @@ export const projectTreeEntries = pgTable(
     executable: boolean().notNull().default(false),
   },
   (t) => [
-    primaryKey({ columns: [t.teamId, t.commitId, t.path] }),
+    primaryKey({ columns: [t.teamId, t.projectId, t.path, t.fromSeq] }),
     foreignKey({
-      name: "project_tree_entries_commit_fk",
-      columns: [t.teamId, t.commitId],
-      foreignColumns: [projectCommits.teamId, projectCommits.id],
+      name: "project_tree_entries_project_fk",
+      columns: [t.teamId, t.projectId],
+      foreignColumns: [projects.teamId, projects.id],
     }).onDelete("cascade"),
-    // "Does any remaining commit still reference this blob" (pruning, GV3).
+    // The head's files: one current row per path.
+    uniqueIndex("project_tree_entries_current_unique")
+      .on(t.teamId, t.projectId, t.path)
+      .where(sql`${t.untilSeq} IS NULL`),
+    // "Does any kept version still reference this blob" (pruning, GV3).
     index("project_tree_entries_blob_ref_idx").on(t.teamId, t.blobRef),
+    check(
+      "project_tree_entries_range",
+      sql`${t.fromSeq} >= 1 AND (${t.untilSeq} IS NULL OR ${t.untilSeq} > ${t.fromSeq})`,
+    ),
     check(
       "project_tree_entries_path",
       sql`char_length(${t.path}) BETWEEN 1 AND 1024 AND ${t.path} !~ '(^/|//|/$|\\\\)' AND ${t.path} !~ '(^|/)\\.\\.?(/|$)'`,

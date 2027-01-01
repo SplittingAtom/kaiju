@@ -8,12 +8,12 @@ import {
   type KaijuTx,
 } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
+import { dropCommits } from "../../projects/file-versions.js";
 import {
   diffVersions,
   headOf,
   loadTree,
   queueProjectBlobs,
-  referencedKeys,
   refreshProjectStorage,
   writeCommit,
   type Tree,
@@ -89,25 +89,11 @@ async function prunePrevious(
                           AND k.base_commit_id = c.id)`);
   const ids = candidates.rows.map((r) => r.id);
   if (ids.length === 0) return { previous: null, swept: 0 };
-  const refs = await tx.execute<{ key: string }>(sql`
-    SELECT DISTINCT blob_ref AS key FROM project_tree_entries
-     WHERE team_id = ${row.teamId} AND commit_id IN ${ids}`);
-  const gone = await tx.execute<{ id: string }>(sql`
-    DELETE FROM project_commits c
-     WHERE c.team_id = ${row.teamId} AND c.project_id = ${row.projectId} AND c.id IN ${ids}
-     RETURNING id`);
-  if (gone.rows.length === 0) return { previous: null, swept: 0 };
-  const keys = refs.rows.map((r) => r.key);
-  const still = await referencedKeys(tx, row.teamId, row.projectId, keys);
-  await queueProjectBlobs(
-    tx,
-    row.teamId,
-    row.projectId,
-    row.createdBy,
-    keys.filter((k) => !still.has(k)),
-  );
+  const gone = await dropCommits(tx, row.teamId, row.projectId, ids);
+  if (gone.commits.length === 0) return { previous: null, swept: 0 };
+  await queueProjectBlobs(tx, row.teamId, row.projectId, row.createdBy, gone.released);
   await refreshProjectStorage(tx, row.teamId, row.projectId);
-  const dropped = new Set(gone.rows.map((r) => r.id));
+  const dropped = new Set(gone.commits);
   const prev = previous !== null && dropped.has(previous) ? previous : null;
   return { previous: prev, swept: dropped.size - (prev === null ? 0 : 1) };
 }

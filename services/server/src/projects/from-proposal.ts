@@ -14,6 +14,7 @@ import { verifyingStream, type ObjectStore } from "../workspace-sync/object-stor
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { loadAccess } from "./access.js";
 import { heldContents, type CommitDeps } from "./commits.js";
+import { atVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
 import { clashesInTree, fitsMount, isConflictCopy } from "./paths.js";
 import { checkLimitsAfterWrite, OverLimit } from "./storage.js";
@@ -129,9 +130,10 @@ async function acceptedBefore(
   const res = await tx.execute<{ id: string; seq: number }>(sql`
     SELECT c.id, c.seq FROM project_commits c
       JOIN project_tree_entries e
-        ON e.team_id = c.team_id AND e.commit_id = c.id AND e.path = ${rel} AND e.sha256 = ${sha256}
+        ON ${atVersion("e", "c")} AND e.path = ${rel} AND e.sha256 = ${sha256}
+      LEFT JOIN project_commits p ON p.team_id = c.team_id AND p.id = c.parent_id
       LEFT JOIN project_tree_entries pe
-        ON pe.team_id = c.team_id AND pe.commit_id = c.parent_id AND pe.path = ${rel}
+        ON ${atVersion("pe", "p")} AND pe.path = ${rel}
      WHERE c.team_id = ${teamId} AND c.project_id = ${projectId} AND c.run_id = ${runId}
        AND c.thread_id = ${req.threadId} AND c.author_kind = 'user'
        AND c.author_user_id = ${req.owner.userId}

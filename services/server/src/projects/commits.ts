@@ -165,8 +165,7 @@ export async function heldContents(
   const res = await tx.execute<{ sha256: string; blob_ref: string; mime_type: string }>(sql`
     SELECT DISTINCT ON (sha256) sha256, blob_ref, mime_type FROM (
       SELECT e.sha256, e.blob_ref, e.mime_type FROM project_tree_entries e
-        JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-       WHERE e.team_id = ${teamId} AND c.project_id = ${projectId} AND e.sha256 IN ${hashes}
+       WHERE e.team_id = ${teamId} AND e.project_id = ${projectId} AND e.sha256 IN ${hashes}
       UNION ALL
       SELECT sha256, blob_ref, mime_type FROM project_files
        WHERE team_id = ${teamId} AND project_id = ${projectId} AND sha256 IN ${hashes}) h

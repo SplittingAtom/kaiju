@@ -58,15 +58,20 @@ async function commit(w: World, seq: number, files: Record<string, string | Buff
     [w.team, w.project.id, seq, w.alice.id, Object.keys(files).length],
   );
   const id = rows[0]?.id ?? "";
+  await fx.admin.query(
+    `UPDATE project_tree_entries SET until_seq = $3
+      WHERE team_id = $1 AND project_id = $2 AND until_seq IS NULL`,
+    [w.team, w.project.id, seq],
+  );
   for (const [path, content] of Object.entries(files)) {
     const data = Buffer.from(content);
     const key = projectBlobKey(PREFIX, w.team, w.project.id, sha(data));
     objects.objects.set(key, data);
     await fx.admin.query(
-      `INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
-                                         mime_type, executable)
-       VALUES ($1, $2, $3, $4, $5, $6, 'text/html', false)`,
-      [w.team, id, path, sha(data), key, data.length],
+      `INSERT INTO project_tree_entries (team_id, project_id, from_seq, path, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'text/html', false)`,
+      [w.team, w.project.id, seq, path, sha(data), key, data.length],
     );
   }
   await fx.admin.query(`UPDATE projects SET head_commit_id = $3 WHERE team_id = $1 AND id = $2`, [

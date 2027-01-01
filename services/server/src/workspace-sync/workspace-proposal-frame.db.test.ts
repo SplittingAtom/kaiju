@@ -131,9 +131,9 @@ async function projectWith(w: World, rel: string, content: string) {
                                     message, file_count, bytes)
        VALUES ($1, $2, 1, $3, 'user', 'first', 1, $7) RETURNING id),
      e AS (
-       INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
-                                         mime_type, executable)
-       SELECT $1, c.id, $4, $5, $6, $7, 'text/html', false FROM c)
+       INSERT INTO project_tree_entries (team_id, project_id, from_seq, path, sha256, blob_ref,
+                                         size_bytes, mime_type, executable)
+       VALUES ($1, $2, 1, $4, $5, $6, $7, 'text/html', false))
      UPDATE projects SET head_commit_id = (SELECT id FROM c) WHERE team_id = $1 AND id = $2`,
     [w.team, project.id, w.alice.id, rel, sha(data), key, data.length],
   );

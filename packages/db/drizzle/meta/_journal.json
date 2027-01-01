@@ -2458,6 +2458,13 @@
       "when": 1798785897790,
       "tag": "0350_skill_repo_pushes",
       "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1798808180813,
+      "tag": "0351_project_versions_as_changes",
+      "breakpoints": true
     }
   ]
 }

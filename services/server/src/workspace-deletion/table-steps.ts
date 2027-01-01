@@ -146,8 +146,7 @@ const projectsBatch: TableBatch = async (tx, teamId) => {
   for (const p of picked.rows) {
     const keys = await tx.execute<{ key: string }>(sql`
       SELECT e.blob_ref AS key FROM project_tree_entries e
-        JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-       WHERE c.team_id = ${teamId} AND e.team_id = ${teamId} AND c.project_id = ${p.id}
+       WHERE e.team_id = ${teamId} AND e.project_id = ${p.id}
       UNION
       SELECT f.blob_ref FROM project_files f
        WHERE f.team_id = ${teamId} AND f.project_id = ${p.id} AND f.blob_ref IS NOT NULL`);
