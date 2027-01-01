@@ -127,20 +127,21 @@ const notIncreasing = (semver: string, newest: string): PublishFailure => ({
   message: `Version ${semver} must be higher than the skill's newest version, ${newest}.`,
 });
 
-interface Previous {
+export interface Previous {
   readonly id: string;
   readonly semver: string;
   readonly publisher: string;
 }
 
-function provenance(
+/** What the Site vouches for in a version an admin published. */
+export function siteProvenance(
   name: string,
   semver: string,
   bundle: ValidBundle,
   scan: ScanResult,
   who: { readonly userId: string; readonly at: Date },
   previous: Previous | null,
-  baseVersionId: string,
+  baseVersionId: string | null,
 ) {
   return {
     apiVersion: PROVENANCE_API_VERSION,
@@ -149,7 +150,7 @@ function provenance(
     version: semver,
     hashes: { runtime: sha256Hex(bundle.zip), package: bundle.packageHash },
     publishedBy: { userId: who.userId, at: who.at.toISOString() },
-    basedOn: { versionId: baseVersionId },
+    basedOn: baseVersionId === null ? null : { versionId: baseVersionId },
     previous: previous
       ? { versionId: previous.id, publisher: previous.publisher, semver: previous.semver }
       : null,
@@ -184,7 +185,7 @@ async function publishingTeam(tx: KaijuTx, skillId: string): Promise<string | nu
 
 /** A Default `add` when the version is in the major Default installs follow (fills teams). */
 /** The admin asked for it (as a tag change does): installs name them, never Kaiju. */
-async function applyDefault(
+export async function applyDefault(
   tx: KaijuTx,
   skillId: string,
   version: { readonly id: string; readonly semver: string },
@@ -194,6 +195,66 @@ async function applyDefault(
   const target = { id: version.id, semver: version.semver, major: majorOf(version.semver) };
   if (current?.major === target.major)
     await queueDefaultSync(tx, { skillId, kind: "add", target, requestedBy: userId });
+}
+
+interface StoredBundle {
+  readonly runtimeKey: string;
+  readonly packageKey: string | null;
+}
+
+/** The bundle's bytes in the catalog's content-addressed store: before any row names them. */
+export async function storeBundle(blobs: BlobStore, bundle: ValidBundle): Promise<StoredBundle> {
+  return {
+    runtimeKey: await ensureObject(blobs, bundle.zip, sha256Hex(bundle.zip)),
+    packageKey: bundle.packageZip
+      ? await ensureObject(blobs, bundle.packageZip, bundle.packageHash)
+      : null,
+  };
+}
+
+/** An approved version with publisher `site`, and the skill's summary from its manifest. */
+export async function insertSiteVersion(
+  tx: KaijuTx,
+  v: {
+    readonly skillId: string;
+    readonly semver: string;
+    readonly seq: number;
+    readonly bundle: ValidBundle;
+    readonly stored: StoredBundle;
+    readonly provenance: ReturnType<typeof siteProvenance>;
+    readonly scan: ScanResult;
+    readonly userId: string;
+    readonly at: Date;
+    /** The Skills Repo it came from (KOBE-1192). */
+    readonly skillsRepo?: { readonly url: string; readonly commit: string };
+  },
+): Promise<string> {
+  const { bundle, scan, stored } = v;
+  const at = v.at.toISOString();
+  const source = {
+    publisher: "site",
+    publishedBy: v.userId,
+    ...(v.skillsRepo ? { skillsRepo: v.skillsRepo } : {}),
+  };
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    INSERT INTO registry_versions (skill_id, publisher, semver, seq, runtime_hash, package_hash,
+      runtime_storage_key, runtime_size_bytes, package_storage_key, manifest, provenance, source,
+      scan, verdict, state, submitted_by, submitted_at, approved_at)
+    VALUES (${v.skillId}, 'site', ${v.semver}, ${v.seq}, ${sha256Hex(bundle.zip)},
+      ${bundle.packageHash}, ${stored.runtimeKey}, ${bundle.zip.length}, ${stored.packageKey},
+      ${JSON.stringify(bundle.manifest ?? {})}::jsonb, ${JSON.stringify(v.provenance)}::jsonb,
+      ${JSON.stringify(source)}::jsonb, ${JSON.stringify(scanDocument(scan))}::jsonb,
+      ${scan.verdict}::scan_verdict, 'approved', ${v.userId}, ${at}::timestamptz,
+      ${at}::timestamptz)
+    RETURNING id`);
+  const id = rows[0]?.id;
+  if (!id) throw new Error("site version insert returned no row");
+  const summary = (bundle.manifest?.summary ?? "").slice(0, 280);
+  if (summary)
+    await tx.execute(sql`
+      UPDATE registry_skills SET summary = ${summary}, updated_at = now()
+       WHERE id = ${v.skillId} AND summary IS DISTINCT FROM ${summary}`);
+  return id;
 }
 
 /** Published states: the version teams could have had (a submission in review is not one). */
@@ -235,10 +296,7 @@ export async function publishSiteDraft(
     });
   // Bytes before records, as every catalog version (content-addressed: shared, never overwritten).
   const runtimeHash = sha256Hex(bundle.zip);
-  const runtimeKey = await ensureObject(deps.blobs, bundle.zip, runtimeHash);
-  const packageKey = bundle.packageZip
-    ? await ensureObject(deps.blobs, bundle.packageZip, bundle.packageHash)
-    : null;
+  const stored = await storeBundle(deps.blobs, bundle);
   const verdict = scan.verdict;
   const result = await asSiteAdmin(deps.db, userId, async (tx) => {
     // The Default-set lock before the skill's row, the order the seed and the tag changes keep.
@@ -263,7 +321,7 @@ export async function publishSiteDraft(
       ? { id: last.id, semver: last.semver, publisher: last.publisher }
       : null;
     const now = new Date();
-    const prov = provenance(
+    const prov = siteProvenance(
       name,
       request.semver,
       bundle,
@@ -273,26 +331,19 @@ export async function publishSiteDraft(
       locked.baseVersionId,
     );
     const seq = versions.reduce((n, v) => Math.max(n, v.seq), 0) + 1;
-    const inserted = await tx.execute<{ id: string }>(sql`
-      INSERT INTO registry_versions (skill_id, publisher, semver, seq, runtime_hash, package_hash,
-        runtime_storage_key, runtime_size_bytes, package_storage_key, manifest, provenance, source,
-        scan, verdict, state, submitted_by, submitted_at, approved_at)
-      VALUES (${skillId}, 'site', ${request.semver}, ${seq}, ${runtimeHash}, ${bundle.packageHash},
-        ${runtimeKey}, ${bundle.zip.length}, ${packageKey},
-        ${JSON.stringify(bundle.manifest ?? {})}::jsonb, ${JSON.stringify(prov)}::jsonb,
-        ${JSON.stringify({ publisher: "site", publishedBy: userId })}::jsonb,
-        ${JSON.stringify(scanDocument(scan))}::jsonb, ${verdict}::scan_verdict, 'approved',
-        ${userId}, ${now.toISOString()}::timestamptz, ${now.toISOString()}::timestamptz)
-      RETURNING id`);
-    const versionId = inserted.rows[0]?.id;
-    if (!versionId) throw new Error("site version insert returned no row");
+    const versionId = await insertSiteVersion(tx, {
+      skillId,
+      semver: request.semver,
+      seq,
+      bundle,
+      stored,
+      provenance: prov,
+      scan,
+      userId,
+      at: now,
+    });
     // The mark goes with the publish, never after it (KOBE-494 review).
     await detachInTx(tx, skillId, userId);
-    const summary = (bundle.manifest?.summary ?? "").slice(0, 280);
-    if (summary)
-      await tx.execute(sql`
-        UPDATE registry_skills SET summary = ${summary}, updated_at = now()
-         WHERE id = ${skillId} AND summary IS DISTINCT FROM ${summary}`);
     await applyDefault(tx, skillId, { id: versionId, semver: request.semver }, userId);
     await recordAudit(tx, {
       action: "registry.version_published",

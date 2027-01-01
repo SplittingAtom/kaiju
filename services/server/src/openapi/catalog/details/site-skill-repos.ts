@@ -1,6 +1,7 @@
 import {
   activateTopicRepoSchema,
   addTopicRepoSchema,
+  reviewRepoSkillSchema,
   SKILL_REPO_DIRECTIONS,
   SKILL_REPO_ENTRY_STATES,
   SKILL_REPO_ERRORS,
@@ -11,7 +12,7 @@ import {
   updateFromRepoSchema,
 } from "@kaiju/protocol";
 import { named, untyped, type CatalogDetail } from "../build.js";
-import { arr, bool, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
+import { arr, bool, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 import { fileDiff, packageDiffFields, rawFile } from "./site-skills-json.js";
 
 /** Request and response schemas of the Skills Repos (`routes/site-skill-repos.ts`, KOBE-1188). */
@@ -89,7 +90,12 @@ export const siteSkillReposDetails: Readonly<Record<string, CatalogDetail>> = {
     query: { path: { type: "string", description: "Diff only this file." } },
     response: untyped("SkillRepoSkillDiff", {
       anyOf: [
-        obj({ against: nullable(obj({ id: uuid, semver: str })), ...packageDiffFields }),
+        obj({
+          against: nullable(obj({ id: uuid, semver: str })),
+          commit: str,
+          findings: arr(obj({ severity: str, category: str, rule: str, file: str, line: int })),
+          ...packageDiffFields,
+        }),
         { ...fileDiff, description: "One file's diff, when `path` is given." },
       ],
     }),
@@ -101,6 +107,16 @@ export const siteSkillReposDetails: Readonly<Record<string, CatalogDetail>> = {
     response: untyped("SkillRepoRawFile", rawFile),
     errors: ["404", "409", "503"],
   },
+  ...Object.fromEntries(
+    ["approve", "reject"].map((verb) => [
+      `post /v1/site/skill-repos/{id}/skills/{skill}/${verb}`,
+      {
+        body: named("ReviewRepoSkill", reviewRepoSkillSchema),
+        response: untyped("ReviewRepoSkillAnswer", obj({ skillId: nullable(uuid), repo })),
+        errors: ["404", "409", "429", "503"],
+      } satisfies CatalogDetail,
+    ]),
+  ),
   "post /v1/site/skill-repos/{id}/update": {
     body: named("UpdateFromRepo", updateFromRepoSchema),
     response: untyped(

@@ -7,12 +7,13 @@ import {
   getRepoFileDiff,
   getRepoRawFile,
   getRepoSkillDiff,
+  reviewRepoSkill,
   updateFromSkillRepo,
+  type RepoSkillDiff,
   type SkillRepoEntryView,
   type SkillRepoUpdateResult,
   type SkillRepoView,
 } from "../../../lib/admin/api/site/skill-repos";
-import type { VersionDiff } from "../../../lib/admin/api/site/skill-review";
 import {
   Badge,
   Button,
@@ -44,19 +45,32 @@ const NEXT: Readonly<Record<SkillRepoProblem, string>> = {
 };
 
 type Offered = SkillRepoEntryView & { readonly packageHash: string };
-/** A topic tag's skills wait for a Site admin's approval (KOBE-1192), not for Update. */
 const canUpdate = (s: SkillRepoEntryView): s is Offered =>
   (s.state === "new" || s.state === "newer") && !s.editedHere && s.packageHash !== null;
+
+/** A topic repository's skill an admin can look at and decide on (KOBE-1192). */
+const canReview = (s: SkillRepoEntryView): s is Offered =>
+  (s.state === "new" || s.state === "newer" || s.state === "rejected") && s.packageHash !== null;
 
 const majorOf = (semver: string | null) => semver?.split(".")[0] ?? null;
 /** A new major reaches no Workspace until an admin moves the Site default to it. */
 const isNewMajor = (s: SkillRepoEntryView) =>
   s.installedSemver !== null && majorOf(s.installedSemver) !== majorOf(s.semver);
 
-function stateOf(s: SkillRepoEntryView): { readonly label: string; readonly tone: BadgeTone } {
+function stateOf(
+  s: SkillRepoEntryView,
+  site: boolean,
+): { readonly label: string; readonly tone: BadgeTone } {
   if (s.editedHere && s.state === "newer")
     return { label: "Edited here, newer available", tone: "accent" };
+  if (!site && (s.state === "new" || s.state === "newer"))
+    return {
+      label: s.state === "new" ? "New, waiting for approval" : "Update, waiting for approval",
+      tone: "attention",
+    };
   switch (s.state) {
+    case "rejected":
+      return { label: "Rejected", tone: "neutral" };
     case "new":
       return { label: "New", tone: "running" };
     case "newer":
@@ -87,7 +101,7 @@ export function SkillRepoSkills({
   const compare = useMutation();
   const [confirm, confirmDialog] = useConfirm();
   const [results, setResults] = useState<readonly SkillRepoUpdateResult[]>([]);
-  const [shown, setShown] = useState<{ skill: Offered; diff: VersionDiff } | null>(null);
+  const [shown, setShown] = useState<{ skill: Offered; diff: RepoSkillDiff } | null>(null);
   const heading = useRef<HTMLDivElement>(null);
   const site = repo.kind === "site";
   const offered = site ? repo.skills.filter(canUpdate) : [];
@@ -124,6 +138,46 @@ export function SkillRepoSkills({
     );
     setShown(null);
     if (done) onUpdated();
+  }
+
+  /** Exactly what is on the page: its files at its commit, or nothing (KOBE-1192). */
+  async function decide(
+    verb: "approve" | "reject",
+    { skill, diff }: { skill: Offered; diff: RepoSkillDiff },
+    trigger: HTMLElement | null,
+  ): Promise<void> {
+    const what = `${skill.name} ${skill.semver ?? ""}`.trim();
+    const yes = await confirm(
+      verb === "approve"
+        ? {
+            title: `Approve ${what}?`,
+            description:
+              skill.installedSemver === null
+                ? `Kaiju publishes exactly the files shown here in the Catalog, with the tag ${repo.tag?.name ?? ""}. No Workspace gets it until it installs it.`
+                : "Kaiju publishes exactly the files shown here in the Catalog. Workspaces that have the skill get them by the update choice of their install.",
+            confirmLabel: "Approve",
+            tone: "primary",
+          }
+        : {
+            title: `Reject ${what}?`,
+            description:
+              "This version is not offered again. A later version is. Nothing changes for a version the Catalog already has.",
+            confirmLabel: "Reject",
+          },
+      trigger,
+    );
+    if (!yes) return;
+    await update.run(
+      () =>
+        reviewRepoSkill(repo.id, skill.id, verb, {
+          commit: diff.commit,
+          packageHash: skill.packageHash,
+        }),
+      () => (verb === "approve" ? `Approved ${what}.` : `Rejected ${what}.`),
+    );
+    setShown(null);
+    // Also after a refusal: the repository may hold something else now.
+    onUpdated();
   }
 
   async function open(skill: Offered): Promise<void> {
@@ -188,6 +242,7 @@ export function SkillRepoSkills({
               key={s.id}
               skill={s}
               site={site}
+              reviewable={!site && repo.active && repo.enabled}
               busy={update.pending || compare.pending}
               onCompare={(x) => void open(x)}
               onUpdate={(x, trigger) => void bringIn([x], trigger)}
@@ -206,17 +261,40 @@ export function SkillRepoSkills({
                 <Button size="sm" onClick={() => setShown(null)}>
                   Close
                 </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={update.pending}
-                  onClick={(e) => void bringIn([shown.skill], eventTrigger(e))}
-                >
-                  Update {shown.skill.name}
-                </Button>
+                {site ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={update.pending}
+                    onClick={(e) => void bringIn([shown.skill], eventTrigger(e))}
+                  >
+                    Update {shown.skill.name}
+                  </Button>
+                ) : (
+                  <>
+                    {shown.skill.state !== "rejected" && (
+                      <Button
+                        size="sm"
+                        disabled={update.pending}
+                        onClick={(e) => void decide("reject", shown, eventTrigger(e))}
+                      >
+                        Reject {shown.skill.name}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={update.pending}
+                      onClick={(e) => void decide("approve", shown, eventTrigger(e))}
+                    >
+                      Approve {shown.skill.name}
+                    </Button>
+                  </>
+                )}
               </>
             }
           >
+            {!site && <Evidence skill={shown.skill} diff={shown.diff} />}
             <ReviewDiff
               diff={shown.diff}
               files={{
@@ -232,20 +310,45 @@ export function SkillRepoSkills({
   );
 }
 
+/** What an approval rests on beside the files: the commit and the scan. */
+function Evidence({ skill, diff }: { readonly skill: Offered; readonly diff: RepoSkillDiff }) {
+  return (
+    <>
+      <p className="m-0">
+        From commit <code title={diff.commit}>{diff.commit.slice(0, 12)}</code>. Scan:{" "}
+        {skill.verdict === "caution" ? "Caution" : "Pass, nothing flagged"}.
+      </p>
+      {diff.findings.length > 0 && (
+        <ul className="m-0 mt-1 list-disc ps-6 text-sm" aria-label="Scan findings">
+          {diff.findings.map((f, n) => (
+            <li key={`${f.file}:${f.line}:${f.rule}:${n}`}>
+              {f.category} ({f.rule}) in {f.file || "the package"}
+              {f.line > 0 ? `, line ${f.line}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function SkillRow({
   skill: s,
   site,
+  reviewable,
   busy,
   onCompare,
   onUpdate,
 }: {
   readonly skill: SkillRepoEntryView;
   readonly site: boolean;
+  /** Approve and Reject are open: the repository decides its tag. */
+  readonly reviewable: boolean;
   readonly busy: boolean;
   readonly onCompare: (s: Offered) => void;
   readonly onUpdate: (s: Offered, trigger: HTMLElement | null) => void;
 }) {
-  const state = stateOf(s);
+  const state = stateOf(s, site);
   return (
     <TableRow>
       <TableRowHeader>
@@ -285,6 +388,9 @@ function SkillRow({
             </Link>
           </p>
         )}
+        {s.state === "rejected" && (
+          <p className="m-0 mt-1 text-sm">It is offered again when its version goes up.</p>
+        )}
         {s.state === "gone" && (
           <p className="m-0 mt-1 text-sm">
             {site ? "Your" : "It lost the tag. Your"} version keeps working. Retire it if it
@@ -293,6 +399,11 @@ function SkillRow({
         )}
       </TableCell>
       <TableCell>
+        {reviewable && canReview(s) && (
+          <Button size="sm" disabled={busy} onClick={() => onCompare(s)}>
+            Review<span className="sr-only"> {s.name}</span>
+          </Button>
+        )}
         {site && canUpdate(s) && (
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" disabled={busy} onClick={() => onCompare(s)}>

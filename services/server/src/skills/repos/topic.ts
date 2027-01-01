@@ -239,13 +239,23 @@ export async function activateTopicRepo(
 /**
  * Makes the tag what the repository says, for skills that came from it: one it still has gets the
  * tag back, one it no longer has loses it and stays in the Catalog. In the caller's transaction,
- * which holds the Default-set lock and the repository's row.
+ * which holds the Default-set lock and the repository's row. `by`: a check, or the person whose
+ * request this is.
  */
-export async function syncTopicTag(tx: KaijuTx, row: SkillRepoRow): Promise<void> {
+export async function syncTopicTag(
+  tx: KaijuTx,
+  row: SkillRepoRow,
+  by: "check" | "person",
+): Promise<void> {
   if (!decidesTag(row)) return;
   const repo = await topicRepo(tx, row.id);
   if (typeof repo !== "string")
-    await applyTag(tx, repo, await touchedSkills(tx, repo), SYSTEM_ACTOR);
+    await applyTag(
+      tx,
+      repo,
+      await touchedSkills(tx, repo),
+      by === "check" ? SYSTEM_ACTOR : undefined,
+    );
 }
 
 /** `actor`: the system, when a check did it; absent: the person whose request this is. */

@@ -186,6 +186,17 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
       ],
       ["post", "/v1/site/skill-repos/{id}/check", "Check a Skills Repo now"],
       [
+        "post",
+        "/v1/site/skill-repos/{id}/skills/{skill}/approve",
+        "Approve a skill or an update from a topic tag's repository",
+        "Publishes exactly the package at the commit shown; refused when either changed.",
+      ],
+      [
+        "post",
+        "/v1/site/skill-repos/{id}/skills/{skill}/reject",
+        "Reject a version from a topic tag's repository",
+      ],
+      [
         "get",
         "/v1/site/skill-repos/{id}/skills/{skill}/diff",
         "Diff a repository's skill against the Catalog's version",

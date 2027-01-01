@@ -23,6 +23,7 @@ next refresh; the other cards are not affected.
 | Card                                         | Opens                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------- |
 | **Skill Registry submissions to review**     | Skill review (submitted and in review)                                    |
+| **Skills from topic repos to approve**       | Skills Repos (new skills and updates from topic tags' repositories)       |
 | **Site memory proposals**                    | Memory, **Proposals** tab                                                 |
 | **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)                |
 | **Break-glass requests**                     | Break-glass (waiting for a second admin)                                  |
@@ -310,8 +311,20 @@ have the tag: nobody can add or remove it by hand. Tags without a repository wor
    keep working. If the repository or the tag changed since you looked, Kaiju asks you to look again.
 
 A skill counts as being in the repository when it has the same name there. Kaiju's own skills and
-skills from a connector are never taken over by a topic tag's repository. Skills that are only in the
-repository are listed as **New** but can't be brought in yet.
+skills from a connector are never taken over by a topic tag's repository.
+
+Every new skill and every update waits for your approval, and the console's home page says so under
+**Needs your attention**. In **Skills Repos**, press **Review** beside the skill to see its files, what
+changed since the catalog's version, the commit it is from and what the scanner flagged. Then:
+
+- **Approve** publishes exactly those files in the catalog, with the tag. No workspace gets a new skill
+  until it installs it. Workspaces that have the skill get an update by the update choice of their
+  install: tracked installs take it, pinned ones stay.
+- **Reject** leaves the catalog as it is. That version is not offered again; a later version is. You
+  can still approve it from the list.
+
+If the repository changed since you looked, Kaiju refuses and asks you to look again. A skill the
+scanner blocks can't be approved.
 
 Kaiju looks at the repository once a day, and when you press **Check now**. A skill that came from it
 and is gone loses the tag and shows **No longer in the repo**, here and in **Skill tags**. It keeps

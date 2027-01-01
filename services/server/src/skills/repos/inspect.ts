@@ -10,7 +10,15 @@ import {
   type SkillRepoEntryState,
   type SkillRepoProblem,
 } from "@kaiju/protocol";
-import { SKILL_REPO_NAME_MAX, SKILL_REPO_TEXT_MAX, sql, type KaijuDb } from "@kaiju/db";
+import {
+  and,
+  eq,
+  SKILL_REPO_NAME_MAX,
+  SKILL_REPO_TEXT_MAX,
+  skillRepoRejections,
+  sql,
+  type KaijuDb,
+} from "@kaiju/db";
 import type { BlobStore } from "../../retention/blobs.js";
 import { neededSkillLevel, skillLevelMessage, validateZipBundle } from "../bundle.js";
 import { ImportError } from "../import/fetch.js";
@@ -19,6 +27,7 @@ import { STORED_PACKAGE_LIMITS } from "../limits.js";
 import { isKaijuOwnedName } from "../registry/names.js";
 import { scanCanonicalZip } from "../review.js";
 import { scanIncomplete } from "../scan-pool.js";
+import { compareSemver } from "../semver.js";
 import { compare, type CatalogSide, type HeldVersion } from "./compare.js";
 import type { OpenSkillsRepo } from "./read.js";
 import type { SkillRepoRow } from "./store.js";
@@ -124,6 +133,20 @@ export async function catalogSide(
   return { kind: "ours", versions: held };
 }
 
+/** A Site admin rejected this version, or a higher one (KOBE-1192). */
+async function isRejected(
+  db: KaijuDb,
+  repoId: string,
+  name: string,
+  semver: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ semver: skillRepoRejections.semver })
+    .from(skillRepoRejections)
+    .where(and(eq(skillRepoRejections.repoId, repoId), eq(skillRepoRejections.name, name)));
+  return row !== undefined && compareSemver(semver, row.semver) <= 0;
+}
+
 export async function inspectSkill(
   deps: { readonly db: KaijuDb; readonly blobs: BlobStore },
   repo: SkillRepoRow,
@@ -198,7 +221,9 @@ export async function inspectSkill(
   const key = await ensureObject(deps.blobs, zip, packageHash);
   return {
     name,
-    state: verdict.state,
+    state: (await isRejected(deps.db, repo.id, name, manifest.version))
+      ? "rejected"
+      : verdict.state,
     problem: null,
     ...known,
     stored: { key, size: zip.length },

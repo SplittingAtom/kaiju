@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -27,6 +28,7 @@ export const SKILL_REPO_ENTRY_STATES = [
   "invalid",
   "held_back",
   "gone",
+  "rejected",
 ] as const;
 export const SKILL_REPO_PROBLEMS = [
   "name_taken",
@@ -203,7 +205,36 @@ export const skillRepoEntries = pgTable(
     ),
     check(
       "skill_repo_entries_offered",
-      sql`${t.state} NOT IN ('new', 'newer') OR ${t.packageStorageKey} IS NOT NULL`,
+      sql`${t.state} NOT IN ('new', 'newer', 'rejected') OR ${t.packageStorageKey} IS NOT NULL`,
     ),
+  ],
+);
+
+/**
+ * Site-wide (†): the highest version of a topic repository's skill a Site admin rejected
+ * (KOBE-1192). It and lower ones are not offered again, also when the skill left the repository and
+ * came back; a higher one is. Apart from the entries, which every check rewrites.
+ */
+export const skillRepoRejections = pgTable(
+  "skill_repo_rejections",
+  {
+    repoId: uuid()
+      .notNull()
+      .references(() => skillRepos.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    semver: text().notNull(),
+    // Users are deactivated, never deleted (NO ACTION).
+    rejectedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    rejectedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.repoId, t.name] }),
+    check(
+      "skill_repo_rejections_name_size",
+      sql`char_length(${t.name}) BETWEEN 1 AND ${sql.raw(String(SKILL_REPO_NAME_MAX))}`,
+    ),
+    check("skill_repo_rejections_semver", sql`char_length(${t.semver}) BETWEEN 5 AND 32`),
   ],
 );

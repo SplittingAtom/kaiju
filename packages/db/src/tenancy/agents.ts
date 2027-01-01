@@ -85,6 +85,7 @@ export const agents = defineDomain({
     // Skills Repos and what the last check found in them (KOBE-1188).
     "skill_repos",
     "skill_repo_entries",
+    "skill_repo_rejections",
     // Personal agents assigned to the site roster (KOBE-565).
     "site_agent_roster",
     // Agent builder scenarios (KOBE-1032): personal and gallery agents' scenarios, beside
@@ -148,6 +149,7 @@ export const agents = defineDomain({
     // migration, a topic tag's comes and goes with its address; the checks rewrite the entries.
     skill_repos: ALL_PRIVILEGES,
     skill_repo_entries: ALL_PRIVILEGES,
+    skill_repo_rejections: ALL_PRIVILEGES,
     // The site roster (KOBE-565): references to personal agents with a version rule; entries
     // change state and are removed by site admins and owners (the server decides). No team data.
     site_agent_roster: ALL_PRIVILEGES,

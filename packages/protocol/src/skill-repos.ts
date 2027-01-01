@@ -40,6 +40,8 @@ export const SKILL_REPO_ENTRY_STATES = [
   "held_back",
   /** It came from here and the repository no longer has it. */
   "gone",
+  /** Topic repositories only: a Site admin rejected this version or a higher one (KOBE-1192). */
+  "rejected",
 ] as const;
 export type SkillRepoEntryState = (typeof SKILL_REPO_ENTRY_STATES)[number];
 
@@ -155,6 +157,25 @@ export const updateFromRepoSchema = z.strictObject({
     .max(200)
     .refine((s) => new Set(s.map((x) => x.id)).size === s.length, "a skill twice"),
 });
+
+/**
+ * `POST …/{id}/skills/{skill}/approve` and `/reject` (KOBE-1192): the package and the commit the
+ * admin was shown. Another commit needs another look, also when this skill is the same there.
+ */
+export const reviewRepoSkillSchema = z.strictObject({
+  commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+  packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type ReviewRepoSkill = z.infer<typeof reviewRepoSkillSchema>;
+
+/** One thing the scanner flagged in an offered package. */
+export interface RepoSkillFinding {
+  readonly severity: string;
+  readonly category: string;
+  readonly rule: string;
+  readonly file: string;
+  readonly line: number;
+}
 
 export const SKILL_REPO_UPDATE_OUTCOMES = [
   "updated",

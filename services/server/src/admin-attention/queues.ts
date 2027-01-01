@@ -26,6 +26,8 @@ export const TEAM_ATTENTION_KINDS = [
 
 export const SITE_ATTENTION_KINDS = [
   "registry_reviews",
+  // KOBE-1192: skills and updates from topic tags' repositories waiting for approval.
+  "skill_repo_approvals",
   "site_memory_proposals",
   "egress_requests",
   "break_glass_requests",

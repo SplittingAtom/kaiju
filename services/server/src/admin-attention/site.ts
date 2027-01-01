@@ -98,6 +98,20 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
       ),
   },
   {
+    kind: "skill_repo_approvals",
+    category: "approval",
+    allows: role("site.skills.catalog.manage"),
+    href: "/admin/site/skill-repos",
+    count: ({ db }) =>
+      tally(
+        db,
+        sql`SELECT count(*)::int AS n, min(e.updated_at) AS oldest
+              FROM skill_repo_entries e JOIN skill_repos r ON r.id = e.repo_id
+             WHERE r.kind = 'topic' AND r.enabled AND r.active_at IS NOT NULL
+               AND e.state IN ('new', 'newer')`,
+      ),
+  },
+  {
     kind: "site_memory_proposals",
     category: "approval",
     allows: (who) => siteMemoryAllows(who, "site.memory.site_proposals.decide"),

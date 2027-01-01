@@ -355,9 +355,17 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`repoId`, `tagId`, `tag`, `url`",
     when: "A Site admin took the repository off a topic tag; its skills keep the tag (KOBE-1191)",
   },
+  "skill.repo.skill_approved": {
+    fields: "`repoId`, `skillId`, `name`, `semver`, `commit`, `packageHash`, `created`",
+    when: "A Site admin approved a skill or an update from a topic tag's repository; it is published in the Catalog (KOBE-1192)",
+  },
   "skill.repo.skill_refused": {
     fields: "`repoId`, `name`, `semver?`, `commit`, `problem`",
     when: "A check refused a Skills Repo's skill, once per skill, version and reason (system, KOBE-1188)",
+  },
+  "skill.repo.skill_rejected": {
+    fields: "`repoId`, `name`, `semver`, `commit`, `packageHash`",
+    when: "A Site admin rejected a version from a topic tag's repository: it and lower ones are not offered again (KOBE-1192)",
   },
   "skill.repo.skill_updated": {
     fields: "`repoId`, `skillId`, `name`, `semver`, `commit`, `packageHash`, `created`",

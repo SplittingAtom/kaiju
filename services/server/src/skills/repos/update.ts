@@ -1,5 +1,9 @@
 import { eq, skillRepoEntries, skillRepos, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
-import type { SkillRepoUpdateOutcome, SkillRepoUpdateResult } from "@kaiju/protocol";
+import type {
+  RepoSkillFinding,
+  SkillRepoUpdateOutcome,
+  SkillRepoUpdateResult,
+} from "@kaiju/protocol";
 import type { Logger } from "pino";
 import { recordAudit } from "../../audit/record.js";
 import type { BlobStore } from "../../retention/blobs.js";
@@ -155,12 +159,29 @@ async function outcomeFor(deps: UpdateDeps, e: OfferedRef): Promise<SkillRepoUpd
 export interface RepoSkillDiff extends PackageDiff {
   /** The Catalog version it is set against; null for a skill the Catalog lacks. */
   readonly against: { readonly id: string; readonly semver: string } | null;
+  /** The commit the files are from, and what the scanner flagged in them. */
+  readonly commit: string;
+  readonly findings: readonly RepoSkillFinding[];
 }
 
 interface Packages {
+  readonly commit: string;
+  readonly findings: readonly RepoSkillFinding[];
   readonly against: RepoSkillDiff["against"];
   readonly before: Uint8Array | null;
   readonly after: Uint8Array;
+}
+
+/** The stored scan document's findings (written by `scanDocument`), without excerpts. */
+function findingsOf(scan: Record<string, unknown> | null): RepoSkillFinding[] {
+  const list = Array.isArray(scan?.findings) ? (scan.findings as RepoSkillFinding[]) : [];
+  return list.map(({ severity, category, rule, file, line }) => ({
+    severity,
+    category,
+    rule,
+    file,
+    line,
+  }));
 }
 
 async function packagesOf(
@@ -184,11 +205,12 @@ async function packagesOf(
     const versions = skillId === null ? [] : await versionRows(deps.db, skillId);
     const newest = newestSemver(versions.filter((v) => v.state === "approved"));
     const against = versions.find((v) => v.semver === newest && v.state === "approved");
-    if (skillId === null || !against) return { against: null, before: null, after };
+    const shown = { commit: e.commit, findings: findingsOf(e.scan), after };
+    if (skillId === null || !against) return { ...shown, against: null, before: null };
     const stored = await storedVersion(deps.db, skillId, against.id);
     const before = stored ? await readPackage(deps.blobs, storedOf(stored)) : null;
     if (!before) return "not_stored";
-    return { against: { id: against.id, semver: against.semver }, before, after };
+    return { ...shown, against: { id: against.id, semver: against.semver }, before };
   } catch (err) {
     if (err instanceof IntegrityError) return "not_stored";
     throw err;
@@ -221,7 +243,8 @@ export async function repoSkillDiff(
   const p = await packagesOf(deps, repoId, entryId);
   if (typeof p === "string") return p;
   if (path !== undefined) return diffOneFile(p.before, p.after, path) ?? "not_found";
-  return { against: p.against, ...diffPackages(p.before, p.after) };
+  const { against, commit, findings } = p;
+  return { against, commit, findings, ...diffPackages(p.before, p.after) };
 }
 
 /** One whole file of the kept package, as the review screen shows it. */

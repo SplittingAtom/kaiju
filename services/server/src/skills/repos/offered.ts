@@ -61,7 +61,10 @@ export async function offeredKaijuVersion(
   return ref(rows[0]);
 }
 
-/** An entry while it still offers the package an admin was shown. */
+/**
+ * An entry while it still offers the package an admin was shown. One a Site admin rejected can still
+ * be approved: the rejection only stops it being offered (KOBE-1192).
+ */
 export async function offeredEntry(
   db: KaijuDb,
   repoId: string,
@@ -69,7 +72,7 @@ export async function offeredEntry(
 ): Promise<OfferedRef | null> {
   const { rows } = await db.execute<OfferedRow>(sql`${SELECT}
      WHERE r.id = ${repoId} AND r.enabled AND e.id = ${shown.id}
-       AND e.package_hash = ${shown.packageHash} AND e.state IN ('new', 'newer')`);
+       AND e.package_hash = ${shown.packageHash} AND e.state IN ('new', 'newer', 'rejected')`);
   return ref(rows[0]);
 }
 

@@ -1,5 +1,5 @@
 title: Topic tags from a git repository
-summary: A topic tag can get its skills from a git repository, which then decides which skills have the tag. Kaiju first lists the skills that would lose the tag and changes nothing until you confirm.
+summary: A topic tag can get its skills from a git repository, which then decides which skills have the tag. You confirm what changes on the tag, and you approve every new skill and every update before anyone can use it.
 guide: admin/site-admin.md#topic-tags-from-a-git-repository
 audience: admin
 icon: wand

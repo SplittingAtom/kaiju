@@ -1,6 +1,7 @@
 import {
   activateTopicRepoSchema,
   addTopicRepoSchema,
+  reviewRepoSkillSchema,
   skillRepoUpdateSchema,
   updateFromRepoSchema,
 } from "@kaiju/protocol";
@@ -18,6 +19,7 @@ import {
   removeTopicRepo,
   topicRepoChanges,
 } from "../skills/repos/topic.js";
+import { approveRepoSkill, rejectRepoSkill, type ReviewRefusal } from "../skills/repos/approve.js";
 import { listSkillRepos, requestRepoCheck, updateSkillRepo } from "../skills/repos/store.js";
 
 const NO_STORE = {
@@ -28,6 +30,19 @@ const NO_STORE = {
 const NO_ENVELOPE = {
   code: "no_envelope_key",
   message: "This Site has no envelope key, so it can't store a token.",
+};
+
+const REVIEW_SAYS: Readonly<Record<Exclude<ReviewRefusal, "not_found">, string>> = {
+  forbidden: "Only a Site admin can do this.",
+  not_active: "Confirm first that the repository decides the tag.",
+  changed: "The repository changed since you looked. Look at the skill again.",
+  name_taken: "Another skill in the Catalog has this name. It stays.",
+  not_newer: "The Catalog already has this version or a higher one.",
+  retired: "The skill is retired in the Catalog. Restore it there first.",
+  blocked: "Kaiju's scanner blocks it.",
+  blocklisted: "Its files are on this Site's blocklist.",
+  scan_busy: "Skill scanning is busy. Try again shortly.",
+  not_stored: "Its files are no longer in the store. Check the repository again.",
 };
 
 const notTopic = (c: Context, why: "not_found" | "not_topic") =>
@@ -175,6 +190,31 @@ export function siteSkillRepoRoutes(
       409,
     );
   });
+
+  // A topic repository's skill, approved or rejected as it was shown (KOBE-1192).
+  for (const [verb, decide] of [
+    ["approve", approveRepoSkill],
+    ["reject", rejectRepoSkill],
+  ] as const)
+    app.post(`/:id/skills/:skill/${verb}`, async (c) => {
+      const id = param(c, "id", z.uuid());
+      const entry = param(c, "skill", z.uuid());
+      const body = await parseBody(c, reviewRepoSkillSchema);
+      if (!id.success || !entry.success) return notFound(c, "not_found", "No such skill.");
+      if (!body) return invalidRequest(c, "Send the commit and the package you saw.");
+      if (!deps.blobs) return c.json(NO_STORE, 503);
+      const r = await decide(
+        { db, blobs: deps.blobs, log: logger },
+        id.data,
+        entry.data,
+        body,
+        c.get("user").id,
+      );
+      if (r.ok) return c.json({ skillId: r.skillId, repo: await repoOf(id.data) });
+      if (r.code === "not_found") return notFound(c, "not_found", "No such skill.");
+      const status = r.code === "forbidden" ? 403 : r.code === "scan_busy" ? 429 : 409;
+      return c.json({ code: r.code, message: REVIEW_SAYS[r.code] }, status);
+    });
 
   // What Update would publish, set against the Catalog's version: the same answers as the
   // review console's diff and file.

@@ -1,6 +1,8 @@
 /** Site console: Skills Repos (`/v1/site/skill-repos`, site.skills.catalog.manage; KOBE-1190). */
 import type {
   AddTopicRepo,
+  RepoSkillFinding,
+  ReviewRepoSkill,
   SkillRepoEntryView,
   SkillRepoList,
   SkillRepoUpdate,
@@ -62,7 +64,26 @@ export function updateFromSkillRepo(
   return apiRequest(`${repoPath(repoId)}/update`, { method: "POST", json: { skills } });
 }
 
-export function getRepoSkillDiff(repoId: string, entryId: string): Promise<ApiResult<VersionDiff>> {
+/** The files against the Catalog's version, the commit they are from and what the scan flagged. */
+export interface RepoSkillDiff extends VersionDiff {
+  readonly commit: string;
+  readonly findings: readonly RepoSkillFinding[];
+}
+
+/** Approves or rejects exactly the package and commit that were shown (KOBE-1192). */
+export function reviewRepoSkill(
+  repoId: string,
+  entryId: string,
+  verb: "approve" | "reject",
+  seen: ReviewRepoSkill,
+): Promise<ApiResult<{ skillId: string | null; repo: SkillRepoView }>> {
+  return apiRequest(`${skillPath(repoId, entryId)}/${verb}`, { method: "POST", json: seen });
+}
+
+export function getRepoSkillDiff(
+  repoId: string,
+  entryId: string,
+): Promise<ApiResult<RepoSkillDiff>> {
   return apiRequest(`${skillPath(repoId, entryId)}/diff`);
 }
 

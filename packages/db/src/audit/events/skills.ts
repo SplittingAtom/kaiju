@@ -255,6 +255,7 @@ export const SKILLS_EVENTS = {
     invalid: count,
     heldBack: count,
     gone: count,
+    rejected: count.optional(),
   }),
   /**
    * A check refused a skill of the repository (system), once per skill and reason: its name
@@ -273,6 +274,27 @@ export const SKILLS_EVENTS = {
       "version_not_newer",
       "needs_skill_level",
     ]),
+  }),
+  /**
+   * A Site admin approved this package of a topic repository at this commit (KOBE-1192): it is in
+   * the Catalog, as `registry.version_published` beside it says.
+   */
+  "skill.repo.skill_approved": event("site", {
+    repoId: id,
+    skillId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
+    created: z.boolean(),
+  }),
+  /** A Site admin rejected this version: it and lower ones are not offered again. */
+  "skill.repo.skill_rejected": event("site", {
+    repoId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    commit: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/),
+    packageHash: z.string().regex(/^[0-9a-f]{64}$/),
   }),
   /** A Site admin pressed Update: this package of the repository is published (KOBE-1189). */
   "skill.repo.skill_updated": event("site", {

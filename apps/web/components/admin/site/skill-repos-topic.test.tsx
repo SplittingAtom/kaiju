@@ -122,7 +122,7 @@ describe("topic tag repositories (KOBE-1191)", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
 
-  it("marks a skill that is gone and offers no Update for a topic tag (ac-4)", async () => {
+  it("marks a skill that is gone and offers no Update for a topic tag (1191 ac-4)", async () => {
     const entry = {
       problem: null,
       semver: "1.1.0",
@@ -152,9 +152,84 @@ describe("topic tag repositories (KOBE-1191)", () => {
     expect(await screen.findByText("No longer in the repo")).toBeTruthy();
     expect(screen.getByText(/It lost the tag\. Your version keeps working/)).toBeTruthy();
     const table = within(screen.getByRole("table"));
-    expect(table.queryByRole("button")).toBeNull();
+    expect(table.getAllByRole("button").map((b) => b.textContent)).toEqual(["Review fresh"]);
     await userEvent.click(screen.getByRole("button", { name: "Settings of finance" }));
     await userEvent.type(screen.getByLabelText(/^Folder/), "/more");
     expect(screen.getByText(/set by hand until you confirm/)).toBeTruthy();
+  });
+
+  describe("approval (KOBE-1192)", () => {
+    const HASH = "a".repeat(64);
+    const fresh = {
+      id: "e-2",
+      name: "fresh",
+      state: "new" as const,
+      problem: null,
+      semver: "1.0.0",
+      installedSemver: null,
+      editedHere: false,
+      catalogSkillId: null,
+      summary: null,
+      changelog: null,
+      verdict: "caution" as const,
+      packageHash: HASH,
+    };
+    const routes = (over: Partial<SkillRepoView> = {}) => ({
+      [`GET ${BASE}`]: [200, list(repo({ active: true, skills: [fresh], ...over }))] as const,
+      [`GET ${BASE}/r-fin/skills/e-2/diff`]: [
+        200,
+        {
+          against: null,
+          commit: COMMIT,
+          findings: [
+            { severity: "caution", category: "network", rule: "net-1", file: "run.py", line: 3 },
+          ],
+          files: [],
+          changedFiles: 0,
+          truncated: false,
+        },
+      ] as const,
+    });
+
+    it("shows the commit and the scan, then approves exactly that", async () => {
+      const calls = stubApi({
+        ...routes(),
+        [`POST ${BASE}/r-fin/skills/e-2/approve`]: [200, { skillId: "s-9", repo: repo() }],
+      });
+      renderSite(<SkillReposPage />);
+      expect(await screen.findByText("New, waiting for approval")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Review fresh" }));
+      expect(await screen.findByText(/network \(net-1\) in run\.py, line 3/)).toBeTruthy();
+      expect(screen.getByText(/From commit/)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Approve fresh" }));
+      expect(await screen.findByText(/No Workspace gets it until it installs it/)).toBeTruthy();
+      await answerConfirm(/Approve fresh 1\.0\.0/, "Approve");
+      expect(await screen.findByText("Approved fresh 1.0.0.")).toBeTruthy();
+      expect(bodyOf(calls, "POST")).toEqual({ commit: COMMIT, packageHash: HASH });
+    });
+
+    it("rejects, and says what a refusal was about", async () => {
+      stubApi({
+        ...routes(),
+        [`POST ${BASE}/r-fin/skills/e-2/reject`]: [
+          409,
+          { code: "changed", message: "The repository changed since you looked." },
+        ],
+      });
+      renderSite(<SkillReposPage />);
+      await userEvent.click(await screen.findByRole("button", { name: "Review fresh" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Reject fresh" }));
+      await answerConfirm(/Reject fresh 1\.0\.0/, "Reject");
+      expect(await screen.findByText(/The repository changed since you looked/)).toBeTruthy();
+    });
+
+    it("offers no review before the repository decides the tag", async () => {
+      stubApi({
+        ...routes({ active: false, commit: null }),
+      });
+      renderSite(<SkillReposPage />);
+      expect(await screen.findByText("New, waiting for approval")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Review fresh" })).toBeNull();
+    });
   });
 });

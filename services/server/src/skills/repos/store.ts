@@ -7,6 +7,7 @@ import {
   loadEgressCeiling,
   registryTags,
   skillRepoEntries,
+  skillRepoRejections,
   skillRepos,
   sql,
   type KaijuDb,
@@ -133,6 +134,8 @@ export async function updateSkillRepo(
         updatedAt: new Date(),
       })
       .where(eq(skillRepos.id, id));
+    // A rejection is about the old repository's skill of that name.
+    if (moved) await tx.delete(skillRepoRejections).where(eq(skillRepoRejections.repoId, id));
     // A skill that came from here stays bound to this repository; what was only offered goes.
     if (elsewhere)
       await tx.execute(

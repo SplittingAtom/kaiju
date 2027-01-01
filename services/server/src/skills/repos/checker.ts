@@ -228,7 +228,7 @@ export class SkillRepoChecker {
       if (row.kind === "site")
         for (const s of skills)
           if (s.state === "newer" && s.semver !== null) await recordShipped(tx, s.name, s.semver);
-      await syncTopicTag(tx, now);
+      await syncTopicTag(tx, now, "check");
       const at = this.now();
       await tx
         .update(skillRepos)
@@ -320,7 +320,12 @@ async function writeEntries(
   for (const old of before)
     if (!names.has(old.name))
       await tx.delete(skillRepoEntries).where(eq(skillRepoEntries.id, old.id));
+  const known = new Map(before.map((e) => [e.name, e]));
   for (const s of after) {
+    // Kept while the finding is the same: since when a skill waits for approval (KOBE-1192).
+    const old = known.get(s.name);
+    const same =
+      old !== undefined && finding(old) === finding({ ...s, problem: s.problem?.code ?? null });
     const values = {
       state: s.state,
       problem: s.problem?.code ?? null,
@@ -333,7 +338,7 @@ async function writeEntries(
       manifest: s.manifest as Record<string, unknown> | null,
       verdict: s.scan?.verdict ?? null,
       scan: s.scan as Record<string, unknown> | null,
-      updatedAt: new Date(),
+      updatedAt: same ? old.updatedAt : new Date(),
     };
     await tx
       .insert(skillRepoEntries)
@@ -380,6 +385,7 @@ async function auditFindings(
       invalid: n("invalid"),
       heldBack: n("held_back"),
       gone: n("gone"),
+      rejected: n("rejected"),
     },
   });
   for (const s of changed)

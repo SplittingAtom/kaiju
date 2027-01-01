@@ -200,6 +200,7 @@ describe("Skills Repos (KOBE-1188)", () => {
         new: 1,
         newer: 1,
         unchanged: 1,
+        rejected: 0,
         conflicting: 1,
         invalid: 6,
         heldBack: 1,
