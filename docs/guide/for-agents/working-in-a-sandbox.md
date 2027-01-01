@@ -101,6 +101,8 @@ tool list is more specific, that wins: it reflects this site's and this team's a
 - **Model calls use the provider's standard service.** Leave out `service_tier`, `speed` and
   `inference_geo`. A value that asks for another tier, a faster mode or a set region gets
   `400 service_tier_not_supported`. Do not retry with another value: remove the field.
+  Prompt caching works with the provider's shortest lifetime only: a longer `ttl` (such as `1h` in
+  `cache_control`) gets `400 cache_lifetime_not_supported`. Leave `ttl` out.
 
 - **File paths.** Give `read`, `write`, `edit`, `ls`, `grep` and `find` a plain path, absolute or
   relative to `/workspace`: the server refuses a path that starts with `~`, `@` or `file:` or holds

@@ -75,6 +75,11 @@ export type BodyModel =
        * occurrence of a repeated key counts.
        */
       readonly otherTier: boolean;
+      /**
+       * A prompt cache lifetime other than the one Kaiju's cache write price is for (KOBE-1185), in
+       * any place a request can set one. Any value not in {@link STANDARD_LIFETIMES} counts.
+       */
+      readonly longCache: boolean;
     }
   | { readonly ok: false; readonly reason: "not_json_object" | "duplicate_model" | "bad_model" };
 
@@ -156,6 +161,19 @@ const STANDARD_SERVICE: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["inference_geo", GEOS],
   ["inferencegeo", GEOS],
 ]);
+/**
+ * Fields that mark a prompt to cache, by lower-case name, with the lifetime the catalog's one cache
+ * write price is for. Longer ones cost more to write (Anthropic's `1h`, OpenAI's `12h`).
+ */
+const MARKER_LIFETIMES = new Set(["5m"]);
+const OPENAI_LIFETIMES = new Set(["30m"]);
+const STANDARD_LIFETIMES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["cache_control", MARKER_LIFETIMES],
+  ["cachepoint", MARKER_LIFETIMES],
+  ["prompt_cache_options", OPENAI_LIFETIMES],
+  ["prompt_cache_breakpoint", OPENAI_LIFETIMES],
+]);
+const CACHE_KEYS = [...STANDARD_LIFETIMES.keys()];
 /** Values that leave a field off. */
 const UNSET = /^(?:null|false|\[\s*\])$/;
 
@@ -163,11 +181,15 @@ const keyLengths = (...names: readonly string[]): readonly number[] => [
   ...new Set(names.map((name) => name.length)),
 ];
 /** The keys read in each place: a plain key of another length is not decoded. */
-const TOOL_KEY_LENGTHS = keyLengths("type", "tools", "execution", "allowed_callers");
+const TOOL_KEY_LENGTHS = keyLengths(
+  ...["type", "tools", "execution", "allowed_callers"],
+  ...CACHE_KEYS,
+);
 const CHOICE_KEY_LENGTHS = keyLengths("type", "tools", "allowed_tools");
 const BLOCK_KEY_LENGTHS = keyLengths(
   ...["type", "role", "tool", "tools", "tool_changes", "content", "output", "outputs"],
-  ...["output_config", "source", "file", "file_data", "input_audio", ...URL_KEYS],
+  ...["output_config", "source", "file", "file_data", "input_audio", "tool_calls", ...URL_KEYS],
+  ...CACHE_KEYS,
 );
 const PART_KEY_LENGTHS = keyLengths(
   ...INLINE_DATA_KEYS,
@@ -357,11 +379,25 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
   let remoteInput = false;
   let storedReference = false;
   let otherTier = false;
+  let longCache = false;
   const isNull = (): boolean => raw() === "null";
   /** A service field: unset, or one of its `standard` values. */
   const serviceField = (standard: ReadonlySet<string>) => {
     if (body[i] !== QUOTE) otherTier = !isNull() || otherTier;
     else if (!text((t) => standard.has(t))) otherTier = true;
+  };
+  /** A cache marker or cache options: the `standard` lifetime, or none named. */
+  const cacheField = (standard: ReadonlySet<string>) =>
+    members((name) => {
+      if (name !== "ttl") value();
+      else if (body[i] !== QUOTE) longCache = !isNull() || longCache;
+      else if (!text((t) => standard.has(t))) longCache = true;
+    });
+  /** Skips a member's value, reading it first when it is about the prompt cache. */
+  const other = (name: string) => {
+    const lifetimes = STANDARD_LIFETIMES.get(name);
+    if (lifetimes === undefined) value();
+    else cacheField(lifetimes);
   };
   const nested = (depth: number) => {
     if (depth > MAX_TOOL_DEPTH) throw new Malformed();
@@ -414,7 +450,7 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
           if (!text((t) => t === "direct") && body[vs] !== 0x6e) providerTools = true;
         });
       } else {
-        value();
+        other(name);
       }
     }, TOOL_KEY_LENGTHS);
     if ((!typed && api !== "messages") || (search && (!clientRun || otherRun))) {
@@ -521,7 +557,8 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
         });
       } else if (name === "source") source(depth);
       else if (BLOCK_LISTS.has(name)) blocks(depth + 1);
-      else value();
+      else if (name === "tool_calls") elements(() => members(other));
+      else other(name);
     }, BLOCK_KEY_LENGTHS);
     // An input item without a type or a role is read as the id of a stored one.
     if (input && isObject && !typed && !hasRole) storedReference = true;
@@ -674,7 +711,7 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
         } else if (name === "response_format") {
           responseFormat();
         } else {
-          value();
+          other(name);
         }
         ws();
         if (body[i] === 0x2c) {
@@ -704,6 +741,7 @@ export function topLevelModel(body: Buffer, api: BodyApi): BodyModel {
       remoteInput,
       storedReference,
       otherTier,
+      longCache,
     };
   } catch (err) {
     if (err instanceof Malformed || err instanceof SyntaxError) {
