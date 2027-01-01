@@ -79,14 +79,18 @@ async function probeSkill(tx: Parameters<ProbeFixture>[0], teamId: string) {
 
 async function probeBackup(tx: Parameters<ProbeFixture>[0], teamId: string) {
   const { connectionId, userId } = await insertConnection(tx, teamId);
-  await tx.insert(teamSkillBackups).values({
-    teamId,
-    connectionId,
-    hostRepoId: "1",
-    repository: "probe/skills",
-    branch: "main",
-    createdBy: userId,
-  });
+  // One per team: both tables' fixtures may run in one team.
+  await tx
+    .insert(teamSkillBackups)
+    .values({
+      teamId,
+      connectionId,
+      hostRepoId: "1",
+      repository: "probe/skills",
+      branch: "main",
+      createdBy: userId,
+    })
+    .onConflictDoNothing();
 }
 
 /** A catalog skill with one approved version (site-wide rows, KOBE-311). */
