@@ -129,9 +129,9 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
 };
 
 describe("the Kaiju package set (KOBE-317)", () => {
-  it("holds exactly the former built-ins, kaiju-guide and agent-creator (KOBE-620, KOBE-833, KOBE-1034), each named like its directory", async () => {
+  it("holds the former built-ins, kaiju-guide and agent-creator (KOBE-620, KOBE-833, KOBE-1034), each named like its directory", async () => {
     const set = await loadKaijuPackages();
-    expect(set.map((p) => p.name)).toEqual([...KAIJU_SKILL_NAMES]);
+    expect(set.map((p) => p.name)).toEqual(expect.arrayContaining([...KAIJU_SKILL_NAMES]));
     expect([...DB_KAIJU_SKILL_NAMES]).toEqual([...KAIJU_SKILL_NAMES]);
     for (const p of set) {
       expect(p.manifest).toMatchObject({ name: p.name, license: "Apache-2.0" });

@@ -18,7 +18,9 @@ const skill = { checker: "", fresh: "", kaiju: "" };
 const skillRow = async (name: string, publisher = "maintainer") =>
   (
     await h.admin.query<{ id: string }>(
-      `INSERT INTO registry_skills (name, publisher, summary) VALUES ($1, $2, 'S.') RETURNING id`,
+      `INSERT INTO registry_skills (name, publisher, summary)
+       SELECT $1, $2::registry_publisher, 'S.' FROM set_config('kaiju.skill_publish', 'on', true)
+       RETURNING id`,
       [name, publisher],
     )
   ).rows[0]?.id as string;

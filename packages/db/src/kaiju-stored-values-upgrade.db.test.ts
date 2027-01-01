@@ -294,7 +294,7 @@ describe("the registry publisher `kaiju` (KOBE-831, ac-1)", () => {
         c.query(
           `INSERT INTO registry_skills (name, summary, publisher) VALUES ('my-tool', 'M.', 'kaiju')`,
         ),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+      ).rejects.toMatchObject({ constraint: "registry_skills_kaiju_publish" });
       // A Kaiju version approved without a reviewer (the approval check compares as text).
       await c.query(
         `INSERT INTO registry_versions (${VERSION_COLUMNS})
@@ -397,7 +397,11 @@ describe("Kaiju's skills have no maintainers (KOBE-831 review M1)", () => {
         site(0).ids.user,
       ]);
       await expect(
-        c.query(`UPDATE registry_skills SET publisher = 'kaiju' WHERE id = $1`, [id]),
+        c.query(
+          `UPDATE registry_skills SET publisher = 'kaiju'
+             FROM set_config('kaiju.skill_publish', 'on', true) WHERE id = $1`,
+          [id],
+        ),
       ).rejects.toMatchObject({ constraint: "registry_maintainers_not_kaiju" });
     });
   });

@@ -215,6 +215,15 @@ it; a scorecard from another package hash is stale.
 
 ### Kaiju-published versions
 
+A skill is Kaiju's because its Catalog row has publisher `kaiju`, not because of its name
+(KOBE-1186): adding a directory under `services/server/builtin-skills/` is enough to ship a new one,
+with no migration and no name in code. Only the code that publishes Kaiju's packages can make or
+rename such a row (`kaiju.skill_publish`, checked by the trigger `registry_skills_kaiju_publish`).
+Nobody else can take the name afterwards. If another Catalog skill already has the name, it keeps
+it: Kaiju's is not published there, and the audit log gets `skill.kaiju.name_taken` once. A
+Workspace's own skill of that name also keeps it, except for the first nine names
+(`KAIJU_SKILL_NAMES`, closed), which were always Kaiju's.
+
 Kaiju's own catalog skills (KOBE-317, SK4: the former built-ins) are published by the server
 itself from the package set it ships (`services/server/builtin-skills/<name>/`, each with a
 manifest whose `version` is the catalog semver; since KOBE-833 the manifest is `kaiju.skill.yaml`,

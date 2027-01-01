@@ -70,10 +70,14 @@ export function renamedStoredValue(
 }
 
 /**
- * The skills Kaiju publishes (KOBE-317, SK4): the former built-ins, from the package set the
- * server ships. Their catalog names are reserved for publisher `kaiju` (SK24; a database check
+ * The first skills Kaiju published (KOBE-317, SK4): the former built-ins and the two added before
+ * Skills Repos. Their names are always reserved for publisher `kaiju` (SK24; a database check
  * mirrors this list), and an agent naming one always gets the Kaiju skill, never a team or
  * personal skill of that name.
+ *
+ * Closed (KOBE-1186): never add to it. A later Kaiju skill is Kaiju's because its Catalog row has
+ * publisher `kaiju` (the server's `isKaijuOwnedName`), and a Workspace that already had a skill of
+ * that name keeps it.
  */
 export const KAIJU_SKILL_NAMES = [
   "data-analysis",
@@ -99,13 +103,16 @@ export const PRE_RENAME_KAIJU_SKILL_NAMES: Readonly<Record<string, KaijuSkillNam
   "kobe-guide": "kaiju-guide",
 };
 
-/** Names reserved for Kaiju: the skills it ships and the names they had before (KOBE-833). */
+/** Names always reserved for Kaiju: its first skills and the names they had before (KOBE-833). */
 export const KAIJU_RESERVED_SKILL_NAMES: readonly string[] = [
   ...KAIJU_SKILL_NAMES,
   ...Object.keys(PRE_RENAME_KAIJU_SKILL_NAMES),
 ];
 
-/** A name reserved for Kaiju's own skills: one it ships, or a pre-rename one (KOBE-833). */
+/**
+ * A name always reserved for Kaiju's own skills: one of its first, or a pre-rename one (KOBE-833).
+ * Not every Kaiju skill (KOBE-1186): to refuse a new skill, use the server's `isKaijuOwnedName`.
+ */
 export function isKaijuSkillName(name: string): boolean {
   return KAIJU_RESERVED_SKILL_NAMES.includes(name);
 }

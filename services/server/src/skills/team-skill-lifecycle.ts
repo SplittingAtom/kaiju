@@ -1,4 +1,3 @@
-import { isKaijuSkillName } from "@kaiju/protocol";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { MAX_OFFERED_SKILLS, type SkillAccess } from "./access.js";
@@ -12,6 +11,7 @@ import {
   newestApproved,
   type DefaultTarget,
 } from "./default-target.js";
+import { isKaijuOwnedName } from "./registry/names.js";
 import { catalogSkillInstallIn, type SkillInstallResult } from "./team-installs.js";
 
 /**
@@ -189,7 +189,7 @@ export function renameTeamSkill(
     const row = await teamSkill(tx, teamId, skillId);
     if (!row) return { ok: false, code: "not_found" };
     if (row.slug === name) return { ok: true, defaultSkillInstalled: null };
-    if (isKaijuSkillName(name)) return { ok: false, code: "reserved_name" };
+    if (await isKaijuOwnedName(tx, name)) return { ok: false, code: "reserved_name" };
     const target = row.archived
       ? (await lockTeamSkillNames(tx, teamId), null)
       : await lockForFreeing(tx, teamId, row.slug);

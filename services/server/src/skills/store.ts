@@ -1,4 +1,3 @@
-import { isKaijuSkillName } from "@kaiju/protocol";
 import type { ScanResult } from "@kaiju/skill-scanner";
 import {
   and,
@@ -21,6 +20,7 @@ import { MAX_LIVE_SKILLS, MAX_SKILL_VERSIONS } from "./limits.js";
 import { isBlocked } from "./blocklist.js";
 import { recordPendingReview, recordPersonalScan } from "./review.js";
 import { recordUploadHashes } from "./hash-checks.js";
+import { isKaijuOwnedName } from "./registry/names.js";
 import { legacySemver, nextSemver, parseSemver } from "./semver.js";
 
 /**
@@ -196,7 +196,7 @@ export async function uploadSkillVersionIn(
     if (latest && (latest.packageHash ?? latest.contentHash) === input.packageHash)
       return { ok: false, error: "unchanged" };
     if (existing.latestVersion >= MAX_SKILL_VERSIONS) return { ok: false, error: "version_limit" };
-  } else if (isKaijuSkillName(input.slug)) {
+  } else if (await isKaijuOwnedName(tx, input.slug)) {
     // Kaiju's own skills' names are reserved (KOBE-317, SK24, review S4): no new team or personal
     // skill takes one. One made before the upgrade keeps its name and its new versions.
     return { ok: false, error: "reserved_name" };

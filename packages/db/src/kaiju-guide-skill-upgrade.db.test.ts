@@ -180,7 +180,7 @@ describe("kaiju-guide on upgrade (KOBE-833)", () => {
         c.query(
           `INSERT INTO registry_skills (name, summary, publisher) VALUES ('my-guide', 'K.', 'kaiju')`,
         ),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+      ).rejects.toMatchObject({ constraint: "registry_skills_kaiju_publish" });
       // No second Kaiju skill under the old name (a previous release's seed during the roll).
       await expect(
         c.query(
@@ -193,7 +193,7 @@ describe("kaiju-guide on upgrade (KOBE-833)", () => {
       // Kaiju's skill cannot be renamed away from a reserved name.
       await expect(
         c.query(`UPDATE registry_skills SET name = 'my-guide' WHERE name = 'kaiju-guide'`),
-      ).rejects.toMatchObject({ constraint: "registry_skills_kobe_names" });
+      ).rejects.toMatchObject({ constraint: "registry_skills_kaiju_publish" });
     });
   });
 

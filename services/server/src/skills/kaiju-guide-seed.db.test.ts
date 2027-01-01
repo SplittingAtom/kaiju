@@ -47,6 +47,15 @@ describe("kaiju-guide name already taken (KOBE-620, KOBE-833)", () => {
     expect(warnings.some((w) => /kaiju-guide|name is taken/.test(w))).toBe(true);
     const again = await seedKaijuSkills({ db: f.fx.db, blobs, log, packages });
     expect(again.map((r) => r.action)).toEqual(["skipped_name_taken", "unchanged"]);
+    // Reported once to the audit log, not at every start (KOBE-1186).
+    const audits = await f.fx.admin.query(
+      `SELECT a.actor_kind, a.target ->> 'name' AS name,
+              (SELECT s.name FROM registry_skills s WHERE s.id::text = a.target ->> 'heldBySkillId') AS held
+         FROM audit_log a WHERE a.action = 'skill.kaiju.name_taken'`,
+    );
+    expect(audits.rows).toEqual([
+      { actor_kind: "system", name: "kaiju-guide", held: "kaiju-guide" },
+    ]);
     const rows = await f.fx.admin.query<{ name: string; publisher: string; versions: number }>(
       `SELECT s.name, s.publisher::text,
               (SELECT count(*)::int FROM registry_versions v WHERE v.skill_id = s.id) AS versions
