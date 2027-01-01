@@ -313,7 +313,9 @@ project shares it to a conversation and an editor commits it; readers never had 
 (seq, author, message, counts, time); `GET /v1/projects/{id}/commits/{seq}` lists its tree and the
 diff to its parent (added, modified, deleted, with sizes); `GET …/commits/{seq}/files/{path}`
 downloads a file at that commit. `POST /v1/projects/{id}/commits/{seq}/revert` (editor+) writes a
-**new** commit whose tree is the tree at `seq` (history is append-only; nothing is rewritten).
+**new** commit whose tree is the tree at `seq` (history is append-only; nothing is rewritten). Its
+`head_seq` (KOBE-1203) is the newest commit the caller has seen: a newer one refuses the revert
+(409 `commit_conflict`). It is required where changes are saved directly.
 Other members' checkouts are not blocked by it: their next Update resolves the head move like any
 other (CM5).
 

@@ -218,29 +218,30 @@ describe("a folder's page (ac-3)", () => {
     expect(screen.getByText(/Conversations are private/)).toBeTruthy();
   });
 
-  it("adds files as one save, and explains a name that is taken", async () => {
-    const save = `POST /v1/projects/${F}/save`;
+  /** The answers of adding docs/a.md and docs/b.md, where a.md is taken by version `c…`. */
+  const THEIRS = "c".repeat(64);
+  const save = `POST /v1/projects/${F}/save`;
+  const uploadTwo = async () => {
+    const upload = (n: string) =>
+      [
+        `POST /v1/projects/${F}/uploads?path=docs%2F${n}.md`,
+        [201, { upload_id: `up-${n}`, sha256: SHA, size_bytes: 1 }],
+      ] as const;
+    const current = {
+      file_id: "x",
+      sha256: THEIRS,
+      size_bytes: 1,
+      mime_type: "text/plain",
+      changed_by: "u-bob",
+      changed_at: "2026-10-02T10:00:00Z",
+    };
+    const conflicts = [{ path: "docs/a.md", reason: "name_taken", current }];
     const calls = stubApi({
       ...base(),
-      [`POST /v1/projects/${F}/uploads?path=docs%2Fa.md`]: [
-        201,
-        { upload_id: "up-a", sha256: SHA, size_bytes: 1 },
-      ],
-      [`POST /v1/projects/${F}/uploads?path=docs%2Fb.md`]: [
-        201,
-        { upload_id: "up-b", sha256: SHA, size_bytes: 1 },
-      ],
+      ...Object.fromEntries([upload("a"), upload("b")]),
       [save]: [
-        [
-          409,
-          {
-            code: "save_conflict",
-            message: "Changed.",
-            head_seq: 2,
-            conflicts: [{ path: "docs/a.md", reason: "name_taken" }],
-          },
-        ],
-        [200, { status: "saved", seq: 3 }],
+        [409, { code: "save_conflict", message: "Changed.", head_seq: 2, conflicts }],
+        [200, { status: "saved", seq: 3, files: [] }],
       ],
     });
     renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
@@ -253,22 +254,53 @@ describe("a folder's page (ac-3)", () => {
     ]);
     await user.type(within(dialog).getByLabelText("Folder inside (optional)"), "/docs/");
     await user.click(within(dialog).getByRole("button", { name: "Add files" }));
-    expect(
-      await within(dialog).findByText(
-        /docs\/a\.md is already in this folder\. Nothing was saved\./,
-      ),
-    ).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Add files" }));
+    const asked = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(asked.contains(document.activeElement)).toBe(true));
+    const question = within(asked);
+    expect(question.getByText(/a\.md is there already, so nothing is uploaded yet/)).toBeTruthy();
+    await expectNoAxeViolations(asked);
+    const saves = () =>
+      calls
+        .filter((c) => `${c.method} ${c.url}` === save)
+        .map((c) => JSON.parse(String(c.body)).changes as Record<string, unknown>[])
+        .map((changes) => changes.map((c) => [c["path"], c["base_sha256"]]));
+    return { user, question, saves };
+  };
+
+  it("adds files as one version; a taken name offers Replace", async () => {
+    const { user, question, saves } = await uploadTwo();
+    await user.click(question.getByRole("button", { name: "Replace" }));
     expect(await screen.findByText("Added 2 files.")).toBeTruthy();
-    const body = JSON.parse(String(must(calls.find((c) => `${c.method} ${c.url}` === save)).body));
-    expect(body.changes).toEqual(
-      ["a", "b"].map((n) => ({
-        op: "put",
-        path: `docs/${n}.md`,
-        base_sha256: null,
-        content: { from: "upload", upload_id: `up-${n}`, sha256: SHA, size_bytes: 1 },
-      })),
+    expect(saves()).toEqual([
+      [
+        ["docs/a.md", null],
+        ["docs/b.md", null],
+      ],
+      [
+        ["docs/a.md", THEIRS],
+        ["docs/b.md", null],
+      ],
+    ]);
+  });
+
+  it("or Keep both, which saves a copy", async () => {
+    const { user, question, saves } = await uploadTwo();
+    await user.click(question.getByRole("button", { name: "Keep both" }));
+    expect(await screen.findByText("Added 2 files.")).toBeTruthy();
+    expect(saves()[1]).toEqual([
+      ["docs/a-copy.md", null],
+      ["docs/b.md", null],
+    ]);
+  });
+
+  it("Escape saves nothing and goes back to Add files", async () => {
+    const { user, saves } = await uploadTwo();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add files" })),
     );
+    expect(saves()).toHaveLength(1);
   });
 
   it("deletes the version of the file that is on screen", async () => {
@@ -277,9 +309,17 @@ describe("a folder's page (ac-3)", () => {
       [`POST /v1/projects/${F}/save`]: [200, { status: "saved", seq: 3 }],
     });
     renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Delete logo.md" }));
-    const text = await answerConfirm("Delete logo.md for everyone?", "Delete file");
-    expect(text).toContain("You can restore it from History.");
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Delete logo.md" });
+    await user.click(button);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+    );
+    expect(document.activeElement).toBe(button);
+    await user.click(button);
+    const ask = within(await screen.findByRole("alertdialog"));
+    ask.getByText("Delete logo.md from Brand for everyone? Earlier versions stay in its History.");
+    await user.click(ask.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Deleted logo.md.")).toBeTruthy();
     const post = must(calls.find((c) => c.url.endsWith("/save")));
     expect(JSON.parse(String(post.body))).toEqual({
@@ -291,7 +331,19 @@ describe("a folder's page (ac-3)", () => {
     window.history.replaceState(null, "", `/me/folders/${F}#history`);
     const calls = stubApi({
       ...base({ my_role: "editor" }),
-      [`POST /v1/projects/${F}/commits/1/restore`]: [200, { status: "saved", seq: 3 }],
+      // The file as the newest version has it: what the restore starts from.
+      [`GET /v1/projects/${F}/commits/2`]: [
+        200,
+        {
+          commit: commit(2),
+          diff: [],
+          tree: [{ path: "logo.md", size_bytes: 10, sha256: "b".repeat(64) }],
+        },
+      ],
+      [`POST /v1/projects/${F}/commits/1/restore`]: [
+        200,
+        { status: "committed", seq: 3, commit_id: "c-3" },
+      ],
     });
     renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
     const user = userEvent.setup();
@@ -303,18 +355,31 @@ describe("a folder's page (ac-3)", () => {
     );
     await answerConfirm("Restore logo.md from #1?", "Restore file");
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/commits/1/restore"))).toBe(true));
+    const post = must(calls.find((c) => c.url.endsWith("/commits/1/restore")));
+    expect(JSON.parse(String(post.body))).toEqual({
+      path: "logo.md",
+      base_sha256: "b".repeat(64),
+    });
   });
 
   it("lets an owner revert the folder and say who can edit (SF3, SF9)", async () => {
     const calls = stubApi({
       ...base(),
       [`PATCH /v1/projects/${F}`]: [200, folder({ edit_access: "chosen" })],
+      [`POST /v1/projects/${F}/commits/1/revert`]: [
+        200,
+        { status: "committed", seq: 3, commit_id: "c-3" },
+      ],
     });
     renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
     await openTab("History");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "#1 changes" }));
-    expect(await screen.findByRole("button", { name: "Revert to #1" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Revert to #1" }));
+    await answerConfirm("Revert Brand to #1?", "Revert");
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/revert"))).toBe(true));
+    const revert = must(calls.find((c) => c.url.endsWith("/revert")));
+    expect(JSON.parse(String(revert.body))).toEqual({ head_seq: 2 });
     await openTab("People");
     await user.selectOptions(screen.getByLabelText("Who can edit"), "Only people I choose");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));

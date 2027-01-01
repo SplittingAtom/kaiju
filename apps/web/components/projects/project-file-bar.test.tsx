@@ -30,6 +30,60 @@ function mount(path: string, routes: Parameters<typeof routedFetch>[0]) {
 
 afterEach(cleanup);
 
+describe("where changes are saved directly (KOBE-1203)", () => {
+  const routes = (over: Record<string, unknown>) => ({
+    "GET /v1/projects": [
+      200,
+      { projects: [wireProject("budget", { save_mode: "direct", ...over })] },
+    ] as const,
+    "GET /v1/me/checkouts": [200, { checkouts: [] }] as const,
+  });
+
+  it("an editor sees the project and its History, and no checkout, commit or update", async () => {
+    mount("projects/budget/plan.md", routes({}));
+    const bar = await screen.findByRole("region", { name: "Project Budget plan" });
+    expect(within(bar).getByRole("link", { name: "History" }).getAttribute("href")).toBe(
+      "/me/projects/p-budget#history",
+    );
+    expect(within(bar).queryAllByRole("button")).toEqual([]);
+    expect(bar.textContent).not.toMatch(/check|commit|update|discard/i);
+  });
+
+  it("a reader still reads only", async () => {
+    mount("projects/budget/plan.md", routes({ my_role: "reader" }));
+    const bar = await screen.findByRole("region", { name: "Project Budget plan" });
+    expect(bar.textContent).toMatch(/read/i);
+    expect(bar.textContent).not.toMatch(/check|commit|update|discard/i);
+  });
+});
+
+describe("a shared folder's file (KOBE-1204)", () => {
+  const FOLDERS = "GET /v1/projects?kind=folder&include_archived=true";
+  const none = {
+    "GET /v1/projects": [200, { projects: [] }] as const,
+    "GET /v1/me/checkouts": [200, { checkouts: [] }] as const,
+  };
+
+  it.each([
+    ["an editor", { my_role: "editor" }, /Saves are visible to everyone here/],
+    ["a reader", { my_role: "reader" }, /You can read this folder, not change it/],
+    ["anyone, archived", { archived_at: "2026-11-02T00:00:00Z" }, /is archived/],
+  ])("tells %s what a save does", async (_, over, words) => {
+    const folder = wireProject("legal", { kind: "folder", ...over });
+    mount("projects/legal/terms.md", { ...none, [FOLDERS]: [200, { projects: [folder] }] });
+    const bar = await screen.findByRole("region", { name: "Shared folder Legal plan" });
+    expect(bar.textContent).toMatch(words);
+    expect(bar.textContent).not.toMatch(/project|check|commit/i);
+  });
+
+  it("says when the folders could not be read", async () => {
+    mount("projects/legal/terms.md", { ...none, [FOLDERS]: [500, { code: "x", message: "x" }] });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Your access to this shared folder could not be read, so it opens read-only.",
+    );
+  });
+});
+
 describe("a file in a checked-out project (CM8)", () => {
   const routes = {
     "GET /v1/projects": [200, { projects: [wireProject("budget")] }] as const,

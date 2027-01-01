@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { TreeFocus } from "./file-tree";
 
-/** The Shared Folders tree never reports a target: it takes no uploads (KOBE-1204). */
 type Which = "projects" | "folders" | "mine";
 
 /**
@@ -25,7 +24,7 @@ export function useTreeFocus() {
       lastFocus.current[which] = next;
       if (focusSource.current === which) setFocus(next);
     };
-    return { projects: from("projects"), mine: from("mine") };
+    return { projects: from("projects"), folders: from("folders"), mine: from("mine") };
   }, []);
   const enterTree = (which: Which) => () => {
     if (focusSource.current === which) return;

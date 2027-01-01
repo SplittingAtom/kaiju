@@ -28,6 +28,7 @@ import {
 import type { MenuBindings } from "../../lib/shell/menu";
 import { rowBindings } from "../files/file-row-menus";
 import type { RowDecoration, TreeActions } from "../files/file-tree";
+import type { useFileActions } from "../files/use-file-actions";
 import type { FileTree } from "../files/use-file-tree";
 import { ProjectsFilter, ShowAllProjects } from "../files/workspace-tree";
 import { NEW_FOLDER_HREF } from "../projects/use-open-on-new";
@@ -103,27 +104,32 @@ export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
 const notHere = (name: string) =>
   `${name} isn't attached to this conversation, so its files can't be mentioned`;
 
-/** What the section's rows do: open, read, and the folder's page. Changing files is not here. */
+/**
+ * What the section's rows do: open and read, the folder's page, and for members who can edit it the
+ * file actions of a project that saves directly (KOBE-1203): rename, move and delete here, Upload and
+ * New folder in My Files' header. Dragging is KOBE-1206.
+ */
 export function folderTreeActions({
   work,
+  act,
+  checkedOut,
   expanded,
   onOpenFile,
   onMention,
-  onDownload,
-  onCopyPath,
   onOpenPage,
-  note,
   usedIn,
 }: {
   readonly work: FoldersInTree;
+  readonly act: Pick<
+    ReturnType<typeof useFileActions>,
+    "setDialog" | "download" | "copyPath" | "note"
+  >;
+  /** Slugs whose files the member may change (`WorkspaceProjects.writable`). */
+  readonly checkedOut: ReadonlySet<string> | undefined;
   readonly expanded: ReadonlySet<string>;
   readonly onOpenFile: ((entry: FileEntry) => void) | undefined;
   readonly onMention: ((entry: FileEntry) => void) | undefined;
-  readonly onDownload: (entry: FileEntry) => void;
-  readonly onCopyPath: (entry: FileEntry) => void;
   readonly onOpenPage: (folderId: string) => void;
-  /** Says why something was refused. */
-  readonly note: (message: string) => void;
   /** "Used in (N threads)" of a file. */
   readonly usedIn: (entry: FileEntry) => MenuBindings;
 }): TreeActions {
@@ -132,20 +138,24 @@ export function folderTreeActions({
     const folder = work.folderOf(path);
     return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
   };
+  const ask = (kind: "rename" | "move" | "delete") => (entry: FileEntry) =>
+    act.setDialog({ kind, entry });
+  const [rename, move, remove] = [ask("rename"), ask("move"), ask("delete")];
   return {
     onOpenFile,
-    onRename: nothing,
-    onDelete: nothing,
+    onRename: rename,
+    onDelete: remove,
     onMove: nothing,
     onUpload: nothing,
-    checkedOut: undefined,
+    noDrops: true,
+    checkedOut,
     mentionRefusal,
-    onRefusedDrop: note,
+    onRefusedDrop: act.note,
     dropRefusal: (path) => {
       const folder = work.folderOf(path);
       if (folder === undefined) return undefined;
       return mayEdit(effectiveRole(folder))
-        ? `To add files to ${folder.name}, open its page.`
+        ? `Files can't be dropped on ${folder.name} yet: select it, then use Upload.`
         : "You can read this folder, not change it.";
     },
     decorate: (entry): RowDecoration | undefined => {
@@ -164,14 +174,14 @@ export function folderTreeActions({
     bindings: (entry): MenuBindings => {
       const folder = work.folderOf(entry.path);
       const mounted = work.isMounted(entry.path);
-      const { "copy-file-path": copyPath, ...rest } = rowBindings(entry, undefined, {
+      const { "copy-file-path": copyPath, ...rest } = rowBindings(entry, checkedOut, {
         onOpen: entry.type === "file" && onOpenFile ? () => onOpenFile(entry) : undefined,
         onMention: mounted && onMention ? () => onMention(entry) : undefined,
-        onDownload: () => onDownload(entry),
-        onCopyPath: () => onCopyPath(entry),
-        onRename: nothing,
-        onMove: nothing,
-        onDelete: nothing,
+        onDownload: () => void act.download(entry),
+        onCopyPath: () => act.copyPath(entry),
+        onRename: () => rename(entry),
+        onMove: () => move(entry),
+        onDelete: () => remove(entry),
         onPromote: undefined,
       });
       return {

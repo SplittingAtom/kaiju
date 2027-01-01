@@ -2,7 +2,7 @@
 /**
  * The Workspace Rail's Shared Folders section (KOBE-1204, ac-1, ac-2, ac-4; Shared Folders UI1,
  * UI4): every live folder with its files, apart from the projects, whether or not it is in the
- * member's sandbox; one line when there is none; nothing to change files with.
+ * member's sandbox; one line when there is none. Changing files: `folder-tree-actions.test.tsx`.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -175,7 +175,7 @@ describe("the Shared Folders section (ac-1)", () => {
     );
   });
 
-  it("offers nothing that changes files, and says why a file can't be mentioned", async () => {
+  it("offers the folder's page, and no action of a project or on the folder itself", async () => {
     mount();
     const folder = await menuItems("Brand plan");
     expect(folder.items).toContain("Open folder page");
@@ -202,7 +202,9 @@ describe("the Shared Folders section (ac-1)", () => {
     fireEvent.drop(await row("Legal plan"), { dataTransfer });
     expect(screen.getByText("You can read this folder, not change it.")).toBeTruthy();
     fireEvent.drop(await row("Brand plan"), { dataTransfer });
-    expect(screen.getByText("To add files to Brand plan, open its page.")).toBeTruthy();
+    expect(
+      screen.getByText("Files can't be dropped on Brand plan yet: select it, then use Upload."),
+    ).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.url === "/v1/workspace/files")).toBe(false);
   });
 

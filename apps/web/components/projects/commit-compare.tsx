@@ -188,7 +188,7 @@ function FileCompare({
     };
   }, [api, project.id, path, which]);
   const heading = `${path}: #${newer.seq} compared with #${older.seq}`;
-  if (texts === null) return <p role="status">Loading the file at both {changeOf(project)}s…</p>;
+  if (texts === null) return <p role="status">Loading both files…</p>;
   const html = previewOf(path).kind === "html";
   const source = (side: Side, text: Text): VersionSource =>
     side.entry === undefined || text.kind === "note"

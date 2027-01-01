@@ -13,7 +13,9 @@ import { panelOf } from "./support/panel.js";
  * (403). The owner promotes member2 to editor (PATCH adds the row); member2 checks the project out, edits the file in the
  * editor, saves and commits with a message. The owner sees the commit in the project's History
  * tab and the edit in their own mount after opening a conversation in the project. One short
- * model turn (member2's first message). afterEach archives and deletes the project and moves the
+ * model turn (member2's first message). The project is set to Review changes, which new projects are
+ * not (KOBE-1203); the second test covers one that saves directly: the owner's
+ * save is a version at once, and one over a file deleted meanwhile asks first. afterEach archives and deletes the project and moves the
  * threads to Trash; the spec skips when the deployment has no commit API or no second member.
  */
 const USER2 = process.env["KAIJU_USER2"];
@@ -135,6 +137,10 @@ test("a reader converses and cannot upload; as editor they check out, edit, comm
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   projectId = created.json.id;
   const project = created.json;
+  const reviewed = await pageApi(page, "PATCH", `/v1/projects/${project.id}`, {
+    save_mode: "review",
+  });
+  expect(reviewed.status, JSON.stringify(reviewed.json)).toBe(200);
   expect(await uploadAs(page, project.id, FILE, BASE)).toBe(201);
   const userId = await memberId(page, USER2 ?? "");
 
@@ -229,4 +235,71 @@ test("a reader converses and cannot upload; as editor they check out, edit, comm
   await new Chat(page).showBothPanels("files");
   const ownerTab = await openProjectFile(page, project);
   await expect(ownerTab.getByText(EDIT)).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+});
+
+test("a new project saves directly: an edit is a version at once, a changed file is never overwritten unasked", async ({
+  page,
+}) => {
+  const stem = `kobe-1203-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const created = await pageApi<Created & { save_mode: string }>(page, "POST", "/v1/projects", {
+    name: `KOBE-1203 ${stem}`,
+  });
+  expect(created.status, JSON.stringify(created.json)).toBe(201);
+  expect(created.json.save_mode).toBe("direct");
+  projectId = created.json.id;
+  const project = created.json;
+  expect(await uploadAs(page, project.id, FILE, BASE)).toBe(201);
+  const thread = await pageApi<{ thread_id: string }>(page, "POST", "/v1/threads", {
+    project_id: project.id,
+  });
+  expect(thread.status, JSON.stringify(thread.json)).toBe(201);
+  ownerThreads.push(thread.json.thread_id);
+  await page.goto(`/?thread=${thread.json.thread_id}`);
+  await new Chat(page).showBothPanels("files");
+
+  const tab = await openProjectFile(page, project);
+  const bar = page.getByRole("region", { name: `Project ${project.name}` });
+  await expect(bar.getByRole("link", { name: "History" })).toBeVisible({
+    timeout: SHELL_TIMEOUT_MS,
+  });
+  await expect(bar.getByRole("button", { name: /Check out|Commit|Update/ })).toHaveCount(0);
+  await tab.getByRole("button", { name: "Raw", exact: true }).click();
+  const editor = page.getByLabel(`Edit ${FILE}`);
+  const type = async (text: string) => {
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(`${text}\n`);
+  };
+  const save = () => tab.getByRole("button", { name: "Save", exact: true }).click();
+  const seqs = async () => {
+    const res = await pageApi<{ commits: { seq: number }[] }>(
+      page,
+      "GET",
+      `/v1/projects/${project.id}/commits`,
+    );
+    return res.json.commits.map((c) => c.seq);
+  };
+  await type(EDIT);
+  await save();
+  await expect(tab.getByText("Saved.")).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  expect(await seqs()).toEqual([2, 1]);
+
+  // Someone else saves the same file (a second browser would; the API is the same request).
+  const files = await pageApi<{ files: { path: string; sha256: string }[] }>(
+    page,
+    "GET",
+    `/v1/projects/${project.id}/files`,
+  );
+  const now = files.json.files.find((f) => f.path === FILE);
+  const gone = await pageApi(page, "POST", `/v1/projects/${project.id}/save`, {
+    changes: [{ op: "delete", path: FILE, base_sha256: now?.sha256 }],
+  });
+  expect(gone.status, JSON.stringify(gone.json)).toBe(200);
+  await type("and one more line");
+  await save();
+  const notice = tab.getByRole("alert").filter({ hasText: `Someone deleted ${FILE}` });
+  await expect(notice).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  await notice.getByRole("button", { name: "Save it again" }).click();
+  await expect(notice).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
+  expect(await seqs()).toEqual([4, 3, 2, 1]);
 });

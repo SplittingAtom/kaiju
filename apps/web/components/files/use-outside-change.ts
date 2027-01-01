@@ -178,9 +178,10 @@ export function useOutsideChange(options: OutsideChangeOptions) {
     setOutside({ kind: "changed", sha256: outside.sha256, by: outside.by, own: false });
   }, [draft, outside]);
 
-  // Read in by any route (Reload, a re-open, Take theirs): the badge has done its job.
+  // Read in by any route (Reload, a re-open, Take theirs), or the tab's own save heard back while
+  // the member typed on: the badge or banner has done its job.
   useEffect(() => {
-    if (outside?.kind === "remote" && known === outside.sha256) setOutside(null);
+    if (outside && outside.kind !== "updated" && known === outside.sha256) setOutside(null);
   }, [outside, known]);
 
   /** Keep mine: this version's banner stays dismissed; Save then names the choice again. */

@@ -101,9 +101,12 @@ export function takesUploads(folder: string, checkedOut: ReadonlySet<string> | u
 export function FolderNote({
   folder,
   checkedOut,
+  sharedFolder = false,
 }: {
   readonly folder: string;
   readonly checkedOut: ReadonlySet<string> | undefined;
+  /** It is in a shared folder, not a project (KOBE-1204). */
+  readonly sharedFolder?: boolean;
 }) {
   if (takesUploads(folder, checkedOut)) return null;
   return (
@@ -111,7 +114,9 @@ export function FolderNote({
       {folder === WORKSPACE_DROP_FOLDER
         ? "Drop files on the Workspace Rail to add them here. Files your threads attached are read-only."
         : projectSlugOf(folder) !== undefined
-          ? "This project is read-only here: check it out to change its files."
+          ? sharedFolder
+            ? "You can read this folder, not change it."
+            : "This project is read-only here."
           : "This folder is read-only: files here cannot be uploaded or deleted."}
     </p>
   );

@@ -40,10 +40,11 @@ to keep a copy.
 **Canvas.** The centre column, between the Workspace Rail and the conversation, with tabs for
 files, artifacts and apps. It shows when something is open in it.
 
-**Checkout.** Your writable copy of a project, from **Check out to edit** until you commit or
-discard.
+**Checkout.** Your writable copy of a project that reviews changes, from **Check out to edit** until
+you commit or discard.
 
-**Commit.** A saved version of a project's files, with a message and an author.
+**Commit.** A saved version of the files of a project that reviews changes, with a message and an
+author.
 
 **Connector.** A link to another system through MCP that gives the agent tools. The built-in
 **Kaiju** connector is Kaiju's own: the guide for every agent, and admin tools where admins turn

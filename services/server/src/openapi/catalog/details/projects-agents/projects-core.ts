@@ -157,7 +157,8 @@ export const projectsCoreDetails: Readonly<Record<string, CatalogDetail>> = {
 
   "delete /v1/projects/{id}/files/{file_id}": {
     status: 204,
-    responseDescription: "Removed (the previous commit keeps the object). 409 under a legal hold.",
+    responseDescription:
+      "Removed (the previous commit keeps the object). 409 under a legal hold, and 409 `saves_directly` where changes are saved directly: there `saveProjectFiles` deletes, naming the version you saw.",
     errors: ["404", "409"],
   },
 

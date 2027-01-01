@@ -4,6 +4,7 @@ import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFilesApi } from "../../lib/files/api";
+import { useDirectFilesApi } from "../projects/use-direct-files";
 import { useWorkspaceProjects, WorkspaceProjectsProvider } from "../projects/workspace-projects";
 import { routedFetch, TEAM, wireProject } from "../projects/workspace-testing";
 import { useProjectHeads } from "./project-heads";
@@ -26,7 +27,7 @@ async function heads(table = routes(), ready = true) {
   const { fetchFn, calls } = routedFetch(table);
   const api = createFilesApi(TEAM, fetchFn);
   const { result } = renderHook(
-    () => ({ api: useProjectHeads(api), projects: useWorkspaceProjects() }),
+    () => ({ api: useProjectHeads(useDirectFilesApi(api)), projects: useWorkspaceProjects() }),
     {
       wrapper: ({ children }: { readonly children: ReactNode }) => (
         <WorkspaceProjectsProvider teamId={TEAM} fetchFn={fetchFn}>
@@ -68,4 +69,40 @@ describe("useProjectHeads for shared folders (KOBE-1204)", () => {
     expect((await api.read("projects/budget/a.md", 1000)).ok).toBe(false);
     expect(calls.some((c) => c.url.includes("/commits"))).toBe(false);
   });
+});
+
+it("serves a page saved in the folder from its new version, and lists again after a write", async () => {
+  const table = routes();
+  const LIST = "GET /v1/projects/p-legal/files";
+  const file = (sha: string) => ({
+    path: "sub/terms.html",
+    size_bytes: 1,
+    sha256: sha,
+    added_at: "2026-11-01T10:00:00Z",
+  });
+  Object.assign(table, {
+    [LIST]: [200, { files: [file("a".repeat(64))] }],
+    "POST /v1/projects/p-legal/uploads?path=sub%2Fterms.html": [
+      201,
+      { upload_id: "u", sha256: "b".repeat(64), size_bytes: 1 },
+    ],
+    "POST /v1/projects/p-legal/save": [200, { status: "saved", seq: 8, files: [] }],
+  });
+  const { api } = await heads(table);
+  await api.read(PATH, 1000);
+  const version = async () => {
+    const res = await api.list("projects/legal/sub");
+    return res.ok ? res.data.entries[0]?.sha256 : undefined;
+  };
+  expect(await version()).toBe("a".repeat(64));
+  Object.assign(table, {
+    [LIST]: [200, { files: [file("b".repeat(64))] }],
+    "GET /v1/projects/p-legal/commits": [
+      200,
+      { commits: [{ id: "c-8", seq: 8 }], next_before: null },
+    ],
+  });
+  expect((await api.save(PATH, "a".repeat(64), "<p>new</p>")).ok).toBe(true);
+  expect(await version()).toBe("b".repeat(64));
+  expect(api.frameUrl?.(PATH)).toContain("/v1/projects/p-legal/commits/8/frame");
 });

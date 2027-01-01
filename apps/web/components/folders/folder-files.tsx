@@ -5,15 +5,20 @@ import { DownloadIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
-import { wordedFolder } from "../../lib/folders/api";
+import { cleanFolder, describeFolderError, wordedFolder } from "../../lib/folders/api";
 import type { Project, ProjectFile } from "../../lib/projects/api";
 import type { ApiResult } from "../../lib/api/client";
+import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/direct-files";
+import { wordedConflict } from "../../lib/projects/direct-files-api";
+import { projectFolderPath } from "../../lib/projects/files-panel";
+import { baseName } from "../../lib/files/tree";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
 import { useResource } from "../admin/use-resource";
+import { DirectDelete, UploadTaken } from "../files/direct-dialogs";
 import { useProjectMutation } from "../projects/use-project-mutation";
-import { useCommitsApi, useProjectsApi, useRoster } from "../projects/use-projects";
+import { useCommitsApi, useDirectFiles, useProjectsApi, useRoster } from "../projects/use-projects";
 import {
   Button,
   EntityPanel,
@@ -31,17 +36,14 @@ import {
   TableRowHeader,
   TextInput,
   eventTrigger,
-  useConfirm,
   useEntityPanel,
 } from "../ui/console";
-import { useFoldersApi } from "./use-folders";
 
 /** The list's heading: focus lands here when a delete empties the list. */
 const HEADING = "folder-files";
 
 /** An empty folder is kept by a file that is not one to show (KOBE-1133). */
-const isPlaceholder = (path: string) =>
-  path.slice(path.lastIndexOf("/") + 1) === WORKSPACE_FOLDER_PLACEHOLDER;
+const isPlaceholder = (path: string) => baseName(path) === WORKSPACE_FOLDER_PLACEHOLDER;
 
 /**
  * A shared folder's files (KOBE-1204): everyone in the workspace reads and downloads them; editors
@@ -56,7 +58,7 @@ export function FolderFiles({
 }) {
   const projects = useProjectsApi();
   const commits = useCommitsApi();
-  const api = useFoldersApi();
+  const direct = useDirectFiles();
   const { state, reload } = useResource(async () => {
     const res = await projects.files(folder.id);
     return res.ok ? { ...res, data: res.data.filter((f) => !isPlaceholder(f.path)) } : res;
@@ -65,7 +67,14 @@ export function FolderFiles({
   const mutation = useProjectMutation();
   const picker = useRef<HTMLInputElement>(null);
   const [into, setInto] = useState("");
-  const [confirm, confirmDialog] = useConfirm();
+  /** Added files whose names are taken: nothing is saved until the member chooses. */
+  const [taken, setTaken] = useState<PendingUpload | null>(null);
+  const question = useRef<HTMLDivElement>(null);
+  const [deleting, setDeleting] = useState<{
+    readonly file: ProjectFile;
+    readonly index: number;
+    readonly trigger: HTMLElement | null;
+  } | null>(null);
   const panel = useEntityPanel<never>();
   const focus = useFocusAfterRemoval(
     state.status === "ready" ? state.data.map((f) => f.id) : null,
@@ -76,22 +85,55 @@ export function FolderFiles({
   function openAdd(opener: HTMLElement | null) {
     mutation.clear();
     setInto("");
+    setTaken(null);
     panel.create(opener);
   }
+
+  /** Saves the files, or asks what to do with the names that are taken. */
+  async function saveFiles(work: () => Promise<UploadResult>) {
+    let pending: PendingUpload | null = null;
+    let saved: readonly string[] = [];
+    await mutation.run(
+      async (): Promise<ApiResult<unknown>> => {
+        const res = await work();
+        if (res.status === "error") {
+          const message = describeFolderError(res.error);
+          return {
+            ok: false,
+            error: {
+              ...res.error,
+              message:
+                res.file === undefined ? message : `${res.file}: ${message} Nothing was saved.`,
+            },
+          };
+        }
+        if (res.status === "taken") ({ pending } = res);
+        else saved = res.paths;
+        return { ok: true, status: 200, data: undefined };
+      },
+      () =>
+        saved.length === 0
+          ? null
+          : saved.length === 1
+            ? `Added ${baseName(saved[0] ?? "")}.`
+            : `Added ${saved.length} files.`,
+    );
+    setTaken(pending);
+    if (pending !== null || saved.length > 0) panel.close();
+    if (saved.length > 0) reload();
+  }
+
+  /** The question is answered: back to the + it came from, unless there is another one. */
+  const toAdd = () =>
+    setTimeout(() => {
+      if (!question.current?.hasChildNodes()) panel.returnFocus()?.focus();
+    });
 
   async function upload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const files = [...(picker.current?.files ?? [])];
-    const [first] = files;
-    if (first === undefined) return;
-    const done = await mutation.run(
-      async () => wordedFolder(await api.addFiles(folder.id, files, into)),
-      () => (files.length === 1 ? `Added ${first.name}.` : `Added ${files.length} files.`),
-    );
-    if (done) {
-      panel.close();
-      reload();
-    }
+    if (files.length === 0) return;
+    await saveFiles(() => direct.upload(folder.id, cleanFolder(into), files));
   }
 
   /** The file as it is in the folder's latest version. */
@@ -105,30 +147,20 @@ export function FolderFiles({
     await mutation.run(
       () => readLatest(file.path),
       (bytes) => {
-        saveBytes(file.path.slice(file.path.lastIndexOf("/") + 1), bytes);
+        saveBytes(baseName(file.path), bytes);
         return `Downloaded ${file.path}.`;
       },
     );
   }
 
-  async function remove(file: ProjectFile, index: number, trigger: HTMLElement | null) {
-    const yes = await confirm(
-      {
-        title: `Delete ${file.path} for everyone?`,
-        description: "You can restore it from History.",
-        confirmLabel: "Delete file",
-      },
-      trigger,
-    );
-    if (!yes) return;
+  async function remove(file: ProjectFile, index: number, seen: readonly SeenFile[]) {
     const done = await mutation.run(
-      async () => wordedFolder(await api.deleteFile(folder.id, file)),
+      async () => wordedFolder(wordedConflict(await direct.remove(folder.id, seen), "deleted")),
       () => `Deleted ${file.path}.`,
     );
-    if (done) {
-      focus.removed(file.id, index);
-      reload();
-    }
+    setDeleting(null);
+    if (done) focus.removed(file.id, index);
+    reload(); // a refused delete: someone changed the list
   }
 
   return (
@@ -142,6 +174,49 @@ export function FolderFiles({
         description="Everyone in the workspace can read these files. A change is saved as a version at once."
       />
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
+      <div ref={question}>
+        {taken && (
+          <UploadTaken
+            pending={taken}
+            busy={mutation.pending}
+            onChoose={(how) => {
+              void saveFiles(() => direct.finishUpload(folder.id, taken, how)).then(toAdd);
+            }}
+            onCancel={() => {
+              setTaken(null);
+              toAdd();
+            }}
+          />
+        )}
+      </div>
+      {deleting && (
+        <DirectDelete
+          key={`${deleting.file.path}:${deleting.file.sha256}`}
+          entry={{
+            name: baseName(deleting.file.path),
+            path: `${projectFolderPath(folder.slug)}/${deleting.file.path}`,
+            type: "file",
+            sizeBytes: deleting.file.sizeBytes,
+            mtime: deleting.file.addedAt,
+            source: "synced",
+            area: "projects",
+            sha256: deleting.file.sha256,
+          }}
+          target={{
+            id: folder.id,
+            slug: folder.slug,
+            name: folder.name,
+            path: deleting.file.path,
+          }}
+          files={direct}
+          busy={mutation.pending}
+          onConfirm={(seen) => void remove(deleting.file, deleting.index, seen)}
+          onCancel={() => {
+            setDeleting(null);
+            deleting.trigger?.focus();
+          }}
+        />
+      )}
       <ResourceView state={state} label="files">
         {(files) =>
           files.length === 0 ? (
@@ -184,7 +259,10 @@ export function FolderFiles({
                               variant="danger"
                               data-remove=""
                               disabled={mutation.pending}
-                              onClick={(e) => void remove(f, index, eventTrigger(e))}
+                              onClick={(e) => {
+                                mutation.clear();
+                                setDeleting({ file: f, index, trigger: eventTrigger(e) });
+                              }}
                             />
                           )}
                         </RowActions>
@@ -200,9 +278,10 @@ export function FolderFiles({
       <EntityPanel
         open={panel.open}
         onOpenChange={panel.onOpenChange}
-        returnFocus={panel.returnFocus}
+        // The question of a taken name follows the closed panel.
+        returnFocus={() => question.current?.querySelector("button") ?? panel.returnFocus()}
         title="Add files"
-        description="The files are saved together as one version. A file whose name is taken is not replaced."
+        description="The files are saved together as one version."
       >
         <form
           aria-label="Add files"
@@ -223,7 +302,6 @@ export function FolderFiles({
           </div>
         </form>
       </EntityPanel>
-      {confirmDialog}
     </section>
   );
 }

@@ -10,8 +10,8 @@ import { panelOf } from "./support/panel.js";
  *
  * Owner (KAIJU_USER, a Team admin): the section sits between Projects and My Files and opens from
  * the keyboard; its + opens New shared folder; the new folder is listed; files added on its page are
- * one version, show in the rail and open from there with the keyboard, with no conversation using
- * the folder; History restores one file; People, Used in and Settings are there, and no
+ * one version, show in the rail, open from there with the keyboard, and are saved in the editor and
+ * renamed in the rail, each as a version, with no conversation using the folder; History restores one file; People, Used in and Settings are there, and no
  * conversation. On a phone the section is the one open.
  *
  * member2 (KAIJU_USER2 / KAIJU_PW2, a plain member; skipped without them) reads the folder and sees
@@ -106,7 +106,10 @@ test("a shared folder: made from the rail, filled on its page, read from the rai
 
     // SF9: a deleted file comes back from History.
     await panel.getByRole("button", { name: "Delete a.md" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Delete file" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
     await expect(panel.getByRole("rowheader", { name: "a.md" })).toHaveCount(0);
     await panel.getByRole("tab", { name: "History", exact: true }).click();
     await panel.getByRole("button", { name: `#${history.json.commits[0]?.seq} changes` }).click();
@@ -141,6 +144,32 @@ test("a shared folder: made from the rail, filled on its page, read from the rai
     await expect(page.getByRole("tabpanel").getByText("first")).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,
     });
+
+    // SV1: Save in the editor and Rename in the rail are versions of the folder, without a checkout.
+    await page.getByRole("button", { name: "Raw", exact: true }).click();
+    const editor = page.getByLabel("Edit a.md");
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("second");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    await tree(page).getByRole("treeitem", { name: "b.md", exact: true }).focus();
+    await page.keyboard.press("F2");
+    const rename = page.getByRole("dialog", { name: "Rename b.md" }).getByRole("textbox");
+    await rename.fill("c.md");
+    await rename.press("Enter");
+    await expect(tree(page).getByRole("treeitem", { name: "c.md", exact: true })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    const after = await pageApi<{ commits: readonly unknown[] }>(
+      page,
+      "GET",
+      `/v1/projects/${id}/commits`,
+    );
+    // Added, deleted, restored, saved, renamed.
+    expect(after.json.commits).toHaveLength(5);
 
     // ac-4: a phone's drawer keeps this section the one open.
     await page.setViewportSize(PHONE);

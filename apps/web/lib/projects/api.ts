@@ -3,7 +3,7 @@
  * `/v1/threads`, KOBE-163). Responses arrive camelized; request bodies use the routes' snake_case.
  * Every call sends `X-Kaiju-Team`. The server decides who may do what: the UI only hides controls.
  */
-import type { ProjectEditAccess, ProjectKind, ProjectSaveMode } from "@kaiju/protocol";
+import type { ProjectEditAccess, ProjectKind } from "@kaiju/protocol";
 import { apiDownload, apiRequest, type ApiResult } from "../api/client";
 import type { ThreadPage } from "../chat/types";
 
@@ -15,6 +15,9 @@ export type ProjectRole = "owner" | "editor" | "reader";
  */
 export type ProjectMemberRole = "owner" | "editor";
 export const PROJECT_MEMBER_ROLES: readonly ProjectMemberRole[] = ["owner", "editor"];
+
+/** How a project's files are saved (SV5): `direct` = Save directly, `review` = Review changes. */
+export type SaveMode = "direct" | "review";
 
 export interface Project {
   readonly id: string;
@@ -40,10 +43,10 @@ export interface Project {
   readonly archivedAt: string | null;
   /** KOBE-768 (G19): a Repo is listed with projects, with the git icon. Absent on older answers. */
   readonly kind?: ProjectKind | undefined;
+  /** KOBE-1203 (SV5): Save directly or Review changes. Absent on older answers: review. */
+  readonly saveMode?: SaveMode | undefined;
   /** KOBE-768: a conversion to a Repo that holds the project's writes (running or failed). */
   readonly repoConversion?: "running" | "failed" | null | undefined;
-  /** KOBE-1201: how changes are saved; absent on older answers (= `review`). */
-  readonly saveMode?: ProjectSaveMode | undefined;
   /** KOBE-1201 (SF3): who may edit a shared folder besides its owners and Workspace admins. */
   readonly editAccess?: ProjectEditAccess | undefined;
 }
@@ -95,6 +98,13 @@ export interface ProjectInput {
   readonly defaultAgentId: string | null;
 }
 
+/** `PATCH /v1/projects/:id`: only what changes. */
+export type ProjectChange = Partial<ProjectInput> & {
+  readonly archived?: boolean;
+  /** Refused (409 `uncommitted_work`) while a member has changes only they have; the message names them. */
+  readonly saveMode?: SaveMode;
+};
+
 export interface ProjectAgent {
   readonly id: string;
   readonly name: string;
@@ -122,10 +132,7 @@ export interface ProjectsApi {
    * (one commit), leaves My files and mounts for them. Team admins and contributors only.
    */
   promoteFolder(path: string, name: string): Promise<ApiResult<Project>>;
-  update(
-    id: string,
-    input: Partial<ProjectInput> & { archived?: boolean },
-  ): Promise<ApiResult<Project>>;
+  update(id: string, input: ProjectChange): Promise<ApiResult<Project>>;
   /**
    * `confirmed`: working copies with uncommitted changes the member agreed to discard (KOBE-780).
    * More at delete time: 409 `uncommitted_work`, `error.details.uncommittedWorkingCopies` = the count.
@@ -141,6 +148,7 @@ export interface ProjectsApi {
   removeMember(id: string, userId: string): Promise<ApiResult<void>>;
   files(id: string): Promise<ApiResult<readonly ProjectFile[]>>;
   uploadFile(id: string, file: File, folder: string): Promise<ApiResult<ProjectFile>>;
+  /** Names no version: only where changes are reviewed (409 `saves_directly` otherwise). */
   removeFile(id: string, fileId: string): Promise<ApiResult<void>>;
   /** Add to project (KOBE-585): 409 `already_exists` on a same-name file. */
   importFile(id: string, request: ImportRequest): Promise<ApiResult<ProjectFile>>;
@@ -156,13 +164,14 @@ function mapData<W, T>(res: ApiResult<W>, fn: (w: W) => T): ApiResult<T> {
   return res.ok ? { ...res, data: fn(res.data) } : res;
 }
 
-function toBody(input: Partial<ProjectInput> & { archived?: boolean }): Record<string, unknown> {
+function toBody(input: ProjectChange): Record<string, unknown> {
   return {
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(input.description === undefined ? {} : { description: input.description }),
     ...(input.instructions === undefined ? {} : { instructions: input.instructions }),
     ...(input.defaultAgentId === undefined ? {} : { default_agent_id: input.defaultAgentId }),
     ...(input.archived === undefined ? {} : { archived: input.archived }),
+    ...(input.saveMode === undefined ? {} : { save_mode: input.saveMode }),
   };
 }
 

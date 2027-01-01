@@ -34,6 +34,7 @@ import { artifactContentUrl, type ArtifactDetailView } from "../../lib/chat/arti
 import type { ApiError } from "../../lib/api/client";
 import { canvasAsSheet } from "../../lib/shell/layout";
 import { cn } from "../../lib/utils";
+import { useDirectFilesApi } from "../projects/use-direct-files";
 import type { FilesApi } from "../../lib/files/api";
 import { fileName, filePathOfTab, tabDomId } from "../../lib/files/preview";
 import { confirmDiscard, useUnsavedGuard } from "../files/file-editor";
@@ -614,13 +615,14 @@ function CollapsedTabs({
 /** The canvas's content: tabs, the open artifacts and the resize handle. */
 export function CanvasPanel({
   className,
-  filesApi,
+  filesApi: ownFiles,
 }: {
   readonly className?: string | undefined;
   /** Reads workspace files for file tabs (KOBE-268). */
   readonly filesApi: FilesApi;
 }) {
   const panel = useCanvas();
+  const filesApi = useDirectFilesApi(ownFiles);
   const request = useContext(CanvasRequest);
   const ref = useRef<HTMLElement>(null);
   const requestKey = request ? `${request.id}:${request.seq}` : null;

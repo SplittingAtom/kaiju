@@ -1,3 +1,4 @@
+import { removeFile } from "../testing/direct-save-fixture.js";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
@@ -226,11 +227,11 @@ describe("attaching to a project (AT1)", () => {
       projects: [{ id: w.project.id, name: expect.any(String) as string, archived_at: null }],
     });
     // SF8: deleting needs the folder empty, not unattached.
-    const made = await projectUpload(w.as.alice, f.id, "a.md", "A");
+    await projectUpload(w.as.alice, f.id, "a.md", "A");
     expect((await del(w.as.alice, `/v1/projects/${f.id}`)).json).toMatchObject({
       code: "project_in_use",
     });
-    await del(w.as.alice, `/v1/projects/${f.id}/files/${made.id}`);
+    await removeFile(w.as.alice, f.id, "a.md");
     expect((await del(w.as.alice, `/v1/projects/${f.id}`)).status).toBe(204);
     expect((await ok(w.as.alice.get(`/v1/projects/${w.project.id}/folders`))).folders).toEqual([]);
   });

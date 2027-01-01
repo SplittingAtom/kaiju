@@ -169,8 +169,8 @@ export function useProjectsInTree(
     const project = bySlug?.get(slug);
     // A private conversation (no project, or shared with no one) shows no "editing" mark (FP3 as
     // amended 2026-11-10); the checkout itself is unchanged.
-    const checked = checkedOut.has(slug);
-    const editing = showEditing && checked;
+    const writable = ctx?.writable.has(slug) === true;
+    const editing = showEditing && checkedOut.has(slug);
     const active = project !== undefined && project.id === activeProjectId;
     const greyed = !active;
     const role = project ? ROLE_LABELS[effectiveRole(project)] : undefined;
@@ -202,7 +202,7 @@ export function useProjectsInTree(
         greyed ? NOT_IN_CONVERSATION : undefined,
         repo?.subtitle,
         role,
-        editing ? "editing" : checked ? undefined : "read-only",
+        editing ? "editing" : writable ? undefined : "read-only",
         ...(repo?.words ?? []),
         held,
       ]
@@ -232,7 +232,8 @@ export function useProjectsInTree(
   };
 
   return {
-    checkedOut: ctx ? checkedOut : undefined,
+    /** Projects whose folders take changes: checked out, or saved directly (KOBE-1203). */
+    checkedOut: ctx?.writable,
     rows: shaped.rows,
     hidden: shaped.hidden,
     filter,

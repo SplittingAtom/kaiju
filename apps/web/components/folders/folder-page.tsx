@@ -138,13 +138,7 @@ export function FolderView({
           <FolderFiles folder={folder} canEdit={can.edit && !archived} />
         </TabsContent>
         <TabsContent value="history">
-          <ProjectHistory
-            project={folder}
-            canRevert={can.revert}
-            onRestoreFile={
-              can.edit ? (seq, path) => api.restoreFile(folder.id, seq, path) : undefined
-            }
-          />
+          <ProjectHistory project={folder} canRevert={can.revert} canRestoreFile={can.edit} />
         </TabsContent>
         <TabsContent value="people">
           <Section title="Editing">

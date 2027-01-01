@@ -129,7 +129,9 @@ export function storageSettingsBody(change: StorageSettingsChange): Record<strin
 }
 
 export function historyKeepText(keep: HistoryKeep, maxCommits: number): string {
-  if (keep.mode === "all") return `Every commit (at most ${maxCommits} per project)`;
+  if (keep.mode === "all") {
+    return `Where files are saved directly, every version for 30 days and then the last of each day for a year; where changes are reviewed, the newest ${maxCommits.toLocaleString("en")} commits per project`;
+  }
   if (keep.mode === "commits") return `The newest ${keep.n} commits per project`;
   return `Commits of the last ${keep.n} days`;
 }

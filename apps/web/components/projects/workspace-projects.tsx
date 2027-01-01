@@ -24,6 +24,9 @@ import {
   type ProjectCommitsApi,
 } from "../../lib/projects/commits-api";
 import { createFoldersApi, type FoldersApi } from "../../lib/folders/api";
+import { createDirectFiles, type DirectFiles } from "../../lib/projects/direct-files";
+import { createDirectSaveApi, reportingLostAccess } from "../../lib/projects/direct-save";
+import { editsDirectly } from "../../lib/projects/workspace";
 import type { RepoApi } from "../../lib/projects/repo-api";
 import {
   useWorkspaceRepos,
@@ -38,6 +41,13 @@ export interface WorkspaceProjects {
   /** The member's checkouts by slug. */
   readonly checkouts: ReadonlyMap<string, ProjectCheckout>;
   readonly checkedOut: ReadonlySet<string>;
+  /**
+   * Slugs whose folders take the member's changes: checked out, or saved directly (KOBE-1203), the
+   * shared folders they can edit too (KOBE-1204).
+   */
+  readonly writable: ReadonlySet<string>;
+  /** Saving directly: what the tree, the editor and the pages change files with (KOBE-1203). */
+  readonly direct: DirectFiles;
   /** Projects the member can read (not archived): the "All projects (n)" link. */
   readonly total: number;
   /**
@@ -137,6 +147,17 @@ export function WorkspaceProjectsProvider({
     );
   }, [projects, commits, foldersApi, setBoth]);
 
+  // A refused save (no longer an editor, archived meanwhile) reads the lists again, so that the
+  // rail and the open editors show what the member may do now.
+  const direct = useMemo(
+    () =>
+      createDirectFiles(
+        reportingLostAccess(createDirectSaveApi(teamId, fetchFn), reload),
+        projects.files,
+      ),
+    [teamId, fetchFn, projects, reload],
+  );
+
   const ensure = useCallback(() => {
     if (current.current === "idle" || current.current === "error") reload();
   }, [reload]);
@@ -157,7 +178,13 @@ export function WorkspaceProjectsProvider({
     // Only a known, live project's checkout makes its folder writable (an archived or unknown
     // one stays read-only, as the server would refuse its writes).
     const writable = [...checkouts.keys()].filter((slug) => bySlug.get(slug)?.archivedAt === null);
+    const savedDirectly = [...loaded.projects, ...folders.folders]
+      .filter(editsDirectly)
+      .map((p) => p.slug);
+    const all = [...writable, ...savedDirectly];
     return {
+      writable: all.length === 0 ? EMPTY_SET : new Set(all),
+      direct,
       status,
       bySlug,
       checkouts,
@@ -172,7 +199,7 @@ export function WorkspaceProjectsProvider({
       ensure,
       reload,
     };
-  }, [status, loaded, folders, foldersApi, projects, commits, repoState, ensure, reload]);
+  }, [status, loaded, folders, foldersApi, projects, commits, direct, repoState, ensure, reload]);
 
   return <Context value={value}>{children}</Context>;
 }

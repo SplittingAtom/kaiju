@@ -1,3 +1,4 @@
+import { reviewChanges } from "../testing/save-mode.js";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
@@ -66,6 +67,7 @@ async function project(p: Person, body: Record<string, unknown>) {
   const res = await as(p).post("/v1/projects", body);
   expect(res.status, JSON.stringify(res.json)).toBe(201);
   const made = res.json as { id: string; slug: string };
+  await reviewChanges(f.fx.admin, made.id);
   await upload(p, made.id, "f.md");
   return { ...made, path: `projects/${made.slug}/f.md` };
 }

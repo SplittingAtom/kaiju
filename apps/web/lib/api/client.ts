@@ -34,7 +34,8 @@ export interface RequestOptions {
   /** JSON body, sent exactly as given: resource modules write each route's wire casing. */
   readonly json?: unknown;
   /** A raw body (e.g. an agent markdown file) with its content type. */
-  readonly raw?: { readonly body: string | Uint8Array; readonly contentType: string } | undefined;
+  readonly raw?:
+    { readonly body: string | Uint8Array | Blob; readonly contentType: string } | undefined;
   /** A multipart body (file upload); the browser sets the content type with its boundary. */
   readonly form?: FormData | undefined;
   /** The active team this request acts on (`X-Kaiju-Team`, the server's stale-tab guard). */
@@ -84,6 +85,9 @@ const SHOWN_5XX_CODES: ReadonlySet<string> = new Set([
   "gateway_unavailable",
   // Workspace and team storage full (507, KOBE-148/143): a fixed message; KOBE-199 shows it.
   "quota_exceeded",
+  // Saving directly (KOBE-1203): too many uploads nobody saved, and others saving right now.
+  "uploads_waiting",
+  "busy",
   // Compact now (KOBE-213): the contract's fixed message (502); never the sandbox's text.
   "compaction_failed",
   // Connector Re-probe (KOBE-430): Kaiju's fixed sentence per failure code, never the remote's text.
@@ -192,7 +196,7 @@ export async function apiRequest<T>(
     fetchFn = fetch,
   } = options;
   const headers = new Headers({ accept: "application/json" });
-  let body: string | Uint8Array<ArrayBuffer> | FormData | null = null;
+  let body: string | Uint8Array<ArrayBuffer> | Blob | FormData | null = null;
   if (form !== undefined) {
     body = form;
   } else if (json !== undefined) {
@@ -200,7 +204,7 @@ export async function apiRequest<T>(
     body = JSON.stringify(json);
   } else if (raw !== undefined) {
     headers.set("content-type", raw.contentType);
-    body = typeof raw.body === "string" ? raw.body : new Uint8Array(raw.body);
+    body = raw.body instanceof Uint8Array ? new Uint8Array(raw.body) : raw.body;
   }
   if (teamId !== undefined) setTeamHeader(headers, teamId);
   if (ifMatch !== undefined) headers.set("if-match", ifMatch);

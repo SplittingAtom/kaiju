@@ -14,11 +14,13 @@ import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
 import type { Project } from "../../lib/projects/api";
 import type {
+  CommitResult,
   ProjectCommit,
   ProjectCommitDetail,
   ProjectDiffEntry,
 } from "../../lib/projects/commits-api";
-import { changeOf, isFolder, wordedFor } from "../../lib/projects/words";
+import { changeLabel, changeOf, isFolder, wordedFor } from "../../lib/projects/words";
+import { savesDirectly } from "../../lib/projects/workspace";
 import { ErrorNotice, MutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useMutation, useResource } from "../admin/use-resource";
@@ -47,17 +49,15 @@ function sizeOf(entry: ProjectDiffEntry): string {
   return `${formatBytes(entry.previousSizeBytes)} → ${formatBytes(entry.sizeBytes)}`;
 }
 
-type RestoreFile = (seq: number, path: string) => Promise<ApiResult<{ readonly status: string }>>;
-
 export function ProjectHistory({
   project,
   canRevert,
-  onRestoreFile,
+  canRestoreFile = false,
 }: {
   readonly project: Project;
   readonly canRevert: boolean;
-  /** Shared folders: one file back to its version at `seq`, as a new version (editors). */
-  readonly onRestoreFile?: RestoreFile | undefined;
+  /** Shared folders: one file back to an earlier version of it, as a new version (editors). */
+  readonly canRestoreFile?: boolean;
 }) {
   const api = useCommitsApi();
   const unit = changeOf(project);
@@ -101,7 +101,7 @@ export function ProjectHistory({
       description={
         isFolder(project)
           ? "The versions of the folder's files, newest first. Every version is kept for 30 days, then one a day for a year."
-          : "Every commit of the project's files, newest first."
+          : `Every ${unit} of the project's files, newest first.`
       }
     >
       <ResourceView state={state} label="the history">
@@ -112,13 +112,13 @@ export function ProjectHistory({
           if (commits.length === 0) return <EmptyState title={`No ${unit}s yet.`} />;
           return (
             <>
-              <Table caption={unit === "version" ? "Versions" : "Commits"} hideCaption>
+              <Table caption={`${changeLabel(project)}s`} hideCaption>
                 <TableHead>
                   <TableRow>
                     <TableHeader>
                       <span className="sr-only">Compare</span>
                     </TableHeader>
-                    <TableHeader>{unit === "version" ? "Version" : "Commit"}</TableHeader>
+                    <TableHeader>{changeLabel(project)}</TableHeader>
                     <TableHeader>Message</TableHeader>
                     <TableHeader>Author</TableHeader>
                     <TableHeader numeric>Files</TableHeader>
@@ -188,12 +188,11 @@ export function ProjectHistory({
                   key={open}
                   project={project}
                   seq={open}
+                  headSeq={savesDirectly(project) ? (page.commits[0]?.seq ?? open) : undefined}
                   canRevert={canRevert && project.archivedAt === null}
                   // The latest version is how the files are now.
-                  onRestoreFile={
-                    project.archivedAt === null && open !== commits[0]?.seq
-                      ? onRestoreFile
-                      : undefined
+                  canRestoreFile={
+                    canRestoreFile && project.archivedAt === null && open !== commits[0]?.seq
                   }
                   onReverted={() => {
                     setOpen(null);
@@ -214,14 +213,17 @@ export function ProjectHistory({
 function CommitView({
   project,
   seq,
+  headSeq,
   canRevert,
-  onRestoreFile,
+  canRestoreFile,
   onReverted,
 }: {
   readonly project: Project;
   readonly seq: number;
+  /** Where changes are saved directly, the newest version listed: a newer one is never undone unseen. */
+  readonly headSeq: number | undefined;
   readonly canRevert: boolean;
-  readonly onRestoreFile: RestoreFile | undefined;
+  readonly canRestoreFile: boolean;
   /** The project has a new commit: read the list again. */
   onReverted(): void;
 }) {
@@ -252,14 +254,21 @@ function CommitView({
     );
     if (!yes) return;
     const done = await mutation.run(
-      async () => wordedFor(project, await api.revert(project.id, seq)),
+      async () => wordedFor(project, await api.revert(project.id, seq, headSeq)),
       (r) => (r.status === "committed" ? `Reverted to #${seq} as #${r.seq}.` : "Nothing changed."),
     );
     if (done) onReverted();
   }
 
+  /** Over the file as the newest version listed here has it, so a newer one is never undone unseen. */
+  async function restoreOver(path: string): Promise<ApiResult<CommitResult>> {
+    const now = await api.commitDetail(project.id, headSeq ?? seq);
+    if (!now.ok) return now;
+    const current = now.data.tree.find((f) => f.path === path);
+    return api.restoreFile(project.id, seq, path, current?.sha256 ?? null);
+  }
+
   async function restore(path: string, trigger: HTMLElement | null) {
-    if (onRestoreFile === undefined) return;
     const yes = await confirm(
       {
         title: `Restore ${path} from #${seq}?`,
@@ -270,9 +279,9 @@ function CommitView({
     );
     if (!yes) return;
     const done = await mutation.run(
-      async () => wordedFor(project, await onRestoreFile(seq, path)),
+      async () => wordedFor(project, await restoreOver(path)),
       (r) =>
-        r.status === "unchanged"
+        r.status === "nothing_to_commit"
           ? `${path} is already as it was at #${seq}.`
           : `Restored ${path} from #${seq}.`,
     );
@@ -280,7 +289,7 @@ function CommitView({
   }
 
   return (
-    <Section title={`${unit === "version" ? "Version" : "Commit"} #${seq}`} level={3}>
+    <Section title={`${changeLabel(project)} #${seq}`} level={3}>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label={`the ${unit}`}>
         {(detail) => (
@@ -288,7 +297,7 @@ function CommitView({
             detail={detail}
             unit={unit}
             pending={mutation.pending}
-            onRestore={onRestoreFile && ((path, trigger) => void restore(path, trigger))}
+            onRestore={canRestoreFile ? (path, trigger) => void restore(path, trigger) : undefined}
             onDownload={(path) => void download(path)}
           />
         )}

@@ -134,6 +134,7 @@ export function replyOf(result: CommitResult, repoCommits = true): Reply {
         "not_allowed",
         "This project saves changes directly, so there is nothing to commit. To change one of its files, call propose_file_edit.",
       );
+    case "version_required": // only a revert is asked for it
     case "archived":
       return failed("not_allowed", "The project is archived.");
     case "too_many_files":

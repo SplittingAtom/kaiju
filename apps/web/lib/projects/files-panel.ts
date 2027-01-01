@@ -65,6 +65,7 @@ export function headListing(
       mtime: file.addedAt,
       source: "synced",
       area: "projects",
+      ...(slash === -1 ? { sha256: file.sha256 } : {}),
     });
   }
   return [...out.values()].sort(

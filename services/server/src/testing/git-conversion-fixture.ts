@@ -1,3 +1,4 @@
+import { reviewChanges } from "./save-mode.js";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import http from "node:http";
@@ -166,6 +167,7 @@ export async function project(
   });
   expect(res.status, res.text).toBe(201);
   const id = res.json.id as string;
+  await reviewChanges(fx.admin, id);
   for (const c of commits) {
     const tree = new Map<string, TreeFile>();
     for (const [path, content] of Object.entries(c.files)) {

@@ -1,3 +1,4 @@
+import { reviewChanges } from "../testing/save-mode.js";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RawBody } from "../testing/browser.js";
@@ -36,7 +37,9 @@ async function contributor(team: string): Promise<Person> {
 async function create(p: Person, body: Record<string, unknown>) {
   const res = await as(p).post("/v1/projects", body);
   expect(res.status, JSON.stringify(res.json)).toBe(201);
-  return res.json as { id: string; slug: string };
+  const made = res.json as { id: string; slug: string };
+  if (body["kind"] === undefined) await reviewChanges(f.fx.admin, made.id);
+  return made;
 }
 
 function upload(p: Person, project: string, name: string) {

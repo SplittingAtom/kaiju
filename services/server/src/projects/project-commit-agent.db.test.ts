@@ -1,3 +1,4 @@
+import { reviewChanges } from "../testing/save-mode.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPABILITY_PROJECTS, type PolicyDecision, type PolicyEngine } from "@kaiju/protocol";
@@ -118,6 +119,7 @@ async function world(role: "editor" | "reader", checkout = true): Promise<World>
   const made = await adminAs.post("/v1/projects", { name: "P" });
   expect(made.status, JSON.stringify(made.json)).toBe(201);
   const project = made.json as { id: string; slug: string };
+  await reviewChanges(fx.admin, project.id);
   if (role === "editor") {
     expect(
       (await adminAs.post(`/v1/projects/${project.id}/members`, { user_id: owner.id, role }))

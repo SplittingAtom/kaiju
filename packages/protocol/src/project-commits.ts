@@ -372,8 +372,15 @@ export type ProjectCommitDetail = z.infer<typeof projectCommitDetailSchema>;
 /**
  * `POST /v1/projects/:id/commits/:seq/revert` (editor+): a new commit whose tree is the tree at
  * `seq`; `message` absent = the server writes `Revert to #<seq>`. Answers like a commit.
+ *
+ * `head_seq` is the newest version the member saw: 409 `commit_conflict` when there is a newer one,
+ * so a save they have not seen is never undone. Required where changes are saved directly
+ * (KOBE-1203, SV2).
  */
-export const revertProjectRequestSchema = z.strictObject({ message: messageSchema.optional() });
+export const revertProjectRequestSchema = z.strictObject({
+  message: messageSchema.optional(),
+  head_seq: seqSchema.optional(),
+});
 export type RevertProjectRequest = z.infer<typeof revertProjectRequestSchema>;
 
 /**
@@ -381,9 +388,13 @@ export type RevertProjectRequest = z.infer<typeof revertProjectRequestSchema>;
  * in which `path` is as it was at `seq`, every other file unchanged; also brings back a file
  * deleted since. Answers as revert does; 404 `not_found` when `seq` has no such file. Only where
  * changes are saved directly (409 `checkout_required` otherwise).
+ *
+ * `base_sha256` is the version the member sees at `path` now, `null` when there is no such file
+ * (KOBE-1203, SV2): 409 `commit_conflict` when it is another one.
  */
 export const restoreProjectFileRequestSchema = z.strictObject({
   path: workspacePathSchema,
+  base_sha256: sha256HexSchema.nullable(),
   message: messageSchema.optional(),
 });
 export type RestoreProjectFileRequest = z.infer<typeof restoreProjectFileRequestSchema>;

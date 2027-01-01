@@ -114,6 +114,19 @@ describe("a proposed edit to a project file (ac-1, ac-2)", () => {
     expect(screen.getByText("Committed")).toBeTruthy();
   });
 
+  it("is saved, not committed, in a project that saves directly (KOBE-1203)", async () => {
+    Object.assign(must(fake.projects[0]), { save_mode: "direct" });
+    openApp(fake, threadWith(projectEdit()));
+    await waitFor(() => expect(screen.getByText(/plan\.md in Budget/)).toBeTruthy());
+    expect(await screen.findByText("Nothing is changed until you accept it.")).toBeTruthy();
+    const user = await review("Review the proposed edit to plan.md");
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByText(/Saved as version #4/)).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(screen.queryByText(/commit/i)).toBeNull();
+    expect(screen.queryByLabelText(/commit/i)).toBeNull();
+  });
+
   it("says so when the file changed after the proposal", async () => {
     fake.nextFromProposal = {
       status: 409,

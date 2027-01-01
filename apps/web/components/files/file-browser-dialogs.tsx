@@ -4,13 +4,17 @@ import type { FileEntry } from "../../lib/files/api";
 import { parentPath } from "../../lib/files/format";
 import { baseName, joinPath } from "../../lib/files/tree";
 import type { Project, ProjectsApi } from "../../lib/projects/api";
-import { ConfirmDelete, MoveForm, RenameForm } from "./file-dialogs";
+import { ConfirmDelete, deleteText, MoveForm, RenameForm } from "./file-dialogs";
+import type { SeenFile } from "../../lib/projects/direct-files";
+import type { DirectAccess } from "../../lib/projects/direct-files-api";
+import { DirectDelete } from "./direct-dialogs";
 import { PromoteDialog } from "./promote-dialog";
 import type { Dialog } from "./use-file-actions";
 
 /** The file browser's open dialog, if any: delete, rename, promote to project, or move. */
 export function FileBrowserDialog({
   dialog,
+  direct,
   busy,
   checkedOut,
   folders,
@@ -21,11 +25,13 @@ export function FileBrowserDialog({
   onClose,
 }: {
   readonly dialog: Dialog;
+  /** Saving directly (KOBE-1203): Delete says what it deletes there, and for whom. */
+  readonly direct?: DirectAccess | undefined;
   readonly busy: boolean;
   readonly checkedOut: ReadonlySet<string> | undefined;
   readonly folders: readonly FileEntry[];
   readonly projectsApi: ProjectsApi;
-  onRemove(entry: FileEntry): void;
+  onRemove(entry: FileEntry, seen?: readonly SeenFile[]): void;
   onMove(from: string, to: string, verb: "Moved" | "Renamed"): void;
   onPromoted(entry: FileEntry, project: Project): void;
   onClose(entry: FileEntry): void;
@@ -33,15 +39,29 @@ export function FileBrowserDialog({
   if (dialog === null) return null;
   const { entry } = dialog;
   switch (dialog.kind) {
-    case "delete":
+    case "delete": {
+      const target = direct?.targetOf(entry.path);
+      if (direct !== undefined && target !== undefined) {
+        return (
+          <DirectDelete
+            entry={entry}
+            target={target}
+            files={direct.files}
+            busy={busy}
+            onConfirm={(seen) => onRemove(entry, seen)}
+            onCancel={() => onClose(entry)}
+          />
+        );
+      }
       return (
         <ConfirmDelete
-          entry={entry}
+          text={deleteText(entry)}
           busy={busy}
           onConfirm={() => onRemove(entry)}
           onCancel={() => onClose(entry)}
         />
       );
+    }
     case "rename":
       return (
         <RenameForm

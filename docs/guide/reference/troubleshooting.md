@@ -123,7 +123,15 @@ fixes its model.
 
 **I can't save a file.** It is read-only: a project file you have not checked out, a project where
 you are a reader, or an attachment under `uploads/`. Use **Save As** to save a copy in My files,
-or **Check out to edit** if you are an editor.
+or **Check out to edit** if you are an editor. (Where a project saves directly there is no checkout:
+editors and owners just save.)
+
+**"Someone else changed … since you opened it" in a project.** Your text is not saved yet and not
+lost. Choose **Compare**, **Save as a copy** or **Replace**; see
+[Save in a project that saves directly](../files/file-editor.md#save-in-a-project-that-saves-directly).
+
+**I can't change a project to Save directly.** Someone has changes they have not committed; the
+message names them. Ask them to commit or discard, then try again.
 
 **"Nothing was saved" when I pressed Save.** The file changed since you opened it. Choose
 **Compare**, **Keep mine** or **Take theirs**. Nothing was overwritten.

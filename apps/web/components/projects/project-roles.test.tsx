@@ -321,6 +321,8 @@ describe("history and working copies (CM7, CM8; ac-1)", () => {
         true,
       ),
     );
+    const revert = calls.find((c) => c.url.endsWith("/commits/2/revert"));
+    expect(JSON.parse(String(revert?.body))).toEqual({});
     // An editor is not shown the working copies (owners and admins only).
     expect(calls.some((c) => c.url.endsWith("/checkouts"))).toBe(false);
   });

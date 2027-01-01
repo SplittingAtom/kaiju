@@ -21,7 +21,8 @@ const HEAD_TTL_MS = 10_000;
  * when the workspace says its projects changed (KOBE-599), so heads are never older than that.
  *
  * A shared folder (KOBE-1204) lists the same way, and its files also open and download from its
- * latest version when they are not in the member's sandbox: reading one needs no conversation.
+ * latest version when they are not in the member's sandbox: reading one needs no conversation. A
+ * write drops the lists read before it.
  */
 export type ProjectHeadsApi = FilesApi & {
   /** Drops the cached head lists (a project changed, KOBE-599): the next listing reads them. */
@@ -88,9 +89,50 @@ export function useProjectHeads(api: FilesApi): ProjectHeadsApi {
       frames.set(path, projectCommitFrameUrl(folder.id, seq, inside, api.teamId));
       return fromVersion(current.commits, folder.id, seq, inside);
     };
+    const { direct } = api;
+    /** The HTML page at `path` is served from version `seq` from now on, when it was from one. */
+    const reframe = (path: string, id: string, seq: number) => {
+      const slug = projectSlugOf(path);
+      if (slug === undefined || !frames.has(path)) return;
+      frames.set(path, projectCommitFrameUrl(id, seq, insideOf(path, slug), api.teamId));
+    };
+    /** A write: the lists read before it are old, whatever it answered (KOBE-1204). */
+    const writing = async <T>(write: Promise<T>): Promise<T> => {
+      const res = await write;
+      cache.clear();
+      return res;
+    };
     return {
       ...api,
       forget: () => cache.clear(),
+      save: async (path, base, text, proposal) => {
+        const res = await writing(api.save(path, base, text, proposal));
+        const at = direct?.targetOf(path);
+        if (res.ok && at !== undefined && frames.has(path)) {
+          const history = await latest.current?.commits.history(at.id);
+          const seq = history?.ok ? history.data.commits[0]?.seq : undefined;
+          if (seq !== undefined) reframe(path, at.id, seq);
+        }
+        return res;
+      },
+      // Take theirs shows the version it downloads, so the page comes from that one too.
+      direct: direct && {
+        ...direct,
+        commits: {
+          ...direct.commits,
+          downloadAt: (id, seq, inside) => {
+            for (const path of frames.keys()) {
+              const at = direct.targetOf(path);
+              if (at?.id === id && at.path === inside) reframe(path, id, seq);
+            }
+            return direct.commits.downloadAt(id, seq, inside);
+          },
+        },
+      },
+      upload: (folder, file) => writing(api.upload(folder, file)),
+      remove: (path, seen) => writing(api.remove(path, seen)),
+      move: (from, to) => writing(api.move(from, to)),
+      createFolder: (folder, name) => writing(api.createFolder(folder, name)),
       frameUrl: (path) => frames.get(path),
       read: (path, maxBytes, wholeOnly) =>
         orFromFolder(path, api.read(path, maxBytes, wholeOnly), (commits, id, seq, inside) =>

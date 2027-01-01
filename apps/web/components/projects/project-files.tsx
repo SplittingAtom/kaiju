@@ -2,6 +2,7 @@
 
 import { Trash2Icon } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import type { ApiResult } from "../../lib/api/client";
 import { worded, type Project, type ProjectFile } from "../../lib/projects/api";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
@@ -28,7 +29,9 @@ import {
   useEntityPanel,
 } from "../ui/console";
 
-import { useProjectsApi, useRoster } from "./use-projects";
+import { wordedConflict } from "../../lib/projects/direct-files-api";
+import { savesDirectly } from "../../lib/projects/workspace";
+import { useDirectFiles, useProjectsApi, useRoster } from "./use-projects";
 
 /** The list's heading: focus lands here when a delete empties the list. */
 const HEADING = "project-files";
@@ -54,6 +57,8 @@ export function ProjectFiles({
   const { state, reload } = useResource(() => api.files(project.id));
   const roster = useRoster();
   const mutation = useMutation();
+  const direct = useDirectFiles();
+  const saves = savesDirectly(project);
   const editable = canManage && project.archivedAt === null;
   const picker = useRef<HTMLInputElement>(null);
   const [folder, setFolder] = useState("");
@@ -71,12 +76,28 @@ export function ProjectFiles({
     panel.create(opener);
   }
 
+  /** One version with the file; a name that is taken is never replaced here (Files does). */
+  async function addDirectly(file: File, into: string): Promise<ApiResult<unknown>> {
+    const res = await direct.upload(project.id, into.replace(/^\/+|\/+$/g, ""), [file]);
+    if (res.status === "saved") return { ok: true, status: 200, data: undefined };
+    const error =
+      res.status === "error"
+        ? res.error
+        : { status: 409, code: "already_exists", message: "That is already there." };
+    return { ok: false, error };
+  }
+
   async function upload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const file = picker.current?.files?.[0];
     if (!file) return;
     const done = await mutation.run(
-      async () => worded(await api.uploadFile(project.id, file, folder.trim())),
+      async () =>
+        worded(
+          saves
+            ? await addDirectly(file, folder.trim())
+            : await api.uploadFile(project.id, file, folder.trim()),
+        ),
       () => `Added ${file.name}.`,
     );
     if (done) {
@@ -89,20 +110,25 @@ export function ProjectFiles({
     const yes = await confirm(
       {
         title: `Delete ${file.path} from this project?`,
-        description: "Members lose it at their next sync.",
+        description: saves
+          ? "It goes for everyone. Earlier versions stay in the History."
+          : "Members lose it at their next sync.",
         confirmLabel: "Delete file",
       },
       trigger,
     );
     if (!yes) return;
     const done = await mutation.run(
-      async () => worded(await api.removeFile(project.id, file.id)),
+      async () =>
+        worded<unknown>(
+          saves
+            ? wordedConflict(await direct.remove(project.id, [file]), "deleted")
+            : await api.removeFile(project.id, file.id),
+        ),
       () => `Deleted ${file.path}.`,
     );
-    if (done) {
-      focus.removed(file.id, index);
-      reload();
-    }
+    if (done) focus.removed(file.id, index);
+    if (done || saves) reload(); // a refused delete: someone changed the list
   }
 
   return (
@@ -113,7 +139,11 @@ export function ProjectFiles({
         count={state.status === "ready" ? state.data.length : null}
         {...(editable ? { addLabel: "Add a file", onAdd: openAdd } : {})}
         addRef={panel.addRef}
-        description={`The project's files at its latest commit. They appear read-only in your files under projects/${project.slug} while a conversation of yours is in the project; editors check the project out to change them and commit. Files an agent proposed and a person approved are marked below.`}
+        description={`${
+          saves
+            ? `The project's files now. They appear in your files under projects/${project.slug} while a conversation of yours is in the project; what an editor changes is saved for everyone.`
+            : `The project's files at its latest commit. They appear read-only in your files under projects/${project.slug} while a conversation of yours is in the project; editors check the project out to change them and commit.`
+        } Files an agent proposed and a person approved are marked below.`}
       />
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="files">
@@ -188,7 +218,11 @@ export function ProjectFiles({
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
         title="Add a file"
-        description="The upload is committed to the project; members get it at their next sync."
+        description={
+          saves
+            ? "The file is added for everyone in the project."
+            : "The upload is committed to the project; members get it at their next sync."
+        }
       >
         <form
           aria-label="Add a file"

@@ -10,6 +10,7 @@ import type { ApiError } from "../../lib/api/client";
 import type { FilesApi, ProposalRef } from "../../lib/files/api";
 import { sha256Hex } from "../../lib/files/editor";
 import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
+import { conflictOf, type SaveConflict } from "../../lib/projects/direct-save";
 import { describeFileError } from "../../lib/files/format";
 import { ErrorNotice } from "../admin/error-notice";
 import { BUTTON } from "./text-modes";
@@ -39,7 +40,9 @@ export function useReview(reviews: FileReviewStore, path: string) {
 }
 
 export type SaveState =
-  | { readonly status: "idle" | "saving" | "saved" | "conflict" }
+  | { readonly status: "idle" | "saving" | "saved" }
+  /** `conflict`: what a direct save found instead (KOBE-1203), with its own choices. */
+  | { readonly status: "conflict"; readonly conflict?: SaveConflict | undefined }
   | { readonly status: "error"; readonly error: ApiError };
 
 /** One save at a version; reports conflicts and errors, and the new version on success. */
@@ -64,7 +67,9 @@ export function useSave(
     }
     const conflict = res.error.code === "version_conflict";
     setState(
-      conflict ? { status: "conflict" } : { status: "error", error: describeFileError(res.error) },
+      conflict
+        ? { status: "conflict", conflict: conflictOf(res.error) }
+        : { status: "error", error: describeFileError(res.error) },
     );
     return conflict ? "conflict" : "error";
   };

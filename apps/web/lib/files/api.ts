@@ -4,6 +4,8 @@
  * caller's own, so no call names an owner. Entries are camelized by the client.
  */
 import type { SyncConflictView } from "./sync-conflicts";
+import type { SeenFile } from "../projects/direct-files";
+import type { DirectAccess } from "../projects/direct-files-api";
 import { createRebuildApi, type RebuildApi } from "../workspace/rebuild";
 import type { WorkspaceArea, WorkspaceSyncStatus } from "@kaiju/protocol";
 import {
@@ -85,7 +87,11 @@ export interface FilesApi {
   search(query: string, limit?: number, signal?: AbortSignal): Promise<ApiResult<FileSearchResult>>;
   download(path: string): Promise<ApiResult<Uint8Array>>;
   upload(folder: string, file: File): Promise<ApiResult<FileEntry>>;
-  remove(path: string): Promise<ApiResult<void>>;
+  /**
+   * `seen` (KOBE-1203): the files and versions the member saw when they chose Delete, used where
+   * changes are saved directly (paths inside that project); a newer version is never deleted.
+   */
+  remove(path: string, seen?: readonly SeenFile[]): Promise<ApiResult<void>>;
   /**
    * Moves or renames a file or folder to the full path `to` (KOBE-304). The server decides: a
    * clash is 409 `already_exists` (never overwritten), read-only areas 403 `read_only`.
@@ -151,6 +157,8 @@ export interface FilesApi {
    * is current (and the sandbox starts waking). List afterwards whatever the answer.
    */
   syncNow(): Promise<ApiResult<{ readonly status: WorkspaceSyncStatus }>>;
+  /** Saving directly (KOBE-1203), where the page has the chat's projects. */
+  readonly direct?: DirectAccess | undefined;
   /** The member's workspace volume lost with its server, and its rebuild (KOBE-739). */
   readonly rebuild: RebuildApi;
 }

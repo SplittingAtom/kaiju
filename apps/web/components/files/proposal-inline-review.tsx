@@ -30,7 +30,7 @@ import { ProposalTabs, VersionView, type VersionSource } from "./proposal-tabs";
 export const STALE_NOTE =
   "This file changed after the agent proposed the edit. Ask it to propose again.";
 export const NOT_ALLOWED_NOTES: Readonly<Record<string, string>> = {
-  moved: "This conversation is no longer in that project, so the edit cannot be committed there.",
+  moved: "This conversation is no longer in that project, so the edit cannot be saved there.",
   no_edit_access: "You no longer have edit access to this project.",
   archived: "This project is archived and read-only.",
   not_a_project_proposal: "This proposal is for your own files, not a project.",
@@ -168,12 +168,15 @@ export function ProposalInlineReview({
   proposal,
   threadId,
   projectName,
+  direct = false,
   onDone,
   onClose,
 }: {
   readonly proposal: ProposalView;
   readonly threadId: string | undefined;
   readonly projectName: string | undefined;
+  /** The project saves directly (KOBE-1203): Accept is a save, not a commit. */
+  readonly direct?: boolean | undefined;
   /** Accepted or discarded: the card shows the outcome. */
   readonly onDone: (outcome: ReviewOutcome) => void;
   readonly onClose: () => void;
@@ -191,7 +194,7 @@ export function ProposalInlineReview({
     setDecision({ status: "accepting" });
     if (project) {
       if (proposal.proposalId === undefined || threadId === undefined || !proposal.projectId) {
-        setDecision({ status: "failed", note: "This proposal is too old to commit. Ask again." });
+        setDecision({ status: "failed", note: "This proposal is too old to accept. Ask again." });
         return;
       }
       const res = await session.commits().commitFromProposal(proposal.projectId, {
@@ -221,7 +224,7 @@ export function ProposalInlineReview({
           `Saved ${name} to your files.`
         ) : (
           <>
-            Committed as #{decision.seq}.{" "}
+            {direct ? "Saved as version" : "Committed as"} #{decision.seq}.{" "}
             <Link className="underline" href={`/me/projects/${proposal.projectId}#history`}>
               Open History
             </Link>
@@ -248,7 +251,7 @@ export function ProposalInlineReview({
         disabled={busy || base.status !== "ready"}
         onClick={() => void accept()}
       >
-        {busy ? (project ? "Committing…" : "Saving…") : "Accept"}
+        {busy ? (project && !direct ? "Committing…" : "Saving…") : "Accept"}
       </button>
       <button
         type="button"
@@ -304,7 +307,7 @@ export function ProposalInlineReview({
       {project && (
         <div className="flex flex-col gap-1">
           <label htmlFor={messageId} className={styles.fileMeta}>
-            Commit message
+            {direct ? "What changed" : "Commit message"}
           </label>
           <input
             id={messageId}
