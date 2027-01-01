@@ -67,7 +67,7 @@ async function deleteVolume(
     if (!pvc) return "ok";
     const provider = ctx.provider();
     if (!provider) return "unavailable";
-    await provider.deleteVolume(team, pvc);
+    await provider.deleteVolume(team, target.userId, pvc);
     await tx.execute(sql`
       UPDATE sandboxes SET pvc = NULL
        WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);

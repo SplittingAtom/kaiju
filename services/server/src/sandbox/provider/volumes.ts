@@ -9,7 +9,8 @@ import {
 } from "../manifests.js";
 import { inspectVolume, notReady, type VolumeHealth } from "../volume-loss.js";
 import { SandboxProvisioningError } from "./errors.js";
-import { CLAIM, POD, PVC, SANDBOX, WORKSPACE_PVC, str, workspacePvcName } from "./kube-objects.js";
+import { CLAIM, POD, PVC, SANDBOX, str, workspacePvcName } from "./kube-objects.js";
+import { markedOrNamedFor, ownedByClaim, ownerMark } from "./volume-ownership.js";
 import type { ProviderContext } from "./context.js";
 import type { SandboxProvider } from "./types.js";
 import type { DestroyResult, DiscardGuard, DiscardRefusal } from "./types.js";
@@ -28,6 +29,11 @@ const EXACT_DELETE_RETRIES = 4;
 
 /** KOBE-733: how long a new claim waits for a reclaimed volume of the same name to go. */
 const VOLUME_TERMINATING_WAIT_MS = 60_000;
+
+const notTheirs = (pvcName: string) =>
+  new SandboxProvisioningError(
+    `Volume ${pvcName} does not provably belong to this member and Workspace; not deleting it`,
+  );
 
 export type VolumeOps = Pick<
   SandboxProvider,
@@ -72,13 +78,25 @@ export function createVolumeOps(ctx: ProviderContext): VolumeOps {
     const sandboxName = str(claim, "status", "sandbox", "name") ?? name;
     const pvc = workspacePvcName(sandboxName);
     let kept: string | undefined;
-    if (options.retainVolume && (await kube.get(PVC(namespace, pvc)))) {
+    const volume = await kube.get(PVC(namespace, pvc));
+    // KOBE-1182: while the volume's owners still lead to this claim, record whose it is; once it
+    // is detached or its Sandbox is gone, only this lets it be deleted for the member.
+    const proven = volume && (await ownedByClaim(kube, volume, claim, sandboxName, team, userId));
+    const mark = proven ? { annotations: ownerMark(team, userId) } : {};
+    if (volume && !proven && !markedOrNamedFor(volume, team, userId)) {
+      logger.warn({ namespace, pvc }, "workspace volume's owner not proven; left unmarked");
+    }
+    if (options.retainVolume && volume) {
       // KOBE-1073: agent-sandbox re-adopts an unowned PVC that carries its tracking label; with
       // whenDeleted Retain (v1.0.15) it leaves it unowned. Older controllers prune the field.
       await retainOnDelete(namespace, sandboxName);
       // Before anything is deleted: the Sandbox's deletion would take the volume with it.
-      await kube.patch(PVC(namespace, pvc), { metadata: { ownerReferences: null } });
+      await kube.patch(PVC(namespace, pvc), { metadata: { ...mark, ownerReferences: null } });
       kept = pvc;
+    } else if (proven) {
+      await kube.patch(PVC(namespace, pvc), { metadata: mark }).catch((err: unknown) => {
+        if (!isKubeStatus(err, 404)) throw err;
+      });
     }
     // By UID (review g72-3): never a claim that replaced this one under the same name. Replaced
     // (review g72-4): stop before the pod and volume deletes, which go by name and would hit the
@@ -109,12 +127,16 @@ export function createVolumeOps(ctx: ProviderContext): VolumeOps {
     };
   };
 
-  const deleteVolume = async (team: TeamRef, pvcName: string): Promise<void> => {
-    if (!WORKSPACE_PVC.test(pvcName)) {
-      throw new SandboxProvisioningError(`${pvcName} is not a workspace volume; not deleting it`);
-    }
-    if (!(await deleteWithRetry(PVC(teamNamespaceName(team, settings), pvcName)))) {
-      throw new SandboxProvisioningError(`Volume ${pvcName} could not be deleted; retry`);
+  const deleteVolume = async (team: TeamRef, userId: string, pvcName: string): Promise<void> => {
+    assertTeamRef(team);
+    assertUserId(userId);
+    const target = PVC(teamNamespaceName(team, settings), pvcName);
+    const pvc = await kube.get(target);
+    if (!pvc) return; // already gone
+    if (!pvc.metadata.uid || !markedOrNamedFor(pvc, team, userId)) throw notTheirs(pvcName);
+    // Exactly the volume checked above, never one that replaced it under the same name.
+    if ((await deleteExact(target, pvc.metadata.uid, undefined)) === "replaced") {
+      throw new SandboxProvisioningError(`Volume ${pvcName} was replaced; retry`);
     }
   };
 
@@ -207,15 +229,19 @@ export function createVolumeOps(ctx: ProviderContext): VolumeOps {
     assertTeamRef(team);
     assertUserId(userId);
     const { namespace, sandboxName, pvcName } = await workspaceVolumeOf(team, userId);
-    if (!WORKSPACE_PVC.test(pvcName)) {
-      throw new SandboxProvisioningError(`${pvcName} is not a workspace volume; not deleting it`);
-    }
     // Read once; every delete below names these objects by UID.
     const claim = await kube.get(CLAIM(namespace, claimName(userId)));
     const pvc = await kube.get(PVC(namespace, pvcName));
     const pod = await kube.get(POD(namespace, sandboxName));
     const refused = refusal(claim, pvc, guard);
     if (refused) return { pvc: pvcName, refused };
+    if (
+      pvc &&
+      !markedOrNamedFor(pvc, team, userId) &&
+      !(await ownedByClaim(kube, pvc, claim, sandboxName, team, userId))
+    ) {
+      throw notTheirs(pvcName);
+    }
     const stuck = await onDeadNode(pod);
     // The claim (its Sandbox goes with it by owner reference), the pod (at once when it sits on a
     // dead node: it could never finish terminating), then the volume itself.

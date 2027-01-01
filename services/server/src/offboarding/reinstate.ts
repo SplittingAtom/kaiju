@@ -30,7 +30,7 @@ export async function reinstateReturning(
     if (row.pvc) {
       const provider = ctx.provider();
       if (!provider) return false;
-      await provider.deleteVolume(team, row.pvc);
+      await provider.deleteVolume(team, target.userId, row.pvc);
     }
     await tx.execute(sql`
       DELETE FROM sandboxes WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);

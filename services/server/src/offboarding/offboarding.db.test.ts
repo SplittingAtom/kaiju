@@ -40,7 +40,9 @@ class FakeProvider implements OffboardProvider {
     return { sandboxId: randomUUID(), pvc: `workspace-u-${userId}` };
   }
 
-  async deleteVolume(_team: unknown, pvc: string) {
+  async deleteVolume(_team: unknown, userId: string, pvc: string) {
+    // The provider refuses a volume that is not this member's (KOBE-1182).
+    if (pvc !== `workspace-u-${userId}`) throw new Error(`${pvc} is not ${userId}'s`);
     if (this.failDelete) throw new Error("Kubernetes API unavailable");
     this.deletedVolumes.push(pvc);
   }

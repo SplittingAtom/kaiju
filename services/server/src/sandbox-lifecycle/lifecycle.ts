@@ -441,7 +441,7 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
       await destroySandbox(team, target.userId, { retainVolume: false });
       // The volume normally goes with its Sandbox (owner reference); delete it by name as well.
       if (locked.pvc) {
-        await deleteVolume(team, locked.pvc).catch((err: unknown) =>
+        await deleteVolume(team, target.userId, locked.pvc).catch((err: unknown) =>
           log.warn({ err, team_id: target.teamId }, "reclaim: volume delete failed; left to GC"),
         );
       }
