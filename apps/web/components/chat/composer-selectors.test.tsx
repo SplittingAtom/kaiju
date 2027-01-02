@@ -94,8 +94,9 @@ describe("the composer's selectors (ac-2)", { timeout: 30_000 }, () => {
     await within(bar).findByRole("group", { name: "Thinking level for this conversation" });
     const names = controlNames(bar);
     // KOBE-556: the thinking level is a row of pills, one per level the team allows.
-    expect(names.slice(0, 6)).toEqual([
+    expect(names.slice(0, 7)).toEqual([
       "Add to your message",
+      "Shared folders",
       "Chat with: No agent",
       "Model for this conversation",
       "Off",
@@ -165,7 +166,12 @@ describe("narrow composers fold the selectors into one menu (ac-2)", { timeout: 
       }),
     ).toBeTruthy();
     // One line: the + menu, the selectors menu, then Send at the end.
-    expect(controlNames(bar)).toEqual(["Add to your message", "Agent and model", "Send"]);
+    expect(controlNames(bar)).toEqual([
+      "Add to your message",
+      "Shared folders",
+      "Agent and model",
+      "Send",
+    ]);
     const user = userEvent.setup();
     await user.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -284,7 +290,7 @@ describe(
       ).toBeTruthy();
       expect(gauge.className).toMatch(/\bms-auto\b/);
       expect(below.className).toMatch(/\bflex-wrap\b/);
-      expect(controlNames(bar)).toEqual(["Add to your message", "Send"]);
+      expect(controlNames(bar)).toEqual(["Add to your message", "Shared folders", "Send"]);
       expect(within(bar).queryByRole("button", { name: "Agent and model" })).toBeNull();
     });
 
@@ -317,7 +323,7 @@ describe(
       expect(model.closest("[hidden]")).toBeNull();
       expect(within(below).getByRole("group", THINKING)).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Agent and model" })).toBeNull();
-      expect(controlNames(bar)).toEqual(["Add to your message", "Send"]);
+      expect(controlNames(bar)).toEqual(["Add to your message", "Shared folders", "Send"]);
     });
 
     it("ac-1: Tab goes +, Send, then Model and Thinking below (review LOW-7; no agent chip, KOBE-941)", async () => {

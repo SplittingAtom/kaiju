@@ -14,6 +14,7 @@ import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/d
 import { COPIED } from "../../lib/projects/direct-files-api";
 import { conflictOf } from "../../lib/projects/direct-save";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
+import { visible } from "../../lib/security/visible";
 import { toast } from "../../lib/ui/toast";
 import type { ProjectRef } from "../projects/project-work";
 import { where } from "./file-browser-parts";
@@ -52,6 +53,7 @@ export function useFileActions({
   onMoved,
   onPromoted,
   onMoveHere,
+  conversationName = "this conversation",
   onWritten,
   onFolderMade,
 }: {
@@ -64,6 +66,8 @@ export function useFileActions({
   readonly onMoved: ((from: string, to: string) => void) | undefined;
   readonly onPromoted: ((project: ProjectRef) => void) | undefined;
   readonly onMoveHere: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
+  /** The conversation the rail acts on, for what it says it did. */
+  readonly conversationName?: string | undefined;
   /** A change went through: what was read before it is old. */
   readonly onWritten?: (() => void) | undefined;
   /** A shared folder was made, from `from` of My files or from a project (KOBE-1205). */
@@ -289,7 +293,25 @@ export function useFileActions({
     if (refused !== undefined) {
       return setActionError({ status: 0, code: "client_error", message: refused });
     }
-    setNotice(`Moved this conversation to ${ref.name}`);
+    setNotice(`Moved ${conversationName} to ${ref.name}`);
+  };
+
+  /** A shared folder attached to or taken off the conversation on screen (KOBE-1209). */
+  const attachHere = async (
+    folder: Pick<Project, "id" | "name">,
+    attach: boolean,
+    set: ((folderId: string, attach: boolean) => Promise<string | undefined>) | undefined,
+  ) => {
+    start();
+    const refused = await set?.(folder.id, attach);
+    if (refused !== undefined) {
+      return setActionError({ status: 0, code: "client_error", message: refused });
+    }
+    setNotice(
+      attach
+        ? `Attached ${visible(folder.name)} to ${conversationName}`
+        : `Detached ${visible(folder.name)} from ${conversationName}`,
+    );
   };
 
   /** A note instead of an action (a refused drop, a file that opens nowhere). */
@@ -319,6 +341,7 @@ export function useFileActions({
     folderMade,
     madeAway,
     moveHere,
+    attachHere,
     note,
   };
 }

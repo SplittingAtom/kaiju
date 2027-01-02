@@ -76,6 +76,11 @@ export const createThreadBodySchema = z.strictObject({
     .optional(),
   /** Shared folders attached before the first message (KOBE-1208, AT2), besides the marked ones. */
   folder_ids: folderIdsSchema.optional(),
+  /**
+   * Of the folders marked for new conversations, only these (KOBE-1209): the ones the member saw and
+   * did not take off. Absent: all of them (AT9). One that is not marked now is left out.
+   */
+  marked_folder_ids: folderIdsSchema.optional(),
 });
 export type CreateThreadBody = z.infer<typeof createThreadBodySchema>;
 

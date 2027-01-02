@@ -7,7 +7,7 @@ import { renameBlocker } from "../../lib/chat/thread-commands";
 import type { ThreadState } from "../../lib/chat/thread-state";
 import { useBindCommands } from "../shell/command-bindings";
 import { ProjectTitleMenu } from "./project-title-menu";
-import { useDraftProjectState, useProjectName } from "./use-draft-project";
+import { useNewDraft, useProjectName } from "./use-draft-project";
 import { usePaneDocumentTitle } from "./pane-titles";
 import { THREAD_TITLE_ID, usePaneDomId } from "./pane-context";
 
@@ -68,7 +68,7 @@ export function ThreadTitle({
   const named = listed || state.summary?.title || null;
   const draft_ = state.threadId === null;
   // NC1: a conversation not created yet says which project it will be in.
-  const { projectId } = useDraftProjectState();
+  const { projectId } = useNewDraft();
   // TT1: a created conversation in a project reads "<Project> / <name>".
   const threadProject = draft_ ? null : (state.summary?.projectId ?? null);
   const projectName = useProjectName(draft_ ? projectId : threadProject);

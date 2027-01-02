@@ -7,6 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, type ComponentProps } from "react";
 import { createChatApi } from "../../lib/chat/api";
+import { announceWorkspaceFeed } from "../../lib/files/page-events";
 import { ChatSession } from "../../lib/chat/session";
 import { ChatSessionContext } from "./chat-session-context";
 import { ChatWorkspace } from "./chat-workspace";
@@ -51,6 +52,7 @@ export function ChatSessionHost({
     [teamId, fetchFn, eventSource, newKey, reopenDelayMs, uploadTransport, threadListSync],
   );
   useEffect(() => () => session.dispose(), [session]);
+  useEffect(() => announceWorkspaceFeed(teamId, session.workspaceEvents), [teamId, session]);
   return (
     <ChatSessionContext.Provider value={session}>
       <Suspense fallback={null}>

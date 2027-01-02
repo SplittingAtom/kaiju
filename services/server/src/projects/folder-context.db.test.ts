@@ -148,6 +148,7 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["PUT", `/v1/projects/${projectId}/folders/${mine.id}`, {}],
       ["DELETE", `/v1/projects/${projectId}/folders/${mine.id}`],
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
+      ["POST", "/v1/threads", { marked_folder_ids: [] }],
       // KOBE-1205: nor share a folder of My files or copy a project to a shared folder.
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X", kind: "folder" }],
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],

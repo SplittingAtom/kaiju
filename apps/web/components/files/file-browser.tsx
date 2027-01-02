@@ -47,7 +47,7 @@ import { FileBrowserDialog } from "./file-browser-dialogs";
 import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
 import { useFileActions } from "./use-file-actions";
-import { useTreeFocus } from "./use-tree-focus";
+import { requestFor, useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
 import {
@@ -55,6 +55,8 @@ import {
   FoldersStatus,
   folderTreeActions,
   useFoldersInTree,
+  withFolderLinks,
+  type FoldersHere,
 } from "../folders/folders-in-tree";
 import { NotesSection } from "../memory/notes-section";
 import { RailSlot } from "../shell/shell-slots";
@@ -112,6 +114,10 @@ type FileBrowserProps = {
    * on screen is the member's own; the answer is why it could not move, or undefined once it did.
    */
   readonly onMoveHere?: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
+  /** The shared folders of the conversation on screen, or of the new one (KOBE-1209). */
+  readonly conversationFolders?: FoldersHere | null | undefined;
+  /** What to call the conversation the rail acts on, where there are two (KOBE-1209). */
+  readonly conversationName?: string | undefined;
   /** The active workspace's name (the switcher's): the tree's top row (FP1). */
   readonly workspaceName?: string | undefined;
   /** Refresh files in the top row (KOBE-461): wakes and lists again (a new `wakeKey`). Absent: none. */
@@ -165,6 +171,8 @@ export function FileBrowser({
   showEditing = true,
   onNewConversationIn,
   onMoveHere,
+  conversationFolders = null,
+  conversationName,
   canCreateProjects = false,
   onPromoted,
   events,
@@ -244,7 +252,7 @@ export function FileBrowser({
     show: (path) => {
       sections?.onFolderMade?.();
       reveal(path);
-      focusRow(path);
+      focusRow(path, "folders");
     },
   });
   /** What the Shared Folders and Projects sections ask for a new folder (KOBE-1205). */
@@ -262,6 +270,7 @@ export function FileBrowser({
     onMoved,
     onPromoted,
     onMoveHere,
+    conversationName,
     onFolderMade: arrive,
   });
 
@@ -319,7 +328,9 @@ export function FileBrowser({
     onMention: onMention && act.mention,
     onOpenPage: (id) => navigate(`/me/folders/${id}`),
     usedIn: (entry) => usedInBindings(entry, fileThreads, fileLinks?.openThread),
+    here: conversationFolders,
   });
+  const isShared = (path: string) => sharedFolders.folderOf(path) !== undefined;
   const repoProject =
     repoPanel === null
       ? undefined
@@ -337,8 +348,8 @@ export function FileBrowser({
           tree={projectsTree}
           label="Projects"
           idPrefix="kaiju-projects-row"
-          actions={projectActions}
-          focusRequest={focusRequest}
+          actions={withFolderLinks(projectActions, folderActions, sharedFolders)}
+          focusRequest={requestFor("projects", focusRequest, isShared)}
           onFocusChange={focusFrom.projects}
           header={() => (
             <>
@@ -412,7 +423,7 @@ export function FileBrowser({
           label="Shared folders"
           idPrefix="kaiju-folders-row"
           actions={folderActions}
-          focusRequest={focusRequest}
+          focusRequest={requestFor("folders", focusRequest, isShared)}
           onFocusChange={focusFrom.folders}
           header={() => <FoldersFilter work={sharedFolders} />}
         />

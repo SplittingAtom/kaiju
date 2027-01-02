@@ -45,12 +45,20 @@ export function ComposerFooterRow({
   );
 }
 
-export function ReadOnlyBanner({ footer }: { readonly footer?: ReactNode }) {
+export function ReadOnlyBanner({
+  footer,
+  folders,
+}: {
+  readonly footer?: ReactNode;
+  /** What the conversation has attached (KOBE-1209). */
+  readonly folders?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1">
       <p className={styles.banner} role="note">
         You are reading a shared conversation. Fork it to ask the agent something of your own.
       </p>
+      {folders}
       <ComposerFooterRow hint={null} footer={footer} />
     </div>
   );
@@ -159,6 +167,7 @@ export function ComposerToolbar({
   steer,
   steerUnavailable,
   sendDisabled,
+  folders,
 }: {
   readonly filePicker: RefObject<HTMLInputElement | null>;
   readonly onPick: (e: ChangeEvent<HTMLInputElement>) => void;
@@ -177,6 +186,8 @@ export function ComposerToolbar({
   /** Why Steer can't send right now, or undefined when it can. */
   readonly steerUnavailable: string | undefined;
   readonly sendDisabled: boolean;
+  /** The shared folders' button (KOBE-1209). */
+  readonly folders?: ReactNode;
 }) {
   return (
     <div data-composer-toolbar className="flex min-w-0 items-center gap-1.5">
@@ -195,6 +206,7 @@ export function ComposerToolbar({
         threadRunning={running}
         onAttach={() => filePicker.current?.click()}
       />
+      {folders}
       {started ? (
         <span className="flex-1" />
       ) : (
