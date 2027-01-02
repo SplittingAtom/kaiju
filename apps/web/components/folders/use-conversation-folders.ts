@@ -1,7 +1,7 @@
 "use client";
 
 import { ATTACHED_FOLDERS_MAX } from "@kaiju/protocol";
-import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { EMPTY_DRAFT } from "../../lib/chat/new-drafts";
 import type { ThreadSummary } from "../../lib/chat/types";
 import type { AttachPlace } from "../../lib/folders/attached-api";
@@ -41,6 +41,11 @@ export interface ConversationFolders {
   /** False until the lists that say what is attached are read. */
   readonly ready: boolean;
   readonly folders: readonly ConversationFolder[];
+  /**
+   * A new conversation whose folder list could not be read: it starts with every folder that
+   * attaches to new conversations, and none can be shown. Reads the list again.
+   */
+  readonly retry?: (() => void) | undefined;
   /** Folders the conversation itself can have. */
   readonly limit: number;
   readonly draft: boolean;
@@ -87,6 +92,9 @@ export function useConversationFolders(
   const foldersRead = ctx?.foldersStatus === "ready";
   // A refused send: the lists here are old. A folder that is gone can't be taken off by hand.
   const issue = draft.folderIssue;
+  /** Read at least once: after a later failure the last list stays, and is what is sent. */
+  const known = useRef(false);
+  if (foldersRead) known.current = true;
   const reload = ctx?.reload;
   useEffect(() => {
     if (issue !== null) reload?.();
@@ -106,10 +114,7 @@ export function useConversationFolders(
     async (folderId: string, attach: boolean): Promise<string | undefined> => {
       if (session === null || attached === undefined) return undefined;
       if (threadId === null) {
-        const marked = [...(folders?.values() ?? [])].some(
-          (f) => f.id === folderId && f.attachToNew === true,
-        );
-        session.drafts.setFolder(draftKey, folderId, attach, marked);
+        session.drafts.setFolder(draftKey, folderId, attach);
         return undefined;
       }
       const refused = await attached.change({ kind: "thread", id: threadId }, folderId, attach);
@@ -123,6 +128,8 @@ export function useConversationFolders(
   return {
     ready: threadId === null ? ctx.foldersStatus === "ready" : own?.status === "ready",
     folders: shown,
+    retry:
+      threadId === null && ctx.foldersStatus === "error" && !known.current ? reload : undefined,
     limit: own?.limit ?? ATTACHED_FOLDERS_MAX,
     draft: threadId === null,
     sending: threadId === null && draft.sending,

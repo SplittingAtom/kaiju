@@ -91,8 +91,8 @@ describe("a new conversation's folders", () => {
 
   it("are the marked ones not taken off, those attached here and the project's", () => {
     const drafts = new NewDraftStore();
-    drafts.setFolder("new", "a", false, true);
-    drafts.setFolder("new", "b", true, false);
+    drafts.setFolder("new", "a", false);
+    drafts.setFolder("new", "b", true);
     const project = [{ ...folder("c"), description: "", sources: ["project"] as const }];
     expect(
       draftConversationFolders(all, drafts.get("new"), project).map((f) => [f.id, f.sources]),
@@ -100,14 +100,14 @@ describe("a new conversation's folders", () => {
       ["b", ["conversation"]],
       ["c", ["marked", "project"]],
     ]);
-    drafts.setFolder("new", "a", true, true);
-    expect(drafts.get("new")).toMatchObject({ added: ["b"], removed: [] });
+    drafts.setFolder("new", "a", true);
+    expect(drafts.get("new")).toMatchObject({ added: ["b", "a"], removed: [] });
   });
 
   it("stay off once taken off, also when the folder is marked afterwards", () => {
     const drafts = new NewDraftStore();
-    drafts.setFolder("new", "b", true, false);
-    drafts.setFolder("new", "b", false, false);
+    drafts.setFolder("new", "b", true);
+    drafts.setFolder("new", "b", false);
     const marked = all.map((f) => ({ ...f, attachToNew: true }));
     expect(draftConversationFolders(marked, drafts.get("new"), []).map((f) => f.id)).toEqual([
       "a",

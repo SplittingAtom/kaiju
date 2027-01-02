@@ -136,7 +136,6 @@ export class ChatSession {
   readonly draftConnectors = new DraftConnectorStore();
   /** The project and shared folders of the conversations not created yet, per draft (KOBE-1209). */
   readonly drafts = new NewDraftStore();
-  /** What the first send takes marked folders off a conversation with (KOBE-1209). */
   /** MCP Apps `ui/message` items as chips per composer draft (KOBE-490); never sent by themselves. */
   readonly appItems = new AppItemStore();
   /** The composers' texts by draft, for a draft handed to the other pane (KOBE-940). */

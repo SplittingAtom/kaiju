@@ -72,7 +72,8 @@ export function ComposerFolderChips({
   readonly onRemoved: () => void;
 }) {
   if (conversation === null || !conversation.draft) return null;
-  if (conversation.folders.length === 0 && conversation.issue === null) return null;
+  const { folders, issue, retry } = conversation;
+  if (folders.length === 0 && issue === null && retry === undefined) return null;
   return (
     <Suspense fallback={null}>
       <DraftFolderChips conversation={conversation} onRemoved={onRemoved} />

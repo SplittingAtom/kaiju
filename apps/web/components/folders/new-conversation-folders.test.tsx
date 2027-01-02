@@ -239,6 +239,109 @@ describe("while the conversation is being created", () => {
   });
 });
 
+describe("the pane that sent is gone or went on", { timeout: 30_000 }, () => {
+  const closePane = async (which: Which) => {
+    await user.click(within(pane(which)).getByRole("button", { name: "Close this pane" }));
+    await waitFor(() => expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull());
+  };
+  const go = (search: string) =>
+    act(() => {
+      window.history.pushState(null, "", `/${search}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  /** Brand taken off and "Plan" sent from the second pane; the creation waits. */
+  const sendFromSecond = async () => {
+    mark(brand);
+    mark(legal);
+    const hold = holdCreation();
+    openApp(fake);
+    await splitNew();
+    await takeOff("secondary", "Brand");
+    await write("secondary", "Plan{Enter}");
+    await waitFor(() => expect(hold.asked()).toBe(true));
+    return hold;
+  };
+
+  it("the first pane closed, then refused: text, choices and error are in the one left", async () => {
+    const hold = await sendFromSecond();
+    await closePane("primary");
+    await write("primary", "And more");
+    await act(async () => hold.release(refusal()));
+    await waitFor(async () => expect((await input("primary")).value).toBe("Plan\nAnd more"), WAIT);
+    expect(await within(pane("primary")).findByText(/Kaiju had a problem/)).toBeTruthy();
+    expect(chipNames("primary")).toEqual(["Legal"]);
+  });
+
+  it("its pane closed and another split opened, then refused: that one gets them", async () => {
+    const hold = await sendFromSecond();
+    await closePane("secondary");
+    await splitNew();
+    await act(async () => hold.release(refusal()));
+    await waitFor(async () => expect((await input("secondary")).value).toBe("Plan"), WAIT);
+    expect(await within(pane("secondary")).findByText(/Kaiju had a problem/)).toBeTruthy();
+    expect(chipNames("secondary")).toEqual(["Legal"]);
+    expect((await input("primary")).value).toBe("");
+  });
+
+  it("Back to a conversation and to a new one before it is created: that one starts fresh", async () => {
+    mark(brand);
+    const report = fake.addThread("Report");
+    const hold = holdCreation();
+    openApp(fake, report);
+    await screen.findByRole("button", { name: /^Shared folders/ }, WAIT);
+    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    await takeOff("primary", "Brand");
+    await write("primary", "Plan{Enter}");
+    await waitFor(() => expect(hold.asked()).toBe(true));
+    go(`?thread=${report}`);
+    await screen.findByRole("button", { name: "Shared folders" });
+    await act(async () => hold.release());
+    await waitFor(() => expect(posted()).toHaveLength(1), WAIT);
+    go("");
+    await waitFor(() => expect(chipNames("primary")).toEqual(["Brand"]), WAIT);
+    await takeOff("primary", "Brand");
+    expect(chipNames("primary")).toEqual([]);
+  });
+
+  it("files sent from the second pane don't come back when the first one closes", async () => {
+    const hold = holdCreation();
+    const fileId = "00000000-0000-4000-8000-000000000001";
+    openApp(fake, undefined, async ({ file: { name, type, size } }) => ({
+      ok: true,
+      file: { fileId, name, mimeType: type, sizeBytes: size },
+    }));
+    await splitNew();
+    const file = new File(["a,b"], "sales.csv", { type: "text/csv" });
+    await user.upload(within(pane("secondary")).getByLabelText("Choose files to attach"), file);
+    await within(pane("secondary")).findByText("Ready", undefined, WAIT);
+    await write("secondary", "Plan{Enter}");
+    await waitFor(() => expect(hold.asked()).toBe(true));
+    await closePane("primary");
+    await within(pane("primary")).findByRole("button", { name: /Remove sales\.csv/ });
+    await act(async () => hold.release());
+    await waitFor(() => expect(posted()).toHaveLength(1), WAIT);
+    await waitFor(() =>
+      expect(within(pane("primary")).queryByRole("button", { name: /Remove sales/ })).toBeNull(),
+    );
+  });
+});
+
+it("an unreadable folder list: says that every marked folder comes, until it is read", async () => {
+  mark(brand);
+  const real = fake.fetch;
+  let broken = true;
+  Object.assign(fake, {
+    fetch: async (url: RequestInfo | URL, init?: RequestInit) =>
+      broken && String(url).includes("kind=folder") ? refusal() : real(url, init),
+  });
+  openApp(fake);
+  const note = await screen.findByText(/starts with every folder that attaches to new/, {}, WAIT);
+  broken = false;
+  await user.click(within(note).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(chipNames("primary")).toEqual(["Brand"]));
+  expect(screen.queryByText(/starts with every folder/)).toBeNull();
+});
+
 describe("marks of other people", () => {
   it("a folder taken off stays off when it is marked after the page read the list", async () => {
     openApp(fake);
@@ -252,6 +355,23 @@ describe("marks of other people", () => {
     await write("primary", "Plan{Enter}");
     await waitFor(() => expect(posted()).toHaveLength(1), WAIT);
     expect(foldersOf(threadOf(0))).toEqual([]);
+  });
+
+  it("one the member ticked stays when it is marked and the mark is taken off again", async () => {
+    openApp(fake);
+    await waitFor(() => pane("primary"), WAIT);
+    await user.click(await screen.findByRole("button", { name: "Shared folders" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Brand" }));
+    await user.keyboard("{Escape}");
+    mark(brand);
+    act(() => fake.workspaceEvents.bump("folders"));
+    await user.click(await screen.findByRole("button", { name: "Shared folders, 1 attached" }));
+    await screen.findByText("Attached to every new conversation", undefined, WAIT);
+    await user.keyboard("{Escape}");
+    must(fake.projects.find((p) => p["id"] === brand))["attach_to_new"] = false;
+    await write("primary", "Plan{Enter}");
+    await waitFor(() => expect(posted()).toHaveLength(1), WAIT);
+    expect(foldersOf(threadOf(0))).toEqual([brand]);
   });
 
   it("one the page never showed is not attached without a word", async () => {

@@ -6,6 +6,7 @@
  * until then the rail shows the first line of its first message (kept in the session only).
  */
 import type { RemoteThreadListAdapter } from "@assistant-ui/react";
+import { ATTACHED_FOLDERS_MAX } from "@kaiju/protocol";
 import type { ApiError, ApiResult } from "../api/client";
 import { NEW_DRAFT } from "./attachments";
 import type { DraftProjectIssue } from "./new-drafts";
@@ -203,10 +204,15 @@ export function createThreadListAdapter(
       const off = testChat ? [] : session.draftConnectors.take();
       // KOBE-1209: created with the folders the member saw: one marked since then is not among
       // them. A test chat shows none, and a list not read yet says nothing: the server adds all.
+      const composer = session.composerTexts.showing(newDraft);
       const sent = session.drafts.send(newDraft);
       const { projectId, added, removed } = sent.draft;
       const { marked } = sent;
-      const folderIds = testChat ? [] : added.filter((id) => marked?.includes(id) !== true);
+      // What the member ticked goes by itself, also when it is marked: the mark may end before the
+      // server creates this. At most as many as it takes, those that are not marked first.
+      const isMarked = (id: string) => marked?.includes(id) === true;
+      const ticked = [...added.filter((id) => !isMarked(id)), ...added.filter(isMarked)];
+      const folderIds = testChat ? [] : ticked.slice(0, ATTACHED_FOLDERS_MAX);
       const markedIds = testChat ? undefined : marked?.filter((id) => !removed.includes(id));
       const created = await unwrap(
         api.createThread(
@@ -236,7 +242,10 @@ export function createThreadListAdapter(
         }
         throw err;
       });
-      sent.created(created.threadId);
+      sent.created(
+        created.threadId,
+        (draft) => composer !== undefined && session.composerTexts.showing(draft) === composer,
+      );
       session.setProvisionalTitle(created.threadId, provisional);
       session.seed(created);
       return { remoteId: created.threadId, externalId: undefined };

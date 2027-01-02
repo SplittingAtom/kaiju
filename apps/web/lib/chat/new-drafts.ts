@@ -47,21 +47,34 @@ export interface DraftSend {
     readonly project?: DraftProjectIssue | null;
     readonly folders?: string | null;
   }): boolean;
-  /** It exists: its choices stay on screen until {@link NewDraftStore.arrived}. */
-  created(threadId: string): void;
+  /**
+   * It exists: its choices stay on screen until {@link NewDraftStore.arrived}. When its composer
+   * does not show that draft any more (`shown` of the draft's key), nobody arrives: it ends now.
+   */
+  created(threadId: string, shown: (draft: string) => boolean): void;
 }
 
 interface Entry {
   now: NewDraft;
   /** The conversation made of it. */
   threadId?: string;
-  /** The pane that sends it is gone: no composer will show that conversation. */
-  left?: boolean;
+}
+
+/** Follows a draft while its message is sent, since closing the first pane can move it. */
+export interface DraftTrack {
+  readonly key: string;
+  /** Another pane's draft took its place: what is under `key` is not its own any more. */
+  readonly replaced: boolean;
+  /** The pane that sends it is still there, whatever it shows. */
+  paneOpen(): boolean;
 }
 
 export class NewDraftStore {
   readonly #drafts = new Map<string, Entry>();
   readonly #listeners = new Set<() => void>();
+  readonly #tracks = new Set<{ key: string; replaced: boolean }>();
+  /** The panes on screen, by the key of their draft. */
+  readonly #panes = new Map<string, object>();
   #marked: readonly string[] | undefined;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -90,12 +103,12 @@ export class NewDraftStore {
     this.#change(draft, { projectId, projectIssue: null });
   }
 
-  /** `marked`: every new conversation gets the folder, unless it is taken off here. */
-  setFolder(draft: string, folderId: string, attached: boolean, marked: boolean): void {
+  /** A ticked folder is the member's own choice, also one that every new conversation gets. */
+  setFolder(draft: string, folderId: string, attached: boolean): void {
     const without = (ids: readonly string[]) => ids.filter((id) => id !== folderId);
     const { added, removed } = this.get(draft);
     this.#change(draft, {
-      added: attached && !marked ? [...without(added), folderId] : without(added),
+      added: attached ? [...without(added), folderId] : without(added),
       removed: attached ? without(removed) : [...without(removed), folderId],
       folderIssue: null,
     });
@@ -126,20 +139,45 @@ export class NewDraftStore {
   /** Its pane closes: the draft ends, unless it is being sent and may still be refused. */
   close(draft: string): void {
     const entry = this.#drafts.get(draft);
-    if (entry?.now.sending === true && entry.threadId === undefined) entry.left = true;
-    else this.end(draft);
+    if (entry?.now.sending !== true || entry.threadId !== undefined) this.end(draft);
   }
 
   /** A draft handed to the other pane (KOBE-940), also while it is being sent. */
   move(from: string, to: string): void {
+    for (const track of this.#tracks) {
+      if (track.key === to) track.replaced = true;
+      else if (track.key === from) track.key = to;
+    }
     const entry = this.#drafts.get(from);
     this.#drafts.delete(from);
     if (entry === undefined || entry.threadId !== undefined) this.#drafts.delete(to);
-    else {
-      entry.left = entry.now.sending;
-      this.#drafts.set(to, entry);
-    }
+    else this.#drafts.set(to, entry);
     this.#notify();
+  }
+
+  /** The pane of `draft` is on screen until the returned function is called. */
+  openPane(draft: string): () => void {
+    const pane = {};
+    this.#panes.set(draft, pane);
+    return () => {
+      if (this.#panes.get(draft) === pane) this.#panes.delete(draft);
+    };
+  }
+
+  /** Runs `work` with where the draft is meanwhile. */
+  async follow<T>(draft: string, work: (at: DraftTrack) => Promise<T>): Promise<T> {
+    const pane = this.#panes.get(draft);
+    const track = {
+      key: draft,
+      replaced: false,
+      paneOpen: () => pane !== undefined && this.#panes.get(draft) === pane,
+    };
+    this.#tracks.add(track);
+    try {
+      return await work(track);
+    } finally {
+      this.#tracks.delete(track);
+    }
   }
 
   /** The conversation is being created from `draft`, which can't change until that settles. */
@@ -157,10 +195,9 @@ export class NewDraftStore {
         this.#notify();
         return true;
       },
-      created: (threadId) => {
+      created: (threadId, shown) => {
         entry.threadId = threadId;
-        if (entry.left !== true) return;
-        for (const [key, held] of this.#drafts) if (held === entry) this.end(key);
+        for (const [key, held] of this.#drafts) if (held === entry && !shown(key)) this.end(key);
       },
     };
   }

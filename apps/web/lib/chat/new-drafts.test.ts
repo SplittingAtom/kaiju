@@ -6,8 +6,8 @@ describe("NewDraftStore", () => {
   const filled = () => {
     const drafts = new NewDraftStore();
     drafts.setProject("new", "p1");
-    drafts.setFolder("new", "a", true, false);
-    drafts.setFolder("new-2", "b", false, true);
+    drafts.setFolder("new", "a", true);
+    drafts.setFolder("new-2", "b", false);
     return drafts;
   };
 
@@ -15,7 +15,7 @@ describe("NewDraftStore", () => {
     const drafts = filled();
     drafts.end("new");
     expect(drafts.get("new")).toBe(EMPTY_DRAFT);
-    drafts.send("new").created("t1");
+    drafts.send("new").created("t1", () => true);
     drafts.arrived("new", "t1");
     expect(drafts.get("new-2")).toMatchObject({ removed: ["b"], sending: false });
   });
@@ -23,10 +23,10 @@ describe("NewDraftStore", () => {
   it("locks a draft while it is sent, and ends it once its conversation is on screen", () => {
     const drafts = filled();
     const sent = drafts.send("new");
-    drafts.setFolder("new", "a", false, false);
+    drafts.setFolder("new", "a", false);
     drafts.setProject("new", null);
     expect(drafts.get("new")).toMatchObject({ projectId: "p1", added: ["a"], sending: true });
-    sent.created("t1");
+    sent.created("t1", () => true);
     drafts.end("new", "t1");
     expect(drafts.get("new").added).toEqual(["a"]);
     drafts.arrived("new", "t1");
@@ -49,11 +49,11 @@ describe("NewDraftStore", () => {
     const drafts = filled();
     const first = drafts.send("new");
     drafts.end("new");
-    drafts.setFolder("new", "c", true, false);
+    drafts.setFolder("new", "c", true);
     expect(first.refused({ folders: "Why." })).toBe(false);
     expect(drafts.get("new")).toMatchObject({ added: ["c"], folderIssue: null });
     const second = drafts.send("new");
-    first.created("t1");
+    first.created("t1", () => true);
     drafts.arrived("new", "t1");
     expect(drafts.get("new").sending).toBe(true);
     expect(second.refused()).toBe(true);
@@ -79,13 +79,13 @@ describe("NewDraftStore", () => {
       const key = leave === "close" ? "new-2" : "new";
       const go = () => (leave === "close" ? drafts.close("new-2") : drafts.move("new-2", "new"));
       drafts.end("new-2");
-      drafts.setFolder("new-2", "b", false, true);
+      drafts.setFolder("new-2", "b", false);
       const made = drafts.send("new-2");
       go();
       expect(drafts.get(key).sending).toBe(true);
-      made.created("t1");
+      made.created("t1", () => false);
       expect(drafts.get(key)).toBe(EMPTY_DRAFT);
-      drafts.setFolder("new-2", "b", false, true);
+      drafts.setFolder("new-2", "b", false);
       const refused = drafts.send("new-2");
       go();
       expect(refused.refused()).toBe(true);

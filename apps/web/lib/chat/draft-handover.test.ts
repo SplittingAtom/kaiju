@@ -36,7 +36,7 @@ describe("handOverDraft (KOBE-940)", () => {
       "drafts:new-2->new",
     ]);
     expect(heard).toHaveBeenCalledOnce();
-    expect(texts.take("new")).toBe("keep me");
+    expect(texts.take("new")).toEqual({ text: "keep me" });
     expect(texts.take("new")).toBeUndefined();
   });
 
@@ -44,7 +44,7 @@ describe("handOverDraft (KOBE-940)", () => {
     const texts = new ComposerTexts();
     const s = stores();
     handOverDraft(texts, s, "new-2", "new");
-    expect(texts.take("new")).toBe("");
+    expect(texts.take("new")).toEqual({ text: "" });
     handOverDraft(texts, s, "new", "new");
     expect(texts.take("new")).toBeUndefined();
   });

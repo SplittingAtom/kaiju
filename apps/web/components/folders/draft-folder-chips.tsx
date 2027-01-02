@@ -52,6 +52,15 @@ export default function DraftFolderChips({
           ))}
         </ul>
       )}
+      {conversation.retry !== undefined && (
+        <p role="alert" className="m-0 px-1 text-xs">
+          The shared folders could not be read, so they can&apos;t be shown here. The conversation
+          starts with every folder that attaches to new conversations.{" "}
+          <button type="button" className="underline" onClick={conversation.retry}>
+            Try again
+          </button>
+        </p>
+      )}
       {conversation.issue !== null && (
         <p role="alert" className="text-destructive m-0 px-1 text-xs">
           {conversation.issue}
