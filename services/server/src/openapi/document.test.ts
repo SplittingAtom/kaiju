@@ -189,7 +189,7 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
   });
 
   it("describes exactly the promote-folder and copy-to-folder routes (KOBE-586, KOBE-1205)", () => {
-    const ours = (op: string) => /\/(from|copy-to)-folder$/.test(op);
+    const ours = (op: string) => /\/(from|copy-to)-folder(\/preview)?$/.test(op);
     expect(documented("/v1/projects").filter(ours)).toEqual(
       mountedOperations("/v1/projects", projectFromFolderRoutes(fakeDeps)),
     );

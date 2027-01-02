@@ -13,6 +13,7 @@ import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { createFilesApi } from "../../lib/files/api";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
+import type * as Toasts from "../../lib/ui/toast";
 import { must } from "../../lib/testing/must";
 import { openApp } from "../chat/testing";
 import { FileBrowser } from "../files/file-browser";
@@ -55,7 +56,7 @@ const held = () => {
 };
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("../../lib/ui/toast", async (original) => {
-  const real = await original<typeof import("../../lib/ui/toast")>();
+  const real = await original<typeof Toasts>();
   return { ...real, toast: { ...real.toast, ...toasts } };
 });
 const onMoved = vi.fn<(from: string, to: string) => void>();
