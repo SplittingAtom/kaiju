@@ -15,7 +15,7 @@ const REFUSED = new Set([403, 404]);
  *
  * - A switch the runtime made itself (`markSwitched`, from `onThreadIdChange`: a row chosen in the
  *   list, a first send) is on screen already, a render or two before its state names it: not
- *   awaited.
+ *   awaited. Nor is one the address asked for, once the runtime shows it (`usePaneRuntime`).
  * - A refusal (403, 404) ends the wait: the new conversation stands, under the list's notice. Any
  *   other failure (the network, 5xx) keeps it, with the error and Try again (`retry` clears the
  *   error; the opening box then asks the runtime to switch to the thread again).

@@ -437,6 +437,27 @@ describe("addresses, Back and reload (KOBE-452 ac-2)", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("kaiju-chat-main"));
   });
 
+  it("Close before the Workspace is known still returns to the last thread (KOBE-1214)", async () => {
+    const t = fake.addThread("Forecast");
+    rememberLastThread(fake.teamId, t);
+    const answer = fake.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(fake, "fetch").mockImplementation(async (input, init) => {
+      if (String(input).includes("/v1/me/teams")) await held;
+      return answer(input, init);
+    });
+    open("/admin/team");
+    const panel = await dialog("Team console");
+    await userEvent
+      .setup()
+      .click(within(panel).getByRole("button", { name: "Close Team console" }));
+    await waitFor(() => expect(panelEl()).toBeNull());
+    await act(async () => release());
+    expect(await screen.findByRole("heading", { level: 2, name: "Forecast" }, WAIT)).toBeTruthy();
+    expect(`${window.location.pathname}${window.location.search}`).toBe(`/?thread=${t}`);
+  });
+
   it("a link without a remembered thread opens the panel over a new conversation", async () => {
     open("/admin/team");
     await dialog("Team console");

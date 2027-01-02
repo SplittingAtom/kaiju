@@ -134,8 +134,13 @@ export class NewDraftStore {
    * when the pane goes to the conversation made of it (`next`): the draft is on screen until then.
    */
   end(draft: string, next?: string): void {
-    if (next !== undefined && this.#drafts.get(draft)?.threadId === next) return;
+    if (next !== undefined && this.became(draft, next)) return;
     if (this.#drafts.delete(draft)) this.#notify();
+  }
+
+  /** `threadId` was made of this draft, whose pane does not show it yet. */
+  became(draft: string, threadId: string): boolean {
+    return this.#drafts.get(draft)?.threadId === threadId;
   }
 
   /** Its pane closes: the draft ends, unless it is being sent and may still be refused. */
@@ -218,6 +223,6 @@ export class NewDraftStore {
 
   /** The pane's composer shows `threadId`: a draft that became it ends. */
   arrived(draft: string, threadId: string): void {
-    if (this.#drafts.get(draft)?.threadId === threadId) this.end(draft);
+    if (this.became(draft, threadId)) this.end(draft);
   }
 }
