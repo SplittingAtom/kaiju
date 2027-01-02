@@ -68,6 +68,7 @@ or close it:
 - **Shared Folders**: the folders the whole Workspace uses, with how many there are. Open a folder
   to see its files, and to change them if you can edit it; its **⋯** menu attaches it to the
   conversation. A project's own shared folders also show inside the project. **Manage shared folders** (the gear) opens their page and **New shared folder**
+  (the **+**) its form; without any folder the section shows **Share a folder**, which turns one
   of your folders into a shared one or creates an empty one. See [Shared folders](../files/workspaces-and-projects.md#shared-folders). In both
   sections the **+** shows only for team admins and contributors, who can create them.
 - **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
