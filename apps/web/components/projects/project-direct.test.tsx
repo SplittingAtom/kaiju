@@ -305,6 +305,33 @@ it("a Revert that ends after the member left History shows in the files (KOBE-12
   await screen.findByRole("rowheader", { name: /back\.md/ });
 });
 
+it("a Revert that fails after the member left History says so on the page (KOBE-1214)", async () => {
+  const revert = `POST /v1/projects/${P}/commits/1/revert`;
+  const message = "Someone saved a newer version.";
+  open(
+    {},
+    {
+      [`GET /v1/projects/${P}/commits/1`]: [200, { commit: commit(1), tree: [], diff: [] }],
+      [revert]: [409, { code: "commit_conflict", message, head_seq: 3 }],
+    },
+  );
+  const answerRevert = holdApi(revert);
+  const user = userEvent.setup();
+  await tab(user, "History");
+  await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+  await user.click(await screen.findByRole("button", { name: "Revert to #1" }));
+  await answerConfirm(/to #1\?/, "Revert");
+  await tab(user, "Overview");
+  await screen.findByRole("rowheader", { name: /plan\.md/ });
+  // (Other parts of this page have no answer here and say so.)
+  expect(screen.queryByText(message, { exact: false })).toBeNull();
+  answerRevert();
+  const said = await screen.findByText(message, { exact: false });
+  expect(said.closest("[role=alert]")).not.toBeNull();
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText(message, { exact: false })).toBeNull();
+});
+
 describe("words (ac-3, ac-5)", () => {
   it("has versions and no working copies where changes are saved directly", async () => {
     const calls = open();

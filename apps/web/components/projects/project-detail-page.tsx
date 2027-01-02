@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { lazy, Suspense, useEffect, useReducer, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { projectPermissions } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { isFolder } from "../../lib/projects/words";
@@ -30,6 +30,7 @@ import {
 import { changedIn, inputOf, ProjectForm } from "./project-form";
 import { ProjectFiles } from "./project-files";
 import { ProjectHistory } from "./project-history";
+import { useHistoryChanges } from "./use-history-changes";
 import { ProjectMembers } from "./project-members";
 import { ProjectStorage } from "./project-storage";
 import { ProjectThreads } from "./project-threads";
@@ -100,8 +101,7 @@ function ProjectView({
   const can = projectPermissions(access.role, project.myRole ?? undefined);
   // `#history` (the proposal card's "Open History" link) opens the History tab.
   const [tab, setTab] = useState("overview");
-  // The History may be gone when its change is through: the tab that shows now reads again.
-  const [filesVersion, filesChanged] = useReducer((n: number) => n + 1, 0);
+  const history = useHistoryChanges();
   const [suggestion, setSuggestion] = useState<string | null>(null);
   useEffect(() => {
     if (window.location.hash === "#history") setTab("history");
@@ -282,6 +282,7 @@ function ProjectView({
         </p>
       )}
       <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {history.notice}
       {copying && (
         <Suspense fallback={null}>
           <CopyToFolderDialog
@@ -347,7 +348,7 @@ function ProjectView({
           <ProjectFiles
             project={project}
             canManage={can.edit}
-            filesVersion={filesVersion}
+            filesVersion={history.version}
             onOtherSaveMode={onChanged}
           />
           <Suspense fallback={<p role="status">Loading the shared folders…</p>}>
@@ -357,12 +358,7 @@ function ProjectView({
           <ProjectThreads project={project} state={threads.state} />
         </TabsContent>
         <TabsContent value="history">
-          <ProjectHistory
-            project={project}
-            canRevert={can.edit}
-            filesVersion={filesVersion}
-            onFilesChanged={filesChanged}
-          />
+          <ProjectHistory project={project} canRevert={can.edit} changes={history} />
           {can.manage && !direct && <ProjectWorkingCopies project={project} />}
         </TabsContent>
         <TabsContent value="memory">

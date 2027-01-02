@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { lazy, Suspense, useCallback, useEffect, useReducer, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { projectPermissions, type ProjectEditAccess } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { wordedFolder, type FolderInput } from "../../lib/folders/api";
@@ -12,6 +12,7 @@ import { MutationStatus } from "../admin/error-notice";
 import { ResourceView } from "../admin/parts";
 import { useResource } from "../admin/use-resource";
 import { ProjectHistory } from "../projects/project-history";
+import { useHistoryChanges } from "../projects/use-history-changes";
 import { ProjectMembers } from "../projects/project-members";
 import { ProjectStorage } from "../projects/project-storage";
 import { changedIn } from "../projects/project-form";
@@ -81,8 +82,7 @@ export function FolderView({
   const archived = folder.archivedAt !== null;
   const canManage = can.manage && !archived;
   const [tab, setTab] = useState("files");
-  // The History may be gone when its change is through: the tab that shows now reads again.
-  const [filesVersion, filesChanged] = useReducer((n: number) => n + 1, 0);
+  const history = useHistoryChanges();
   useEffect(() => {
     const asked = window.location.hash.slice(1);
     if (TABS.some(([id]) => id === asked)) setTab(asked);
@@ -147,6 +147,7 @@ export function FolderView({
         )
       )}
       <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {history.notice}
       <Tabs value={tab} onValueChange={setTab} className="mt-2">
         <TabsList label="Shared folder">
           {TABS.map(([id, label]) => (
@@ -160,7 +161,7 @@ export function FolderView({
             folder={folder}
             canEdit={can.edit && !archived}
             marks={marks}
-            filesVersion={filesVersion}
+            filesVersion={history.version}
             onRead={readMarks}
           />
         </TabsContent>
@@ -169,8 +170,7 @@ export function FolderView({
             project={folder}
             canRevert={can.revert}
             canRestoreFile={can.edit}
-            filesVersion={filesVersion}
-            onFilesChanged={filesChanged}
+            changes={history}
           />
         </TabsContent>
         <TabsContent value="people">

@@ -8,7 +8,7 @@
  * History tab is the same with versions (KOBE-1204): its editors restore one file, only its owners
  * and Workspace admins revert all of it (SF9).
  */
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { visibleText } from "../../lib/admin/visible-text";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import { formatBytes } from "../../lib/files/format";
@@ -24,7 +24,7 @@ import { changeLabel, changeOf, isFolder, wordedFor } from "../../lib/projects/w
 import { savesDirectly } from "../../lib/projects/workspace";
 import { ErrorNotice, MutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
-import { useMutation, useReloadOn, useResource } from "../admin/use-resource";
+import { CLIENT_ERROR, useMutation, useReloadOn, useResource } from "../admin/use-resource";
 import {
   Button,
   EmptyState,
@@ -39,6 +39,7 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
+import type { HistoryChanges } from "./use-history-changes";
 import { useCommitsApi, useRoster } from "./use-projects";
 
 // Brings the file previews (Markdown) with it, so it loads when a comparison opens.
@@ -58,17 +59,11 @@ export function ProjectHistory({
   project,
   canRevert,
   canRestoreFile = false,
-  filesVersion,
-  onFilesChanged,
+  changes,
 }: {
   readonly project: Project;
-  /** Goes up with each `onFilesChanged`: the versions are read again. */
-  readonly filesVersion: number;
-  /**
-   * A revert or a restored file went through, also when the member left this tab meanwhile: what
-   * shows the files now reads them again (KOBE-1214).
-   */
-  onFilesChanged(): void;
+  /** The page's: it hears of a change also when the member left this tab meanwhile. */
+  readonly changes: HistoryChanges;
   readonly canRevert: boolean;
   /** Shared folders: one file back to an earlier version of it, as a new version (editors). */
   readonly canRestoreFile?: boolean;
@@ -79,7 +74,7 @@ export function ProjectHistory({
   const [before, setBefore] = useState<number | null>(null);
   const [older, setOlder] = useState<readonly ProjectCommit[]>([]);
   const { state, reload } = useResource(() => api.history(project.id));
-  useReloadOn(filesVersion, reload);
+  useReloadOn(changes.version, reload);
   const [open, setOpen] = useState<number | null>(null);
   const [olderError, setOlderError] = useState<ApiError | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -214,11 +209,12 @@ export function ProjectHistory({
                   canRestoreFile={
                     canRestoreFile && project.archivedAt === null && open !== commits[0]?.seq
                   }
+                  onFailedAway={changes.failedAway}
                   onReverted={() => {
                     setOpen(null);
                     setOlder([]);
                     setBefore(null);
-                    onFilesChanged();
+                    changes.changed();
                   }}
                 />
               )}
@@ -237,6 +233,7 @@ function CommitView({
   canRevert,
   canRestoreFile,
   onReverted,
+  onFailedAway,
 }: {
   readonly project: Project;
   readonly seq: number;
@@ -246,12 +243,36 @@ function CommitView({
   readonly canRestoreFile: boolean;
   /** The project has a new commit: read the list again. */
   onReverted(): void;
+  /** A change failed, and this view is not there any more to say so. */
+  onFailedAway(error: ApiError): void;
 }) {
   const unit = changeOf(project);
   const api = useCommitsApi();
   const { state } = useResource(() => api.commitDetail(project.id, seq));
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /** A new commit or version of the project, which the member may not stay here for. */
+  async function change(
+    work: () => Promise<ApiResult<CommitResult>>,
+    notice: (r: CommitResult) => string,
+  ) {
+    let error = CLIENT_ERROR;
+    const done = await mutation.run(async () => {
+      const res = wordedFor(project, await work());
+      if (!res.ok) error = res.error;
+      return res;
+    }, notice);
+    if (done) onReverted();
+    else if (!here.current) onFailedAway(error);
+  }
 
   async function download(path: string) {
     await mutation.run(
@@ -273,11 +294,10 @@ function CommitView({
       trigger,
     );
     if (!yes) return;
-    const done = await mutation.run(
-      async () => wordedFor(project, await api.revert(project.id, seq, headSeq)),
+    await change(
+      () => api.revert(project.id, seq, headSeq),
       (r) => (r.status === "committed" ? `Reverted to #${seq} as #${r.seq}.` : "Nothing changed."),
     );
-    if (done) onReverted();
   }
 
   /** Over the file as the newest version listed here has it, so a newer one is never undone unseen. */
@@ -298,14 +318,13 @@ function CommitView({
       trigger,
     );
     if (!yes) return;
-    const done = await mutation.run(
-      async () => wordedFor(project, await restoreOver(path)),
+    await change(
+      () => restoreOver(path),
       (r) =>
         r.status === "nothing_to_commit"
           ? `${path} is already as it was at #${seq}.`
           : `Restored ${path} from #${seq}.`,
     );
-    if (done) onReverted();
   }
 
   return (

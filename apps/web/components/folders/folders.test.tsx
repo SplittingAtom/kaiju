@@ -444,6 +444,54 @@ describe("a folder's page (ac-3)", () => {
     },
   );
 
+  it.each([
+    ["Files", false],
+    ["People", false],
+    ["History", true],
+  ])(
+    "a restore that fails after the member left History says so on %s, until dismissed (KOBE-1214)",
+    async (shown, thrown) => {
+      window.history.replaceState(null, "", `/me/folders/${F}#history`);
+      const restore = `POST /v1/projects/${F}/commits/1/restore`;
+      const message = "Brand would be over 5 MB.";
+      const calls = stubApi({
+        ...base(),
+        [`GET /v1/projects/${F}/commits/2`]: [200, { commit: commit(2), diff: [], tree: [] }],
+        [restore]: [409, { code: "marked_folder_full", message }],
+      });
+      const answerRestore = holdApi(restore, thrown);
+      renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
+      const user = userEvent.setup();
+      const ask = async () => {
+        await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+        await user.click(await screen.findByText("All 1 files at this version"));
+        await user.click(
+          screen.getByRole("button", { name: "Restore logo.md from this version", hidden: true }),
+        );
+        await answerConfirm("Restore logo.md from #1?", "Restore file");
+      };
+      await ask();
+      if (shown === "History") await openTab("Files");
+      await openTab(shown);
+      expect(screen.queryByRole("alert")).toBeNull();
+      answerRestore();
+      const said = (await screen.findByRole("alert")).textContent;
+      if (!thrown) expect(said).toContain(message);
+      // It stays over a change of tabs, and goes when dismissed.
+      await openTab("Used in");
+      expect(screen.getByRole("alert").textContent).toBe(said);
+      await user.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      // With History still open, it is said there, once.
+      await openTab("History");
+      const before = calls.length;
+      await ask();
+      await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+      await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+      expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    },
+  );
+
   it("lets an owner revert the folder and say who can edit (SF3, SF9)", async () => {
     const calls = stubApi({
       ...base(),
