@@ -73,7 +73,7 @@ or close it:
 - **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
   **New folder** opens a name field above your files and creates the folder in the folder you are
   in (Enter or **Create** creates it, Escape or **Cancel** closes the field); it is not offered in
-  `uploads/` or in a project you have not checked out.
+  `uploads/` or in a project you cannot change.
 - One section for each picker app a site admin placed in the Workspace Rail, in the order they
   placed them, each with its app's own icon (the connector's icon; a generic app icon when it
   has none or Kaiju cannot use it), with **Reload** and, once the app has opened, **Open full** (it opens in the

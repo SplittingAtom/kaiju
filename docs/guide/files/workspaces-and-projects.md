@@ -6,7 +6,7 @@ order: 1
 audience: member
 ---
 
-Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
+Kaiju keeps files in a few places. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
 together, and [**shared folders**](#shared-folders) hold files the whole workspace uses. The
 Workspace Rail shows them in its sections: **Projects** (the Workspace's projects), **Shared
@@ -190,8 +190,8 @@ You can move a single file between My files and such a project. Folders move onl
 If the file was copied but could not be removed where it was, Kaiju says it is in both places.
 An empty folder holds a file named `.keep`, as in My files.
 
-The agent sees these files read-only and proposes its changes; see
-[Proposed edits](file-editor.md#review-the-agents-proposed-edit).
+The agent sees these files read-only. It proposes a change for you to review, or asks you before it
+saves files; see [The agent's changes](#the-agents-changes-to-a-project).
 
 ### Review changes
 
@@ -236,7 +236,9 @@ lives in the sandbox's own `.kaiju/` area, so it never mixes with your files: a 
 named `repos/` stays an ordinary synced folder. (Before the rename that area was `.kobe/`; each
 sandbox moved it, with any unpushed work, the first time it started on the new version.)
 
-In a project conversation an editor's agent can also propose an edit to a project file; **Accept**
+### The agent's changes to a project
+
+In a project conversation an editor's agent can propose an edit to a project file; **Accept**
 saves it to the project at once, with no checkout. Where changes are reviewed, the agent can commit a checkout itself with its
 `commit_project` tool, after your approval or a team rule allows it. See
 [Editing files](file-editor.md).
@@ -248,12 +250,14 @@ allowed saves to that folder before. See
 single text file it can also propose an edit for you to review: see
 [Review the agent's proposed edit](file-editor.md#review-the-agents-proposed-edit).
 
+### Deleting and archiving a project
+
 Deleting a project is possible only once it has no files, conversations or project memory left.
 Members may still have working copies of it: the confirmation names how many hold uncommitted
 changes, and deleting the project discards them. If someone starts more uncommitted work before
 the delete goes through, Kaiju asks again with the new count.
 
-An archived project's files are frozen: uploads, deletes, commits, reverts and accepted proposals
+An archived project's files are frozen: uploads, deletes, saves, commits, reverts and accepted proposals
 are all refused until an owner unarchives it.
 
 ### History

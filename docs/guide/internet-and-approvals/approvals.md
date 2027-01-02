@@ -15,7 +15,8 @@ and how to take one back.
 Whether a call asks depends on the agent's approval mode and your team's rules:
 
 - **Ask on write** (the usual mode): Kaiju asks before the agent changes something outside its
-  sandbox, such as a connector tool that writes, project memory, or a commit to a project. Work
+  sandbox, such as a connector tool that writes, project memory, a save to a shared folder or a project,
+  or a commit to a project. Work
   inside the sandbox (files in My files, shell commands, Python) runs without asking unless your
   team added a rule that asks.
 - **Ask for every tool**: every call asks.
@@ -27,7 +28,7 @@ Scheduled runs never ask either: a call that would need approval is skipped and 
 notification gives the count).
 
 Connector tools, and the tools Kaiju runs for the agent itself (memory, artifacts, sharing and
-opening files, file edit proposals, notebooks, skill drafts and project commits), look at all your
+opening files, file edit proposals, notebooks, skill drafts, saves to shared files and project commits), look at all your
 conversations running at the same time: your conversations share one sandbox, and Kaiju can't tell
 which of them made a call. Such a call asks whenever any of them would ask for it or refuse it (a
 stricter agent or mode in another conversation, or a scheduled run going meanwhile, for example),

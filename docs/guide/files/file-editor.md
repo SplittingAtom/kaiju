@@ -105,7 +105,7 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
 - **Save As** saves the editor's text, unsaved changes included, to a new path you type (by default
   `<name>-copy` beside the file). If a file is already there, Kaiju asks "already exists. Replace
   it?" first. The tab then moves to the copy; if the copy is in a project that is not in your files,
-  the tab stays and says where it was saved. Read-only files (a project file you cannot commit, a
+  the tab stays and says where it was saved. Read-only files (a shared file you cannot change, a
   thread upload) offer Save As but not Save; the copy goes into My files.
 - The **Rendered**/**Raw** switch, an eye and a code icon side by side, shows Markdown and similar
   files rendered, or as raw text to edit.
@@ -114,7 +114,7 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
   saved file, so save to see your changes there; the same row then has the
   [preview tools](#preview-tools-for-html-pages). Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
   Rendered is one click away. Your choice for a file stays while this page is open. A read-only
-  Python file (a project file you cannot commit, one over 1 MB) also opens Raw, read-only, with the
+  Python file (a shared file you cannot change, one over 1 MB) also opens Raw, read-only, with the
   reason shown above it.
 - For a `.py` file: **Run** (Mod+Enter), **Run selection** (Shift+Enter), **Stop** (while code runs), **Start** or
   **Restart**, the run's clock and the kernel's state. See [Notebooks and Python](notebooks.md).
@@ -174,7 +174,7 @@ see [The file toolbar](#the-file-toolbar). A disabled button says why in its too
 ## Review the agent's proposed edit
 
 When you have a file open, the composer shows "Viewing _file_" and the agent is told to propose
-changes to it instead of writing it. A proposal writes nothing until you commit it. For a `.py`
+changes to it instead of writing it. A proposal writes nothing until you accept it. For a `.py`
 file the agent can also run it (after asking you) and read its run pane: see
 [The agent and the file you have open](notebooks.md#the-agent-and-the-file-you-have-open).
 
@@ -239,7 +239,7 @@ project or shared folder file, reject the proposal and ask the agent to propose 
 
 ### When the file changed after the proposal
 
-If the file changed after the agent proposed the edit (you saved it, or committed something else),
+If the file changed after the agent proposed the edit (you or someone else saved it),
 Kaiju compares the proposal, the file as it was when proposed, and the file now:
 
 - if the changes do not overlap, the review offers **Apply to the current file**: the proposal is
@@ -337,8 +337,9 @@ file has changed; people the conversation is shared with see the copy and its so
 ## Save in a project that saves directly
 
 In a project set to **Save directly** (new projects are; see
-[Change project files](workspaces-and-projects.md#change-project-files)), **Save** makes your text the
-file's new version for everyone, and the project's **History** has every version.
+[Change project files](workspaces-and-projects.md#change-project-files)) and in a
+[shared folder](workspaces-and-projects.md#shared-folders), **Save** makes your text the
+file's new version for everyone, and its **History** has every version.
 
 If someone changed the file since you opened it, nothing is saved yet and you choose:
 
@@ -354,7 +355,7 @@ way. When you run a cell there, its output shows but is not saved into the proje
 
 ## Read-only places
 
-`uploads/` is read-only, and so is a project you can only read or, where changes are reviewed, have
+`uploads/` is read-only, and so is a project or shared folder you can only read or, where changes are reviewed, have
 not checked out: Save is refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
 
 Memory notes opened from the **Agent Notes** section of the Workspace Rail use this editor too, but they

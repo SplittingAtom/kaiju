@@ -99,7 +99,7 @@ editors and readers. See [Workspaces, My files and projects](files/workspaces-an
 notices to every member, then deleted unless a site admin cancels. See
 [Retention and deletion](reference/retention-and-deletion.md#when-a-workspace-is-deleted).
 
-**Proposal.** A change the agent suggests to a file; nothing is written until you commit it. See
+**Proposal.** A change the agent suggests to a file; nothing is written until you accept it. See
 [Editing files](files/file-editor.md).
 
 **Repo.** A project whose record is a repository in a git organization the Workspace is connected

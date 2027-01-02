@@ -24,6 +24,18 @@ Open it again any time: **Profile** (the person icon at the top right) → **Wha
 Ctrl+K (Cmd+K) and choose **What's new**; with nothing new it shows the latest changes. A new
 account sees the dialog from the first update after it was made.
 
+## Shared folders, and projects that save directly
+
+**Shared folders** hold files the whole workspace uses, such as brand files or research: attach one
+to a project or a conversation and its agents can read it. In a shared folder, and in every new
+project, **Save** is a new version for everyone at once, with no checkout, and **History** brings an
+older one back. An agent asks you before it saves there, unless you allowed saves to that
+folder before, and always before it deletes. Projects made
+before keep their checkouts and commits until an owner changes that. See
+[Shared folders](files/workspaces-and-projects.md#shared-folders),
+[Save directly](files/workspaces-and-projects.md#save-directly) and
+[Changes to shared files](internet-and-approvals/approvals.md#changes-to-shared-files).
+
 ## Suggestions for what you attach
 
 Add a file from your computer, an `@` file or a table from a connector's picker to the message
