@@ -267,3 +267,67 @@ describe("the conversation on screen", () => {
     await row("logo.md");
   });
 });
+
+describe("marks beside the attach marks (KOBE-1207)", () => {
+  const counts = { changed_files: { new: 2, updated: 0 } };
+  const marked = [
+    200,
+    {
+      files: [
+        { path: "logo.md", mark: "new" },
+        { path: "in/deep.md", mark: "new" },
+      ],
+    },
+  ] as const;
+  const opened = (calls: readonly { method: string; url: string }[]) =>
+    calls.filter((c) => c.method === "POST" && c.url.endsWith("/opened")).map((c) => c.url);
+  const list = (...folders: unknown[]) => {
+    routes["GET /v1/projects?kind=folder&include_archived=true"] = [200, { projects: folders }];
+  };
+  beforeEach(() => {
+    sessionStorage.clear();
+    routes["GET /v1/projects/p-brand/files"] = [
+      200,
+      { files: [headFile("logo.md"), headFile("in/deep.md")] },
+    ];
+    routes["POST /v1/projects/p-brand/opened"] = [...marked];
+    routes["GET /v1/projects/p-brand/changes"] = [...marked];
+  });
+
+  it("opening a folder inside a project is a visit, and marks its files in both sections", async () => {
+    list(wireFolder("brand", counts), wireFolder("legal"));
+    const { calls, view } = mount({ folders: [here("brand")], canChange: true, set: vi.fn() });
+    const user = userEvent.setup();
+    await user.click(await row("Budget plan"));
+    const link = await row("Brand plan");
+    expect(opened(calls)).toEqual([]); // opening the project is not
+    expect(within(link).getByText("2 new")).toBeTruthy();
+    expect(within(link).getByText("attached")).toBeTruthy();
+    expect(within(link).getByRole("img", { name: /active/i })).toBeTruthy();
+    const words = document.getElementById(link.getAttribute("aria-describedby") ?? "");
+    expect(words?.textContent).toMatch(/attached, .*2 new files/);
+
+    await user.click(link);
+    for (const section of ["Projects", "Shared folders"]) {
+      const file = await row("logo.md", section);
+      expect(await within(file).findByText("New")).toBeTruthy();
+      expect(within(file).queryByText(/attached/)).toBeNull();
+      expect(within(await row("in", section)).getByText("1 new")).toBeTruthy();
+    }
+    expect(opened(calls)).toEqual(["/v1/projects/p-brand/opened"]);
+    await expectNoAxeViolations(view.container);
+  });
+
+  it("an archived folder says so, without marks, and opening it uses none up", async () => {
+    list(wireFolder("brand", { archived_at: "2026-11-02T00:00:00Z" }), wireFolder("legal"));
+    const { calls } = mount({ folders: [here("brand")], canChange: true, set: vi.fn() });
+    const user = userEvent.setup();
+    const brand = await row("Brand plan", "Shared folders");
+    expect(within(brand).getByText("Archived")).toBeTruthy();
+    await user.click(brand);
+    const file = await row("logo.md", "Shared folders");
+    await user.click(file);
+    expect(within(file).queryByText("New")).toBeNull();
+    expect(opened(calls)).toEqual([]);
+  });
+});

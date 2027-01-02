@@ -21,6 +21,7 @@ export * from "./projects.js";
 export * from "./shared-file-tools.js";
 export * from "./save-rules.js";
 export * from "./attached-folders.js";
+export * from "./folder-changes.js";
 export * from "./uploads.js";
 export * from "./files.js";
 export * from "./workspace-paths.js";

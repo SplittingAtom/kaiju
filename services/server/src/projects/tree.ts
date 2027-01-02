@@ -8,7 +8,9 @@ import {
   type ProjectDiffEntry,
   type ProjectTreeEntry,
 } from "@kaiju/protocol";
+import { pinnedVersionDisplay } from "../agents/version-icon.js";
 import { recordAudit } from "../audit/record.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import { recordLinks } from "../thread-file-links/record.js";
 import { countVersion, currentTree, isCurrent, recordVersion } from "./file-versions.js";
 import { checkMarkedFolders } from "./marked-size.js";
@@ -169,11 +171,13 @@ type CommitRow = {
   file_count: number;
   bytes: string | number;
   created_at: Date | string;
+  agent_name: string | null;
+  by_schedule: boolean;
 };
 
 export const COMMIT_COLUMNS = sql.raw(
   `id, project_id, seq, parent_id, author_user_id, author_kind, thread_id, run_id, message,
-   file_count, bytes, created_at`,
+   file_count, bytes, created_at, agent_name, by_schedule`,
 );
 
 export const toCommit = (r: CommitRow): ProjectCommit => ({
@@ -185,6 +189,8 @@ export const toCommit = (r: CommitRow): ProjectCommit => ({
   author_kind: r.author_kind,
   thread_id: r.thread_id,
   run_id: r.run_id,
+  agent_name: r.agent_name,
+  by_schedule: r.by_schedule,
   message: r.message,
   file_count: Number(r.file_count),
   bytes: Number(r.bytes),
@@ -258,6 +264,44 @@ export async function refreshProjectStorage(
      WHERE team_id = ${teamId} AND id = ${projectId}`);
 }
 
+/** `project_commits_agent_name`: twice what an agent's name may have (`AGENT_FILE_LIMITS.name`). */
+const AGENT_NAME_CHARS = 200;
+
+/**
+ * Who saved an agent's version, for History (KOBE-1207): kept with the version, as its conversation
+ * and run can be deleted. A personal agent's name is its owner's, so it is left out. Nothing here
+ * can fail a save: no name is a name left out, and a long one is cut, counted as Postgres counts.
+ */
+async function savedByAgent(
+  tx: KaijuTx,
+  teamId: string,
+  author: CommitAuthor,
+): Promise<{ readonly name: string | null; readonly bySchedule: boolean }> {
+  if (author.kind !== "agent" || author.runId === undefined)
+    return { name: null, bySchedule: false };
+  const res = await tx.execute<{
+    agent_scope: "team" | "personal" | "gallery" | null;
+    agent_id: string | null;
+    agent_version: number | null;
+  }>(sql`
+    SELECT t.agent_scope, t.agent_id, t.agent_version FROM runs r
+      JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
+     WHERE r.team_id = ${teamId} AND r.id = ${author.runId}`);
+  const run = res.rows[0];
+  if (run === undefined) return { name: null, bySchedule: false };
+  // Also a run that a connector's task of a scheduled run resumed, or a retry (KOBE-1212).
+  const startedBy = await runsStartedBy(tx, teamId, [author.runId]);
+  const bySchedule = startedBy.get(author.runId) === "schedule";
+  if (run.agent_scope === "personal") return { name: null, bySchedule };
+  const { name } = await pinnedVersionDisplay(tx, {
+    teamId,
+    scope: run.agent_scope,
+    agentId: run.agent_id,
+    version: run.agent_version,
+  });
+  return { name: [...(name ?? "")].slice(0, AGENT_NAME_CHARS).join("") || null, bySchedule };
+}
+
 export interface WrittenCommit {
   readonly commitId: string;
   readonly seq: number;
@@ -313,12 +357,14 @@ export async function writeCommit(
   const seq = (head?.seq ?? 0) + 1;
   const files = [...tree.values()];
   const bytes = bytesOf(tree);
+  const agent = await savedByAgent(tx, teamId, author);
   const inserted = await tx.execute<{ id: string }>(sql`
     INSERT INTO project_commits
       (team_id, project_id, seq, parent_id, author_user_id, author_kind, thread_id, run_id,
-       message, file_count, bytes)
+       agent_name, by_schedule, message, file_count, bytes)
     VALUES (${teamId}, ${projectId}, ${seq}, ${head?.id ?? null}, ${author.userId}, ${author.kind},
-            ${author.threadId ?? null}, ${author.runId ?? null}, ${commitMessage(input.message)},
+            ${author.threadId ?? null}, ${author.runId ?? null}, ${agent.name},
+            ${agent.bySchedule}, ${commitMessage(input.message)},
             ${files.length}, ${bytes})
     RETURNING id`);
   const commitId = inserted.rows[0]?.id;

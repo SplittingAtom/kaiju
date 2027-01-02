@@ -3,7 +3,7 @@
  * `/v1/threads`, KOBE-163). Responses arrive camelized; request bodies use the routes' snake_case.
  * Every call sends `X-Kaiju-Team`. The server decides who may do what: the UI only hides controls.
  */
-import type { ProjectEditAccess, ProjectKind } from "@kaiju/protocol";
+import type { FolderChangeCounts, ProjectEditAccess, ProjectKind } from "@kaiju/protocol";
 import { apiDownload, apiRequest, type ApiResult } from "../api/client";
 import type { ThreadPage } from "../chat/types";
 
@@ -49,6 +49,8 @@ export interface Project {
   readonly repoConversion?: "running" | "failed" | null | undefined;
   /** KOBE-1201 (SF3): who may edit a shared folder besides its owners and Workspace admins. */
   readonly editAccess?: ProjectEditAccess | undefined;
+  /** KOBE-1207: files marked New and Updated for the caller. Only in the folder list, when any is. */
+  readonly changedFiles?: FolderChangeCounts | undefined;
   /** KOBE-1209 (AT9): a shared folder every new conversation gets. Absent on projects. */
   readonly attachToNew?: boolean | undefined;
 }

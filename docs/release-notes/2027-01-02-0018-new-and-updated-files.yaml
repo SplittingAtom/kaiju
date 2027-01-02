@@ -1,0 +1,5 @@
+title: See what is new in a shared folder
+summary: Files added or changed since you last opened a shared folder are marked New or Updated, in the rail and on its page. History names the agent behind each version, and says when it ran on a schedule.
+guide: files/workspaces-and-projects.md#new-and-updated-files
+audience: member
+icon: folder

@@ -10,10 +10,12 @@
 import { useMemo, useState } from "react";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
-import { isMyFile } from "../../lib/files/format";
+import { isMyFile, isReadOnlyPath } from "../../lib/files/format";
 import { baseName, joinPath } from "../../lib/files/tree";
+import { changesInShort, changesInWords, countMarks, MARK_LABELS } from "../../lib/folders/changes";
 import type { Project } from "../../lib/projects/api";
 import {
+  projectFolderPath,
   PROJECTS_FILTER_AT,
   shapeProjectRows,
   sharedFolderRows,
@@ -37,8 +39,10 @@ import type { useFileActions } from "../files/use-file-actions";
 import type { FileTree } from "../files/use-file-tree";
 import { ProjectsFilter, ShowAllProjects } from "../files/workspace-tree";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
+import { useFolderMarks } from "./use-folder-marks";
 
 const CHIP = "text-muted-foreground shrink-0 rounded-full border px-1.5 text-[0.65rem] leading-4";
+const MARK = CHIP.replace("text-muted-foreground", "text-foreground font-medium");
 const NONE: ReadonlySet<string> = new Set();
 
 export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null) {
@@ -69,10 +73,57 @@ export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null
   /** Folders the member may change. */
   const editable = useMemo(() => [...(folders?.values() ?? [])].filter(editsDirectly), [folders]);
   const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
+
+  const shown = useMemo(
+    () =>
+      [...(folders?.values() ?? [])].filter(
+        (f) => f.archivedAt === null && expanded.has(projectFolderPath(f.slug)),
+      ),
+    [folders, expanded],
+  );
+  const { marksOf, open } = useFolderMarks(ctx?.foldersApi, shown);
+  /** A file's mark, or how many files below a folder have one (KOBE-1207). */
+  const changesAt = (entry: FileEntry) => {
+    const folder = folderOf(entry.path);
+    if (folder === undefined || folder.archivedAt !== null) return undefined;
+    const root = projectFolderPath(folder.slug);
+    if (entry.path === root) return folder.changedFiles;
+    const inside = entry.path.slice(root.length + 1);
+    const marks = marksOf(folder.id);
+    return entry.type === "file" ? marks.get(inside) : countMarks(marks, inside);
+  };
+  /** An archived folder's marks are on its page only (SF7), so nothing here uses them up. */
+  const visit = (path: string) => {
+    const folder = folderOf(path);
+    if (folder?.archivedAt === null) open(folder);
+  };
+  /**
+   * The member opens a folder's row, here or inside a project (the same folder, open in both): a
+   * visit. One that was open already, or opens itself, is not.
+   */
+  const opening = (path: string) => {
+    if (isProjectFolder(path) && !expanded.has(path)) visit(path);
+  };
+
   /** In the member's sandbox, as far as their own listing says. */
   const isMounted = (path: string) => mountedSlugs.has(projectSlugOf(path) ?? "");
 
   return {
+    /** The file tree, where opening a folder's row is a visit: this section's and the Projects'. */
+    tree: {
+      ...tree,
+      toggle: (path: string) => {
+        opening(path);
+        tree.toggle(path);
+      },
+      expand: (path: string) => {
+        opening(path);
+        tree.expand(path);
+      },
+    },
+    changesAt,
+    /** The member opens one of a folder's files. */
+    openedFile: visit,
     rows: shaped.rows,
     total: shaped.total,
     hidden: shaped.hidden,
@@ -91,6 +142,15 @@ export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null
 }
 
 export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
+
+/** What changed at a row since the member last opened the folder, in words and as a chip. */
+function markAt(work: Pick<FoldersInTree, "changesAt">, entry: FileEntry) {
+  const changes = work.changesAt(entry);
+  const words = typeof changes === "string" ? MARK_LABELS[changes] : changesInWords(changes);
+  if (changes === undefined || words === undefined) return undefined;
+  const short = typeof changes === "string" ? words : changesInShort(changes);
+  return { words, chip: <span className={MARK}>{short}</span> };
+}
 
 /** Why the folder takes no files, if it doesn't. An archived one is still linked from its projects. */
 const refusalOf = (folder: Project): string | undefined =>
@@ -177,11 +237,17 @@ export function folderTreeActions({
     const folder = work.folderOf(path);
     return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
   };
+  const openFile =
+    onOpenFile &&
+    ((entry: FileEntry) => {
+      work.openedFile(entry.path);
+      onOpenFile(entry);
+    });
   const ask = (kind: "rename" | "move" | "delete") => (entry: FileEntry) =>
     act.setDialog({ kind, entry });
   const [rename, move, remove] = [ask("rename"), ask("move"), ask("delete")];
   return {
-    onOpenFile,
+    onOpenFile: openFile,
     onRename: rename,
     onDelete: remove,
     onMove: (row, folder) =>
@@ -205,27 +271,45 @@ export function folderTreeActions({
       return folder && refusalOf(folder);
     },
     decorate: (entry): RowDecoration | undefined => {
-      if (!isProjectFolder(entry.path)) return undefined;
+      const changes = markAt(work, entry);
+      if (!isProjectFolder(entry.path)) {
+        if (changes === undefined) return undefined;
+        const { words, chip } = changes;
+        return {
+          label: entry.name,
+          title: `${entry.path} · ${words}`,
+          kind: "Folder",
+          description: isReadOnlyPath(entry.path, checkedOut) ? `${words}, read-only` : words,
+          chips: chip,
+        };
+      }
       const folder = work.folderOf(entry.path);
       const role = folder ? ROLE_LABELS[effectiveRole(folder)] : undefined;
       const held = here?.folders.find((f) => f.id === folder?.id);
       // SF7: nobody's role counts while it is archived.
-      const words = folder !== undefined && folder.archivedAt !== null ? "Archived" : role;
+      const state = folder !== undefined && folder.archivedAt !== null ? "Archived" : role;
       return {
         active: held !== undefined && held.available !== false,
         label: folder?.name ?? entry.name,
-        title: [folder?.name ?? entry.name, folder?.description, words].filter(Boolean).join(" · "),
+        title: [folder?.name ?? entry.name, folder?.description, state, changes?.words]
+          .filter(Boolean)
+          .join(" · "),
         icon: expanded.has(entry.path) ? FolderOpenIcon : FolderClosedIcon,
         kind: "Shared folder",
-        description: words ?? "",
-        chips: words && <span className={CHIP}>{words}</span>,
+        description: [state, changes?.words].filter(Boolean).join(", "),
+        chips: (
+          <>
+            {changes?.chip}
+            {state && <span className={CHIP}>{state}</span>}
+          </>
+        ),
       };
     },
     bindings: (entry): MenuBindings => {
       const folder = work.folderOf(entry.path);
       const mounted = work.isMounted(entry.path);
       const { "copy-file-path": copyPath, ...rest } = rowBindings(entry, checkedOut, {
-        onOpen: entry.type === "file" && onOpenFile ? () => onOpenFile(entry) : undefined,
+        onOpen: entry.type === "file" && openFile ? () => openFile(entry) : undefined,
         onMention: mounted && onMention ? () => onMention(entry) : undefined,
         onDownload: () => void act.download(entry),
         onCopyPath: () => act.copyPath(entry),
@@ -257,7 +341,7 @@ export function folderTreeActions({
 export function withFolderLinks(
   projects: TreeActions,
   folders: TreeActions,
-  work: Pick<FoldersInTree, "folderOf">,
+  work: Pick<FoldersInTree, "folderOf" | "changesAt">,
 ): TreeActions {
   const of = (path: string) => (work.folderOf(path) === undefined ? projects : folders);
   return {
@@ -282,14 +366,19 @@ export function withFolderLinks(
     decorate: (entry) => {
       const shown = of(entry.path).decorate?.(entry);
       const folder = work.folderOf(entry.path);
-      if (shown === undefined || folder === undefined) return shown;
+      if (shown === undefined || folder === undefined || !isProjectFolder(entry.path)) return shown;
       const archived = folder.archivedAt !== null;
       const words = archived ? "attached, archived" : "attached";
       return {
         ...shown,
         title: `${shown.title} · attached`,
         description: archived ? words : `${words}, ${shown.description}`,
-        chips: <span className={CHIP}>{words}</span>,
+        chips: (
+          <>
+            {markAt(work, entry)?.chip}
+            <span className={CHIP}>{words}</span>
+          </>
+        ),
       };
     },
   };

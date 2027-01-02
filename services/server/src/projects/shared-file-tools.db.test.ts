@@ -5,6 +5,12 @@ import { admitOperation, OPERATION_LIMITS } from "../operation-limits.js";
 import type { TestBrowser } from "../testing/browser.js";
 import type { FakeSandbox } from "../testing/fake-sandbox.js";
 import { fillLimit } from "../testing/operation-limits.js";
+import { withTeam } from "@kaiju/db";
+import { randomUUID } from "node:crypto";
+import { RESUME_KEY_PREFIX } from "../mcp/tasks/resume.js";
+import { registerConnector } from "../testing/mcp-fixtures.js";
+import { currentTree } from "./file-versions.js";
+import { writeCommit } from "./tree.js";
 
 import {
   fx,
@@ -128,6 +134,99 @@ describe("save_shared_files (ac-1, ac-2)", () => {
       [w.team, w.owner.id, `projects/${w.folder.slug}/plan.md`],
     );
     expect(mounted[0]?.sha256).toBe(sha("P2"));
+  });
+
+  it("History names the agent and the schedule, never a personal agent (KOBE-1207)", async () => {
+    const who = async (w: World) => {
+      const page = (await w.adminAs.get(`/v1/projects/${w.folder.id}/commits`)).json as {
+        commits: Record<string, unknown>[];
+      };
+      const [c] = page.commits;
+      return { kind: c?.author_kind, name: c?.agent_name, schedule: c?.by_schedule };
+    };
+    const saved = async (w: World) => {
+      const sb = await started(w);
+      const c = await save(sb, w);
+      await decide(w, await waiting(w), "allow");
+      expect(await c.result()).toMatchObject({ ok: true, outcome: { status: "saved" } });
+      return who(w);
+    };
+    // A member's own version, and an agent's in a conversation without a named agent.
+    const plain = await world();
+    expect(await who(plain)).toEqual({ kind: "user", name: null, schedule: false });
+    expect(await saved(plain)).toEqual({ kind: "agent", name: null, schedule: false });
+
+    // A name longer than the column takes is cut: it can't fail the save.
+    const team = await world();
+    const named = `${"😀".repeat(199)}xyz`;
+    const agent = randomUUID();
+    await q(
+      `INSERT INTO team_agents (team_id, id, slug, frontmatter, owner_user_id) VALUES ($1, $2, 'a', $3, $4)`,
+      [team.team, agent, JSON.stringify({ name: "Later name" }), team.admin.id],
+    );
+    await q(
+      `INSERT INTO team_agent_versions (team_id, agent_id, version, frontmatter, prompt, tool_manifest, published_by, draft_revision, skill_manifest)
+       VALUES ($1, $2, 1, $3, 'p', '{}', $4, 1, '{"skills":[]}')`,
+      [team.team, agent, JSON.stringify({ name: named }), team.admin.id],
+    );
+    await q(
+      `UPDATE threads SET agent_scope = 'team', agent_id = $2, agent_version = 1 WHERE id = $1`,
+      [team.threadId, agent],
+    );
+    await q(`UPDATE runs SET trigger = 'schedule' WHERE id = $1`, [team.runId]);
+    const author = { kind: "agent", userId: team.owner.id, threadId: team.threadId } as const;
+    const write = (runId: string) =>
+      withTeam(fx.db, team.team, async (tx) =>
+        writeCommit(tx, {
+          teamId: team.team,
+          projectId: team.folder.id,
+          tree: await currentTree(tx, team.team, team.folder.id),
+          author: { ...author, runId },
+          message: "Save",
+        }),
+      );
+    await write(team.runId);
+    expect(await who(team)).toEqual({
+      kind: "agent",
+      name: `${"😀".repeat(199)}x`,
+      schedule: true,
+    });
+
+    // A connector's task that the scheduled run started resumes it in a run of its own.
+    const connector = await registerConnector(fx.admin);
+    const [task] = await q<{ id: string }>(
+      `INSERT INTO connector_tasks (team_id, thread_id, run_id, user_id, connector_id, tool, pi_name,
+                                    task_id, state, poll_interval_ms, expires_at, next_poll_at)
+       VALUES ($1, $2, $3, $4, $5, 'build', 'build', 'task-h', 'working', 5000,
+               now() + interval '1 hour', now() + interval '1 hour') RETURNING id`,
+      [team.team, team.threadId, team.runId, team.owner.id, connector.id],
+    );
+    await fx.complete(team.team, team.runId);
+    const [resumed] = await q<{ id: string }>(
+      `INSERT INTO runs (team_id, thread_id, trigger, status, client_key)
+       VALUES ($1, $2, 'user', 'queued', $3) RETURNING id`,
+      [team.team, team.threadId, `${RESUME_KEY_PREFIX}${task?.id}`],
+    );
+    await write(resumed?.id ?? "");
+    expect(await who(team)).toMatchObject({ kind: "agent", schedule: true });
+
+    const personal = await world();
+    const own = randomUUID();
+    await q(
+      `INSERT INTO site_agents (id, scope, owner_user_id, slug, frontmatter, prompt)
+       VALUES ($1, 'personal', $2, 'mine', $3, 'p')`,
+      [own, personal.owner.id, JSON.stringify({ name: "My secret helper" })],
+    );
+    await q(
+      `INSERT INTO site_agent_versions (agent_id, version, frontmatter, prompt, tool_manifest, draft_revision)
+       VALUES ($1, 1, $2, 'p', '{}', 1)`,
+      [own, JSON.stringify({ name: "My secret helper" })],
+    );
+    await q(
+      `UPDATE threads SET agent_scope = 'personal', agent_id = $2, agent_version = 1 WHERE id = $1`,
+      [personal.threadId, own],
+    );
+    expect(await saved(personal)).toEqual({ kind: "agent", name: null, schedule: false });
   });
 
   it("saves nothing when the file in My files changed while the card was open", async () => {

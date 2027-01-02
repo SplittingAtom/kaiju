@@ -5,9 +5,10 @@
  * and saving directly (`packages/protocol/src/project-saves.ts`): each call is one version.
  */
 import { FOLDER_ARCHIVED } from "../projects/workspace";
-import type { ProjectEditAccess } from "@kaiju/protocol";
+import type { FolderChangesResponse, ProjectEditAccess } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 import type { FolderPreview, Project } from "../projects/api";
+import type { FolderMarks } from "./changes";
 
 export interface FolderInput {
   readonly name: string;
@@ -37,6 +38,10 @@ export interface FoldersApi {
   noOwner(): Promise<ApiResult<readonly Project[]>>;
   create(input: FolderInput): Promise<ApiResult<Project>>;
   update(id: string, input: Partial<FolderInput>): Promise<ApiResult<Project>>;
+  /** KOBE-1207: the member's New and Updated marks, read without opening the folder. */
+  changes(id: string): Promise<ApiResult<FolderMarks>>;
+  /** The member opened the folder: the marks they see now stay for this visit. */
+  opened(id: string): Promise<ApiResult<FolderMarks>>;
   usedIn(id: string): Promise<ApiResult<FolderUsedIn>>;
   /** SF7: refused (see {@link changedUseOf}) unless `seen` is where the folder is used now. */
   archive(id: string, seen: FolderUsedIn): Promise<ApiResult<Project>>;
@@ -88,6 +93,11 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
     return res.ok ? { ...res, data: res.data.projects.filter((p) => p.kind === "folder") } : res;
   };
 
+  const marks = async (path: string, method: "GET" | "POST"): Promise<ApiResult<FolderMarks>> => {
+    const res = await call<FolderChangesResponse>(path, method);
+    return res.ok ? { ...res, data: new Map(res.data.files.map((f) => [f.path, f.mark])) } : res;
+  };
+
   return {
     list: (includeArchived) =>
       folders(`/v1/projects?kind=folder${includeArchived ? "&include_archived=true" : ""}`),
@@ -120,6 +130,8 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
     previewFolder: (path) => call(`/v1/projects/from-folder/preview?path=${enc(path)}&kind=folder`),
     copyProject: (projectId, name) =>
       call(`${base(projectId)}/copy-to-folder`, "POST", { name: name.trim() }),
+    changes: (id) => marks(`${base(id)}/changes`, "GET"),
+    opened: (id) => marks(`${base(id)}/opened`, "POST"),
   };
 }
 
