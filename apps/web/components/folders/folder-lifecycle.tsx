@@ -142,7 +142,7 @@ export function FolderLifecycle({
       {
         title: `Unarchive ${name}?`,
         description:
-          "People can edit it and attach it again. New conversations don't get it by themselves, also if they did before: turn that on again if you want it.",
+          "People can edit it and attach it again. Where agents could save to it without asking, they can again. New conversations don't get it by themselves, also if they did before: turn that on again if you want it.",
         confirmLabel: "Unarchive folder",
         tone: "primary",
       },

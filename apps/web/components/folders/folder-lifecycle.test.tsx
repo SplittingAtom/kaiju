@@ -148,7 +148,7 @@ describe("Archive (ac-3)", () => {
 });
 
 describe("Unarchive", () => {
-  it("says that the mark doesn't come back", async () => {
+  it("says that the mark doesn't come back, and that saving without asking does", async () => {
     const { calls } = await open({
       [`GET ${URL}`]: [
         [200, folder(ARCHIVED)],
@@ -157,9 +157,9 @@ describe("Unarchive", () => {
       [`PATCH ${URL}`]: [200, folder()],
     });
     await press("Unarchive…");
-    expect(await answerConfirm("Unarchive Brand?", "Unarchive folder")).toContain(
-      "New conversations don't get it by themselves, also if they did before",
-    );
+    const text = await answerConfirm("Unarchive Brand?", "Unarchive folder");
+    expect(text).toContain("New conversations don't get it by themselves, also if they did before");
+    expect(text).toContain("Where agents could save to it without asking, they can again.");
     await screen.findByText("Unarchived.");
     expect(patched(calls)).toEqual([{ archived: false }]);
     expect(await screen.findByRole("button", { name: "Archive…" })).toBeTruthy();

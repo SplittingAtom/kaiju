@@ -213,7 +213,8 @@ A folder's owners and team admins do this in the folder's **Settings**. An agent
   Its owners and team admins can still change its **People**, so that somebody can become its owner
   and bring it back.
 - **Unarchive…** brings it back. If every new conversation got the folder before, turn that on again
-  yourself: it doesn't come back with the folder.
+  yourself: it doesn't come back with the folder. Permission for agents to save to the folder without
+  asking, remembered by a member or given by a rule of the workspace, does work again.
 - **Delete…** is there only when the folder is empty. Its history is deleted too, and it disappears
   wherever it is attached. Nothing can be deleted while the workspace is under a legal hold.
 
