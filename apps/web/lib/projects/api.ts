@@ -51,6 +51,8 @@ export interface Project {
   readonly editAccess?: ProjectEditAccess | undefined;
   /** KOBE-1207: files marked New and Updated for the caller. Only in the folder list, when any is. */
   readonly changedFiles?: FolderChangeCounts | undefined;
+  /** KOBE-1209 (AT9): a shared folder every new conversation gets. Absent on projects. */
+  readonly attachToNew?: boolean | undefined;
 }
 
 export interface ProjectMember {
@@ -123,6 +125,8 @@ export interface OwnerTransfer {
 /** What would move out of My files (KOBE-1205): `folderPreviewSchema` as the API client reads it. */
 export interface FolderPreview {
   readonly files: number;
+  /** Names those files: sent back with the request that shares them. */
+  readonly filesSha256: string;
   /** The first hidden files and folders. */
   readonly hidden: readonly string[];
   readonly hiddenCount: number;
@@ -141,7 +145,7 @@ export interface ProjectsApi {
    * Promote to project (KOBE-586, PF3): the caller's My files folder becomes a project they own
    * (one commit), leaves My files and mounts for them. Team admins and contributors only.
    */
-  promoteFolder(path: string, name: string): Promise<ApiResult<Project>>;
+  promoteFolder(path: string, name: string, filesSha256: string): Promise<ApiResult<Project>>;
   /** What promoting that folder would move (KOBE-1205). */
   previewFolder(path: string): Promise<ApiResult<FolderPreview>>;
   update(id: string, input: ProjectChange): Promise<ApiResult<Project>>;
@@ -208,8 +212,12 @@ export function createProjectsApi(teamId: string, fetchFn?: typeof fetch): Proje
     transferOwner: (id, userId) => call(`${base(id)}/owner`, "POST", { user_id: userId }),
     get: (id) => call<Project>(base(id)),
     create: (input) => call<Project>("/v1/projects", "POST", toBody(input)),
-    promoteFolder: (path, name) =>
-      call<Project>("/v1/projects/from-folder", "POST", { path, name: name.trim() }),
+    promoteFolder: (path, name, filesSha256) =>
+      call<Project>("/v1/projects/from-folder", "POST", {
+        path,
+        name: name.trim(),
+        files_sha256: filesSha256,
+      }),
     previewFolder: (path) =>
       call<FolderPreview>(`/v1/projects/from-folder/preview?path=${encodeURIComponent(path)}`),
     update: (id, input) => call<Project>(base(id), "PATCH", toBody(input)),

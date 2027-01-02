@@ -32,6 +32,7 @@ import {
 } from "../folders/new-folder-dialogs";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import { useDirectFilesApi } from "../projects/use-direct-files";
+import { PROJECTS_FOLDER, projectSlugOf } from "../../lib/projects/workspace";
 import { useNavigate } from "../shell/use-navigate";
 import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import {
@@ -47,7 +48,7 @@ import { FileBrowserDialog } from "./file-browser-dialogs";
 import { NewFolderButton, NewFolderForm, takesNewFolder } from "./new-folder";
 import { treeActions } from "./file-tree-actions";
 import { useFileActions } from "./use-file-actions";
-import { useTreeFocus } from "./use-tree-focus";
+import { requestFor, useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
 import {
@@ -55,6 +56,8 @@ import {
   FoldersStatus,
   folderTreeActions,
   useFoldersInTree,
+  withFolderLinks,
+  type FoldersHere,
 } from "../folders/folders-in-tree";
 import { NotesSection } from "../memory/notes-section";
 import { RailSlot } from "../shell/shell-slots";
@@ -112,6 +115,10 @@ type FileBrowserProps = {
    * on screen is the member's own; the answer is why it could not move, or undefined once it did.
    */
   readonly onMoveHere?: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
+  /** The shared folders of the conversation on screen, or of the new one (KOBE-1209). */
+  readonly conversationFolders?: FoldersHere | null | undefined;
+  /** What to call the conversation the rail acts on, where there are two (KOBE-1209). */
+  readonly conversationName?: string | undefined;
   /** The active workspace's name (the switcher's): the tree's top row (FP1). */
   readonly workspaceName?: string | undefined;
   /** Refresh files in the top row (KOBE-461): wakes and lists again (a new `wakeKey`). Absent: none. */
@@ -165,6 +172,8 @@ export function FileBrowser({
   showEditing = true,
   onNewConversationIn,
   onMoveHere,
+  conversationFolders = null,
+  conversationName,
   canCreateProjects = false,
   onPromoted,
   events,
@@ -199,7 +208,7 @@ export function FileBrowser({
   const shownSeq = useRef(showFolder?.seq ?? 0);
   const { reveal } = tree;
   const work = useProjectsInTree(tree, activeProjectId, showEditing);
-  const sharedFolders = useFoldersInTree(tree);
+  const sharedFolders = useFoldersInTree(tree, conversationFolders);
   const { checkedOut } = work;
   const shownFiles = useMemo(
     () =>
@@ -212,7 +221,6 @@ export function FileBrowser({
   );
   const fileThreads = useFileThreads(fileLinks?.api ?? null, shownFiles);
   const split = useMemo(() => splitProjectRows(tree.rows), [tree.rows]);
-  const projectsTree = useMemo(() => ({ ...tree, rows: work.rows }), [tree, work.rows]);
   const myTree = useMemo(() => ({ ...tree, rows: split.mine }), [tree, split]);
   const [projectAction, setProjectAction] = useState<{
     readonly project: ProjectRef;
@@ -240,7 +248,7 @@ export function FileBrowser({
     show: (path) => {
       sections?.onFolderMade?.();
       reveal(path);
-      focusRow(path);
+      focusRow(path, "folders");
     },
   });
   /** What the Shared Folders and Projects sections ask for a new folder (KOBE-1205). */
@@ -258,6 +266,7 @@ export function FileBrowser({
     onMoved,
     onPromoted,
     onMoveHere,
+    conversationName,
     onFolderMade: arrive,
   });
 
@@ -270,7 +279,17 @@ export function FileBrowser({
     reveal(showFolder.path); // a drop landed there: open it and list it again
   }, [showFolder, reveal]);
 
+  /** KOBE-1206: what "Add to shared folder…" offers: the folders, and the ones inside them read so far. */
+  const addTargets = useMemo(() => {
+    const roots = sharedFolders.editable.map((f) => `${PROJECTS_FOLDER}/${f.slug}`);
+    const inside = tree.knownFolders.map((f) => f.path);
+    return [...new Set([...roots, ...inside])]
+      .filter((path) => sharedFolders.editable.some((f) => f.slug === projectSlugOf(path)))
+      .flatMap((path) => heads.direct?.targetOf(path) ?? [])
+      .sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+  }, [sharedFolders.editable, tree.knownFolders, heads.direct]);
   const { actions, projectActions } = treeActions({
+    canAdd: addTargets.length > 0,
     work,
     act,
     tree,
@@ -315,7 +334,9 @@ export function FileBrowser({
     onMention: onMention && act.mention,
     onOpenPage: (id) => navigate(`/me/folders/${id}`),
     usedIn: (entry) => usedInBindings(entry, fileThreads, fileLinks?.openThread),
+    here: conversationFolders,
   });
+  const isShared = (path: string) => sharedFolders.folderOf(path) !== undefined;
   const repoProject =
     repoPanel === null
       ? undefined
@@ -330,11 +351,11 @@ export function FileBrowser({
     <div className="flex flex-col gap-1">
       <div className="contents" onFocusCapture={enterTree("projects")}>
         <FileTreeView
-          tree={projectsTree}
+          tree={{ ...sharedFolders.tree, rows: work.rows }}
           label="Projects"
           idPrefix="kaiju-projects-row"
-          actions={projectActions}
-          focusRequest={focusRequest}
+          actions={withFolderLinks(projectActions, folderActions, sharedFolders)}
+          focusRequest={requestFor("projects", focusRequest, isShared)}
           onFocusChange={focusFrom.projects}
           header={() => (
             <>
@@ -404,11 +425,11 @@ export function FileBrowser({
     <div className="flex flex-col gap-1">
       <div className="contents" onFocusCapture={enterTree("folders")}>
         <FileTreeView
-          tree={sharedFolders.tree}
+          tree={{ ...sharedFolders.tree, rows: sharedFolders.rows }}
           label="Shared folders"
           idPrefix="kaiju-folders-row"
           actions={folderActions}
-          focusRequest={focusRequest}
+          focusRequest={requestFor("folders", focusRequest, isShared)}
           onFocusChange={focusFrom.folders}
           header={() => <FoldersFilter work={sharedFolders} />}
         />
@@ -563,10 +584,12 @@ export function FileBrowser({
         projectsApi={projectsApi}
         foldersApi={foldersApi}
         onRemove={(entry, seen) => void act.remove(entry, seen)}
-        onMove={(from, to, verb) => void act.move(from, to, verb)}
+        onMove={(from, to, verb, type) => void act.move(from, to, verb, type)}
         onPromoted={act.promoted}
         onShared={(entry, folder) => act.folderMade(folder, entry)}
         onAway={act.madeAway}
+        addTargets={addTargets}
+        onAdded={act.filesAdded}
         onClose={act.closeDialog}
       />
       <p role="status" className="sr-only">

@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace), a project and a shared folder are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace), a project and a shared folder are, how to archive or delete a shared folder, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -44,13 +44,16 @@ and your agent see it. Every conversation you have runs in your own sandbox with
   **Download**, **History** (text files, see
   [History, Compare and Restore](file-editor.md#history-compare-and-restore)), **Rename**,
   **Move to…**, **Copy path**, **Used in** (the threads that read or wrote it), **Promote to
-  project…** and **Share with workspace…** (a folder, below) and **Delete**; a project's row adds the project actions below.
+  project…** and **Share with workspace…** (a folder, below), **Add to shared folder…** and
+  **Delete**; a project's row adds the project actions below.
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.
 - **Add to project** on a file (or on an artifact) copies it into a project you can edit.
 - **Promote to project…** on a My files folder's **⋯** menu (team admins and contributors) turns the
   folder into a new project you own, as its first commit. Everyone in the workspace can read it then;
   like **Share with workspace…**, the dialog says how many files move and names hidden ones.
 - **Share with workspace…** beside it turns the folder into a [shared folder](#share-a-folder).
+- **Add to shared folder…** puts a file or folder into a shared folder that exists, as
+  [dragging it there](#add-files-from-my-files) does.
 
 Your files are kept while your sandbox sleeps and come back when it wakes.
 
@@ -104,7 +107,8 @@ If you can edit a shared folder, you change its files where you see them, as in 
 [saves directly](#save-directly): **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly)
 saves for everyone; **Rename**, **Move to…** and **Delete** are in the **⋯** menu of its files and
 the folders inside it; **Upload a file to** and **New folder in** are in the **My Files** header while
-the folder is selected. Files can't be dragged onto a shared folder in the rail yet. If you can only
+the folder is selected. Files dragged from your computer onto the folder, or a folder inside it, are
+uploaded there. If you can only
 read it, its files open read-only. If you lose the right to edit, or the folder is archived, while you
 have unsaved changes, your text stays in the tab: **Save As** keeps a copy in My files.
 
@@ -115,14 +119,16 @@ Files that someone added or changed since you last opened a shared folder are ma
 inside it, says how many there are, such as **2 new**. Nobody is notified.
 
 - **Opening** the folder is opening its page, its row in the rail, or one of its files from the rail.
+  Inside a project it counts too, because it is the same folder; opening only the project doesn't.
 - **The marks stay for 30 minutes** after you open the folder, on all your devices, so you have time
   to look. Then they go: what was marked counts as seen. The rail takes them away the next time its
   list is read, for example when you reload the page. Files changed while you were looking stay
   marked until your next visit.
 - **The first time** you open a folder nothing is marked.
-- **Your own changes** are not marked for you. What an agent saved for you is, so you can check it.
+- **Your own changes** are not marked for you, files you add from My files or your computer included. What an agent saved for you is, so you can check it.
   After a month or more away, your own may be marked too: the version that says who saved them may no
   longer be kept.
+- An **archived** folder shows marks on its page only, not in the rail.
 - A file that was only renamed or moved is not marked, nor one that has its old contents again.
 
 Only you see your marks. Nobody else, admins included, can see when you opened a folder.
@@ -151,6 +157,34 @@ can't go along, it names the file and changes nothing. Sharing a folder is refus
 workspace is under a legal hold, or while the folder has a conflict copy. Agents can't promote or
 share a folder or copy a project this way: only you can.
 
+### Add files from My files
+
+Drag a file or folder from **My Files** in the Workspace Rail onto a shared folder you can edit, or
+onto a folder inside it. With the keyboard or on a touch screen, choose **Add to shared folder…** in its **⋯**
+menu and pick the folder. A project that [saves directly](#save-directly) takes the same drop, and
+**Move to…** into either one asks the same questions.
+
+Nothing happens until you answer the dialog. It says that everyone in the workspace will be able to
+read the files, how many there are, and which hidden ones go along. If files are added or removed while
+the dialog is open, nothing is shared and it shows the new list first. **Share with workspace…** and
+**Promote to project…** do the same.
+
+- **Copy** leaves the originals in My files. **Move** takes them out of My files once the shared
+  version is saved. Move isn't offered while a legal hold keeps your files. Open tabs follow a moved
+  file, with any unsaved text. If the file it replaces is open with unsaved text of its own, both tabs
+  stay, and the moved file's says that it is no longer in your files.
+- If a name is **already taken**, choose **Save under a new name** (an unused one is filled in) or
+  **Overwrite**, for each file or for all of them. Names that differ only in capitals or in how an
+  accent is stored count as the same. An overwritten version stays in **History**, where you can
+  restore it. If someone changes one of those files before you finish, you are asked again about
+  that file.
+- **Cancel** changes nothing.
+
+Everything you drop becomes one version, or nothing is saved: up to 1,000 files at once, within the
+limits below. A folder you can only read refuses the files and says why. Only files and folders of
+My files can be added this way, so not another shared folder's files. Agents can't do this; they
+save to a shared folder with their own tool.
+
 ### Who can read and edit
 
 Everyone in the workspace can read every shared folder. **Who can edit** (add, change and delete
@@ -176,10 +210,73 @@ A folder's page has five tabs:
   one** in the list.
 - **Used in**: the projects the folder is attached to. Conversations are never listed, because they
   are private.
-- **Settings**: the name, the description and the storage the folder uses.
+- **Settings**: the name, the description,
+  [**Attach to new conversations**](#give-a-folder-to-every-new-conversation), the storage the
+  folder uses, and [**Archive** and **Delete**](#archive-or-delete-a-shared-folder).
 
-Members who cannot edit see the same page without the actions that change something. An archived
-folder is read-only for everyone; **Show archived folders** on the list shows them.
+Members who cannot edit see the same page without the actions that change something.
+
+### Attach a shared folder
+
+The agent reads a shared folder once it is attached to the conversation or to its project. Attaching
+copies nothing: everyone keeps working with the same files.
+
+- **To a conversation**: press **Shared folders** (the folders icon) beside the message box and tick
+  the folders, before the first message or later. Or open the **⋯** menu of a folder in the rail and
+  choose **Attach to this conversation** or **Detach from this conversation**. Only the
+  conversation's owner can do this; anyone else who reads it sees the names of its folders. A
+  conversation can have 10 folders of its own, and your conversations together can use 20.
+- **To a project**: on the project's page, under **Shared folders**, press **Attach a folder**. Every
+  conversation in the project can read it. Owners, editors and team admins can attach and detach; a
+  project can have 10 folders. A project's folders can't be taken off one conversation.
+
+In the rail, a project's folders are inside it, after its own files, with the mark **attached**. They
+are links: opening one shows the same files as the **Shared Folders** section. Files can be
+dragged onto them there too. A green dot marks the
+folders the conversation on screen can use. With two conversations side by side, the rail shows and
+changes the one you last clicked in.
+
+If a folder is ticked but the agent can't read it, the list says why. You may have too many shared
+folders open: take some off other conversations. Or the folders every new conversation gets are too
+large together: untick the folder, then tick it again to use it in this conversation.
+
+An [archived folder](#archive-or-delete-a-shared-folder) stays where it is attached, and can't be
+attached anywhere new.
+
+### Give a folder to every new conversation
+
+A folder's owners and team admins can press **Attach to new conversations…** in the folder's
+**Settings**. From then on, every new conversation of everyone in the workspace starts with the
+folder. Conversations that exist already and scheduled runs don't change.
+
+Before your first message, these folders show above the message box: press **×** on one to leave it
+out of this conversation. You can also untick it later.
+
+At most 5 folders can be attached to new conversations, and they can only hold a limited amount
+together, because every member's sandbox gets a copy. When there are 5 already, you choose which one
+to replace: owners can replace their own folders, team admins any. The **Settings** show how much
+these folders hold together, beside the limit. **Stop attaching to new conversations** ends it;
+conversations that have the folder keep it.
+
+### Archive or delete a shared folder
+
+A folder's owners and team admins do this in the folder's **Settings**. An agent can't.
+
+- **Archive…** keeps the folder for reading only. Nobody can edit it or attach it anywhere new, and
+  new conversations no longer get it. Where it is attached, people and agents can still read it, and
+  see that it is **Archived**. The rail lists it only while the conversation on screen has it;
+  **Show archived folders** on the **Shared folders** page lists them all.
+  Its owners and team admins can still change its **People**, so that somebody can become its owner
+  and bring it back.
+- **Unarchive…** brings it back. If every new conversation got the folder before, turn that on again
+  yourself: it doesn't come back with the folder. Permission for agents to save to the folder without
+  asking, remembered by a member or given by a rule of the workspace, does work again.
+- **Delete…** is there only when the folder is empty. Its history is deleted too, and it disappears
+  wherever it is attached. Nothing can be deleted while the workspace is under a legal hold.
+
+Before you confirm, Kaiju lists the projects the folder is attached to, and says if new conversations
+get it. Conversations are private, so it doesn't list or count them. If somebody attaches the folder
+while the question is open, nothing happens yet: Kaiju asks again with the new list.
 
 ## Work on a project in a conversation
 

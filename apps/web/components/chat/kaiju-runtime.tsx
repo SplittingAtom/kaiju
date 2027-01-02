@@ -37,6 +37,8 @@ import { NEW_DRAFT } from "../../lib/chat/attachments";
 import { headOf, isBrowsing } from "../../lib/chat/head";
 import type { ThreadMarkers } from "../../lib/chat/markers";
 import { withRunEndings } from "../../lib/chat/run-endings";
+import { moveChips, returnChips } from "../../lib/chat/draft-handover";
+import type { DraftTrack } from "../../lib/chat/new-drafts";
 import type { ChatSession } from "../../lib/chat/session";
 import { ChatSessionContext } from "./chat-session-context";
 import type { ThreadController } from "../../lib/chat/thread-controller";
@@ -198,10 +200,20 @@ export function useKaijuThreadRuntime(
   projectionRef.current = projection;
 
   /** Sends on the thread on screen; a new thread is created first (title = the message). */
-  const send = async (typed: string, parentEntryId?: string): Promise<boolean> => {
-    let threadId = aui.threadListItem.getState().remoteId;
+  const send = (typed: string, parentEntryId?: string): Promise<boolean> => {
     // A pane's own new-conversation draft (split conversations SC-A: one per pane).
-    const draft = threadId ?? newDraft;
+    const draft = aui.threadListItem.getState().remoteId ?? newDraft;
+    return session.drafts.follow(draft, (at) => sendFrom(draft, at, typed, parentEntryId));
+  };
+
+  /** `at`: where the draft is now, which closing a pane meanwhile can change (KOBE-1209). */
+  const sendFrom = async (
+    draft: string,
+    at: DraftTrack,
+    typed: string,
+    parentEntryId: string | undefined,
+  ): Promise<boolean> => {
+    let threadId = aui.threadListItem.getState().remoteId;
     // Dropped files' chips go as their markers after the text (their marker alone when no text).
     const withMentions = session.mentions.contentFor(draft, typed);
     // Elements picked in a rendered page go as lines after the text (KOBE-880).
@@ -229,7 +241,12 @@ export function useKaijuThreadRuntime(
       try {
         threadId = (await aui.threadListItem.initialize()).remoteId;
       } catch (err) {
-        controller?.reportError(apiErrorOf(err, "The conversation could not be created."), text);
+        const error = apiErrorOf(err, "The conversation could not be created.");
+        // assistant-ui returns the text to the new conversation of the pane that sent it. When that
+        // pane is gone, the one that has the draft now, or the next there, gets it (KOBE-1209).
+        if (at.paneOpen()) controller?.reportError(error, text);
+        else session.composerTexts.giveBack(at.onScreen, text, error);
+        returnChips(session, at.key, at.onScreen);
         return false;
       }
     }
@@ -248,23 +265,18 @@ export function useKaijuThreadRuntime(
       ) ?? Promise.resolve(false)
     ).catch(() => false);
     if (sent) {
-      session.attachments.sent(draft);
-      session.mentions.clear(draft);
-      session.appContexts.clear(draft);
-      session.skillPicks.clear(draft);
-      session.appItems.removeSent(draft, items);
-      session.pagePicks.removeSent(draft, picks);
+      // Only what went: what another draft has, or was added meanwhile, stays (KOBE-1210).
+      session.attachments.sent(at.key, attach);
+      session.mentions.settleSent(at.key, mentions, "");
+      session.skillPicks.clearSent(at.key, skill);
+      session.appContexts.clear(draft); // stays with its pane: a handover doesn't move it
+      session.appItems.removeSent(at.key, items);
+      session.pagePicks.removeSent(at.key, picks);
     }
     // The thread exists but the message did not go: the composer is on that thread now, so the
     // files (and picked mentions) follow it instead of staying under the abandoned "new" draft
     // (KOBE-194).
-    else if (created) {
-      session.attachments.move(draft, threadId);
-      session.mentions.move(draft, threadId);
-      session.skillPicks.move(draft, threadId);
-      session.appItems.move(draft, threadId);
-      session.pagePicks.move(draft, threadId);
-    }
+    else if (created) moveChips(session, at.key, threadId);
     if (created) session.threadCreated();
     return sent;
   };
@@ -381,6 +393,7 @@ export function useKaijuRuntime(options: {
 }): AssistantRuntime {
   const { session, newDraft = NEW_DRAFT } = options;
   const runtimeHook = useMemo(() => threadRuntimeHookFor(session, newDraft), [session, newDraft]);
+  useEffect(() => session.drafts.openPane(newDraft), [session, newDraft]);
   return useRemoteThreadListRuntime({
     adapter: options.adapter,
     threadId: options.threadId,

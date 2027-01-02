@@ -11,7 +11,7 @@ import type { FoldersApi } from "../../lib/folders/api";
 import type { Project } from "../../lib/projects/api";
 import { offersPromote } from "../../lib/projects/promote";
 import { PROJECTS_FOLDER, savesDirectly } from "../../lib/projects/workspace";
-import { useFolderPreview, WhatMoves } from "../files/folder-preview";
+import { asTold, useFolderPreview, WhatMoves } from "../files/folder-preview";
 import { NameDialog } from "../files/name-dialog";
 import { NEW_FOLDER_HREF } from "../projects/use-open-on-new";
 
@@ -53,7 +53,7 @@ export function ShareFolderDialog({
       done={(folder) => shared(entry, folder)}
       failed={`${entry.name} was not shared`}
       blocked={preview.status !== "ready"}
-      submit={(name) => api.share(entry.path, name)}
+      submit={(name) => asTold(preview, (files) => api.share(entry.path, name, files))}
       onDone={onDone}
       onAway={onAway}
       onCancel={onCancel}
@@ -100,7 +100,7 @@ export function ShareAnyFolderDialog({
       done={(folder) => shared(entry, folder)}
       failed={`${entry?.name ?? "The folder"} was not shared`}
       blocked={preview.status !== "ready"}
-      submit={(name) => api.share(entry?.path ?? "", name)}
+      submit={(name) => asTold(preview, (files) => api.share(entry?.path ?? "", name, files))}
       onDone={(folder) => entry && onDone(folder, entry)}
       onAway={(folder) => entry && onAway(folder, entry)}
       onCancel={onCancel}

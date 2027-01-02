@@ -8,11 +8,8 @@ import { chatPortalContainer } from "../ui/chat-portal";
 import { IconAction } from "../shell/icon-action";
 import { useBindCommands } from "../shell/command-bindings";
 import { useChatSession } from "./kaiju-runtime";
-import {
-  useDraftProjectName,
-  useDraftProjectState,
-  useWorkspaceProjects,
-} from "./use-draft-project";
+import { useNewDraftKey } from "./pane-context";
+import { useDraftProjectName, useNewDraft, useWorkspaceProjects } from "./use-draft-project";
 
 /** More projects than this and the menu gets a filter field (NC2). */
 export const FILTER_AFTER = 8;
@@ -33,12 +30,15 @@ export function projectIssueText(
 /**
  * The project control of a conversation not created yet (KOBE-588, NC2-NC3, NC5): an icon button
  * that opens the workspace's projects (a radio each, the chosen one checked; a filter past eight)
- * and Remove project. It only changes the session's draft project: nothing mounts before the first
+ * and Remove project. It only changes the draft's project (locked while the
+ * conversation is being created): nothing mounts before the first
  * send. Also bound to the command palette. A refused send is said beside it, with Remove project.
  */
 export function DraftProjectControl() {
   const session = useChatSession();
-  const { projectId, issue } = useDraftProjectState();
+  const { projectId, projectIssue: issue, sending } = useNewDraft();
+  const draft = useNewDraftKey();
+  const choose = (id: string | null) => session.drafts.setProject(draft, id);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const projects = useWorkspaceProjects(true);
@@ -61,17 +61,15 @@ export function DraftProjectControl() {
       key: p.id,
       label: p.name,
       current: p.id === projectId,
-      onSelect: () => session.setDraftProject(p.id),
+      onSelect: () => choose(p.id),
     })),
-    ...(projectId === null
-      ? []
-      : [{ key: "none", label: REMOVE, onSelect: () => session.setDraftProject(null) }]),
+    ...(projectId === null ? [] : [{ key: "none", label: REMOVE, onSelect: () => choose(null) }]),
   ];
   useBindCommands({ "draft-project": { label: PALETTE_LABEL, choices } });
 
   const label = projectId === null ? "Add to a project" : command("draft-project").name;
   const pick = (id: string | null) => {
-    session.setDraftProject(id);
+    choose(id);
     setOpen(false);
   };
 
@@ -129,6 +127,7 @@ export function DraftProjectControl() {
                     name={listId}
                     className="accent-foreground"
                     checked={p.id === projectId}
+                    disabled={sending}
                     onChange={() => pick(p.id)}
                   />
                   <span className="min-w-0 truncate">{p.name}</span>
@@ -139,6 +138,7 @@ export function DraftProjectControl() {
               <button
                 type="button"
                 className="hover:bg-muted rounded-md px-2 py-1.5 text-start text-sm"
+                disabled={sending}
                 onClick={() => pick(null)}
               >
                 {REMOVE}
@@ -150,12 +150,7 @@ export function DraftProjectControl() {
       {issue !== null && (
         <span role="alert" className="text-destructive flex flex-wrap items-center gap-x-2 text-xs">
           {projectIssueText(issue, name)}
-          <button
-            ref={removeRef}
-            type="button"
-            className="underline"
-            onClick={() => session.setDraftProject(null)}
-          >
+          <button ref={removeRef} type="button" className="underline" onClick={() => choose(null)}>
             {REMOVE}
           </button>
         </span>

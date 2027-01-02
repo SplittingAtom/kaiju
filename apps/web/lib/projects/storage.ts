@@ -38,6 +38,9 @@ export interface TeamStorage extends StorageFigures {
   readonly maxObjects: number | null;
   readonly defaultQuotaBytes: number;
   readonly defaultMaxObjects: number;
+  /** Files sent but not saved yet (KOBE-1210); null from an older server. */
+  readonly waitingUploadBytes: number | null;
+  readonly waitingUploadObjects: number | null;
   readonly historyKeep: HistoryKeep;
   readonly historyMaxCommits: number;
   readonly maxMountedPerMember: number;
@@ -92,6 +95,8 @@ export function teamStorageFromWire(wire: unknown): TeamStorage {
     maxObjects: numOrNull(pick("max_objects", "maxObjects")),
     defaultQuotaBytes: num(pick("default_quota_bytes", "defaultQuotaBytes")),
     defaultMaxObjects: num(pick("default_max_objects", "defaultMaxObjects")),
+    waitingUploadBytes: numOrNull(pick("waiting_upload_bytes", "waitingUploadBytes")),
+    waitingUploadObjects: numOrNull(pick("waiting_upload_objects", "waitingUploadObjects")),
     historyKeep: historyKeepOf(pick("history_keep", "historyKeep")),
     historyMaxCommits: num(pick("history_max_commits", "historyMaxCommits"), 1000),
     maxMountedPerMember: num(pick("max_mounted_per_member", "maxMountedPerMember"), 20),

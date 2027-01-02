@@ -20,7 +20,15 @@
  * An open text tab follows outside changes to its file (KOBE-491, `use-outside-change.ts`); the
  * page's change stream says who changed it (KOBE-496, `lib/files/remote-changes.ts`).
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { CheckIcon, ClipboardCopyIcon } from "lucide-react";
 import { NOTEBOOK_FILE_MAX_BYTES, sandboxPathOf } from "@kaiju/protocol";
 import { copyText } from "../../lib/clipboard";
@@ -93,6 +101,7 @@ type Loaded =
     };
 
 const GONE = "gone";
+const NO_SUBSCRIPTION = () => () => undefined;
 
 /** The bytes to read for a preview, and whether only the whole file will do. */
 function readPlan(
@@ -188,20 +197,26 @@ function useFilePreview(
       setState({ status: "text", text, truncated: false, size: null, sha256 }),
     [],
   );
+  // Its file moved onto one with unsaved text of its own: this text stays here (KOBE-1206).
+  const stayed = useSyncExternalStore(
+    drafts?.subscribe ?? NO_SUBSCRIPTION,
+    () => drafts?.stayed(path) ?? false,
+    () => false,
+  );
   useEffect(() => {
     let current = true;
     void load(api, path, previewOf(path)).then((loaded) => {
       if (!current) return;
       if (loaded !== GONE) return setState(loaded);
       // Unsaved text is never dropped with its tab; a move the stream named takes it along.
-      const draft = changes?.movedTo(path) === undefined ? drafts?.get(path) : undefined;
+      const draft = stayed || changes?.movedTo(path) === undefined ? drafts?.get(path) : undefined;
       if (draft === undefined) onGone(path);
       else setState(goneWith(draft));
     });
     return () => {
       current = false;
     };
-  }, [api, path, reload, onGone, reads, drafts, changes]);
+  }, [api, path, reload, onGone, reads, drafts, changes, stayed]);
   return { loaded: state, reread, saved };
 }
 

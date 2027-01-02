@@ -42,6 +42,8 @@ import {
   FolderPlusIcon,
   FolderKanbanIcon,
   FoldersIcon,
+  FolderUpIcon,
+  LinkIcon,
   GitBranchIcon,
   GitBranchPlusIcon,
   GitCommitHorizontalIcon,
@@ -90,6 +92,7 @@ import {
   ZoomOutIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
+  UnlinkIcon,
 } from "lucide-react";
 import { consoleHref } from "../admin/nav/paths";
 import type { ConsoleKind } from "../admin/nav/types";
@@ -546,6 +549,13 @@ const LIST = [
     icon: FoldersIcon,
     scope: "file-menu",
   },
+  // A file or folder of My files goes to a shared folder that exists (KOBE-1206, UI7): a drop's dialog.
+  {
+    id: "add-to-shared-folder",
+    name: "Add to shared folder…",
+    icon: FolderUpIcon,
+    scope: "file-menu",
+  },
   { id: "delete-file", name: "Delete", icon: Trash2Icon, scope: "file-menu" },
   // A memory note's copy as an ordinary file of My files (KOBE-1056, MN-6): on the note's tab and
   // its ⋯ menu in the Workspace Rail's Agent Notes section.
@@ -571,6 +581,19 @@ const LIST = [
   },
   // A shared folder's row in the Workspace Rail (KOBE-1204).
   { id: "open-folder-page", name: "Open folder page", icon: FoldersIcon, scope: "file-menu" },
+  // ... to and from the conversation on screen, or the new one (KOBE-1209).
+  {
+    id: "attach-folder-here",
+    name: "Attach to this conversation",
+    icon: LinkIcon,
+    scope: "file-menu",
+  },
+  {
+    id: "detach-folder-here",
+    name: "Detach from this conversation",
+    icon: UnlinkIcon,
+    scope: "file-menu",
+  },
   // Repos (KOBE-768, workspace-git G16, G19): on a project's row in Files. The host link's label
   // names the host ("Open on github.com"); Convert to repo… for owners and Workspace admins.
   { id: "open-repo-on-host", name: "Open on the host", icon: ExternalLinkIcon, scope: "file-menu" },
@@ -598,6 +621,14 @@ const LIST = [
     id: "draft-project",
     name: "Project for this conversation",
     icon: FolderKanbanIcon,
+    scope: "thread",
+    palette: true,
+  },
+  // Beside the composer (KOBE-1209, AT2): the shared folders the conversation's agent can read.
+  {
+    id: "attached-folders",
+    name: "Shared folders for this conversation",
+    icon: FoldersIcon,
     scope: "thread",
     palette: true,
   },

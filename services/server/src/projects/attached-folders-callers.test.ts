@@ -38,6 +38,7 @@ describe("who changes a shared folder's attachments and mark (KOBE-1208)", () =>
       "projects/marked-size.ts", // reads it: a marked folder can't grow past the limit
       "projects/member-folders.ts", // reads it: what is still marked is mounted first
       "projects/repository.ts",
+      "workspace-files/events.ts", // reads it: open pages hear that a mark changed
     ]);
   });
 
@@ -60,6 +61,11 @@ describe("who changes a shared folder's attachments and mark (KOBE-1208)", () =>
       naming(
         /\b(?:threadAttachedFolders|projectAttachedFolders|thread_attached_folders|project_attached_folders)\b/,
       ),
-    ).toEqual(["projects/attached-folders.ts", "projects/member-folders.ts", "projects/mounts.ts"]);
+    ).toEqual([
+      "projects/attached-folders.ts",
+      "projects/member-folders.ts",
+      "projects/mounts.ts",
+      "workspace-files/events.ts", // reads it: open pages hear that an attachment changed
+    ]);
   });
 });

@@ -7,10 +7,12 @@ import {
   attachToNewRequestSchema,
 } from "@kaiju/protocol";
 import type { TeamVariables } from "../authz/middleware.js";
+import { notifyTeamWorkspaces } from "../event-stream/access.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
 import { loadAccess } from "../projects/access.js";
 import {
+  attachToNewState,
   attachToProject,
   attachToThread,
   detachFromProject,
@@ -164,6 +166,8 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
         await detachFromProject(tx, project.teamId, project.id, folder.data);
       }
       projectId = project.id;
+      // Every open page that shows the project, not only members who have it in their files.
+      await notifyTeamWorkspaces(tx, project.teamId);
       return answer(c, tx, project.teamId, project.id);
     });
     // Everyone with a conversation in the project gets or loses the folder, not only at their next run.
@@ -179,7 +183,15 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
   app.get("/:id/used-in", (c) =>
     withProject(c, "view", async (tx, { project }) =>
       project.kind === "folder"
-        ? c.json(await folderUsedIn(tx, project.teamId, project.id))
+        ? c.json(await folderUsedIn(tx, project))
+        : attachRefusal(c, { error: "not_a_folder" }),
+    ),
+  );
+
+  app.get("/:id/attach-to-new", (c) =>
+    withProject(c, "view", async (tx, { project }) =>
+      project.kind === "folder"
+        ? c.json(await attachToNewState(tx, project, deps.projectMounts.markedFoldersMaxBytes))
         : attachRefusal(c, { error: "not_a_folder" }),
     ),
   );
@@ -211,6 +223,8 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
       } else {
         await unmarkFolder(tx, access);
       }
+      // Open pages show which folders new conversations get.
+      await notifyTeamWorkspaces(tx, viewer.teamId);
       const after = await loadAccess(tx, viewer, id.data);
       if (!after) return failure(c, "not_found");
       return c.json(await toProject(tx, viewer.teamId, after.project, after.role));

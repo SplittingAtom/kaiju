@@ -159,6 +159,7 @@ export function threadAction(
     const forkId = k.addThread(typeof body?.title === "string" ? body.title : thread.title);
     const fork = k.thread(forkId);
     fork.project_id = thread.project_id ?? null;
+    k.attached.start(forkId, k.attached.ownOf(thread.thread_id));
     fork.entries = path.map((e, i) => ({ ...e, seq: i + 1 }));
     fork.leaf_entry_id = at;
     fork.forked_from_thread_id = thread.thread_id;

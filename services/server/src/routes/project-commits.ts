@@ -1,3 +1,4 @@
+import { addFromMyFilesRoutes } from "./project-commits/add-from-my-files.js";
 import { projectCheckoutRoutes } from "./project-commits/checkouts.js";
 import { projectCommitWriteRoutes } from "./project-commits/commits.js";
 import { projectSaveRoutes } from "./project-commits/saves.js";
@@ -34,6 +35,7 @@ export function projectCommitRoutes(
   app.route("/", projectCommitWriteRoutes(kit));
   app.route("/", projectHistoryRoutes(kit));
   app.route("/", projectSaveRoutes(kit));
+  app.route("/", addFromMyFilesRoutes(kit));
   return app;
 }
 
@@ -70,7 +72,9 @@ export function teamStorageRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
   };
   app.get("/", async (c) => {
     const teamId = c.get("team").id;
-    return c.json(await withTeam(db, teamId, (tx) => storageView(tx, teamId, limits())));
+    return c.json(
+      await withTeam(db, teamId, (tx) => storageView(tx, teamId, limits(), deps.blobs?.prefix)),
+    );
   });
   app.put("/", async (c) => {
     const body = await parseBody(c, storageSettingsSchema);
@@ -88,7 +92,7 @@ export function teamStorageRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     const teamId = c.get("team").id;
     const view = await withTeam(db, teamId, async (tx) => {
       await writeStorageSettings(tx, teamId, c.get("user").id, body);
-      return storageView(tx, teamId, limits());
+      return storageView(tx, teamId, limits(), deps.blobs?.prefix);
     });
     return c.json(view);
   });

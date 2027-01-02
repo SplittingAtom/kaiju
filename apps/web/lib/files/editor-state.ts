@@ -51,6 +51,8 @@ export class EditDraftStore extends Snapshots<EditDraft> {
   readonly chosenModes = new Map<string, TextViewMode>();
 
   #historyAsked = new Map<string, number>();
+  /** Drafts a move left behind, and where it would have taken them (see {@link move}). */
+  readonly #stayed = new Map<string, string>();
 
   /**
    * The file's ⋯ menu asked for its History (KOBE-877): the file's editor opens History when it
@@ -89,6 +91,7 @@ export class EditDraftStore extends Snapshots<EditDraft> {
   }
 
   clear(path: string): void {
+    this.#stayed.delete(path);
     this.without(path);
   }
 
@@ -99,12 +102,36 @@ export class EditDraftStore extends Snapshots<EditDraft> {
   /** Every draft, by key: the same map until a draft changes (for `useSyncExternalStore`). */
   snapshot = (): ReadonlyMap<string, EditDraft> => this.map;
 
-  /** A file or folder moved (`from` -> `to`): its drafts follow. */
-  move(from: string, to: string): void {
-    const rename = (path: string) =>
-      path === from ? to : path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
-    if (![...this.map.keys()].some((path) => rename(path) !== path)) return;
-    this.replace(new Map([...this.map].map(([path, draft]) => [rename(path), draft])));
+  /**
+   * A file or folder moved (`from` -> `to`): its drafts follow. One whose new path has a draft
+   * already stays where it is, as two texts can't share a path (KOBE-1206): those paths are returned,
+   * and their tabs must stay too, where they say that the file is gone. A move is told more than once
+   * (its answer, the change stream), so a draft that stayed does not follow the same move later.
+   */
+  move(from: string, to: string): ReadonlySet<string> {
+    const stay = new Set<string>();
+    const next = new Map(this.map);
+    for (const [path, draft] of this.map) {
+      if (path !== from && !path.startsWith(`${from}/`)) continue;
+      const target = `${to}${path.slice(from.length)}`;
+      if (target === path) continue;
+      if (this.#stayed.get(path) === target || this.map.has(target)) {
+        this.#stayed.set(path, target);
+        stay.add(path);
+        continue;
+      }
+      this.#stayed.delete(path);
+      next.delete(path);
+      next.set(target, draft);
+    }
+    // Also when all stay: their tabs read again.
+    if (stay.size > 0 || [...next.keys()].some((path) => !this.map.has(path))) this.replace(next);
+    return stay;
+  }
+
+  /** The file of this draft moved away without it. */
+  stayed(path: string): boolean {
+    return this.#stayed.has(path);
   }
 }
 

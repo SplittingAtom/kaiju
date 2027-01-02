@@ -12,7 +12,7 @@ import {
   waitingFor,
   type FolderWorld,
 } from "../testing/direct-save-fixture.js";
-import { browserFor, fx, sha } from "../testing/project-commits-fixture.js";
+import { browserFor, fx, sha, workspaceUpload } from "../testing/project-commits-fixture.js";
 import { FOLDER_VISIT_MINUTES, openFolder } from "./folder-visits.js";
 
 /** KOBE-1207 (Shared Folders UI8): files marked New and Updated since the member last opened a folder. */
@@ -102,6 +102,20 @@ describe("what is marked (ac-1, ac-2)", () => {
     );
     expect(await marks(w.dave, w.id)).toEqual({ "a.md": "updated" });
   });
+
+  it.each(["copy", "move"])(
+    "a %s from My files is the member's own save (KOBE-1206)",
+    async (mode) => {
+      const w = await seenByBob();
+      await open(w.dave, w.id);
+      expect((await workspaceUpload(w.dave, "", "mine.md", "mine")).status).toBe(201);
+      const add = `/v1/projects/${w.id}/add-from-my-files`;
+      const { files_sha256 } = ok(await w.dave.post(`${add}/preview`, { paths: ["mine.md"] }));
+      ok(await w.dave.post(add, { paths: ["mine.md"], mode, files_sha256 }));
+      expect(await marks(w.dave, w.id)).toEqual({});
+      expect(await marks(w.as.bob, w.id)).toEqual({ "mine.md": "new" });
+    },
+  );
 
   it("not a file that is as it was, nor one that only moved, nor a deleted one", async () => {
     const w = await seenByBob();
@@ -202,6 +216,28 @@ describe("a visit", () => {
     expect(await marks(w.as.bob, w.id)).toEqual({ "a.md": "updated" });
     const all = ok(await w.as.bob.get("/v1/projects?kind=folder&include_archived=true"));
     expect(JSON.stringify(all)).not.toContain("changed_files");
+  });
+});
+
+describe("deleting a folder (KOBE-1210)", () => {
+  it("removes every member's visits of it, and only those", async () => {
+    const w = await folderWorld();
+    const { id } = w.folder;
+    const other = ok(await w.as.alice.post("/v1/projects", { name: "Other", kind: "folder" }));
+    for (const b of [w.as.alice, w.as.bob]) {
+      await open(b, id);
+      await open(b, other.id as string);
+    }
+    const project = `/v1/projects/${w.project.id}/folders/${id}`;
+    ok(await w.as.alice.request("PUT", project, {}));
+    // It is used in a project: refused until that is confirmed, and the visits stay.
+    expect((await w.as.alice.request("DELETE", `/v1/projects/${id}`)).status).toBe(409);
+    expect(await visit(w.people.bob.id, id)).toBeDefined();
+    const { revision } = ok(await w.as.alice.get(`/v1/projects/${id}/used-in`));
+    ok(await w.as.alice.request("DELETE", `/v1/projects/${id}?confirmed_use=${revision}`));
+    expect(await visit(w.people.alice.id, id)).toBeUndefined();
+    expect(await visit(w.people.bob.id, id)).toBeUndefined();
+    expect(await visit(w.people.bob.id, other.id as string)).toBeDefined();
   });
 });
 

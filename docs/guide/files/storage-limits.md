@@ -68,7 +68,8 @@ workspace's storage quota. See [The composer](../chat/composer.md).
 Everything above adds up against two limits for the whole workspace (your team):
 
 - **Storage quota: 50 GiB.** Attachments, the backed-up copy of every member's My files and every
-  project's files and history count towards it.
+  project's files and history count towards it. So do uploads that are not saved yet, until they are
+  saved or, after a few hours, deleted; **Storage and history** shows a team admin how much that is.
 - **Object budget: 2,000,000 stored objects** across the same places. A team admin can change it
   under **Workspace settings → Storage and history**.
 

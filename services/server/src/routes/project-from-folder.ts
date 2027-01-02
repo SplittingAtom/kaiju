@@ -21,8 +21,12 @@ import { DEFAULT_TEAM_MAX_OBJECTS, DEFAULT_UPLOAD_SETTINGS } from "../uploads/se
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { OPERATION_LIMITS, admitOperation, rateLimited } from "../operation-limits.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
+import { admitPreview, FILES_CHANGED, NOT_TOLD } from "./share-preview.js";
 import { memberOnly } from "./attached-folders.js";
 import { idParam, isSlugConflict } from "./projects/shared.js";
+
+/** As the contract, but tells a page from before KOBE-1206 what to do. */
+const toldOrNot = promoteFolderRequestSchema.partial({ files_sha256: true });
 
 type Ctx = Context<{ Variables: TeamVariables }>;
 
@@ -114,6 +118,8 @@ function refusal(
         "legal_hold",
         `This workspace is under a legal hold; its files can't move into a ${thing}.`,
       );
+    case "files_changed":
+      return fail(c, 409, "files_changed", FILES_CHANGED);
     case "slug_taken":
       return fail(c, 409, "slug_taken", `Too many ${thing}s use a name like that; pick another.`);
     case "changed":
@@ -196,6 +202,8 @@ export function projectFromFolderRoutes(
     const thing = folder ? "shared folder" : "project";
     if (!mayCreate(c)) return fail(c, 403, "forbidden", FORBIDDEN[thing]);
     const owner = { teamId: c.get("team").id, userId: c.get("user").id };
+    const limited = await admitPreview(c, db);
+    if (limited) return limited;
     // As the share itself does, so that the newest files are counted and named.
     if (folder) await settle(owner);
     const preview = await previewFolder(db, owner, query.data);
@@ -205,7 +213,8 @@ export function projectFromFolderRoutes(
   app.post("/from-folder", async (c) => {
     const agent = noAgent(c);
     if (agent) return agent;
-    const body = await parseBody(c, promoteFolderRequestSchema);
+    const body = await parseBody(c, toldOrNot);
+    if (body && body.files_sha256 === undefined) return invalidRequest(c, NOT_TOLD);
     if (!body) return invalidRequest(c, "Give the folder's path and a name (1-100).");
     const folder = body.kind === "folder";
     const thing = folder ? "shared folder" : "project";
@@ -219,7 +228,7 @@ export function projectFromFolderRoutes(
           ...(folder ? { settle: () => settle(owner) } : {}),
         },
         owner,
-        body,
+        { ...body, files_sha256: body.files_sha256 ?? "" },
       ),
     );
   });

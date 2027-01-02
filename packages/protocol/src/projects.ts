@@ -265,6 +265,9 @@ export const createProjectRequestSchema = z.strictObject({
 });
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 
+/** The `revision` of `GET /v1/projects/:id/used-in` (`attached-folders.ts`). */
+const confirmedUseSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /**
  * `PATCH /v1/projects/:id` -> {@link projectSchema}; absent key = unchanged; owners and admins.
  * `save_mode` (KOBE-1201, SV5): a folder and a Repo keep theirs (409 `save_mode_fixed`); going to
@@ -283,8 +286,16 @@ export const updateProjectRequestSchema = z
     archived: z.boolean().optional(),
     save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
     edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
+    /**
+     * With `archived: true` for a shared folder (KOBE-1210, SF7): the `revision` of `used-in` the
+     * member saw. 409 `folder_use_changed` when the folder is used elsewhere by now.
+     */
+    confirmed_use: confirmedUseSchema.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: "empty update" });
+  .refine((v) => Object.keys(v).some((k) => k !== "confirmed_use"), { message: "empty update" })
+  .refine((v) => v.confirmed_use === undefined || v.archived === true, {
+    message: "confirmed_use goes with archived: true",
+  });
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 
 /** `GET /v1/projects?include_archived=` -> list of projects the caller can view. */
@@ -294,7 +305,8 @@ export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
  * `DELETE /v1/projects/:id?confirmed_uncommitted=<n>` -> 204 (owners, admins; threads stay,
  * unshared and project-less). `n` (absent = 0) is how many working copies with uncommitted changes
  * the caller agreed to discard (KOBE-780); when more hold such changes at delete time the answer is
- * 409 {@link projectUncommittedWorkErrorSchema}, so the confirmation can ask again.
+ * 409 {@link projectUncommittedWorkErrorSchema}, so the confirmation can ask again. A shared folder
+ * takes `confirmed_use` the same way (KOBE-1210, SF8): 409 `folder_use_changed`.
  */
 export const deleteProjectQuerySchema = z.strictObject({
   confirmed_uncommitted: z
@@ -302,6 +314,7 @@ export const deleteProjectQuerySchema = z.strictObject({
     .regex(/^\d{1,6}$/)
     .transform(Number)
     .optional(),
+  confirmed_use: confirmedUseSchema.optional(),
 });
 export const projectUncommittedWorkErrorSchema = z.strictObject({
   code: z.literal("uncommitted_work"),
@@ -425,6 +438,11 @@ export const promoteFolderRequestSchema = z.strictObject({
   name: nameSchema,
   /** Share with workspace (KOBE-1205, SF5): a shared folder instead of a project. */
   kind: z.literal("folder").optional(),
+  /**
+   * The preview's: the files the member was told of (KOBE-1206). If the folder holds other files by
+   * now, nothing is made and the answer is 409 `files_changed`. New contents of those files go along.
+   */
+  files_sha256: sha256HexSchema,
 });
 export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
 
@@ -432,9 +450,14 @@ export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
  * `GET /v1/projects/from-folder/preview?path=&kind=` (KOBE-1205): what would move, said before it
  * does. Same rights and the same refusals of the folder itself.
  */
-export const folderPreviewQuerySchema = promoteFolderRequestSchema.omit({ name: true });
+export const folderPreviewQuerySchema = promoteFolderRequestSchema.omit({
+  name: true,
+  files_sha256: true,
+});
 export const folderPreviewSchema = z.strictObject({
   files: z.int().positive(),
+  /** Names those files (a hash of their paths in My files), for the request that moves them. */
+  files_sha256: sha256HexSchema,
   /** The first hidden files and folders (`.env`, `.git/`), relative to the folder. */
   hidden: z.array(z.string()),
   hidden_count: z.int().nonnegative(),

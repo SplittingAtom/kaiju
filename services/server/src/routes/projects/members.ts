@@ -14,7 +14,13 @@ import {
   transferOwner,
 } from "../../projects/repository.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
-import { failure, idParam, type ProjectContext, type ProjectKit } from "./shared.js";
+import {
+  failure,
+  folderMemberOnly,
+  idParam,
+  type ProjectContext,
+  type ProjectKit,
+} from "./shared.js";
 
 /** A project's people: list, add, hand over ownership, change role, remove. */
 export function projectMemberRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariables }> {
@@ -35,6 +41,8 @@ export function projectMemberRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
         "Give user_id and optionally role (owner or editor; every member already reads).",
       );
     const res = await withProject(c, "manage_members", async (tx, access) => {
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
       const added = await addMember(tx, viewerOf(c), access.project.id, {
         userId: body.user_id,
         role: body.role ?? "editor",
@@ -50,6 +58,8 @@ export function projectMemberRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
     const body = await parseBody(c, transferOwnerRequestSchema);
     if (!body) return invalidRequest(c, "Give user_id: the member who becomes owner.");
     return withProject(c, "manage_members", async (tx, access) => {
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
       const moved = await transferOwner(tx, viewerOf(c), access, body.user_id);
       return moved.ok ? c.json(moved.value) : failure(c, moved.error);
     });
@@ -67,6 +77,8 @@ export function projectMemberRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
       );
     }
     const res = await withProject(c, "manage_members", async (tx, access) => {
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
       const changed = await setMemberRole(tx, viewerOf(c), access, user.data, body.role);
       if (!changed.ok) return failure(c, changed.error);
       // Owner and editor both edit; kept so a role that cannot edit always ends a checkout (KOBE-579).
@@ -81,6 +93,8 @@ export function projectMemberRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
     const user = memberParam(c);
     if (!user.success) return failure(c, "not_found");
     const res = await withProject(c, "manage_members", async (tx, access) => {
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
       const removed = await removeMember(tx, viewerOf(c), access.project.id, user.data);
       if (!removed.ok) return failure(c, removed.error);
       // An implicit reader (or no one) now: a checkout of theirs ends (KOBE-579).

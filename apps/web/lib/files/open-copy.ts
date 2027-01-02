@@ -32,7 +32,9 @@ export async function openCopy(options: {
   if (latest?.text === text) drafts.clear(path);
   else if (latest !== undefined) {
     // Typed since: the tab takes it along to the copy, based on the version saved there.
-    if (sha256 === undefined) return false;
+    // Not over unsaved text of the copy's own tab.
+    if (sha256 === undefined || (to !== path && drafts.get(to) !== undefined)) return false;
+    drafts.clear(path);
     drafts.set(path, { text: latest.text, baseSha256: sha256 });
   }
   onOpenPath(to);

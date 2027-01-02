@@ -14,7 +14,9 @@ import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, projectSlugSchema } from "./
  *   folder is detached on the project. `POST /v1/threads` takes `folder_ids`.
  * - `PUT /v1/projects/:id/attach-to-new` ({@link attachToNewRequestSchema}) and `DELETE`: the
  *   folder's owners and Workspace admins mark it for conversations started from then on (AT9).
- * - `GET /v1/projects/:id/used-in` -> {@link folderUsedInResponseSchema}.
+ *   `GET` -> {@link attachToNewStateSchema}.
+ * - `GET /v1/projects/:id/used-in` -> {@link folderUsedInResponseSchema}. Archiving or deleting the
+ *   folder sends its `revision` back as `confirmed_use` (KOBE-1210).
  *
  * Putting what is there and deleting what is not both succeed. An archived folder stays where it is
  * and is attached nowhere new (409 `folder_archived`, SF7).
@@ -135,11 +137,29 @@ export const markedFolderFullErrorSchema = z.strictObject({
 });
 export type MarkedFolderFullError = z.infer<typeof markedFolderFullErrorSchema>;
 
+/** `GET /v1/projects/:id/attach-to-new`: how much of the marked folders' room is taken. */
+export const attachToNewStateSchema = z.strictObject({
+  marked: z.boolean(),
+  /** This folder's files. */
+  size_bytes: z.number().int().nonnegative(),
+  /** Every marked folder together, this one too when it is marked. */
+  marked_bytes: z.number().int().nonnegative(),
+  limit_bytes: z.number().int().nonnegative(),
+});
+export type AttachToNewState = z.infer<typeof attachToNewStateSchema>;
+
+/** {@link folderUsedInResponseSchema}'s `revision`. */
+export const folderUseRevisionSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /**
  * Where a folder is attached (UI5, SF7, SF8): projects by name. Conversations are never part of it,
  * not even how many: they are private to their owners.
  */
 export const folderUsedInResponseSchema = z.strictObject({
+  /** Marked Attach to new conversations. */
+  attach_to_new: z.boolean(),
+  /** Names this answer: it changes when a project or the mark does, not with conversations. */
+  revision: folderUseRevisionSchema,
   projects: z.array(
     z.strictObject({
       id: uuidSchema,
@@ -149,6 +169,18 @@ export const folderUsedInResponseSchema = z.strictObject({
   ),
 });
 export type FolderUsedInResponse = z.infer<typeof folderUsedInResponseSchema>;
+
+/**
+ * 409 of archiving or deleting a folder (KOBE-1210, SF7, SF8): it is used elsewhere than
+ * `confirmed_use` says, or it is used and nothing was confirmed. Nothing changed; `used_in` is what
+ * to show before asking again.
+ */
+export const folderUseChangedErrorSchema = z.strictObject({
+  code: z.literal("folder_use_changed"),
+  message: z.string().max(2000),
+  used_in: folderUsedInResponseSchema,
+});
+export type FolderUseChangedError = z.infer<typeof folderUseChangedErrorSchema>;
 
 // ----------------------------------------------------------------------------- run.start context
 

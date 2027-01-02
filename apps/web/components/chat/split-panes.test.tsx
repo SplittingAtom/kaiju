@@ -165,11 +165,11 @@ describe("review fixes", () => {
       () => expect(within(pane("secondary")).queryByText("hello from the question")).toBeNull(),
       WAIT,
     );
-    const clear = vi.spyOn(MentionStore.prototype, "clear");
+    const settle = vi.spyOn(MentionStore.prototype, "settleSent");
     await userEvent.setup().type(await paneComposer("secondary"), "a fresh start{Enter}");
     await waitFor(() => expect(fake.threads.size).toBe(3), WAIT);
-    await waitFor(() => expect(clear).toHaveBeenCalledWith("new-2"));
-    expect(clear).not.toHaveBeenCalledWith("new");
+    await waitFor(() => expect(settle).toHaveBeenCalledWith("new-2", [], ""));
+    expect(settle.mock.calls.map(([draft]) => draft)).not.toContain("new");
   });
 
   it("the first pane is focused again once the split closes", async () => {

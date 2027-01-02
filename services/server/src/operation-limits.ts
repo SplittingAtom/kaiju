@@ -71,6 +71,16 @@ export const OPERATION_LIMITS = {
     message: "Too many saves. Wait a few minutes and try again.",
   },
   /**
+   * The previews of what would be shared from My files (KOBE-1205, KOBE-1206): one per dialog, and one
+   * more for each folder picked in it.
+   */
+  sharePreview: {
+    bucket: "share-preview",
+    windowMs: 10 * MINUTE,
+    max: 600,
+    message: "Too many requests. Wait a few minutes and try again.",
+  },
+  /**
    * Copies of a project to a new shared folder (KOBE-1205): each stores up to 1,000 files again.
    * Share with workspace has no limit of its own, as the files leave My files.
    */

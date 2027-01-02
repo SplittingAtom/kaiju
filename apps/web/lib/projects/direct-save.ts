@@ -5,7 +5,11 @@
  * changes of the action one version, or none of them. Shapes follow
  * `packages/protocol/src/project-saves.ts`, camelized by the client. Paths are inside the project.
  */
-import type { ProjectSaveChange } from "@kaiju/protocol";
+import type {
+  AddFromMyFilesRequest,
+  AddFromMyFilesTarget,
+  ProjectSaveChange,
+} from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 
 export type SaveChange = ProjectSaveChange;
@@ -67,6 +71,40 @@ export interface DirectSaveApi {
     changes: readonly SaveChange[],
     message?: string,
   ): Promise<ApiResult<SaveAnswer>>;
+  /** KOBE-1206: what adding those files and folders of My files would do. Changes nothing. */
+  previewAdd(id: string, target: AddFromMyFilesTarget): Promise<ApiResult<AddPreview>>;
+  /** Copies or moves them here, as one version; {@link takenOf} a 409 says which names are taken. */
+  addFromMyFiles(id: string, request: AddFromMyFilesRequest): Promise<ApiResult<AddAnswer>>;
+}
+
+/** A taken name: where it is, an unused one, and the version there (absent: no file to overwrite). */
+export interface TakenFile {
+  readonly source: string;
+  readonly path: string;
+  readonly suggestion: string;
+  readonly currentSha256?: string;
+}
+
+export interface AddPreview {
+  readonly files: number;
+  /** Names those files: sent back with the request that adds them. */
+  readonly filesSha256: string;
+  readonly hidden: readonly string[];
+  readonly hiddenCount: number;
+  readonly taken: readonly TakenFile[];
+  readonly mayMove: boolean;
+}
+
+export interface AddAnswer {
+  readonly status: "saved" | "unchanged";
+  /** Where each file is now, inside the folder or project. */
+  readonly added: readonly { readonly source: string; readonly path: string }[];
+}
+
+/** The names a 409 `names_taken` lists, else undefined. */
+export function takenOf(error: ApiError): readonly TakenFile[] | undefined {
+  const { taken } = (error.details ?? {}) as { taken?: readonly TakenFile[] };
+  return error.code === "names_taken" && Array.isArray(taken) ? taken : undefined;
 }
 
 /** What a 409 `save_conflict` says, else undefined. */
@@ -100,6 +138,8 @@ export function reportingOldLists(saves: DirectSaveApi, onOld: () => void): Dire
   return {
     stage: async (id, path, body) => told(await saves.stage(id, path, body)),
     save: async (id, changes, message) => told(await saves.save(id, changes, message)),
+    previewAdd: async (id, target) => told(await saves.previewAdd(id, target)),
+    addFromMyFiles: async (id, request) => told(await saves.addFromMyFiles(id, request)),
   };
 }
 
@@ -114,7 +154,11 @@ export function createDirectSaveApi(
   wait: (ms: number) => Promise<void> = pause,
 ): DirectSaveApi {
   const base = (id: string) => `/v1/projects/${encodeURIComponent(id)}`;
+  const post = <T>(path: string, json: unknown) =>
+    apiRequest<T>(path, { method: "POST", json, teamId, fetchFn, errorDetails: true });
   return {
+    previewAdd: (id, target) => post(`${base(id)}/add-from-my-files/preview`, target),
+    addFromMyFiles: (id, request) => post(`${base(id)}/add-from-my-files`, request),
     stage: async (id, path, body) => {
       const res = await apiRequest<{ uploadId: string; sha256: string; sizeBytes: number }>(
         `${base(id)}/uploads?${new URLSearchParams({ path }).toString()}`,

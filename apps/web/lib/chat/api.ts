@@ -175,6 +175,10 @@ export interface ChatApi extends FileLinksApi {
     skillDraftId?: string,
     /** Connectors off from the start (KOBE-451): checked by the server like the toggle. */
     connectorsOff?: readonly string[],
+    /** Shared folders attached from the start (KOBE-1209). */
+    folderIds?: readonly string[],
+    /** Of the folders marked for new conversations, only these; absent: all of them (KOBE-1209). */
+    markedFolderIds?: readonly string[],
   ): Promise<ApiResult<ThreadSummary>>;
   /** Shares the thread with its project or the team, or makes it private (owner only; CE20). */
   shareThread(threadId: string, visibility: ThreadVisibility): Promise<ApiResult<ThreadSummary>>;
@@ -505,8 +509,20 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
         ...(options.entryId === undefined ? {} : { entry_id: options.entryId }),
         ...(options.title === undefined ? {} : { title: options.title }),
       }),
-    createThread: (title, model, agent, projectId, thinkingLevel, skillDraftId, connectorsOff) =>
+    createThread: (
+      title,
+      model,
+      agent,
+      projectId,
+      thinkingLevel,
+      skillDraftId,
+      connectorsOff,
+      folderIds,
+      markedFolderIds,
+    ) =>
       send("POST", "/v1/threads", {
+        ...(folderIds === undefined || folderIds.length === 0 ? {} : { folder_ids: folderIds }),
+        ...(markedFolderIds === undefined ? {} : { marked_folder_ids: markedFolderIds }),
         ...(connectorsOff === undefined || connectorsOff.length === 0
           ? {}
           : { connectors_off: connectorsOff }),

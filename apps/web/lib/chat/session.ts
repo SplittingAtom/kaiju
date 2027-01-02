@@ -13,6 +13,7 @@ import { AutoOpenEditsStore, EditDraftStore, FileReviewStore } from "../files/ed
 import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
+import { NewDraftStore } from "./new-drafts";
 import type { ContextStarterMember, SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
 import type { DictationModeView } from "./dictation";
 import type { ApiResult } from "../api/client";
@@ -98,12 +99,6 @@ export const SMART_STARTERS_TTL_MS = 60_000;
  */
 export const CONTEXT_STARTERS_TTL_MS = 60_000;
 
-/** A send refused because of the draft's project (NC5): no longer usable, or the mount limit. */
-export interface DraftProjectIssue {
-  readonly kind: "unusable" | "too_many_mounts";
-  readonly message: string;
-}
-
 export class ChatSession {
   readonly teamId: string;
   readonly api: ChatApi;
@@ -139,6 +134,8 @@ export class ChatSession {
   readonly notebookRuns = new NotebookExecStore();
   /** Connectors turned off before the first message (KOBE-451 review MEDIUM-3). */
   readonly draftConnectors = new DraftConnectorStore();
+  /** The project and shared folders of the conversations not created yet, per draft (KOBE-1209). */
+  readonly drafts = new NewDraftStore();
   /** MCP Apps `ui/message` items as chips per composer draft (KOBE-490); never sent by themselves. */
   readonly appItems = new AppItemStore();
   /** The composers' texts by draft, for a draft handed to the other pane (KOBE-940). */
@@ -191,8 +188,6 @@ export class ChatSession {
   /** Model for the thread `initialize` creates next (the new-thread picker; null = default). */
   #nextModel: string | null = null;
   #nextThinking: ThinkingLevel | null = null;
-  /** Project for the thread `initialize` creates next (`/?project=<id>`, KOBE-164). */
-  #nextProjectId: string | null = null;
   /** Agent for the thread `initialize` creates next (null = plain chat; KOBE-122). */
   #nextAgent: RunnableAgent | null = null;
   /** The runnable gallery agent Kaiju (null when missing, suspended or archived), preselected untouched. */
@@ -201,7 +196,6 @@ export class ChatSession {
   #agentTouched = false;
   readonly #agentListeners = new Set<() => void>();
   readonly #projectListeners = new Set<() => void>();
-  #projectIssue: DraftProjectIssue | null = null;
   #agents:
     | { readonly at: number; readonly result: Promise<ApiResult<readonly RunnableAgent[]>> }
     | undefined;
@@ -392,49 +386,6 @@ export class ChatSession {
     return title;
   }
 
-  /** The project the conversation not created yet will belong to, or null. */
-  get draftProjectId(): string | null {
-    return this.#nextProjectId;
-  }
-
-  /** Picks (or, with null, removes) the draft's project; any earlier refusal is forgotten (NC5). */
-  setDraftProject(projectId: string | null): void {
-    this.#nextProjectId = projectId;
-    this.#projectIssue = null;
-    this.#notifyDraftProject();
-  }
-
-  /** The draft's project for the thread being created; the next draft starts without one. */
-  takeNextProject(): string | null {
-    const id = this.#nextProjectId;
-    this.#nextProjectId = null;
-    this.#projectIssue = null;
-    this.#notifyDraftProject();
-    return id;
-  }
-
-  /** Why the last send was refused because of the draft's project (NC5), or null. */
-  get draftProjectIssue(): DraftProjectIssue | null {
-    return this.#projectIssue;
-  }
-
-  /** A refused send gives the draft its project back and says why on the project control. */
-  refuseDraftProject(projectId: string, issue: DraftProjectIssue | null): void {
-    this.#nextProjectId = projectId;
-    this.#projectIssue = issue;
-    this.#notifyDraftProject();
-  }
-
-  /** `useSyncExternalStore` subscription to the draft's project and its refusal. */
-  subscribeDraftProject = (listener: () => void): (() => void) => {
-    this.#projectListeners.add(listener);
-    return () => this.#projectListeners.delete(listener);
-  };
-
-  #notifyDraftProject(): void {
-    for (const listener of this.#projectListeners) listener();
-  }
-
   #projectsVersion = 0;
 
   /** Bumped when the workspace's projects changed here (a folder promoted, KOBE-586). */
@@ -444,13 +395,19 @@ export class ChatSession {
 
   /**
    * A project was made from this page (Promote to project, KOBE-586): the cached list is dropped
-   * and the project controls read it again (they subscribe with {@link subscribeDraftProject}).
+   * and the project controls read it again (they subscribe with {@link subscribeProjects}).
    */
   projectsChanged(): void {
     this.#projects = undefined;
     this.#projectsVersion += 1;
-    this.#notifyDraftProject();
+    for (const listener of this.#projectListeners) listener();
   }
+
+  /** `useSyncExternalStore` subscription to {@link projectsVersion}. */
+  subscribeProjects = (listener: () => void): (() => void) => {
+    this.#projectListeners.add(listener);
+    return () => this.#projectListeners.delete(listener);
+  };
 
   /** The model picked for a conversation not created yet (KOBE-44). */
   get draftModel(): string | null {
@@ -719,6 +676,11 @@ export class ChatSession {
       this.#options.listSync?.post(threadId);
     }
     return res;
+  }
+
+  /** A conversation's shared folders changed here (KOBE-1209): the other tabs read them again. */
+  foldersChanged(threadId: string): void {
+    this.#options.listSync?.post(threadId);
   }
 
   /**

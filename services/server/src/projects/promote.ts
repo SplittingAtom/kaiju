@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isUnderLegalHold, lockLegalHolds, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
   PROJECT_FILE_MAX_BYTES,
@@ -115,16 +115,25 @@ export async function previewFolder(
   const max = projectFilesMax(request.kind ?? "project");
   const live = await withTeam(db, owner.teamId, (tx) => filesIn(tx, owner, request.path, max));
   if ("status" in live) return live;
-  const hidden = new Set<string>();
-  for (const e of live) {
-    const part = hiddenPart(e.path.slice(request.path.length + 1));
-    if (part !== undefined) hidden.add(part);
-  }
   return {
     files: live.length,
-    hidden: [...hidden].slice(0, HIDDEN_NAMED),
-    hidden_count: hidden.size,
+    files_sha256: filesHash(live.map((e) => e.path)),
+    ...hiddenNames(live.map((e) => e.path.slice(request.path.length + 1))),
   };
+}
+
+/** Names a set of files of My files, whatever they hold: what a member was told would be shared. */
+export const filesHash = (paths: readonly string[]): string =>
+  createHash("sha256")
+    .update(JSON.stringify([...paths].sort()))
+    .digest("hex");
+
+/** The first hidden files and folders of these, and how many there are. */
+export function hiddenNames(
+  paths: readonly string[],
+): Pick<FolderPreview, "hidden" | "hidden_count"> {
+  const hidden = new Set(paths.flatMap((path) => hiddenPart(path) ?? []));
+  return { hidden: [...hidden].slice(0, HIDDEN_NAMED), hidden_count: hidden.size };
 }
 
 /**
@@ -135,12 +144,13 @@ async function plan(
   tx: KaijuTx,
   deps: Pick<PromoteDeps, "limits"> & { readonly prefix: string },
   owner: WorkspaceOwner,
-  { path: folder, name, kind }: PromoteFolderRequest,
+  { path: folder, name, kind, files_sha256: told }: PromoteFolderRequest,
   projectId: string,
 ): Promise<Plan | NewFromFiles> {
   const slug = deriveSlug(name);
   const live = await filesIn(tx, owner, folder, projectFilesMax(kind ?? "project"));
   if ("status" in live) return live;
+  if (filesHash(live.map((e) => e.path)) !== told) return refused("files_changed");
   if (await isUnderLegalHold(tx, owner.teamId, owner.userId)) return refused("legal_hold");
   const maxBytes = Math.min(PROJECT_FILE_MAX_BYTES, deps.limits.maxFileBytes);
   for (const e of live) {

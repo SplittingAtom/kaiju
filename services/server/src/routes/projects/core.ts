@@ -1,5 +1,5 @@
-import { Hono } from "hono";
-import { withTeam } from "@kaiju/db";
+import { Hono, type Context } from "hono";
+import { withTeam, type KaijuTx } from "@kaiju/db";
 import {
   createProjectRequestSchema,
   deleteProjectQuerySchema,
@@ -9,7 +9,8 @@ import {
 import { notifyTeamWorkspaces } from "../../event-stream/access.js";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { delegationOf } from "../../kaiju-mcp/delegation.js";
-import { decide } from "../../projects/access.js";
+import { decide, type ProjectAccess } from "../../projects/access.js";
+import { folderUsedIn } from "../../projects/attached-folders.js";
 import { folderChangeCounts } from "../../projects/folder-visits.js";
 import {
   createProject,
@@ -18,15 +19,29 @@ import {
   listProjects,
   toProject,
   updateProject,
+  type ProjectFailure,
 } from "../../projects/repository.js";
 import { confirmCheckouts } from "../../projects/unsynced-copies.js";
 import { invalidRequest, parseBody } from "../../http/request.js";
-import { ERRORS, failure, isSlugConflict, type ProjectKit } from "./shared.js";
+import { ERRORS, failure, folderMemberOnly, isSlugConflict, type ProjectKit } from "./shared.js";
 
 /** Creating, listing, reading, changing and deleting projects (and the ownerless list, PR5). */
 export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
   const { deps, db, viewerOf, withProject } = kit;
+
+  /** KOBE-1210: `folder_use_changed` says where the folder is used now, to ask again. */
+  const refused = async (
+    c: Context,
+    tx: KaijuTx,
+    { project }: ProjectAccess,
+    error: ProjectFailure,
+    detail?: string,
+  ) => {
+    if (error !== "folder_use_changed") return failure(c, error, detail);
+    const [status, code, message] = ERRORS[error];
+    return c.json({ code, message, used_in: await folderUsedIn(tx, project) }, status);
+  };
 
   app.post("/", async (c) => {
     const body = await parseBody(c, createProjectRequestSchema);
@@ -130,6 +145,8 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
       }
     }
     return withProject(c, "manage", async (tx, access) => {
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
       const updated = await updateProject(
         tx,
         deps.projectMounts,
@@ -154,10 +171,11 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
           status,
         );
       }
-      if (!updated.ok) return failure(c, updated.error);
-      // KOBE-1203: open pages read the project again, so nobody goes on in the old mode. Sent when
-      // this transaction commits.
-      if (body.save_mode !== undefined) await notifyTeamWorkspaces(tx, access.project.teamId);
+      if (!updated.ok) return refused(c, tx, access, updated.error);
+      // KOBE-1203: open pages read the project again, so nobody goes on in the old mode, or edits a
+      // folder that is archived now (KOBE-1210). Sent when this transaction commits.
+      if (body.save_mode !== undefined || access.project.kind === "folder")
+        await notifyTeamWorkspaces(tx, access.project.teamId);
       return c.json(await toProject(tx, access.project.teamId, updated.value.row, access.role));
     });
   });
@@ -165,17 +183,24 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
   app.delete("/:id", async (c) => {
     const query = deleteProjectQuerySchema.safeParse(c.req.query());
     if (!query.success) {
-      return invalidRequest(c, "confirmed_uncommitted is a whole number of working copies.");
+      return invalidRequest(
+        c,
+        "confirmed_uncommitted is a whole number of working copies, confirmed_use the revision of used-in.",
+      );
     }
     let members: readonly string[] | undefined;
     const res = await withProject(c, "manage", async (tx, access) => {
-      const deleted = await deleteProject(
-        tx,
-        viewerOf(c),
-        access.project.id,
-        query.data.confirmed_uncommitted ?? 0,
-      );
+      const agent = folderMemberOnly(c, access);
+      if (agent) return agent;
+      const deleted = await deleteProject(tx, viewerOf(c), access.project, {
+        uncommitted: query.data.confirmed_uncommitted,
+        use: query.data.confirmed_use,
+      });
       if (deleted.ok) {
+        // Open pages of everyone: the folder was on their lists and in their conversations.
+        if (access.project.kind === "folder") {
+          await notifyTeamWorkspaces(tx, access.project.teamId);
+        }
         members = deleted.value;
         return c.body(null, 204);
       }
@@ -187,7 +212,7 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
           status,
         );
       }
-      return failure(c, deleted.error, deleted.detail);
+      return refused(c, tx, access, deleted.error, deleted.detail);
     });
     if (members !== undefined) {
       const { teamId, userId } = viewerOf(c);

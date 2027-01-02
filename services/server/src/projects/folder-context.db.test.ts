@@ -50,7 +50,9 @@ describe("run.start.folders (KOBE-1208)", () => {
     await f.until(w.team, first, "completed");
 
     // Archived and detached since: the next run is told.
-    await w.owner.browser.patch(`/v1/projects/${marked.id}`, { archived: true });
+    const used = await w.owner.browser.get(`/v1/projects/${marked.id}/used-in`);
+    const archived = { archived: true, confirmed_use: used.json.revision as string };
+    await w.owner.browser.patch(`/v1/projects/${marked.id}`, archived);
     await w.owner.browser.request("DELETE", `/v1/threads/${threadId}/folders/${own.id}`);
     const second = await f.message(w.owner, threadId, "two");
     const next = await ws.started(second);
@@ -148,11 +150,24 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["PUT", `/v1/projects/${projectId}/folders/${mine.id}`, {}],
       ["DELETE", `/v1/projects/${projectId}/folders/${mine.id}`],
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
+      // KOBE-1210: nor change, archive, unarchive or delete the folder, or its people.
+      ["PATCH", `/v1/projects/${mine.id}`, { edit_access: "contributors" }],
+      ["PATCH", `/v1/projects/${mine.id}`, { archived: true }],
+      ["PATCH", `/v1/projects/${mine.id}`, { archived: false }],
+      ["DELETE", `/v1/projects/${mine.id}`],
+      ["POST", `/v1/projects/${mine.id}/members`, { user_id: w.owner.id }],
+      ["POST", `/v1/projects/${mine.id}/owner`, { user_id: w.owner.id }],
+      ["PATCH", `/v1/projects/${mine.id}/members/${w.owner.id}`, { role: "editor" }],
+      ["DELETE", `/v1/projects/${mine.id}/members/${w.owner.id}`],
+      ["POST", "/v1/threads", { marked_folder_ids: [] }],
       // KOBE-1205: nor share a folder of My files or copy a project to a shared folder.
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X", kind: "folder" }],
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],
       ["GET", "/v1/projects/from-folder/preview?path=docs"],
       ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
+      // KOBE-1206: nor add files of My files to one.
+      ["POST", `/v1/projects/${mine.id}/add-from-my-files`, { paths: ["a.md"], mode: "copy" }],
+      ["POST", `/v1/projects/${mine.id}/add-from-my-files/preview`, { paths: ["a.md"] }],
       // KOBE-1213: nor accept what it proposed itself.
       [
         "POST",

@@ -3,6 +3,7 @@ import {
   attachedFoldersResponseSchema,
   attachToNewRequestSchema,
   folderChangesResponseSchema,
+  attachToNewStateSchema,
   folderUsedInResponseSchema,
   createProjectRequestSchema,
   importProjectFileRequestSchema,
@@ -213,6 +214,11 @@ export const projectsCoreDetails: Readonly<Record<string, CatalogDetail>> = {
   "delete /v1/projects/{id}/folders/{folder_id}": {
     response: AttachedFolders,
     errors: ["404", "409", "422"],
+  },
+
+  "get /v1/projects/{id}/attach-to-new": {
+    response: named("AttachToNewState", attachToNewStateSchema),
+    errors: ["404", "422"],
   },
 
   "put /v1/projects/{id}/attach-to-new": {
