@@ -16,7 +16,31 @@ const INVISIBLE =
 const EMOJI_PART =
   /(?<=\p{Extended_Pictographic})\ufe0f|(?<=[0-9#*])\ufe0f(?=\u20e3)|(?<=\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)\u200d(?=\p{Extended_Pictographic})/u;
 
-const PARTS = new RegExp(`(${EMOJI_PART.source})|${INVISIBLE.source}`, "gu");
+/**
+ * The scripts whose words are written with joiners (U+200C, U+200D): one between two letters of the
+ * same script is ordinary spelling, as in Persian or Hindi, and left alone (KOBE-1214). Vowel signs
+ * and the virama count as part of the letter before.
+ */
+const JOINER_SCRIPTS = [
+  "Arabic",
+  "Syriac",
+  "Devanagari",
+  "Bengali",
+  "Gurmukhi",
+  "Gujarati",
+  "Oriya",
+  "Tamil",
+  "Telugu",
+  "Kannada",
+  "Malayalam",
+  "Sinhala",
+];
+const WORD_JOINER = JOINER_SCRIPTS.map((script) => {
+  const sc = `\\p{Script_Extensions=${script}}`;
+  return `(?<=(?=[\\p{L}\\p{M}])${sc})[\\u200c\\u200d](?=[\\p{L}\\p{M}])(?=${sc})`;
+}).join("|");
+
+const PARTS = new RegExp(`(${EMOJI_PART.source}|${WORD_JOINER})|${INVISIBLE.source}`, "gu");
 
 function escaped(ch: string): string {
   const hex = (ch.codePointAt(0) ?? 0).toString(16);
@@ -28,7 +52,7 @@ export const visibleLine = (text: string): string => visible(text, /(?!)/);
 
 /** `text` with every invisible or reordering character as a visible escape. */
 export function visible(text: string, keep: RegExp = /\n/): string {
-  return text.replace(PARTS, (ch, emojiPart: string | undefined) =>
-    emojiPart !== undefined || keep.test(ch) ? ch : escaped(ch),
+  return text.replace(PARTS, (ch, ordinary: string | undefined) =>
+    ordinary !== undefined || keep.test(ch) ? ch : escaped(ch),
   );
 }

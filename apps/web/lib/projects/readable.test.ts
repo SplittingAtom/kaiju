@@ -62,7 +62,7 @@ describe("what the API clients hand out", () => {
   });
 
   it("an ordinary name as it is, line breaks of a description too", async () => {
-    const plain = { name: "Ü 研究 👩\u200d💻", description: "one\ntwo" };
+    const plain = { name: "Ü 研究 👩\u200d💻 مشاهده\u200cها", description: "one\ntwo" };
     const { fetchFn } = routedFetch({ [`GET ${FOLDER}`]: [200, wireProject("a", plain)] });
     const p = await data(createProjectsApi(TEAM, fetchFn).get("p-a"));
     expect(p).toMatchObject(plain);
@@ -70,12 +70,12 @@ describe("what the API clients hand out", () => {
   });
 
   it("for the form that changes it: as stored, but for what a new name may not have", async () => {
-    const persian = "مشاهده\u200cها";
-    const stored = { name: persian, description: RAW };
+    const spaced = "Plan\u00a02027";
+    const stored = { name: spaced, description: RAW };
     const { fetchFn } = routedFetch({ [`GET ${FOLDER}`]: [200, wireProject("a", stored)] });
     const p = await data(createProjectsApi(TEAM, fetchFn).get("p-a"));
-    expect(p.name).toBe("مشاهده\\u200cها");
-    expect(p.toEdit).toEqual({ name: persian, description: SHOWN });
+    expect(p.name).toBe("Plan\\u00a02027");
+    expect(p.toEdit).toEqual({ name: spaced, description: SHOWN });
   });
 
   it("attached folders, where a folder is used and the folders new conversations get", async () => {

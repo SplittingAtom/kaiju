@@ -29,8 +29,8 @@ export function readable<T extends Described>(p: T): T {
 }
 
 /**
- * A project or shared folder to show. Some escaped characters belong in a text (a joiner in a
- * Persian name): `toEdit` then has it as it is stored, for the form that changes it. What a new name
+ * A project or shared folder to show. Some escaped characters may belong in a text (a
+ * non-breaking space): `toEdit` then has it as it is stored, for the form that changes it. What a new name
  * may not have stays an escape there too, where it is seen and can be taken out.
  */
 export function readableProject(p: Project): Project {
