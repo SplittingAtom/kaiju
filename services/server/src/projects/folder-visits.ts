@@ -1,4 +1,4 @@
-import { sql, type KaijuTx } from "@kaiju/db";
+import { isForeignKeyViolation, sql, type KaijuTx } from "@kaiju/db";
 import {
   WORKSPACE_FOLDER_PLACEHOLDER,
   type FolderChangeCounts,
@@ -12,7 +12,7 @@ import { cameAfter, leftAfter } from "./file-versions.js";
  * the member last opened the folder. `folder_visits` is described in `packages/db`.
  *
  * When somebody opened a folder is personal. So this module is the only one that names the table
- * (`folder-visits-callers.test.ts`), every query names the acting member ({@link Member}), nothing
+ * (`packages/db/src/folder-visits-callers.test.ts`), every query names the acting member ({@link Member}), nothing
  * here takes another member's id, and nothing is audited, logged or answered but the marks.
  *
  * The caller checks that the member may view the folder.
@@ -55,6 +55,12 @@ export async function openFolder(tx: KaijuTx, member: Member, folderId: string):
            opened_at = now()
      WHERE v.opened_at <= now() - make_interval(mins => ${FOLDER_VISIT_MINUTES})`);
 }
+
+/** The folder, the membership or the Workspace was deleted while {@link openFolder} wrote the visit. */
+export const isGoneMeanwhile = (err: unknown): boolean =>
+  ["folder_visits_folder_fk", "folder_visits_member_fk", "folder_visits_team_id_teams_id_fk"].some(
+    (constraint) => isForeignKeyViolation(err, constraint),
+  );
 
 /** The folder's marked files, by path. Nothing for a folder the member never opened. */
 export async function folderChanges(tx: KaijuTx, member: Member, folderId: string): Promise<Files> {
@@ -104,13 +110,11 @@ async function changesIn(
   const now = await tx.execute<{ folder_id: string; path: string; sha256: string; own: boolean }>(
     sql`
     SELECT b.folder_id, e.path, e.sha256,
-           COALESCE(
-             (SELECT c.author_user_id = ${userId} AND c.author_kind = 'user' FROM project_commits c
-               WHERE c.team_id = e.team_id AND c.project_id = e.project_id AND c.seq = e.from_seq),
-             -- Retention dropped the version that saved it: the file still says who saved it.
-             (SELECT f.added_by = ${userId} FROM project_files f
-               WHERE f.team_id = e.team_id AND f.project_id = e.project_id AND f.path = e.path),
-             false) AS own
+           -- Not once retention dropped the version: the file names the member for their agent too.
+           EXISTS (SELECT 1 FROM project_commits c
+                    WHERE c.team_id = e.team_id AND c.project_id = e.project_id
+                      AND c.seq = e.from_seq
+                      AND c.author_user_id = ${userId} AND c.author_kind = 'user') AS own
       FROM ${bases}
       JOIN project_tree_entries e ON e.team_id = ${teamId} AND e.project_id = b.folder_id
        AND ${cameAfter("e", sql`b.seq`)}

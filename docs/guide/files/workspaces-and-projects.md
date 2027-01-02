@@ -121,6 +121,8 @@ inside it, says how many there are, such as **2 new**. Nobody is notified.
   marked until your next visit.
 - **The first time** you open a folder nothing is marked.
 - **Your own changes** are not marked for you. What an agent saved for you is, so you can check it.
+  After a month or more away, your own may be marked too: the version that says who saved them may no
+  longer be kept.
 - A file that was only renamed or moved is not marked, nor one that has its old contents again.
 
 Only you see your marks. Nobody else, admins included, can see when you opened a folder.

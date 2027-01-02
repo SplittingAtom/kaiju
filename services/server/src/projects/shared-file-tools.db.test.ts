@@ -7,6 +7,8 @@ import type { FakeSandbox } from "../testing/fake-sandbox.js";
 import { fillLimit } from "../testing/operation-limits.js";
 import { withTeam } from "@kaiju/db";
 import { randomUUID } from "node:crypto";
+import { RESUME_KEY_PREFIX } from "../mcp/tasks/resume.js";
+import { registerConnector } from "../testing/mcp-fixtures.js";
 import { currentTree } from "./file-versions.js";
 import { writeCommit } from "./tree.js";
 
@@ -189,6 +191,24 @@ describe("save_shared_files (ac-1, ac-2)", () => {
       name: `${"😀".repeat(199)}x`,
       schedule: true,
     });
+
+    // A connector's task that the scheduled run started resumes it in a run of its own.
+    const connector = await registerConnector(fx.admin);
+    const [task] = await q<{ id: string }>(
+      `INSERT INTO connector_tasks (team_id, thread_id, run_id, user_id, connector_id, tool, pi_name,
+                                    task_id, state, poll_interval_ms, expires_at, next_poll_at)
+       VALUES ($1, $2, $3, $4, $5, 'build', 'build', 'task-h', 'working', 5000,
+               now() + interval '1 hour', now() + interval '1 hour') RETURNING id`,
+      [team.team, team.threadId, team.runId, team.owner.id, connector.id],
+    );
+    await fx.complete(team.team, team.runId);
+    const [resumed] = await q<{ id: string }>(
+      `INSERT INTO runs (team_id, thread_id, trigger, status, client_key)
+       VALUES ($1, $2, 'user', 'queued', $3) RETURNING id`,
+      [team.team, team.threadId, `${RESUME_KEY_PREFIX}${task?.id}`],
+    );
+    await write(resumed?.id ?? "");
+    expect(await who(team)).toMatchObject({ kind: "agent", schedule: true });
 
     const personal = await world();
     const own = randomUUID();

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * KOBE-823: `team-setters.test.ts`, `run-usage-retention-setting.test.ts` and
+ * KOBE-823: `team-setters.test.ts`, `run-usage-retention-setting.test.ts`, `folder-visits-callers.test.ts` and
  * `audit/events.test.ts` read files outside this package (every tracked source, docs/), but Turbo
  * keys `@kaiju/db#test` on this package's own inputs. Cached, a violation planted elsewhere (say in
  * services/server) replays this package's last pass. So the task is never cached, in `pnpm verify`

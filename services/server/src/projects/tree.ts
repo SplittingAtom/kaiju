@@ -10,6 +10,7 @@ import {
 } from "@kaiju/protocol";
 import { pinnedVersionDisplay } from "../agents/version-icon.js";
 import { recordAudit } from "../audit/record.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import { recordLinks } from "../thread-file-links/record.js";
 import { countVersion, currentTree, isCurrent, recordVersion } from "./file-versions.js";
 import { checkMarkedFolders } from "./marked-size.js";
@@ -282,14 +283,15 @@ async function savedByAgent(
     agent_scope: "team" | "personal" | "gallery" | null;
     agent_id: string | null;
     agent_version: number | null;
-    trigger: string;
   }>(sql`
-    SELECT t.agent_scope, t.agent_id, t.agent_version, r.trigger FROM runs r
+    SELECT t.agent_scope, t.agent_id, t.agent_version FROM runs r
       JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
      WHERE r.team_id = ${teamId} AND r.id = ${author.runId}`);
   const run = res.rows[0];
   if (run === undefined) return { name: null, bySchedule: false };
-  const bySchedule = run.trigger === "schedule";
+  // Also a run that a connector's task of a scheduled run resumed, or a retry (KOBE-1212).
+  const startedBy = await runsStartedBy(tx, teamId, [author.runId]);
+  const bySchedule = startedBy.get(author.runId) === "schedule";
   if (run.agent_scope === "personal") return { name: null, bySchedule };
   const { name } = await pinnedVersionDisplay(tx, {
     teamId,

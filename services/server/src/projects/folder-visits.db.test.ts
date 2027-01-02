@@ -1,3 +1,4 @@
+import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { sql, withTeam } from "@kaiju/db";
 import { createApp } from "../app.js";
@@ -8,6 +9,7 @@ import {
   put,
   removeFile,
   saveAll,
+  waitingFor,
   type FolderWorld,
 } from "../testing/direct-save-fixture.js";
 import { browserFor, fx, sha } from "../testing/project-commits-fixture.js";
@@ -129,7 +131,7 @@ describe("what is marked (ac-1, ac-2)", () => {
     expect(Object.values(await marks(w.as.bob, w.id))).toEqual(["new"]);
   });
 
-  it("says updated when retention dropped what the member saw, and still knows their own saves", async () => {
+  it("says updated when retention dropped what the member saw, and marks what nobody can say who saved", async () => {
     const w = await seenByBob();
     await open(w.dave, w.id);
     ok(await put(w.dave, w.id, "a.md", "A2", "A1"));
@@ -148,7 +150,12 @@ describe("what is marked (ac-1, ac-2)", () => {
       "n.md": "updated",
       "z.md": "updated",
     });
-    expect(await marks(w.dave, w.id)).toEqual({ "z.md": "updated" });
+    // Dave's agent may have saved a.md and n.md: one mark too many is better than a change missed.
+    expect(await marks(w.dave, w.id)).toEqual({
+      "a.md": "updated",
+      "n.md": "updated",
+      "z.md": "updated",
+    });
   });
 });
 
@@ -195,6 +202,29 @@ describe("a visit", () => {
     expect(await marks(w.as.bob, w.id)).toEqual({ "a.md": "updated" });
     const all = ok(await w.as.bob.get("/v1/projects?kind=folder&include_archived=true"));
     expect(JSON.stringify(all)).not.toContain("changed_files");
+  });
+});
+
+describe("a first opening while it is being deleted", () => {
+  it.each([
+    ["the folder", "DELETE FROM projects WHERE team_id = $1 AND id = $2"],
+    ["the membership", "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2"],
+  ])("answers 404: %s", async (what, remove) => {
+    const w = await folderWorld();
+    const { id } = w.folder;
+    const client = new pg.Client({ connectionString: fx.database.adminUrl });
+    await client.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(remove, [w.team, what === "the folder" ? id : w.people.bob.id]);
+      const answer = w.as.bob.post(`/v1/projects/${id}/opened`, {});
+      await waitingFor(1);
+      await client.query("COMMIT");
+      const res = await answer;
+      expect(res.status, JSON.stringify(res.json)).toBe(404);
+    } finally {
+      await client.end();
+    }
   });
 });
 
