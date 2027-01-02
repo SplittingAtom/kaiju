@@ -315,7 +315,7 @@ The **New version**, **Diffs** and **Old version** tabs now also compare two ver
 artifact (**Compare with previous**, or any version from **Compare with…** next to the version
 arrows) and two commits of a project (tick two on the project's **History** tab and choose
 **Compare**). When the agent proposes another edit to a file while its earlier proposal from the
-same conversation is still waiting, the new review shows only the new changes on top of it and the
+same conversation is still waiting, the new one builds on it: its review shows the changes of both, and the
 earlier card says **Replaced by a newer proposal**. A proposal whose file changed since now offers
 **Apply to the current file** when the changes do not overlap, instead of only Discard. See
 [Review the agent's proposed edit](files/file-editor.md#review-the-agents-proposed-edit) and

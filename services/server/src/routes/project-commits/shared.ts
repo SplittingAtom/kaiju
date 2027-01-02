@@ -172,8 +172,10 @@ export const NOT_ALLOWED: Record<
   string
 > = {
   moved: "The conversation is no longer in this project, so the edit can't be committed here.",
-  no_edit_access: "You can no longer edit this project, so the edit can't be committed.",
-  archived: "The project is archived.",
+  detached:
+    "The shared folder is no longer attached to this conversation, so the edit can't be saved there. Attach it again to accept the edit.",
+  no_edit_access: "You can no longer change these files, so the edit can't be saved.",
+  archived: "It is archived, so its files can't change.",
   not_a_project_proposal: "This proposal is for your own files; save it there instead.",
 };
 

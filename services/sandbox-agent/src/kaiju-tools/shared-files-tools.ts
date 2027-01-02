@@ -90,6 +90,7 @@ export function sharedFilesTools(transport: ToolsTransport): ToolDefinitionLike[
       promptSnippet: "Save prepared files to a shared folder",
       promptGuidelines: [
         "To change a shared file: copy it from /workspace/projects/<folder> to a folder elsewhere under /workspace and run sha256sum on the copy, edit the copy, then call save_shared_files with that hash as base_sha256. Put files that belong together in one call, and do not change them while the call waits.",
+        "For one text file the user has open or wants to review as a diff first, use propose_file_edit with its path in the shared folder instead. Never use both for the same change.",
       ],
       parameters: SAVE_PARAMETERS,
       execute: (toolCallId, params) => call(transport, toolCallId, TOOL_SAVE_SHARED_FILES, params),

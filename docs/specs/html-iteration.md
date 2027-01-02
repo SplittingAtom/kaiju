@@ -125,8 +125,8 @@ of a workspace file (HI6), two artifact versions (the artifact's version arrows 
 with previous** and a version picker), and two project commits.
 
 **HI10. Proposals build on each other.** A new proposal to a file that has a pending proposal
-from the same conversation is based on that proposal (the review shows its changes on top); the
-older one is marked "Replaced by a newer proposal". When the file changed after a proposal and
+from the same conversation is based on that proposal (amended by KOBE-1213: the review compares with
+the current file, so the earlier changes show too, as Accept saves them); the older one is marked "Replaced by a newer proposal". When the file changed after a proposal and
 the changes do not overlap, the review offers **Apply to the current file** (three-way merge in
 the web) instead of only Discard.
 
