@@ -104,3 +104,4 @@ export * from "./policy-answered-calls.js";
 export * from "./workspace-rail-layouts.js";
 export * from "./agent-questions.js";
 export * from "./attached-folders.js";
+export * from "./folder-visits.js";
