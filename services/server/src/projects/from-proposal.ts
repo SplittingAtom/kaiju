@@ -6,6 +6,7 @@ import {
   fileEditProposedPayloadSchema,
   PROJECT_FILE_MAX_BYTES,
   projectFilesMax,
+  toPlainText,
   type FileEditProposedPayload,
   type ProposalNotAllowedError,
 } from "@kaiju/protocol";
@@ -287,7 +288,9 @@ async function write(
             runId: plan.runId,
             proposalId: req.proposalId,
           },
-          message: req.message ?? plan.proposal.summary,
+          // The agent wrote the summary: a message has no hidden characters (KOBE-1214).
+          message:
+            req.message ?? (toPlainText(plan.proposal.summary).trim() || `Update ${plan.rel}`),
           markedFoldersMaxBytes: markedMaxBytesOf(deps.mounts),
         });
         // The team quota under its lock, after the history aggregate (P2-44).

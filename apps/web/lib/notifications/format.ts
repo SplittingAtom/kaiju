@@ -6,6 +6,7 @@
 import type { ScheduleRecurrence } from "@kaiju/protocol";
 import type { KaijuNotification } from "./api";
 import { describeRecurrence } from "../schedules/format";
+import { visibleLine } from "../security/visible";
 import { pausedByLabel } from "../schedules/paused-by";
 import { roleLabel } from "../teams";
 import { memoryNotificationLabel, memoryNotificationTitle } from "./memory";
@@ -38,12 +39,13 @@ const deletionDay = (n: KaijuNotification) => (n.deleteAfter ? day(n.deleteAfter
  * lapsed as the notice was written).
  */
 function gitTitle(n: KaijuNotification): string | null {
-  const project = n.projectName ?? "A project";
+  const named = n.projectName === undefined ? undefined : visibleLine(n.projectName);
+  const project = named ?? "A project";
   switch (n.kind) {
     case "git.conversion.completed":
       return `${project} is now a Repo`;
     case "git.conversion.failed":
-      return `Converting ${n.projectName ?? "a project"} to a Repo failed`;
+      return `Converting ${named ?? "a project"} to a Repo failed`;
     case "git.connection.token_expiring": {
       const which = n.gitConnectionName
         ? `the git connection ${n.gitConnectionName}`

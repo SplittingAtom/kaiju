@@ -9,6 +9,7 @@
  * connection's own host, in a new tab without an opener or referrer.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { visibleLine } from "../../lib/security/visible";
 import { hostOf } from "../../lib/admin/git/labels";
 import {
   aheadBehindText,
@@ -200,8 +201,8 @@ export function RepoPanel({
               <p className="m-0 font-medium">Newest commits on the host</p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {view.commits.slice(0, COMMITS_SHOWN).map((c) => (
-                  <li key={c.sha} className="min-w-0 truncate" title={c.message}>
-                    <code>{c.sha.slice(0, 7)}</code> {c.message}{" "}
+                  <li key={c.sha} className="min-w-0 truncate" title={visibleLine(c.message)}>
+                    <code>{c.sha.slice(0, 7)}</code> {visibleLine(c.message)}{" "}
                     <span className="text-muted-foreground">{c.authorName}</span>
                   </li>
                 ))}

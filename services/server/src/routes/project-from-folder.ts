@@ -215,7 +215,11 @@ export function projectFromFolderRoutes(
     if (agent) return agent;
     const body = await parseBody(c, toldOrNot);
     if (body && body.files_sha256 === undefined) return invalidRequest(c, NOT_TOLD);
-    if (!body) return invalidRequest(c, "Give the folder's path and a name (1-100).");
+    if (!body)
+      return invalidRequest(
+        c,
+        "Give the folder's path and a name (1-100, without control or direction characters).",
+      );
     const folder = body.kind === "folder";
     const thing = folder ? "shared folder" : "project";
     if (!mayCreate(c)) return fail(c, 403, "forbidden", FORBIDDEN[thing]);
@@ -241,7 +245,11 @@ export function projectFromFolderRoutes(
       return fail(c, 404, "not_found", "No project with that id is available to you.");
     }
     const body = await parseBody(c, copyProjectRequestSchema);
-    if (!body) return invalidRequest(c, "Give the shared folder a name (1-100).");
+    if (!body)
+      return invalidRequest(
+        c,
+        "Give the shared folder a name (1-100, without control or direction characters).",
+      );
     if (!mayCreate(c)) return fail(c, 403, "forbidden", FORBIDDEN["shared folder"]);
     const limit = OPERATION_LIMITS.projectCopy;
     const verdict = await admitOperation(db, limit, c.get("user").id);

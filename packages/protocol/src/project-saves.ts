@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLAIN_TEXT_MESSAGE, isPlainText } from "./plain-text.js";
 import { timestampSchema, uuidSchema } from "./common.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 
@@ -76,7 +77,13 @@ export type ProjectSaveChange = z.infer<typeof projectSaveChangeSchema>;
 export const projectSaveRequestSchema = z.strictObject({
   changes: z.array(projectSaveChangeSchema).min(1).max(PROJECT_SAVE_CHANGES_MAX),
   /** The version's message; absent: the server writes one ("Update plan.md"). */
-  message: z.string().trim().min(1).max(500).optional(),
+  message: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(isPlainText, { message: PLAIN_TEXT_MESSAGE })
+    .optional(),
 });
 export type ProjectSaveRequest = z.infer<typeof projectSaveRequestSchema>;
 

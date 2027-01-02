@@ -28,11 +28,18 @@ export const EMPTY_PROJECT: ProjectInput = {
 
 export function inputOf(project: Project): ProjectInput {
   return {
-    name: project.name,
-    description: project.description,
+    name: project.toEdit?.name ?? project.name,
+    description: project.toEdit?.description ?? project.description,
     instructions: project.instructions,
     defaultAgentId: project.defaultAgentId,
   };
+}
+
+/** What the form changed: a text stored before a rule refused it stays as it is until then. */
+export function changedIn<T extends object>(initial: T, input: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(input).filter(([key, value]) => value !== initial[key as keyof T]),
+  ) as Partial<T>;
 }
 
 /**

@@ -6,6 +6,7 @@
 import type { FolderChangeCounts, ProjectEditAccess, ProjectKind } from "@kaiju/protocol";
 import { apiDownload, apiRequest, type ApiResult } from "../api/client";
 import type { ThreadPage } from "../chat/types";
+import { answered, readableProject } from "./readable";
 
 /** Project roles (PR3): owners manage, editors change files and commit, readers read and converse. */
 export type ProjectRole = "owner" | "editor" | "reader";
@@ -53,6 +54,8 @@ export interface Project {
   readonly changedFiles?: FolderChangeCounts | undefined;
   /** KOBE-1209 (AT9): a shared folder every new conversation gets. Absent on projects. */
   readonly attachToNew?: boolean | undefined;
+  /** Name and description for the form that changes them, when they differ (`readable.ts`). */
+  readonly toEdit?: Pick<ProjectInput, "name" | "description"> | undefined;
 }
 
 export interface ProjectMember {
@@ -176,10 +179,6 @@ export interface ProjectsApi {
 
 const enc = encodeURIComponent;
 
-function mapData<W, T>(res: ApiResult<W>, fn: (w: W) => T): ApiResult<T> {
-  return res.ok ? { ...res, data: fn(res.data) } : res;
-}
-
 function toBody(input: ProjectChange): Record<string, unknown> {
   return {
     ...(input.name === undefined ? {} : { name: input.name }),
@@ -198,29 +197,27 @@ export function createProjectsApi(teamId: string, fetchFn?: typeof fetch): Proje
     json?: unknown,
   ) => apiRequest<T>(path, { method, json, teamId, fetchFn });
   const base = (id: string) => `/v1/projects/${enc(id)}`;
+  const project = (...args: Parameters<typeof call>) =>
+    answered(call<Project>(...args), readableProject);
+  const projects = (path: string) =>
+    answered(call<{ projects: Project[] }>(path), (r) => r.projects.map(readableProject));
   return {
-    list: async (includeArchived) =>
-      mapData(
-        await call<{ projects: Project[] }>(
-          `/v1/projects${includeArchived ? "?include_archived=true" : ""}`,
-        ),
-        (r) => r.projects,
-      ),
-    noOwner: async () =>
-      mapData(await call<{ projects: Project[] }>("/v1/projects/no-owner"), (r) => r.projects),
+    list: (includeArchived) =>
+      projects(`/v1/projects${includeArchived ? "?include_archived=true" : ""}`),
+    noOwner: () => projects("/v1/projects/no-owner"),
     downloadHead: (id) => apiDownload(`${base(id)}/download`, { teamId, fetchFn }),
     transferOwner: (id, userId) => call(`${base(id)}/owner`, "POST", { user_id: userId }),
-    get: (id) => call<Project>(base(id)),
-    create: (input) => call<Project>("/v1/projects", "POST", toBody(input)),
+    get: (id) => project(base(id)),
+    create: (input) => project("/v1/projects", "POST", toBody(input)),
     promoteFolder: (path, name, filesSha256) =>
-      call<Project>("/v1/projects/from-folder", "POST", {
+      project("/v1/projects/from-folder", "POST", {
         path,
         name: name.trim(),
         files_sha256: filesSha256,
       }),
     previewFolder: (path) =>
       call<FolderPreview>(`/v1/projects/from-folder/preview?path=${encodeURIComponent(path)}`),
-    update: (id, input) => call<Project>(base(id), "PATCH", toBody(input)),
+    update: (id, input) => project(base(id), "PATCH", toBody(input)),
     remove: (id, confirmed) =>
       apiRequest(`${base(id)}?confirmed_uncommitted=${confirmed}`, {
         method: "DELETE",

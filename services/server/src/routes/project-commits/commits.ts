@@ -29,7 +29,11 @@ export function projectCommitWriteRoutes(kit: CommitKit): Hono<{ Variables: Team
     const id = param(c, "id", idParam);
     if (!id.success) return notFound(c);
     const body = await parseBody(c, commitProjectRequestSchema);
-    if (!body) return invalidRequest(c, "Give a message (1 to 500 characters).");
+    if (!body)
+      return invalidRequest(
+        c,
+        "Give a message (1 to 500 characters, without control or direction characters).",
+      );
     const viewer = owner(c);
     // KOBE-767: a Repo's commit goes to its git host (pull request, or the default branch).
     const result = await commitProject(commitDeps(), repoCommit(), {
@@ -57,7 +61,7 @@ export function projectCommitWriteRoutes(kit: CommitKit): Hono<{ Variables: Team
     if (!body) {
       return invalidRequest(
         c,
-        "Give thread_id and proposal_id, and optionally a message (1 to 500 characters).",
+        "Give thread_id and proposal_id, and optionally a message (1 to 500 characters, without control or direction characters).",
       );
     }
     const result = await commitProposal(commitDeps(), {

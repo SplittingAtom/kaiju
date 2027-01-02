@@ -68,6 +68,7 @@ function propose(
   path: string,
   content: string,
   bases?: FileEditBases,
+  summary = "Add the March numbers",
 ) {
   const frame: FileEditProposeFrame = {
     v: 1,
@@ -77,7 +78,7 @@ function propose(
     thread_id: c.threadId,
     tool_call_id: `call_${calls++}`,
     tool: "propose_file_edit",
-    input: { path, content, summary: "Add the March numbers" },
+    input: { path, content, summary },
   };
   return proposeFileEdit(fx.db, { teamId: w.team, userId: c.userId }, frame, 10_000, bases);
 }
@@ -179,6 +180,23 @@ describe("propose_file_edit for a file in an attached folder", () => {
     }
     expect(await recorded(c)).toEqual([]);
     expect(await propose(w, c, inFolder(w, "plan.md"), "v2\n", bases)).toMatchObject({ ok: true });
+  });
+
+  it("leaves hidden characters of the agent's summary out of the version's message (KOBE-1214)", async () => {
+    const { w, c } = await daves();
+    for (const [rel, summary, message] of [
+      ["a.md", "Add\u202e the\u200f numbers", "Add the numbers"],
+      ["b.md", "\u202e\u2066", "Update b.md"],
+    ] as const) {
+      const outcome = await propose(w, c, inFolder(w, rel), "x", undefined, summary);
+      expect(outcome).toMatchObject({ ok: true });
+      const id = (await recorded(c)).at(-1)?.proposal_id as string;
+      expect((await accept(c, w.folder.id, id)).status).toBe(200);
+      const history = await w.dave.get(`/v1/projects/${w.folder.id}/commits`);
+      expect((history.json as { commits: { message: string }[] }).commits[0]?.message).toBe(
+        message,
+      );
+    }
   });
 
   it("repeats no name of the folder to the agent", async () => {

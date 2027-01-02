@@ -8,6 +8,7 @@ import { FOLDER_ARCHIVED } from "../projects/workspace";
 import type { FolderChangesResponse, ProjectEditAccess } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 import type { FolderPreview, Project } from "../projects/api";
+import { answered, readable, readableProject } from "../projects/readable";
 import type { FolderMarks } from "./changes";
 
 export interface FolderInput {
@@ -60,6 +61,11 @@ export interface FoldersApi {
   copyProject(projectId: string, name: string): Promise<ApiResult<Project>>;
 }
 
+const readableUse = (use: FolderUsedIn): FolderUsedIn => ({
+  ...use,
+  projects: use.projects.map(readable),
+});
+
 const enc = encodeURIComponent;
 
 function toBody(input: Partial<FolderInput>): Record<string, unknown> {
@@ -90,8 +96,16 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
   /** Only folders, also when a server from before KOBE-1201 answers with its projects. */
   const folders = async (path: string): Promise<ApiResult<readonly Project[]>> => {
     const res = await call<{ projects: Project[] }>(path);
-    return res.ok ? { ...res, data: res.data.projects.filter((p) => p.kind === "folder") } : res;
+    return res.ok
+      ? {
+          ...res,
+          data: res.data.projects.filter((p) => p.kind === "folder").map(readableProject),
+        }
+      : res;
   };
+
+  const folder = (...args: Parameters<typeof call>) =>
+    answered(call<Project>(...args), readableProject);
 
   const marks = async (path: string, method: "GET" | "POST"): Promise<ApiResult<FolderMarks>> => {
     const res = await call<FolderChangesResponse>(path, method);
@@ -102,17 +116,17 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
     list: (includeArchived) =>
       folders(`/v1/projects?kind=folder${includeArchived ? "&include_archived=true" : ""}`),
     noOwner: () => folders("/v1/projects/no-owner?kind=folder"),
-    create: (input) => call("/v1/projects", "POST", { kind: "folder", ...toBody(input) }),
-    update: (id, input) => call(base(id), "PATCH", toBody(input)),
-    usedIn: (id) => call(`${base(id)}/used-in`),
+    create: (input) => folder("/v1/projects", "POST", { kind: "folder", ...toBody(input) }),
+    update: (id, input) => folder(base(id), "PATCH", toBody(input)),
+    usedIn: (id) => answered(call<FolderUsedIn>(`${base(id)}/used-in`), readableUse),
     archive: (id, { revision }) =>
-      call(
+      folder(
         base(id),
         "PATCH",
         { archived: true, ...(revision === undefined ? {} : { confirmed_use: revision }) },
         true,
       ),
-    unarchive: (id) => call(base(id), "PATCH", { archived: false }),
+    unarchive: (id) => folder(base(id), "PATCH", { archived: false }),
     remove: (id, { revision }) =>
       call(
         `${base(id)}${revision === undefined ? "" : `?confirmed_use=${enc(revision)}`}`,
@@ -121,7 +135,7 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
         true,
       ),
     share: (path, name, filesSha256) =>
-      call("/v1/projects/from-folder", "POST", {
+      folder("/v1/projects/from-folder", "POST", {
         path,
         name: name.trim(),
         kind: "folder",
@@ -129,7 +143,7 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
       }),
     previewFolder: (path) => call(`/v1/projects/from-folder/preview?path=${enc(path)}&kind=folder`),
     copyProject: (projectId, name) =>
-      call(`${base(projectId)}/copy-to-folder`, "POST", { name: name.trim() }),
+      folder(`${base(projectId)}/copy-to-folder`, "POST", { name: name.trim() }),
     changes: (id) => marks(`${base(id)}/changes`, "GET"),
     opened: (id) => marks(`${base(id)}/opened`, "POST"),
   };
@@ -138,7 +152,9 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
 /** 409 `folder_use_changed`: where the folder is used now, to ask again; else undefined. */
 export function changedUseOf(error: ApiError): FolderUsedIn | undefined {
   const now = error.details?.["usedIn"] as FolderUsedIn | undefined;
-  return error.code === "folder_use_changed" && Array.isArray(now?.projects) ? now : undefined;
+  return error.code === "folder_use_changed" && Array.isArray(now?.projects)
+    ? readableUse(now)
+    : undefined;
 }
 
 /** The words for a failed folder call (the server's own, except where they speak of projects). */

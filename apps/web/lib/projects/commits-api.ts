@@ -12,6 +12,7 @@ import {
   type ApiResult,
   type CappedBytes,
 } from "../api/client";
+import { answered, readableCommit } from "./readable";
 
 export interface ProjectCheckout {
   readonly projectId: string;
@@ -263,8 +264,15 @@ export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): Projec
       return res.ok ? { ...res, data: res.data.checkouts } : res;
     },
     history: (id, before) =>
-      call(`${base(id)}/commits${before == null ? "" : `?before=${before}`}`),
-    commitDetail: (id, seq) => call(`${base(id)}/commits/${seq}`),
+      answered(
+        call<ProjectHistoryPage>(`${base(id)}/commits${before == null ? "" : `?before=${before}`}`),
+        (page) => ({ ...page, commits: page.commits.map(readableCommit) }),
+      ),
+    commitDetail: (id, seq) =>
+      answered(call<ProjectCommitDetail>(`${base(id)}/commits/${seq}`), (detail) => ({
+        ...detail,
+        commit: readableCommit(detail.commit),
+      })),
     downloadAt: (id, seq, path) =>
       apiDownload(`${base(id)}/commits/${seq}/files/${encPath(path)}`, { teamId, fetchFn }),
     readAt: (id, seq, path, maxBytes, wholeOnly = false) =>

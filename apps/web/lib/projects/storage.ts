@@ -3,6 +3,7 @@
  * figure the server has not filled yet (null or absent) shows as "—".
  */
 import { formatBytes } from "../files/format";
+import { visibleLine } from "../security/visible";
 
 export const NOT_YET = "—";
 
@@ -110,7 +111,7 @@ export function teamStorageFromWire(wire: unknown): TeamStorage {
       ...figures(p),
       projectId: String(p.project_id ?? p.projectId ?? ""),
       slug: String(p.slug ?? ""),
-      name: String(p.name ?? ""),
+      name: visibleLine(String(p.name ?? "")),
       commits: num(p.commits),
     })),
   };

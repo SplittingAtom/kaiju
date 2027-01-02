@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema, uuidSchema, timestampSchema } from "./common.js";
+import { PLAIN_TEXT_MESSAGE, isPlainText } from "./plain-text.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 
 /**
@@ -59,6 +60,8 @@ export const projectCommitErrorCodeSchema = z.enum(PROJECT_COMMIT_ERROR_CODES);
 export type ProjectCommitErrorCode = z.infer<typeof projectCommitErrorCodeSchema>;
 
 const messageSchema = z.string().trim().min(1).max(PROJECT_COMMIT_MESSAGE_MAX);
+/** In a request (KOBE-1214); may have line breaks. */
+const newMessageSchema = messageSchema.refine(isPlainText, { message: PLAIN_TEXT_MESSAGE });
 const seqSchema = z.number().int().positive();
 const countSchema = z.number().int().nonnegative();
 
@@ -165,7 +168,7 @@ export const projectCheckoutsResponseSchema = z.strictObject({
 export type ProjectCheckoutsResponse = z.infer<typeof projectCheckoutsResponseSchema>;
 
 /** `POST /v1/projects/:id/commit` (editor+). */
-export const commitProjectRequestSchema = z.strictObject({ message: messageSchema });
+export const commitProjectRequestSchema = z.strictObject({ message: newMessageSchema });
 export type CommitProjectRequest = z.infer<typeof commitProjectRequestSchema>;
 
 /** A git commit id on the host (SHA-1, or SHA-256 for a SHA-256 repository). */
@@ -282,7 +285,7 @@ export type CommitProjectResponse = z.infer<typeof commitProjectResponseSchema>;
 export const commitFromProposalRequestSchema = z.strictObject({
   thread_id: uuidSchema,
   proposal_id: uuidSchema,
-  message: messageSchema.optional(),
+  message: newMessageSchema.optional(),
 });
 export type CommitFromProposalRequest = z.infer<typeof commitFromProposalRequestSchema>;
 
@@ -387,7 +390,7 @@ export type ProjectCommitDetail = z.infer<typeof projectCommitDetailSchema>;
  * (KOBE-1203, SV2).
  */
 export const revertProjectRequestSchema = z.strictObject({
-  message: messageSchema.optional(),
+  message: newMessageSchema.optional(),
   head_seq: seqSchema.optional(),
 });
 export type RevertProjectRequest = z.infer<typeof revertProjectRequestSchema>;
@@ -404,7 +407,7 @@ export type RevertProjectRequest = z.infer<typeof revertProjectRequestSchema>;
 export const restoreProjectFileRequestSchema = z.strictObject({
   path: workspacePathSchema,
   base_sha256: sha256HexSchema.nullable(),
-  message: messageSchema.optional(),
+  message: newMessageSchema.optional(),
 });
 export type RestoreProjectFileRequest = z.infer<typeof restoreProjectFileRequestSchema>;
 
@@ -415,7 +418,7 @@ export type RestoreProjectFileRequest = z.infer<typeof restoreProjectFileRequest
  * `run.start.project.access` is `write`). The project is the thread's own and the files are the
  * working copy the agent just pushed; neither is chosen by the model.
  */
-export const commitProjectToolInputSchema = z.strictObject({ message: messageSchema });
+export const commitProjectToolInputSchema = z.strictObject({ message: newMessageSchema });
 export type CommitProjectToolInput = z.infer<typeof commitProjectToolInputSchema>;
 
 /**

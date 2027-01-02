@@ -210,7 +210,8 @@ A folder's page has five tabs:
   one** in the list.
 - **Used in**: the projects the folder is attached to. Conversations are never listed, because they
   are private.
-- **Settings**: the name, the description,
+- **Settings**: the name, the description (both one line; characters that hide text or turn its
+  direction around are refused, and shown as codes like `\u202e` where an older name has one),
   [**Attach to new conversations**](#give-a-folder-to-every-new-conversation), the storage the
   folder uses, and [**Archive** and **Delete**](#archive-or-delete-a-shared-folder).
 
@@ -249,12 +250,17 @@ A folder's owners and team admins can press **Attach to new conversations…** i
 **Settings**. From then on, every new conversation of everyone in the workspace starts with the
 folder. Conversations that exist already and scheduled runs don't change.
 
+Everyone's agents then read what is in the folder, and a text can carry instructions for them. Only
+attach a folder whose editors you trust: under **People** you can choose who can edit it.
+
 Before your first message, these folders show above the message box: press **×** on one to leave it
 out of this conversation. You can also untick it later.
 
 At most 5 folders can be attached to new conversations, and they can only hold a limited amount
 together, because every member's sandbox gets a copy. When there are 5 already, you choose which one
-to replace: owners can replace their own folders, team admins any. The **Settings** show how much
+to replace: owners can replace their own folders, team admins any. The five places are for the whole
+workspace, not per person: one contributor can take all of them with folders of their own, and a team
+admin can then replace any. The **Settings** show how much
 these folders hold together, beside the limit. **Stop attaching to new conversations** ends it;
 conversations that have the folder keep it.
 

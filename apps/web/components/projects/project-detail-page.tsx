@@ -27,7 +27,7 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
-import { inputOf, ProjectForm } from "./project-form";
+import { changedIn, inputOf, ProjectForm } from "./project-form";
 import { ProjectFiles } from "./project-files";
 import { ProjectHistory } from "./project-history";
 import { ProjectMembers } from "./project-members";
@@ -124,7 +124,7 @@ function ProjectView({
   async function save(input: ProjectInput) {
     if (
       await mutation.run(
-        async () => worded(await api.update(project.id, input)),
+        async () => worded(await api.update(project.id, changedIn(inputOf(project), input))),
         () => "Saved.",
       )
     ) {
