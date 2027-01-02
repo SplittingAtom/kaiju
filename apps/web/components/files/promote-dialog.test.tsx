@@ -30,7 +30,7 @@ function mount(answer: ApiResult<Project>) {
     Promise.resolve({
       ok: true as const,
       status: 200,
-      data: { files: 2, hidden: [".env"], hiddenCount: 1 },
+      data: { files: 2, filesSha256: "f".repeat(64), hidden: [".env"], hiddenCount: 1 },
     });
   const api = { promoteFolder, previewFolder };
   const onDone = vi.fn();
@@ -55,7 +55,7 @@ describe("PromoteDialog (PF2)", () => {
     await screen.findByText(/files? moves?\.$/);
     await user.click(screen.getByRole("button", { name: "Promote" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(made));
-    expect(promoteFolder).toHaveBeenCalledWith("notes/q3", "Q3 numbers");
+    expect(promoteFolder).toHaveBeenCalledWith("notes/q3", "Q3 numbers", "f".repeat(64));
   });
 
   it("shows the server's refusal in the dialog and stays open", async () => {

@@ -187,6 +187,8 @@ export class FakeStore {
   readonly fileVersions = new Map<string, FakeFileVersion[]>();
   /** When set, a save answers only once it resolves (a save in flight, KOBE-463 review). */
   saveGate: Promise<void> | undefined;
+  /** The member's files are under a legal hold: nothing leaves My files (KOBE-1206). */
+  legalHold = false;
 
   /** In-app notifications the bell lists (KOBE-181), newest first. */
   readonly notifications: Json[] = [];

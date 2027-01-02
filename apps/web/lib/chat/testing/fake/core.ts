@@ -342,6 +342,7 @@ export class FakeCore extends FakeStore {
       slug: name.toLowerCase(),
       seq: 1,
       versions: [],
+      added: [],
       uploads: new Map(),
       movedTo: new Map(),
       refusals: [],

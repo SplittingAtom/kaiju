@@ -42,6 +42,7 @@ import {
   FolderPlusIcon,
   FolderKanbanIcon,
   FoldersIcon,
+  FolderUpIcon,
   LinkIcon,
   GitBranchIcon,
   GitBranchPlusIcon,
@@ -546,6 +547,13 @@ const LIST = [
     id: "share-with-workspace",
     name: "Share with workspace…",
     icon: FoldersIcon,
+    scope: "file-menu",
+  },
+  // A file or folder of My files goes to a shared folder that exists (KOBE-1206, UI7): a drop's dialog.
+  {
+    id: "add-to-shared-folder",
+    name: "Add to shared folder…",
+    icon: FolderUpIcon,
     scope: "file-menu",
   },
   { id: "delete-file", name: "Delete", icon: Trash2Icon, scope: "file-menu" },

@@ -51,6 +51,27 @@ describe("unsaved edits (KOBE-463)", () => {
     expect(store.get("b/notes.md")?.text).toBe("x");
     expect(store.get("a/notes.md")).toBeUndefined();
   });
+
+  it("never merges two drafts: the moved one stays, also in a folder and when told again (KOBE-1206)", () => {
+    const store = new EditDraftStore();
+    const draft = (text: string) => ({ text, baseSha256: SHA });
+    store.set("a/plan.md", draft("mine"));
+    store.set("a/todo.md", draft("todo"));
+    store.set("b/plan.md", draft("theirs"));
+    expect([...store.move("a", "b")]).toEqual(["a/plan.md"]);
+    const texts = () => Object.fromEntries([...store.snapshot()].map(([p, d]) => [p, d.text]));
+    const all = { "a/plan.md": "mine", "b/todo.md": "todo", "b/plan.md": "theirs" };
+    expect(texts()).toEqual(all);
+    expect([store.stayed("a/plan.md"), store.stayed("b/plan.md")]).toEqual([true, false]);
+    // The change stream names the same move after the other draft was saved.
+    store.clear("b/plan.md");
+    expect([...store.move("a/plan.md", "b/plan.md")]).toEqual(["a/plan.md"]);
+    expect(store.get("b/plan.md")).toBeUndefined();
+    store.clear("a/plan.md");
+    store.set("a/plan.md", draft("new"));
+    expect(store.move("a/plan.md", "b/plan.md").size).toBe(0);
+    expect(store.get("b/plan.md")?.text).toBe("new");
+  });
 });
 
 describe("proposals under review", () => {

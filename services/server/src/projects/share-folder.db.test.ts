@@ -14,6 +14,8 @@ import {
   save,
   setHold,
   sha,
+  shareTold,
+  told,
   treeOf,
   workspaceUpload,
   world,
@@ -28,7 +30,7 @@ import { listLive } from "../workspace-sync/store.js";
  * admin: Workspace admin; alice: contributor, the project's owner; bob and carol: plain members.
  */
 const share = (b: TestBrowser, path: string, name: string) =>
-  b.post("/v1/projects/from-folder", { path, name, kind: "folder" });
+  shareTold(b, { path, name, kind: "folder" });
 const copy = (b: TestBrowser, id: string, name: string) =>
   b.post(`/v1/projects/${id}/copy-to-folder`, { name });
 const words = (res: { json: unknown }) => String((res.json as { message?: string }).message);
@@ -128,6 +130,7 @@ describe("Share with workspace (ac-2)", () => {
       b.get(`/v1/projects/from-folder/preview?kind=folder&path=${path}`);
     expect((await preview(w.as.alice, "private/docs")).json).toEqual({
       files: 3,
+      files_sha256: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
       hidden: [],
       hidden_count: 0,
     });
@@ -153,6 +156,41 @@ describe("Share with workspace (ac-2)", () => {
     expect((await preview(w.as.alice, "uploads")).status).toBe(422);
     expect(Object.keys(await myFiles(w, w.people.alice.id))).toHaveLength(12);
   });
+
+  it.each([{ kind: "folder" }, {}])(
+    "shares only files the member was told of: %j (KOBE-1206)",
+    async (kind) => {
+      const w = await world();
+      await seed(w);
+      const b = w.as.alice;
+      const body = { path: "private/docs", name: "Team docs", ...kind };
+      const before = await myFiles(w, w.people.alice.id);
+      const from = "/v1/projects/from-folder";
+      // A page from before the update doesn't say what it told.
+      const old = await b.post(from, body);
+      expect(old.status).toBe(400);
+      expect((old.json as { message: string }).message).toContain("Reload the page");
+
+      const files_sha256 = await told(b, body);
+      const env = async (name: string) =>
+        expect((await workspaceUpload(b, "private/docs", name, "S")).status).toBe(201);
+      await env(".env");
+      const late = await b.post(from, { ...body, files_sha256 });
+      expect([late.status, late.json]).toMatchObject([409, { code: "files_changed" }]);
+      // While the contents are copied as well.
+      const again = await told(b, body);
+      duringCopy(() => env("late.env"));
+      const during = await b.post(from, { ...body, files_sha256: again });
+      expect([during.status, during.json]).toMatchObject([409, { code: "files_changed" }]);
+      expect(await myFiles(w, w.people.alice.id)).toEqual({
+        ...before,
+        "private/docs/.env": sha("S"),
+        "private/docs/late.env": sha("S"),
+      });
+      const res = await b.post(from, { ...body, files_sha256: await told(b, body) });
+      expect(res.status, JSON.stringify(res.json)).toBe(201);
+    },
+  );
 
   it("takes 1,000 files and refuses more", async () => {
     const w = await world();
@@ -299,12 +337,10 @@ describe("Share with workspace (ac-2)", () => {
 });
 
 describe("files that change while they are shared (ac-2)", () => {
-  it("a file the sandbox adds or edits meanwhile goes along", async () => {
+  it("an edit made meanwhile goes along", async () => {
     const w = await world();
     await seed(w);
-    const token = sandboxOf(w, w.people.alice.id);
     duringCopy(async () => {
-      expect(await push(token, "private/docs/new.md", "N")).toMatchObject({ status: "applied" });
       const edit = await save(w.as.alice, "private/docs/a.md", sha("A"), "A2");
       expect(edit.status, JSON.stringify(edit.json)).toBe(200);
     });
@@ -312,7 +348,6 @@ describe("files that change while they are shared (ac-2)", () => {
     expect(res.status, JSON.stringify(res.json)).toBe(201);
     expect(await filesOf(w.as.alice, (res.json as { id: string }).id)).toEqual({
       "a.md": sha("A2"),
-      "new.md": sha("N"),
       "sub/b.md": sha("B"),
       "sub/dup.md": sha("A"),
     });
@@ -322,15 +357,25 @@ describe("files that change while they are shared (ac-2)", () => {
   it("a folder that never stands still is not shared", async () => {
     const w = await world();
     await seed(w);
-    const token = sandboxOf(w, w.people.alice.id);
     const n = await count(w.team);
-    duringCopy((i) => push(token, `private/docs/n${i}.md`, `N${i}`), 20);
+    const text = (i: number) => (i === 0 ? "A" : `A${i}`);
+    let edits = 0;
+    // One after the other, though contents are copied at the same time.
+    let last: Promise<unknown> = Promise.resolve();
+    duringCopy(() => {
+      last = last.then(async () => {
+        const edit = await save(w.as.alice, "private/docs/a.md", sha(text(edits)), text(edits + 1));
+        expect(edit.status).toBe(200);
+        edits += 1;
+      });
+      return last;
+    }, 20);
     const res = await share(w.as.alice, "private/docs", "Docs");
     expect([res.status, res.json]).toMatchObject([503, { code: "busy" }]);
     expect(await count(w.team)).toBe(n);
     expect(await myFiles(w, w.people.alice.id)).toMatchObject({
-      "private/docs/a.md": sha("A"),
-      "private/docs/n1.md": sha("N1"),
+      "private/docs/a.md": sha(text(edits)),
+      "private/docs/sub/b.md": sha("B"),
     });
   });
 
@@ -346,7 +391,8 @@ describe("files that change while they are shared (ac-2)", () => {
     });
     const res = await share(w.as.alice, "private/docs", "Docs");
     expect(res.status, JSON.stringify(res.json)).toBe(201);
-    expect(sync).toHaveBeenCalledTimes(1);
+    // For the preview and for the share.
+    expect(sync).toHaveBeenCalledTimes(2);
     expect(await filesOf(w.as.alice, (res.json as { id: string }).id)).toMatchObject({
       "late.md": sha("L"),
     });
@@ -356,8 +402,9 @@ describe("files that change while they are shared (ac-2)", () => {
       "private/docs/a.md": sha("mine"),
     });
     // Nothing is asked of the sandbox for a folder that is refused anyway.
-    await share(w.as.alice, "nowhere", "X");
-    expect(sync).toHaveBeenCalledTimes(1);
+    const refused = { path: "nowhere", name: "X", kind: "folder", files_sha256: sha("") };
+    expect((await w.as.alice.post("/v1/projects/from-folder", refused)).status).toBe(422);
+    expect(sync).toHaveBeenCalledTimes(2);
   });
 });
 

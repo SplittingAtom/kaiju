@@ -44,8 +44,8 @@ export interface CanvasTabsApi {
   prune(existing: ReadonlySet<string>): void;
   /** Drops one tab whose content is gone (a deleted file); focus as `closeTab` when it was there. */
   drop(id: string): void;
-  /** A workspace file or folder moved: its file tabs follow (KOBE-304). */
-  retargetFiles(from: string, to: string): void;
+  /** A workspace file or folder moved: its file tabs follow (KOBE-304), but those in `stay`. */
+  retargetFiles(from: string, to: string, stay?: ReadonlySet<string>): void;
 }
 
 /** The shell's canvas (`components/shell/shell-grid.tsx`). */
@@ -134,11 +134,11 @@ export function useCanvasTabs(key: string | null, conversation?: string): Canvas
     setTabs((prev) => closeTabIn(prev, id));
     setRequest((prev) => (prev?.id === id ? null : prev));
   }, []);
-  const retargetFiles = useCallback((from: string, to: string) => {
-    setTabs((prev) => retargetFileTabs(prev, from, to));
+  const retargetFiles = useCallback((from: string, to: string, stay?: ReadonlySet<string>) => {
+    setTabs((prev) => retargetFileTabs(prev, from, to, stay));
     setRequest((prev) => {
       if (prev === null) return prev;
-      const id = retargetFileTabs({ open: [prev.id], active: prev.id }, from, to).active;
+      const id = retargetFileTabs({ open: [prev.id], active: prev.id }, from, to, stay).active;
       return id === null || id === prev.id ? prev : { ...prev, id };
     });
   }, []);

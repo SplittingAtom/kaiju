@@ -73,6 +73,12 @@ describe("moved files (KOBE-304)", () => {
     expect(retargetFileTabs(tabs, "other.md", "renamed.md").open.at(-1)).toBe("file:renamed.md");
     // Untouched: the same value (no re-render, no storage write).
     expect(retargetFileTabs(tabs, "note", "x")).toBe(tabs);
+    const stay = new Set(["notes/a.md"]);
+    const two = { open: ["file:notes/a.md", "file:notes/b.md"], active: "file:notes/a.md" };
+    expect(retargetFileTabs(two, "notes", "x", stay)).toEqual({
+      open: ["file:notes/a.md", "file:x/b.md"],
+      active: "file:notes/a.md",
+    });
     // A tab that would duplicate an open one merges into it.
     const dup = { open: ["file:a.md", "file:b.md"], active: "file:a.md" };
     expect(retargetFileTabs(dup, "a.md", "b.md")).toEqual({

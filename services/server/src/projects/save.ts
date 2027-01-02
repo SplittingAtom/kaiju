@@ -1,14 +1,28 @@
 import { Readable } from "node:stream";
-import { isLegalHoldViolation, sql, withTeam, type KaijuTx } from "@kaiju/db";
+import {
+  isLegalHoldViolation,
+  isUnderLegalHold,
+  lockLegalHolds,
+  sql,
+  withTeam,
+  type KaijuTx,
+} from "@kaiju/db";
 import {
   projectFilesMax,
   type ProjectSaveChange,
   type ProjectSaveConflictItem,
 } from "@kaiju/protocol";
 import { resolveMime } from "../uploads/mime.js";
+import { auditDeleted } from "../workspace-files/delete.js";
 import { baseName, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
-import { currentEntries } from "../workspace-sync/store.js";
+import {
+  countedBytes,
+  currentEntries,
+  deleteServerFiles,
+  lockWorkspace,
+  type StoredEntry,
+} from "../workspace-sync/store.js";
 import { loadAccess, type ProjectRow } from "./access.js";
 import { heldContents, sourceCheck, type CommitDeps } from "./commits.js";
 import { copyThenWrite, copyVerified, SourceUnusable, sumSizes, type Copy } from "./copy-loop.js";
@@ -68,6 +82,14 @@ export interface SaveRequest {
    * throws {@link SaveStopped} to save nothing, and must take no locks.
    */
   readonly check?: (tx: KaijuTx, written: readonly PlannedWrite[]) => Promise<void>;
+  /**
+   * KOBE-1206: a move out of My files. Every file of My files the changes name (each with its
+   * `sha256`) is deleted there in the version's own transaction, also when its content was in the
+   * project already. Refused under a legal hold.
+   */
+  readonly removeSources?: true;
+  /** Named in the audit log. */
+  readonly source?: "my_files";
   /**
    * The caller's last say (KOBE-1212), once the contents are stored and right before the transaction
    * that writes the version; no transaction is open. It throws {@link SaveStopped} to save nothing.
@@ -159,6 +181,10 @@ interface Plan {
   /** One file per new content, to name in a refusal. */
   readonly pathOf: ReadonlyMap<string, string>;
   readonly uploads: readonly string[];
+  /** What a move takes out of My files. */
+  readonly removes: readonly { readonly path: string; readonly size: number }[];
+  /** The bytes that leave the team's storage with them. */
+  readonly freed: number;
 }
 
 const refused = (
@@ -171,13 +197,19 @@ const markedFull = (err: MarkedFoldersFull): SaveResult =>
 
 const isPlan = (p: Plan | SaveResult): p is Plan => "written" in p;
 
+interface Contents {
+  readonly found: Map<string, Content & { readonly source: string }>;
+  /** The files of My files they come from. */
+  readonly mine: readonly StoredEntry[];
+}
+
 /** Where each `put`'s bytes are, by the path it writes, or the first that can't be used. */
 async function contentsOf(
   tx: KaijuTx,
   prefix: string,
   req: SaveRequest,
   maxBytes: number,
-): Promise<Map<string, Content & { readonly source: string }> | SaveResult> {
+): Promise<Contents | SaveResult> {
   const { owner, projectId } = req;
   const puts = req.changes.filter((c) => c.op === "put");
   const mine = puts.flatMap(({ content: c }) =>
@@ -208,7 +240,7 @@ async function contentsOf(
     if (size > maxBytes) return refused("file_too_large", { path });
     found.set(path, { sha256, size, source, executable });
   }
-  return found;
+  return { found, mine: [...entries.values()] };
 }
 
 /** The objects of the uploads a save names. */
@@ -280,11 +312,16 @@ async function plan(
 
   const prefix = deps.blobs?.prefix ?? "";
   const contents = await contentsOf(tx, prefix, req, maxFileBytesOf(deps.limits));
-  if (!(contents instanceof Map)) return contents;
+  if ("status" in contents) return contents;
+  const { found, mine } = contents;
+  const moved = req.removeSources === true ? mine : [];
+  if (moved.length > 0 && (await isUnderLegalHold(tx, teamId, owner.userId))) {
+    return refused("legal_hold");
+  }
 
   const now = await currentTree(tx, teamId, projectId);
   const went = await whereabouts(tx, teamId, projectId, missingFiles(now, changes));
-  const contentOf = (path: string) => contents.get(path) as Content;
+  const contentOf = (path: string) => found.get(path) as Content;
   const { next, written, conflicts } = applyChanges(now, changes, contentOf, went);
   for (const path of written) {
     if (!fitsMount(slug, path)) return refused("invalid_path", { path });
@@ -309,7 +346,9 @@ async function plan(
     const added = written.filter((path) => !now.has(path));
     return refused("too_many_files", { kind, path: added[Math.max(0, added.length - over)] ?? "" });
   }
-  if (diffVersions(now, next).length === 0) return { status: "unchanged" };
+  if (diffVersions(now, next).length === 0 && moved.length === 0) {
+    return { status: "unchanged" };
+  }
   if (!lock) {
     // Before any byte is copied; `writeCommit` decides.
     try {
@@ -349,12 +388,21 @@ async function plan(
     const same = copies.get(sha256);
     next.set(path, { ...file, size: same?.size ?? size, blobRef: key });
     if (same) continue;
-    const source = contents.get(path)?.source ?? EMPTY_SOURCE;
+    const source = found.get(path)?.source ?? EMPTY_SOURCE;
     copies.set(sha256, { sha256, size, source, key });
     pathOf.set(sha256, path);
   }
   const uploads = uploadsOf(prefix, req);
-  const planned = { kind, files: next, written, copies: [...copies.values()], pathOf, uploads };
+  const planned = {
+    kind,
+    files: next,
+    written,
+    copies: [...copies.values()],
+    pathOf,
+    uploads,
+    removes: moved.map((e) => ({ path: e.path, size: e.size })),
+    freed: moved.reduce((n, e) => n + countedBytes(e), 0),
+  };
   await req.check?.(tx, writesOf(planned));
   return planned;
 }
@@ -386,7 +434,7 @@ export async function previewSave(deps: SaveDeps, req: SaveRequest): Promise<Sav
 }
 
 /** The version's message when the caller gave none. Names the file of a one-file save. */
-function defaultMessage(changes: readonly ProjectSaveChange[]): string {
+export function defaultMessage(changes: readonly ProjectSaveChange[]): string {
   const [first] = changes;
   if (changes.length === 1 && first) {
     if (first.op === "delete") return `Delete ${first.path}`;
@@ -411,8 +459,28 @@ async function write(
   const { owner, projectId } = req;
   const { teamId } = owner;
   return withTeam(deps.db, teamId, async (tx) => {
+    if (req.removeSources === true) {
+      // My files' own locks come before the project's row (`lockMarkedSizes` has the order).
+      await lockLegalHolds(tx);
+      await lockWorkspace(tx, owner);
+    }
     const planned = await plan(tx, deps, req, true);
     if (!isPlan(planned)) return planned;
+    const { removes } = planned;
+    const remove = async (sp: KaijuTx) => {
+      if (removes.length === 0) return;
+      await deleteServerFiles(
+        sp,
+        owner,
+        removes.map((f) => f.path),
+      );
+    };
+    if (planned.written.length === 0 && removes.length > 0) {
+      // Everything is in the project already: only the originals go.
+      await remove(tx);
+      await auditDeleted(tx, owner, removes);
+      return { status: "unchanged" };
+    }
     if (planned.copies.some((c) => !mimes.has(c.sha256))) return "again";
     const tree = new Map<string, TreeFile>();
     for (const [path, f] of planned.files) {
@@ -432,10 +500,13 @@ async function write(
           author: req.author ?? { userId: owner.userId, kind: "user" },
           message: commitMessage(req.message ?? defaultMessage(req.changes)),
           markedFoldersMaxBytes: markedMaxBytesOf(deps.mounts),
+          source: req.source,
+          beforeAudit: () => remove(sp),
         });
+        if (removes.length > 0) await auditDeleted(sp, owner, removes);
         // The team quota under its lock, after the history aggregate (P2-44).
         await checkLimitsAfterWrite(sp, teamId, deps.limits, {
-          bytes: sumSizes(planned.copies),
+          bytes: sumSizes(planned.copies) - planned.freed,
           objects: planned.copies.length,
         });
         // Only what was read and hash checked is known to be in the version, and counted there.
@@ -502,6 +573,7 @@ async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
     plan: () => withTeam(deps.db, teamId, (tx) => plan(tx, deps, req, false)),
     isPlan,
     copiesOf: (p) => p.copies,
+    freedBy: (p) => p.freed,
     concurrency: COPIES_AT_ONCE,
     store: objects
       ? async (copy, p) => {

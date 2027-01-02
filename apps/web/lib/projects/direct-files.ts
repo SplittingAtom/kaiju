@@ -39,7 +39,7 @@ export type UploadResult =
   /** Nothing was saved. `file`: the one it failed on. */
   | { readonly status: "error"; readonly error: ApiError; readonly file?: string };
 
-export interface DirectFiles {
+export interface DirectFiles extends Pick<DirectSaveApi, "previewAdd" | "addFromMyFiles"> {
   /**
    * Saves `text` at `path` over the version `base` (null: a new file) and answers the new version.
    * A conflict is the error's details ({@link conflictOf}).
@@ -245,6 +245,8 @@ export function createDirectFiles(
         seen.map((f) => ({ op: "delete", path: f.path, base_sha256: f.sha256 })),
       );
     },
+    previewAdd: saves.previewAdd,
+    addFromMyFiles: saves.addFromMyFiles,
     createFolder: (id, path) => saves.save(id, [{ op: "new_folder", path }]),
     copyPath: async (id, path) => {
       const res = await listFiles(id);

@@ -16,6 +16,7 @@ export * from "./memory.js";
 export * from "./semantic-memory/index.js";
 export * from "./project-commits.js";
 export * from "./project-saves.js";
+export * from "./add-from-my-files.js";
 export * from "./projects.js";
 export * from "./shared-file-tools.js";
 export * from "./save-rules.js";

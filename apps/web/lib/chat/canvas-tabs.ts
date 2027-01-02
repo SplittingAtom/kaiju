@@ -86,12 +86,19 @@ export function retainTabs(tabs: CanvasTabs, existing: ReadonlySet<string>): Can
 
 /**
  * A workspace file or folder moved from `from` to `to` (KOBE-304): its file tabs follow, keeping
- * their place and whether they are active. A tab that would duplicate one already open merges.
+ * their place and whether they are active. A tab that would duplicate one already open merges. The
+ * tabs of the paths in `stay` keep their unsaved text at the old path (`EditDraftStore.move`).
  */
-export function retargetFileTabs(tabs: CanvasTabs, from: string, to: string): CanvasTabs {
+export function retargetFileTabs(
+  tabs: CanvasTabs,
+  from: string,
+  to: string,
+  stay?: ReadonlySet<string>,
+): CanvasTabs {
   const map = (id: string) => {
     const path = filePathOfTab(id);
     if (path === null || (path !== from && !path.startsWith(`${from}/`))) return id;
+    if (stay?.has(path)) return id;
     return fileTabId(`${to}${path.slice(from.length)}`);
   };
   const open = [...new Set(tabs.open.map(map))];
