@@ -108,13 +108,11 @@ describe("a write that takes the marked folders past their limit (KOBE-1208)", (
     expect(back.status, JSON.stringify(back.json)).toBe(200);
   });
 
-  /** No conversation is inside a folder today, so this one is put there (KOBE-1212 adds the way). */
   it("nor does an accepted proposal", async () => {
     const w = await marked();
     const id = w.folder.id;
-    const made = await w.as.alice.post("/v1/threads", { project_id: w.project.id });
+    const made = await w.as.alice.post("/v1/threads", { folder_ids: [id] });
     const threadId = made.json.thread_id as string;
-    await fx.admin.query(`UPDATE threads SET project_id = $1 WHERE id = $2`, [id, threadId]);
     const { rows: run } = await fx.admin.query<{ id: string }>(
       `INSERT INTO runs (team_id, thread_id, trigger, status, started_at)
        VALUES ($1, $2, 'user', 'running', now()) RETURNING id`,

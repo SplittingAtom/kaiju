@@ -40,6 +40,7 @@ export function defaultRemember(k: FakeCore, approvalId: string): Json {
             arg_pattern: Object.fromEntries(strings.map(([k, v]) => [`/${k}`, v as string])),
             pins_all: true,
           },
+    covers: null,
     exact_only: false,
     approve_all: batchable ? { approval_ids: waiting.map(([id]) => id).sort() } : null,
     approve_all_reason: batchable ? null : "Only one approval is waiting in this run.",

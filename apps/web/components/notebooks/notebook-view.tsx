@@ -35,8 +35,7 @@ import {
   type Notebook,
 } from "../../lib/notebooks/ipynb";
 import { useDirectConflict } from "../files/direct-conflict";
-import { savedCopyNote, useGoneDraft } from "../files/gone-draft";
-import { opensHere } from "../../lib/files/open-copy";
+import { afterSaveAs, savedCopyNote, useGoneDraft } from "../files/gone-draft";
 import { SaveNotices, useDraft, useReview, useSave } from "../files/editor-save";
 import { FileToolbar } from "../files/file-toolbar";
 import { FOLD, type ToolbarAction, type ToolGroup } from "../../lib/files/toolbar";
@@ -221,32 +220,44 @@ function NotebookBody(
     onOpenPath: props.onOpenPath,
   });
 
+  /** The file is gone and this is unsaved text: Save makes it again (KOBE-1205). */
+  const gone = props.gone === true && draft !== undefined;
+  const write = gone ? saveAgain : save;
   const goneNotice = useGoneDraft({
     api: props.files,
     path,
-    gone: props.gone === true && draft !== undefined && saveState.status !== "conflict",
+    gone: gone && refused === null,
     text: serializeNotebook(notebook),
     base,
     drafts,
-    saver: { saveAgain },
+    saver: { state: saveState, saveAgain },
     writable: blocked === undefined,
     projects: projects?.writable,
     onOpenPath: props.onOpenPath,
   });
 
-  const savedCopy = async (to: string) => {
+  const savedCopy = async (to: string, saved: string, version: string | undefined) => {
     setSavingAs(false);
-    drafts.clear(path);
-    if (props.onOpenPath && (await opensHere(props.files, to))) props.onOpenPath(to);
-    else setSavedAs(to);
+    setSavedAs(
+      await afterSaveAs({
+        api: props.files,
+        drafts,
+        path,
+        to,
+        text: saved,
+        sha256: version,
+        onOpenPath: props.onOpenPath,
+        gone,
+      }),
+    );
   };
 
   /** The notebook as the server will read it: unsaved edits and new cell ids saved first. */
   const ensureSaved = useCallback(async (): Promise<boolean> => {
     if (draft === undefined && !idsAdded) return true;
     if (base === undefined) return false;
-    return (await save(base, serializeNotebook(notebook))) === "saved";
-  }, [draft, idsAdded, base, save, notebook]);
+    return (await write(base, serializeNotebook(notebook))) === "saved";
+  }, [draft, idsAdded, base, write, notebook]);
 
   const runCell = async (id: string) => {
     if (await ensureSaved()) await k.run({ path, cell_id: id });
@@ -288,7 +299,7 @@ function NotebookBody(
             saveAction(
               saveState,
               draft !== undefined && base !== undefined,
-              () => base !== undefined && void save(base, serializeNotebook(notebook)),
+              () => base !== undefined && void write(base, serializeNotebook(notebook)),
             ),
           ]
         : []),
@@ -327,13 +338,13 @@ function NotebookBody(
           text={serializeNotebook(notebook)}
           truncated={false}
           checkedOut={projects?.writable}
-          onSaved={(to) => void savedCopy(to)}
+          onSaved={(to, saved, version) => void savedCopy(to, saved, version)}
           onCancel={() => setSavingAs(false)}
         />
       )}
       <p role="status" className="text-muted-foreground text-xs empty:hidden">
         {draft !== undefined
-          ? "Unsaved changes."
+          ? `${savedAs === null ? "" : `${savedCopyNote(savedAs)} `}Unsaved changes.`
           : saveState.status === "saved"
             ? "Saved."
             : savedAs !== null
@@ -345,7 +356,10 @@ function NotebookBody(
           {readOnlyNote(blocked, draft !== undefined)}
         </p>
       )}
-      {refused?.notice ?? <SaveNotices state={saveState} onReload={props.onReload} />}
+      {refused?.notice ??
+        (goneNotice !== null && saveState.status === "conflict" ? null : (
+          <SaveNotices state={saveState} onReload={props.onReload} />
+        ))}
       {goneNotice}
       {refused?.compare}
       <KernelNotices wiring={props.kernel} note={k.note} execs={k.execs} path={path} />

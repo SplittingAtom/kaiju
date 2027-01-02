@@ -616,6 +616,14 @@ export class ChatSession {
     return result;
   }
 
+  /** One project or shared folder (the list above has no folders and no archived ones). */
+  async project(id: string): Promise<ApiResult<Project>> {
+    const listed = await this.projects();
+    const found = listed.ok ? listed.data.find((p) => p.id === id) : undefined;
+    if (listed.ok && found !== undefined) return { ...listed, data: found };
+    return createProjectsApi(this.teamId, this.#options.fetchFn).get(id);
+  }
+
   /** Called when a new thread got its first message (the thread list reads its title again). */
   onThreadCreated(listener: () => void): () => void {
     this.#createdListeners.add(listener);

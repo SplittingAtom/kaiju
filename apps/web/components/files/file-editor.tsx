@@ -35,8 +35,7 @@ import {
   TAKE_THEIRS_PROMPT,
   UPDATED_NOTE,
 } from "./outside-change-notice";
-import { savedCopyNote, useGoneDraft } from "./gone-draft";
-import { opensHere } from "../../lib/files/open-copy";
+import { afterSaveAs, savedCopyNote, useGoneDraft } from "./gone-draft";
 import { useDirectConflict } from "./direct-conflict";
 import { useDraft, useReview, useSave, type SaveState } from "./editor-save";
 import { viewTool, type ToolbarAction } from "./editor-toolbar";
@@ -289,14 +288,17 @@ export function FileEditor(props: FileEditorProps) {
     onSettled: props.onOutsideDismiss,
     onOpenPath: props.onOpenPath,
   });
+  /** The file is gone and this is unsaved text: Save makes it again (KOBE-1205). */
+  const gone = props.gone === true && draft !== undefined;
+  const write = gone ? saveAgain : save;
   const goneNotice = useGoneDraft({
     api: props.api,
     path,
-    gone: props.gone === true && draft !== undefined && state.status !== "conflict",
+    gone: gone && refused === null,
     text: current,
     base,
     drafts,
-    saver: { saveAgain },
+    saver: { state, saveAgain },
     writable: blocked === undefined,
     projects: projects?.writable,
     onOpenPath: props.onOpenPath,
@@ -313,23 +315,31 @@ export function FileEditor(props: FileEditorProps) {
       />
     );
   }
-  const savedCopy = async (to: string) => {
+  const savedCopy = async (to: string, saved: string, version: string | undefined) => {
     setSavingAs(false);
-    // The copy has the unsaved changes; the file itself stays as saved.
-    drafts.clear(path);
-    if (props.onOpenPath && (await opensHere(props.api, to))) props.onOpenPath(to);
-    else setSavedAs(to);
+    setSavedAs(
+      await afterSaveAs({
+        api: props.api,
+        drafts,
+        path,
+        to,
+        text: saved,
+        sha256: version,
+        onOpenPath: props.onOpenPath,
+        gone,
+      }),
+    );
   };
   const canSave = blocked === undefined && draft !== undefined && base !== undefined;
   const saveNow = () => {
-    if (canSave && state.status !== "saving") void save(base, current);
+    if (canSave && state.status !== "saving") void write(base, current);
   };
   const runContext: EditorRunContext = {
     saveFirst: async () => {
       if (draft === undefined) return true;
       // Never a second save of the same version while one is in flight (review M1).
       if (!canSave || state.status === "saving") return false;
-      return (await save(base, current)) === "saved";
+      return (await write(base, current)) === "saved";
     },
     selection: mode === "raw" ? selection : null,
     dirty: draft !== undefined,
@@ -435,7 +445,7 @@ export function FileEditor(props: FileEditorProps) {
           text={current}
           truncated={truncated}
           checkedOut={projects?.writable}
-          onSaved={(to) => void savedCopy(to)}
+          onSaved={(to, saved, version) => void savedCopy(to, saved, version)}
           onCancel={() => setSavingAs(false)}
         />
       )}
@@ -455,7 +465,7 @@ export function FileEditor(props: FileEditorProps) {
       )}
       <p role="status" className="text-muted-foreground text-xs empty:hidden">
         {draft !== undefined
-          ? "Unsaved changes."
+          ? `${savedAs === null ? "" : `${savedCopyNote(savedAs)} `}Unsaved changes.`
           : state.status === "saved"
             ? "Saved."
             : savedAs !== null
@@ -472,7 +482,7 @@ export function FileEditor(props: FileEditorProps) {
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {refused?.notice}
       {goneNotice}
-      {outside.mode !== null && refused === null && (
+      {outside.mode !== null && refused === null && goneNotice === null && (
         <OutsideChoices
           direct={isDirect}
           mode={outside.mode}

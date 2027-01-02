@@ -18,7 +18,9 @@ import {
   projectSaveResponseSchema,
   projectSchema,
   projectUploadSchema,
+  folderPreviewSchema,
   promoteFolderRequestSchema,
+  copyProjectRequestSchema,
   restoreProjectFileRequestSchema,
   markedFolderFullErrorSchema,
   revertProjectRequestSchema,
@@ -242,7 +244,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           ),
           "409": {
             description:
-              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, no_edit_access, archived, not_a_project_proposal; `marked_folder_full {limit_bytes}`: the folders marked Attach to new conversations would hold too much together.",
+              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, detached (the shared folder is no longer attached to the conversation), no_edit_access, archived, not_a_project_proposal; `marked_folder_full {limit_bytes}`: the folders marked Attach to new conversations would hold too much together.",
             content: {
               "application/json": {
                 schema: {
@@ -353,25 +355,78 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         { "200": { description: "A zip.", content: { "application/zip": {} } } },
       ),
     },
+    "/v1/projects/from-folder/preview": {
+      get: op(
+        "previewFolderMove",
+        "What promoting or sharing a My files folder would move (team admins, contributors)",
+        "KOBE-1205: how many files of the caller's own folder would move, and the first hidden files and folders among them (`.env`, `.git/`). Nothing is written. Members only: an agent is refused.",
+        {
+          "200": json("FolderPreview", "The files that would move."),
+          "400": json("Error", "`invalid_request`: path and kind (folder) only."),
+          "403": json(
+            "Error",
+            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
+          ),
+          "422": json(
+            "Error",
+            "`invalid_input`: not a folder of My files, a file, an empty folder or too many files.",
+          ),
+        },
+        {},
+        [
+          { name: "path", in: "query", required: true, schema: { type: "string" } },
+          { name: "kind", in: "query", required: false, schema: { const: "folder" } },
+        ],
+      ),
+    },
     "/v1/projects/from-folder": {
       post: op(
         "promoteFolderToProject",
-        "Promote a My files folder to a project (team admins, contributors)",
-        "KOBE-586 (PF3): the caller's own folder (never `uploads/`, `projects/` or an internal path) becomes a project they own; its files, sub-folders kept as paths, are the first commit \"Imported from My files/<path>\" (blobs copied server-side, hash-verified). Only once the project and the commit exist is the folder deleted from My files (as the Files panel's Delete), then the project mounts for the caller. Any refusal leaves My files and the projects unchanged. Audited `project.created`, `project.committed`, `workspace.file_deleted`.",
+        "Promote a My files folder to a project, or share it as a shared folder (team admins, contributors)",
+        'KOBE-586 (PF3): the caller\'s own folder (never `uploads/`, `projects/` or an internal path) becomes a project they own; its files, sub-folders kept as paths, are the first commit "Imported from My files/<path>" (blobs copied server-side, hash-verified). Only once the project and the commit exist is the folder deleted from My files (as the Files panel\'s Delete), then the project mounts for the caller. Any refusal leaves My files and the projects unchanged. Audited `project.created`, `project.committed`, `workspace.file_deleted`. With `kind: folder` (KOBE-1205, Share with workspace) it becomes a shared folder: every member of the workspace can read it, admins and contributors can change it, its first version is "Shared from My files". Members only: an agent is refused.',
         {
-          "201": json("Project", "The new project."),
-          "400": json("Error", "`invalid_request`: path and name (1-100) only."),
+          "201": json("Project", "The new project or shared folder."),
+          "400": json("Error", "`invalid_request`: path, name (1-100) and kind (folder) only."),
+          "403": json(
+            "Error",
+            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
+          ),
           "409": json("Error", "`legal_hold`, or `slug_taken`."),
           "413": json("Error", "`file_too_large` (the message names the file)."),
           "422": json(
             "Error",
-            "`invalid_input`: not a folder of My files, a file, an empty folder, more than 500 files, a bad name or a `.conflict-` copy.",
+            "`invalid_input`: not a folder of My files, a file, an empty folder, more than 500 files (1,000 for a shared folder), a bad name or a `.conflict-` copy.",
           ),
           "503": json("Error", "`storage_unavailable`, or `busy` (the folder kept changing)."),
           "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
         },
         { requestBody: body("PromoteFolderBody") },
         [],
+      ),
+    },
+    "/v1/projects/{id}/copy-to-folder": {
+      post: op(
+        "copyProjectToFolder",
+        "Copy a project's files to a new shared folder (team admins, contributors)",
+        "KOBE-1205: the project's current files, as last committed (never a working copy), become the first version of a new shared folder the caller owns. The project, its conversations and its history stay as they were. Members only: an agent is refused. Audited `project.created` with `sourceProjectId`, and `project.committed`.",
+        {
+          "201": json("Project", "The new shared folder."),
+          "400": json("Error", "`invalid_request`: name (1-100) only."),
+          "403": json(
+            "Error",
+            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
+          ),
+          "409": json("Error", "`project_is_repo`, or `slug_taken`."),
+          "413": json("Error", "`file_too_large` (the message names the file)."),
+          "422": json(
+            "Error",
+            "`invalid_input`: a shared folder already, a project without files, or a path too long under the new name.",
+          ),
+          "429": json("Error", "`rate_limited`: 20 copies in 10 minutes."),
+          "503": json("Error", "`storage_unavailable`, or `busy`."),
+          "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
+        },
+        { requestBody: body("CopyProjectBody") },
       ),
     },
     "/v1/me/checkouts": {
@@ -470,6 +525,8 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     CommitFromProposalResult: schema(commitFromProposalResponseSchema),
     ProposalStale: schema(proposalStaleErrorSchema),
     ProposalNotAllowed: schema(proposalNotAllowedErrorSchema),
+    CopyProjectBody: schema(copyProjectRequestSchema, "input"),
+    FolderPreview: schema(folderPreviewSchema),
     PromoteFolderBody: schema(promoteFolderRequestSchema, "input"),
     Project: schema(projectSchema),
     TeamStorage: schema(teamStorageSchema),

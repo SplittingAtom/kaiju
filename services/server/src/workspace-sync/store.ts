@@ -712,6 +712,48 @@ export async function deleteServerFile(
   return entry;
 }
 
+/**
+ * {@link deleteServerFile} for many files in a few statements, one revision each (KOBE-1205): a
+ * folder of 1,000 would hold the caller's locks for seconds one by one. Returns how many were live.
+ */
+export async function deleteServerFiles(
+  tx: KaijuTx,
+  owner: WorkspaceOwner,
+  paths: readonly string[],
+): Promise<number> {
+  const state = await lockWorkspace(tx, owner);
+  const live = (await currentEntries(tx, owner, paths)).filter((e) => !e.deleted);
+  if (live.length === 0) return 0;
+  const contents = [...new Set(live.flatMap((e) => (e.sha256 === undefined ? [] : [e.sha256])))];
+  if (contents.length > 0) {
+    // As in writeRow: collection's grace period of what these paths pointed at starts now.
+    await tx.execute(sql`
+      UPDATE workspace_blobs SET released_at = now()
+       WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId} AND sha256 IN ${contents}`);
+  }
+  await tx.execute(sql`
+    UPDATE workspace_files f
+       SET rev = ${state.headRev} + d.n, deleted = true, sha256 = NULL, blob_key = NULL,
+           executable = false, origin = 'server', updated_at = now(), moved_to = NULL
+      FROM (SELECT path, row_number() OVER (ORDER BY path) AS n FROM workspace_files
+             WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId}
+               AND path IN ${live.map((e) => e.path)}) d
+     WHERE f.team_id = ${owner.teamId} AND f.user_id = ${owner.userId} AND f.path = d.path`);
+  await saveState(
+    tx,
+    owner,
+    {
+      ...state,
+      headRev: state.headRev + live.length,
+      liveFiles: state.liveFiles - live.length,
+      liveBytes: state.liveBytes - live.reduce((n, e) => n + countedBytes(e), 0),
+      tombstones: state.tombstones + live.length,
+    },
+    false,
+  );
+  return live.length;
+}
+
 /** Live entries under a directory prefix (KOBE-54's "last synced listing"; unlocked read). */
 export async function listLive(
   tx: KaijuTx,

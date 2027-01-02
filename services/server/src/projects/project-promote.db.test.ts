@@ -230,6 +230,13 @@ describe("limits refused up front (PF4), My files and projects untouched", () =>
     await seed(w);
     const before = await myFiles(w, w.people.alice.id);
     const n = await projectCount(w.team);
+    // Files that still are a project's objects count nothing in My files, so the move adds them.
+    const objectsOf = `${PREFIX}teams/${w.team}/projects/${w.project.id}/blobs/`;
+    for (const s of ["A", "B"]) objects.objects.set(`${objectsOf}${sha(s)}`, Buffer.from(s));
+    await fx.admin.query(
+      `UPDATE workspace_files SET blob_key = $2 || sha256 WHERE team_id = $1 AND path LIKE 'docs/%'`,
+      [w.team, objectsOf],
+    );
     await fx.admin.query(
       `INSERT INTO team_storage_quotas (team_id, max_bytes, updated_by) VALUES ($1, 1, $2)
        ON CONFLICT (team_id) DO UPDATE SET max_bytes = 1`,

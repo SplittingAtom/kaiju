@@ -33,7 +33,11 @@ Users find them in the **Shared Folders** section of the Workspace Rail; a folde
 History, People, Used in, Settings) has its versions and who can edit. Editors change its files in
 the rail, in the editor or on that page, each save a version for everyone. You can read a folder once
 it is attached: by the user (**Shared folders** beside the message box), to the conversation's project
-(on the project's page), or to every new conversation (the folder's Settings). What you see of them: [Working in a sandbox](working-in-a-sandbox.md).
+(on the project's page), or to every new conversation (the folder's Settings). Only the user can turn a
+My files folder into a project (**Promote to project…**) or into a shared folder (**Share with
+workspace…** on the folder's **⋯** menu), or copy a project's files to a new one (**Copy to a new
+shared folder…** on the project's); you can't, so say where the action is. What you see of them:
+[Working in a sandbox](working-in-a-sandbox.md).
 
 **Uploads.** Files the user attached, at `/workspace/uploads/<thread>/<name>`. Read-only.
 
@@ -114,7 +118,9 @@ the default; front matter may pick another `theme` or `look`. If it cannot be dr
 its source.
 
 **Proposal.** A file change offered with `propose_file_edit`, as the whole new content or as
-exact edits Kaiju applies to the current content. Nothing is written until the user commits it.
+exact edits Kaiju applies to the current content. It can be for one of the user's own files, or for a
+file of the conversation's project or of an attached shared folder that the user can change. Nothing
+is written until the user accepts it.
 
 **Kernel.** The live Python process of this thread, used by `run_python`, `editor_run` and by the
 user's notebook and editor runs. State is shared with the user and lost on restart, after 30 idle minutes, or when the sandbox

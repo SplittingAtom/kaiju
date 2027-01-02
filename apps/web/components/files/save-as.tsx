@@ -59,7 +59,8 @@ export function SaveAsForm({
   /** The text is the first part of a larger file (only that part is saved). */
   readonly truncated: boolean;
   readonly checkedOut?: ReadonlySet<string> | undefined;
-  onSaved(path: string): void;
+  /** `text` was saved there, as version `sha256` when the server said it. */
+  onSaved(path: string, text: string, sha256: string | undefined): void;
   onCancel(): void;
 }) {
   const id = useId();
@@ -86,7 +87,7 @@ export function SaveAsForm({
     if (issue !== null) return;
     setStep({ kind: "saving" });
     const res = await api.save(target, "", text);
-    if (res.ok) return onSaved(target);
+    if (res.ok) return onSaved(target, text, res.data.sha256);
     setStep(afterRefusal(target, res.error));
   };
   const confirmReplace = async (at: string, version: string | undefined) => {
@@ -94,7 +95,7 @@ export function SaveAsForm({
     setNote(null);
     if (version !== undefined) {
       const res = await api.save(at, version, text);
-      if (res.ok) return onSaved(at);
+      if (res.ok) return onSaved(at, text, res.data.sha256);
       const next = afterRefusal(at, res.error);
       if (next.kind === "exists") setNote(CHANGED_AGAIN_NOTE);
       return setStep(next);
@@ -105,7 +106,7 @@ export function SaveAsForm({
       setStep({ kind: "exists", path: at, version: undefined });
       return;
     }
-    if ("saved" in result) return onSaved(at);
+    if ("saved" in result) return onSaved(at, text, result.saved.sha256);
     setStep({ kind: "error", error: result });
   };
   const busy = step.kind === "saving";

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { delegationEnv } from "../kaiju-mcp/delegation.js";
 import { RunFixture } from "../testing/run-fixture.js";
@@ -112,7 +113,7 @@ describe("run.start.folders (KOBE-1208)", () => {
     }
   });
 
-  it("an agent can't attach, detach or mark for its member, though the route exists (SE4, AT6)", async () => {
+  it("an agent can't attach, detach, mark, share or copy for its member, though the route exists (SE4, AT6)", async () => {
     const w = await f.world();
     const mine = await folder(w, "Research");
     const threadId = await f.thread(w.owner);
@@ -148,6 +149,17 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["DELETE", `/v1/projects/${projectId}/folders/${mine.id}`],
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
       ["POST", "/v1/threads", { marked_folder_ids: [] }],
+      // KOBE-1205: nor share a folder of My files or copy a project to a shared folder.
+      ["POST", "/v1/projects/from-folder", { path: "docs", name: "X", kind: "folder" }],
+      ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],
+      ["GET", "/v1/projects/from-folder/preview?path=docs"],
+      ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
+      // KOBE-1213: nor accept what it proposed itself.
+      [
+        "POST",
+        `/v1/projects/${mine.id}/commits/from-proposal`,
+        { thread_id: threadId, proposal_id: randomUUID() },
+      ],
     ] as const) {
       const res = await asAgent(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(403);

@@ -1,0 +1,5 @@
+title: Review the agent's edits to shared folder files
+summary: The agent can propose an edit to a file in a shared folder attached to the conversation. You see the changes first, and Accept saves them as one new version for everyone.
+guide: files/file-editor.md#review-the-agents-proposed-edit
+audience: member
+icon: folder

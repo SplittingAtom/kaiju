@@ -3,7 +3,11 @@ import {
   BUILTIN_TOOLS,
   parseMcpToolName,
   rememberRuleSchema,
+  SAVE_SHARED_FILES_TOOL,
+  saveRulePattern,
+  saveSharedFilesApprovalSchema,
   scopeWithinLimits,
+  type ArgPattern,
   type JsonObject,
   type RememberLimits,
   type ToolDescriptor,
@@ -52,6 +56,10 @@ export interface ApprovedCall {
   readonly runId: string;
 }
 
+/** A save of shared files has no "only this exact action": its contents differ every time. */
+export const pinsExactly = (tool: Pick<ToolDescriptor, "name">): boolean =>
+  tool.name !== SAVE_SHARED_FILES_TOOL;
+
 /**
  * Why a remember choice may not be made for this call under `limits` (undefined: it may). The
  * card is told the same through the approval's remember options; the server refuses anyway.
@@ -65,7 +73,7 @@ export function rememberRefusal(
   if (call.tool.risk === "destructive") return "remember_not_allowed";
   if (!scopeWithinLimits(scope, limits)) return "remember_not_allowed";
   if (call.tool.source === "mcp" && !limits.mcp_tools) return "remember_not_allowed";
-  if (limits.exact_only && !exact) return "remember_not_allowed";
+  if (limits.exact_only && !(exact && pinsExactly(call.tool))) return "remember_not_allowed";
   return undefined;
 }
 
@@ -81,6 +89,7 @@ export function rememberRefusal(
  *   (`remember_not_allowed`);
  * - "only this exact action" derives the pattern from the stored canonical input
  *   (`exactArgPattern`; `exact_unavailable` when none fits);
+ * - a remembered save of shared files covers the one folder or project on the card, by its id;
  * - the expiry comes from the clock, the member's stored time zone and the max duration;
  * - `thread` and `run` rules name the approval's own thread and run.
  *
@@ -114,10 +123,18 @@ export async function insertUserAllowRule(
   }
   const refusal = rememberRefusal(rule.scope, rule.exact, call, params.limits);
   if (refusal) return { ok: false, error: refusal };
-  const argPattern = rule.exact ? exactArgPattern(call.tool, call.input) : undefined;
-  if (rule.exact && argPattern === undefined) return { ok: false, error: "exact_unavailable" };
+  let argPattern: ArgPattern | undefined;
+  if (call.tool.name === SAVE_SHARED_FILES_TOOL) {
+    // KOBE-1212: one folder or project, by the id in the approval the server built (AP2).
+    const approved = saveSharedFilesApprovalSchema.safeParse(call.input);
+    if (rule.exact || !approved.success) return { ok: false, error: "exact_unavailable" };
+    argPattern = saveRulePattern({ id: approved.data.place.id });
+  } else if (rule.exact) {
+    argPattern = exactArgPattern(call.tool, call.input);
+    if (argPattern === undefined) return { ok: false, error: "exact_unavailable" };
+  }
   // Every argument pinned: the rule also stores the input's canonical form (P2-23).
-  const exactKeys = argPattern !== undefined && exactPinsAllArguments(call.tool);
+  const exactKeys = rule.exact && exactPinsAllArguments(call.tool);
   const exactInput = exactKeys ? exactCanonicalInput(call.tool, call.input) : undefined;
   if (exactKeys && exactInput === undefined) return { ok: false, error: "exact_unavailable" };
 

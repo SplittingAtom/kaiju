@@ -1,0 +1,5 @@
+title: Let the agent save to a shared folder without asking
+summary: On the card of a save, More ways to allow now remembers it for that one folder, for this conversation up to always. Deleting and moving still ask. Scheduled runs still can't save.
+guide: internet-and-approvals/approvals.md#saving-to-a-folder-without-asking
+audience: member
+icon: folder

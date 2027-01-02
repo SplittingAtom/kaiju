@@ -8,7 +8,7 @@ import {
   type ToolDescriptor,
 } from "@kaiju/protocol";
 import {
-  allowGlobScoped,
+  allowRuleScoped,
   isLiteralGlob,
   literalPrefix,
   matchArgPattern,
@@ -173,7 +173,7 @@ export function ruleMatches(
   if (!bindingMatches(rule, binding)) return false;
   // Allow rules must name one built-in or one connector; a user's remember-rule exactly one tool
   // (stored rows are checked on write too).
-  if (rule.effect === "allow" && !allowGlobScoped(rule.tool_glob)) return false;
+  if (rule.effect === "allow" && !allowRuleScoped(rule, rule.scope)) return false;
   if (rule.effect === "allow" && rule.scope === "user" && !isLiteralGlob(rule.tool_glob)) {
     return false;
   }

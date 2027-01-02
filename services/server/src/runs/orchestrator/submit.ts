@@ -124,6 +124,7 @@ export async function submitMessage(
       options.scheduled,
       appContext,
       steps,
+      options.connectorTask === true,
     );
   }
   // The copies stay only when the run row (and the files' claim) committed with them.
@@ -250,6 +251,7 @@ async function submitInTx(
   scheduled?: ScheduledSubmit,
   appContext: readonly ResolvedAppContext[] = [],
   steps: SendSteps = NO_SEND_STEPS,
+  connectorTask = false,
 ): Promise<SubmitMessageResult> {
   const teamId = actor.team_id;
   const out = await core.threadTx(actor, async (tx, viewer) => {
@@ -319,9 +321,11 @@ async function submitInTx(
     // The rendered blocks count toward the input's limit (review LOW-F): a clear 413.
     if (input.length > RUN_INPUT_MAX_CHARS) throw new RunError("message_too_large");
     // KOBE-1169 (AU-4): a plain message while the agent's question waits answers it (`replied`)
-    // instead of queuing behind the run that asked: never stuck in the queue.
+    // instead of queuing behind the run that asked: never stuck in the queue. Only the member
+    // answers: a connector task's result queues as a run of its own (KOBE-1212).
     if (
       command.trigger === "user" &&
+      !connectorTask &&
       !queueMayAdvance(thread.status) &&
       attach === undefined &&
       scheduled === undefined &&

@@ -196,33 +196,73 @@ client:
   team Policy page (`/v1/team/policy/member-rules`, under the team's RLS). Both lists mark a rule
   the engine ignores as "No longer applies" with the reason. **D18:** an admin sees the tool, the
   scope, the pattern's shape (its argument names) and the expiry, never a private thread's title
-  ("a conversation") or the argument values, unless the thread is shared. Revoking takes effect at
+  ("a conversation") or the argument values, unless the thread is shared. A remembered save of shared
+  files shows its folder's name (KOBE-1212). Revoking takes effect at
   the next call.
 
 Creating a rule is audited as `policy.rule.created` (with `rememberScope`, and the thread or run),
 in the same transaction as the decision.
 
-## Tools that ask every time
+## Shared files
 
-`ALWAYS_ASK_TOOLS` (`@kaiju/protocol`, `shared-file-tools.ts`, KOBE-1211): `save_shared_files` and
-`delete_shared_files`. Enforced on the server, not by the card:
+`save_shared_files` and `delete_shared_files` (`@kaiju/protocol`, `shared-file-tools.ts`, KOBE-1211)
+are decided by their handler, `sandbox-wire/shared-files.ts`. The policy check refuses what the policy
+denies and leaves everything else to it (`SERVER_APPROVED_TOOLS`), an allow included. They are project
+writes (`isProjectWrite`), so Approve all leaves them out.
 
-- `allowGlobScoped` refuses an allow rule that names one, a team's as well as a remembered one, and
-  drops such a rule when rules are loaded; `evaluatePolicy` ignores one even then;
-- `decideApproval` answers `invalid_remember` to `remember`, and the remember options offer nothing;
-- they are project writes (`isProjectWrite`), so Approve all leaves them out.
+The handler, in order: the limit; the place (`projects/agent-places.ts`); the policy for that place
+(`decideServerCall`, the policy check's own decision with all its guards and the sandbox's other runs);
+a dry run; the approval, unless a rule allows the save; **the policy again**; the save
+(`projects/save.ts`), which asks the policy a last time between storing the contents and the
+transaction that writes the version. A rule changed during that transaction counts from the next call.
 
-The policy check defers them (`SERVER_APPROVED_TOOLS`) and `sandbox-wire/shared-files.ts` asks over an
-input the server builds: the place, the message, the version compared with, and for each file the
-path, the SHA-256 of the new content and of the version it replaces. The sandbox's call waits for the
-decision. Then the save (`projects/save.ts`) is pinned to those hashes; inside its transactions the
-run, the attachment and the member's right are checked again, and what is about to be written is
-compared with what was approved. A file that changed in My files meanwhile is refused.
-`GET /v1/approvals/{id}/files/{index}` gives the card both sides of a file, each only with the hash
-the approval names. A run that can't ask (Auto, scheduled) is refused and the skip recorded.
+- The approval is over an input the server builds: the place, the message, the version compared with,
+  and for each file the path, the SHA-256 of the new content and of the version it replaces.
+- The save is pinned to those hashes, asked or not. Inside its transactions the run, the attachment and
+  the member's right are checked again, and what is about to be written is compared with what was
+  approved. A file that changed in My files meanwhile is refused.
+- `GET /v1/approvals/{id}/files/{index}` gives the card both sides of a file, each only with the hash
+  the approval names.
 
-KOBE-1212 takes `save_shared_files` out of the list when saves can be remembered; deleting, renaming
-and moving stay in it.
+**Asked again before the change.** After a card is allowed the handler asks the policy once more, right
+before it writes, so a deny rule added meanwhile stops the call (KOBE-1212). `project-commit.ts` does
+the same for `commit_project` and its Repo form.
+
+**Deleting, renaming and moving ask every time** (`ALWAYS_ASK_TOOLS`). `allowGlobScoped` refuses an allow
+rule that names `delete_shared_files`, a team's as well as a remembered one, and drops such a rule when
+rules are loaded; `evaluatePolicy` ignores one even then; `decideApproval` answers `invalid_remember`,
+and the remember options offer nothing.
+
+**Saving can be allowed for one folder** (KOBE-1212). The server adds the place it found to the input
+that rules match, as `/place/id` and `/place/kind`; the tool's strict input schema has no `place`, so the
+sandbox can't send one. An allow rule for `save_shared_files` must have exactly one of two patterns
+(`save-rules.ts`, enforced by `allowRuleScoped` on write, on load and on every match):
+
+| Pattern                     | Covers                              | In                                  |
+| --------------------------- | ----------------------------------- | ----------------------------------- |
+| `{"/place/id": "<id>"}`     | that shared folder or project       | remembered approvals and team rules |
+| `{"/place/kind": "folder"}` | every shared folder, and no project | team rules                          |
+
+- Never a path: a deleted folder's name can be given to another one. An id is never used again.
+- A remembered approval takes the id from the stored approval, never from the client. There is no "only
+  this exact action", so a team that allows only exact actions can't remember a save.
+- "Ask for every tool" wins: a remembered save doesn't lift it (for other tools it does). Nothing can be
+  remembered from a card that a rule or that mode asked for, as it would be ignored.
+- A team allow rule is for `auto` runs, as always, and never for a scheduled one, whatever its mode.
+  The handler refuses a scheduled run by itself too.
+- **Both count only in a run that the member's own message started.** A run's `trigger` says `user` also
+  where the server posted the message, so the save asks `runs/started-by.ts`: `member`; `schedule` for a
+  scheduled run and any run that goes back to one through connector tasks or Retry, refused like the
+  schedule itself; `server` for every other one (a connector task of the member's own run, a test, eval
+  or scenario conversation), where a save always asks (`run_not_from_member`) and `auto` refuses it. An
+  origin that can't be followed counts as `schedule`. New code that starts a run without a person must be
+  known there. Other tools don't look at this.
+- While a scheduled run shares the sandbox, a save of another run asks (or, in `auto`, is refused): the
+  server can't tell which run a call came from (`decideAcrossRuns`).
+- Uses of a remembered approval are recorded as for other tools (`policy.rule.applied`). The version's
+  `project.committed` audit row names what allowed it: `approvalId`, or `ruleId` and `ruleScope`.
+- The lists of rules carry `covers`: the folder's name now, whether it is archived (the rule counts again
+  once it is restored), or that it was deleted.
 
 ## Approve all waiting
 

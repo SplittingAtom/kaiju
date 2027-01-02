@@ -12,6 +12,7 @@ import {
 import { MutationStatus } from "../admin/error-notice";
 import { ResourceView } from "../admin/parts";
 import { RuleCells } from "../admin/remembered-rules";
+import { coversText } from "../admin/rule-covers";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
 import { useMutation, useResource } from "../admin/use-resource";
 import {
@@ -93,7 +94,7 @@ export function MyRememberedApprovals({
     const verb = rule.applies ? "Revoke" : "Remove";
     const yes = await confirm(
       {
-        title: `${verb} the remembered approval for ${rule.toolGlob} in ${rule.teamName}?`,
+        title: `${verb} the remembered approval for ${rule.toolGlob}${coversText(rule.covers)} in ${rule.teamName}?`,
         description: rule.applies
           ? "Kaiju asks again the next time this tool needs approval."
           : "It no longer applies; this removes it from the list.",
@@ -208,7 +209,7 @@ export function MyRememberedApprovals({
                         <TableHeader>Workspace</TableHeader>
                         <TableHeader>Tool</TableHeader>
                         <TableHeader>Remembered for</TableHeader>
-                        <TableHeader>Only this action</TableHeader>
+                        <TableHeader>Covers</TableHeader>
                         <TableHeader>Expires</TableHeader>
                         <TableHeader>Last used</TableHeader>
                         <TableHeader>Status</TableHeader>
@@ -295,7 +296,8 @@ function WorkspaceRows({
               {r.applies ? "Revoke" : "Remove"}
               <span className="sr-only">
                 {" "}
-                rule for {r.toolGlob} in {r.teamName}
+                rule for {r.toolGlob}
+                {coversText(r.covers)} in {r.teamName}
               </span>
             </Button>
           </TableCell>
