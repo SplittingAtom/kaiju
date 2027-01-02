@@ -71,8 +71,13 @@ const listOf = async (b: TestBrowser, t: string) =>
   (await ok(b.get(`/v1/threads/${t}/folders`))).folders as Listed[];
 const sourcesOf = async (b: TestBrowser, t: string) =>
   Object.fromEntries((await listOf(b, t)).map((f) => [f.id, f.sources]));
-const archive = (b: TestBrowser, id: string, archived = true) =>
-  b.patch(`/v1/projects/${id}`, { archived });
+const archive = async (b: TestBrowser, id: string, archived = true) => {
+  const { revision } = (await b.get(`/v1/projects/${id}/used-in`)).json as { revision?: string };
+  return b.patch(`/v1/projects/${id}`, {
+    archived,
+    ...(archived && revision ? { confirmed_use: revision } : {}),
+  });
+};
 
 describe("attaching to a conversation (AT2)", () => {
   it("mounts the folder for its owner, read-only, until it is detached", async () => {

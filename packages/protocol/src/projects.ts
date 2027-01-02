@@ -268,6 +268,9 @@ export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
  * seconds); if one may still hold edits the server has not got, it is 409
  * {@link projectUnsyncedWorkErrorSchema}. `edit_access` is for shared folders only.
  */
+/** The `revision` of `GET /v1/projects/:id/used-in` (`attached-folders.ts`). */
+const confirmedUseSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const updateProjectRequestSchema = z
   .strictObject({
     name: nameSchema.optional(),
@@ -277,8 +280,16 @@ export const updateProjectRequestSchema = z
     archived: z.boolean().optional(),
     save_mode: z.enum(PROJECT_SAVE_MODES).optional(),
     edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
+    /**
+     * With `archived: true` for a shared folder (KOBE-1210, SF7): the `revision` of `used-in` the
+     * member saw. 409 `folder_use_changed` when the folder is used elsewhere by now.
+     */
+    confirmed_use: confirmedUseSchema.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: "empty update" });
+  .refine((v) => Object.keys(v).some((k) => k !== "confirmed_use"), { message: "empty update" })
+  .refine((v) => v.confirmed_use === undefined || v.archived === true, {
+    message: "confirmed_use goes with archived: true",
+  });
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 
 /** `GET /v1/projects?include_archived=` -> list of projects the caller can view. */
@@ -288,7 +299,8 @@ export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
  * `DELETE /v1/projects/:id?confirmed_uncommitted=<n>` -> 204 (owners, admins; threads stay,
  * unshared and project-less). `n` (absent = 0) is how many working copies with uncommitted changes
  * the caller agreed to discard (KOBE-780); when more hold such changes at delete time the answer is
- * 409 {@link projectUncommittedWorkErrorSchema}, so the confirmation can ask again.
+ * 409 {@link projectUncommittedWorkErrorSchema}, so the confirmation can ask again. A shared folder
+ * takes `confirmed_use` the same way (KOBE-1210, SF8): 409 `folder_use_changed`.
  */
 export const deleteProjectQuerySchema = z.strictObject({
   confirmed_uncommitted: z
@@ -296,6 +308,7 @@ export const deleteProjectQuerySchema = z.strictObject({
     .regex(/^\d{1,6}$/)
     .transform(Number)
     .optional(),
+  confirmed_use: confirmedUseSchema.optional(),
 });
 export const projectUncommittedWorkErrorSchema = z.strictObject({
   code: z.literal("uncommitted_work"),

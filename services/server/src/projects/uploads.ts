@@ -57,7 +57,7 @@ const SETTLED = sql.raw(`timestamptz '1970-01-01 00:00:00+00'`);
 async function stagedTotals(
   tx: KaijuTx,
   prefix: string,
-  { teamId, userId }: WorkspaceOwner,
+  { teamId, userId }: { readonly teamId: string; readonly userId: string | null },
 ): Promise<{ bytes: number; objects: number; ownBytes: number; ownObjects: number }> {
   const root = `${prefix}teams/${teamId}/projects/`;
   const size = sql`split_part(q.key, '.', -1)`;
@@ -67,7 +67,7 @@ async function stagedTotals(
     SELECT count(u.size) AS objects, COALESCE(sum(u.size), 0) AS bytes,
            count(u.size) FILTER (WHERE u.own) AS own_objects,
            COALESCE(sum(u.size) FILTER (WHERE u.own), 0) AS own_bytes
-      FROM (SELECT q.owner_user_id = ${userId} AS own,
+      FROM (SELECT q.owner_user_id = ${userId}::uuid AS own,
                    CASE WHEN split_part(substr(q.key, ${root.length + 1}::integer), '/', 2) = 'staged'
                          AND length(${size}) BETWEEN 1 AND 15
                          AND translate(${size}, '0123456789', '') = ''
@@ -82,6 +82,16 @@ async function stagedTotals(
     ownBytes: Number(row?.own_bytes ?? 0),
     ownObjects: Number(row?.own_objects ?? 0),
   };
+}
+
+/** What `GET /v1/team/storage` shows (KOBE-1210): uploads that count against the quota unsaved. */
+export async function waitingUploads(
+  tx: KaijuTx,
+  prefix: string,
+  teamId: string,
+): Promise<{ readonly bytes: number; readonly objects: number }> {
+  const { bytes, objects } = await stagedTotals(tx, prefix, { teamId, userId: null });
+  return { bytes, objects };
 }
 
 /** These uploads may go (a settled one stays settled): then {@link deleteSoon}, or the deleter. */

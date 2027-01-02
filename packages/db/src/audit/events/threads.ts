@@ -161,17 +161,24 @@ export const THREADS_EVENTS = {
     kind: z.enum(["folder"]).optional(),
     editAccess: z.enum(PROJECT_EDIT_ACCESS_VALUES).optional(),
   }),
-  /** `fields` lists which settings changed (names, not values). */
-  "project.updated": event("team", { projectId: id, fields: z.array(z.string().max(40)).max(10) }),
+  /** `fields` lists which settings changed (names, not values); `archived` when that did (KOBE-1210). */
+  "project.updated": event("team", {
+    projectId: id,
+    fields: z.array(z.string().max(40)).max(10),
+    archived: z.boolean().optional(),
+  }),
   /**
    * KOBE-780: `workingCopies` = the checkouts the delete ended (each also audited as
    * `project.checkout_discarded {reason: project_deleted}`), `uncommittedWorkingCopies` = those
-   * holding changes that were never committed. Both absent on older rows.
+   * holding changes that were never committed. Both absent on older rows. A shared folder's row
+   * has `kind` and how many projects it was attached to (KOBE-1210).
    */
   "project.deleted": event("team", {
     projectId: id,
     workingCopies: count.optional(),
     uncommittedWorkingCopies: count.optional(),
+    kind: z.enum(["folder"]).optional(),
+    attachedProjects: count.optional(),
   }),
   "project.member_added": event("team", { projectId: id, userId: id, role: projectRole }),
   "project.member_removed": event("team", { projectId: id, userId: id }),

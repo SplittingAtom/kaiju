@@ -10,6 +10,7 @@ import type { WorkspaceSync } from "../../workspace-sync/service.js";
 import { type ProjectFileFailure } from "../../projects/files.js";
 import { type ProjectFailure } from "../../projects/repository.js";
 import { param } from "../../http/request.js";
+import { delegationOf } from "../../kaiju-mcp/delegation.js";
 import { markedFolderFullMessage } from "../../projects/limits.js";
 import {
   PROJECT_WRITE_BLOCK_CODES,
@@ -63,6 +64,12 @@ export const ERRORS = {
     "A shared folder has no instructions and no default agent.",
   ],
   folders_only: [422, "invalid_input", "edit_access is for shared folders only."],
+  folder_use_changed: [
+    409,
+    "folder_use_changed",
+    "The folder is used in other places than you confirmed. Read where it is used and confirm again.",
+  ],
+  folder_held: [409, "forbidden", "The Workspace is under a legal hold, so nothing is deleted."],
   save_mode_fixed: [
     409,
     "save_mode_fixed",
@@ -77,6 +84,25 @@ export function failure(c: Context, error: ProjectFailure, detail?: string) {
     status,
   );
 }
+
+/**
+ * SE4 (KOBE-1210): an agent acting for a member through their delegated session changes nothing
+ * about a shared folder itself. Its files have the save and delete tools.
+ */
+export const folderMemberOnly = (
+  c: Context,
+  { project }: Pick<ProjectAccess, "project">,
+): Response | null =>
+  project.kind !== "folder" || delegationOf(c) === undefined
+    ? null
+    : c.json(
+        {
+          code: "member_session_required",
+          message:
+            "Only a member can change, archive or delete a shared folder, or choose who can edit it.",
+        },
+        403,
+      );
 
 export const FILE_ERRORS = {
   invalid_path: [422, "invalid_input", "That is not a valid file name or folder."],

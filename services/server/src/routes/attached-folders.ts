@@ -12,6 +12,7 @@ import { invalidRequest, param, parseBody } from "../http/request.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
 import { loadAccess } from "../projects/access.js";
 import {
+  attachToNewState,
   attachToProject,
   attachToThread,
   detachFromProject,
@@ -179,7 +180,15 @@ export function projectFolderRoutes(kit: ProjectKit): Hono<{ Variables: TeamVari
   app.get("/:id/used-in", (c) =>
     withProject(c, "view", async (tx, { project }) =>
       project.kind === "folder"
-        ? c.json(await folderUsedIn(tx, project.teamId, project.id))
+        ? c.json(await folderUsedIn(tx, project))
+        : attachRefusal(c, { error: "not_a_folder" }),
+    ),
+  );
+
+  app.get("/:id/attach-to-new", (c) =>
+    withProject(c, "view", async (tx, { project }) =>
+      project.kind === "folder"
+        ? c.json(await attachToNewState(tx, project, deps.projectMounts.markedFoldersMaxBytes))
         : attachRefusal(c, { error: "not_a_folder" }),
     ),
   );
