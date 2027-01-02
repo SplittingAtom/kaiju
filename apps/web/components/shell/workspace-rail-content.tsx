@@ -414,6 +414,7 @@ export function useWorkspaceRailSections({
             onNewConversationIn={conversation.newConversationIn}
             onMoveHere={conversation.moveHere}
             conversationFolders={conversation.folders}
+            conversationName={conversation.name}
             canCreateProjects={canCreate}
             onPromoted={conversation.offerProject}
             events={handlers.session?.workspaceEvents}

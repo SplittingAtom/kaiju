@@ -11,6 +11,7 @@ export class FakeWorkspaceEvents {
   readonly #sources = new Set<FakeEventsSource>();
   #files = 0;
   #projects = 0;
+  #folders = 0;
   syncs = 0;
   syncStatus: WorkspaceSyncStatus = "synced";
   beforeSync: (() => void | Promise<void>) | undefined;
@@ -18,7 +19,7 @@ export class FakeWorkspaceEvents {
   syncGate: Promise<void> | undefined;
 
   get version(): WorkspaceEvent {
-    return { files_rev: this.#files, projects_rev: `p${this.#projects}` };
+    return { files_rev: this.#files, projects_rev: `p${this.#projects}.f${this.#folders}` };
   }
 
   /** Open event streams. */
@@ -33,10 +34,11 @@ export class FakeWorkspaceEvents {
     return source;
   }
 
-  /** The member's files (a push, an upload) or the projects changed. */
-  bump(what: "files" | "projects" = "files"): void {
+  /** The member's files (a push, an upload), the projects, or what is attached to them changed. */
+  bump(what: "files" | "projects" | "folders" = "files"): void {
     if (what === "files") this.#files += 1;
-    else this.#projects += 1;
+    else if (what === "projects") this.#projects += 1;
+    else this.#folders += 1;
     for (const source of [...this.#sources]) source.send("workspace.changed", this.version);
   }
 

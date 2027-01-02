@@ -172,7 +172,11 @@ export function threadRoute(
     if (typeof body?.project_id === "string") {
       k.thread(threadId).project_id = body.project_id;
     }
-    k.attached.start(threadId, folderIds);
+    k.attached.start(
+      threadId,
+      folderIds,
+      Array.isArray(body?.marked_folder_ids) ? (body.marked_folder_ids as string[]) : undefined,
+    );
     return json(201, k.summary(k.thread(threadId)));
   }
   const thread = id === undefined ? undefined : k.threads.get(id);

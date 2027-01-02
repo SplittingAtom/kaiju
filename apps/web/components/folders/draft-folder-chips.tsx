@@ -2,13 +2,15 @@
 
 import { FoldersIcon, XIcon } from "lucide-react";
 import { isProjectOnly, sourceText } from "../../lib/folders/conversation-folders";
+import { visible } from "../../lib/security/visible";
 import type { ConversationFolders } from "./use-conversation-folders";
 
 const CHIP = "bg-background flex max-w-60 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs";
 
 /**
  * The shared folders a new conversation starts with (KOBE-1209, AT9), above the input: the member
- * can take each off before the first message, except the project's.
+ * can take each off before the first message, except the project's. Locked while the
+ * conversation is being created. They stay, locked, while the conversation is being created.
  */
 export default function DraftFolderChips({
   conversation,
@@ -26,17 +28,18 @@ export default function DraftFolderChips({
             <li
               key={f.id}
               className={CHIP}
-              title={[f.name, sourceText(f)].filter(Boolean).join(" · ")}
+              title={[visible(f.name), sourceText(f)].filter(Boolean).join(" · ")}
             >
               <FoldersIcon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-              <span className="truncate font-medium">{f.name}</span>
+              <span className="truncate font-medium">{visible(f.name)}</span>
               {isProjectOnly(f) ? (
                 <span className="text-muted-foreground shrink-0">project</span>
               ) : (
                 <button
                   type="button"
-                  aria-label={`Take ${f.name} off this conversation`}
-                  className="hover:bg-muted rounded p-0.5"
+                  aria-label={`Take ${visible(f.name)} off this conversation`}
+                  className="enabled:hover:bg-muted rounded p-0.5"
+                  disabled={conversation.sending}
                   onClick={() => {
                     void conversation.set(f.id, false);
                     onRemoved();

@@ -461,6 +461,24 @@ describe("Attach to new conversations (AT9, ac-2)", () => {
     ]);
   });
 
+  it("a conversation started without some of them never has those, nor do its files (KOBE-1209)", async () => {
+    const w = await world();
+    const all = await folders(w.as.alice, 3);
+    const [kept, off, plain] = all;
+    if (!kept || !off || !plain) throw new Error("folders");
+    for (const f of all) await projectUpload(w.as.alice, f.id, "a.md", "A");
+    for (const f of [kept, off]) await ok(put(w.as.alice, markOf(f.id)));
+    const shown = (ids: readonly string[]) => thread(w.as.carol, { marked_folder_ids: ids });
+    // One that is not marked (any more) is not attached by naming it.
+    const t = await shown([kept.id, plain.id, randomUUID()]);
+    expect(await sourcesOf(w.as.carol, t)).toEqual({ [kept.id]: ["marked"] });
+    expect(await sourcesOf(w.as.carol, await shown([]))).toEqual({});
+    await fx.replica(0).deps.projectMounts.reconcileUser(w.team, w.people.carol.id);
+    expect((await rows(w.team, w.people.carol.id, kept.slug)).size).toBe(1);
+    expect((await rows(w.team, w.people.carol.id, off.slug)).size).toBe(0);
+    expect(Object.keys(await sourcesOf(w.as.carol, await thread(w.as.carol)))).toHaveLength(2);
+  });
+
   it("a schedule's run and an eval get none; a test chat does", async () => {
     const w = await world();
     const f = await folder(w.as.alice, "Research");

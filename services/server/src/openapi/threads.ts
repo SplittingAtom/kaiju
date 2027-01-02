@@ -160,7 +160,8 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
           "`limit`) once the caller has the workspace's maximum of open projects (default 20, MT3). " +
           "`folder_ids` attaches shared folders (at most 10), besides those marked for every new " +
           "conversation; refused as on `PUT /v1/threads/{id}/folders/{folderId}`, and then no " +
-          "thread is created.",
+          "thread is created. `marked_folder_ids` names the marked folders the conversation gets, " +
+          "for a member who took some off; absent, it gets all of them.",
         responses: {
           "201": json("Thread", "The new thread."),
           "404": json("Error", "`agent_not_found` or `project_not_found`."),

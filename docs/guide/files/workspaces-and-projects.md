@@ -150,7 +150,8 @@ copies nothing: everyone keeps working with the same files.
 
 In the rail, a project's folders are inside it, after its own files, with the mark **attached**. They
 are links: opening one shows the same files as the **Shared Folders** section. A green dot marks the
-folders the conversation on screen can use.
+folders the conversation on screen can use. With two conversations side by side, the rail shows and
+changes the one you last clicked in.
 
 If a folder is ticked but the agent can't read it, the list says why. You may have too many shared
 folders open: take some off other conversations. Or the folders every new conversation gets are too

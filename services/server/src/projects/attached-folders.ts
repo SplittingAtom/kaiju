@@ -296,19 +296,22 @@ export async function detachFromThread(
 /**
  * The marked folders on a conversation that starts now (AT9); `createThread` calls it for every
  * conversation a member starts. The key-share lock is the one the insert's foreign key takes; here
- * it also makes a folder being archived or deleted count as it is once that is decided.
+ * it also makes a folder being archived or deleted count as it is once that is decided. `only`: the ones
+ * of these, when the member took some off before the first message (KOBE-1209).
  */
 export async function attachMarkedFolders(
   tx: KaijuTx,
   teamId: string,
   threadId: string,
+  only?: readonly string[],
 ): Promise<void> {
+  const chosen = only === undefined ? sql`` : sql`AND id = ANY(${`{${only.join(",")}}`}::uuid[])`;
   await tx.execute(sql`
     INSERT INTO thread_attached_folders (team_id, thread_id, folder_id, source)
     SELECT f.team_id, ${threadId}::uuid, f.id, 'marked'
       FROM (SELECT team_id, id FROM projects
              WHERE team_id = ${teamId} AND attach_to_new AND kind = 'folder'
-               AND archived_at IS NULL
+               AND archived_at IS NULL ${chosen}
              ORDER BY id
                FOR KEY SHARE) f
     ON CONFLICT DO NOTHING`);

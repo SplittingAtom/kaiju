@@ -181,7 +181,7 @@ export function WorkspaceProjectsProvider({
     return events?.subscribe((moved) => {
       if (!moved.projects) return;
       reloadRef.current();
-      attached.reload();
+      if (moved.folders) attached.reload();
     });
   }, [events, idle, attached]);
 

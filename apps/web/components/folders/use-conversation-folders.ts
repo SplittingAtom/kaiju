@@ -2,11 +2,13 @@
 
 import { ATTACHED_FOLDERS_MAX } from "@kaiju/protocol";
 import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { EMPTY_DRAFT } from "../../lib/chat/new-drafts";
 import type { ThreadSummary } from "../../lib/chat/types";
 import type { AttachPlace } from "../../lib/folders/attached-api";
 import type { AttachedState } from "../../lib/folders/attached-store";
 import {
   draftConversationFolders,
+  markedFolders,
   type ConversationFolder,
 } from "../../lib/folders/conversation-folders";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
@@ -42,6 +44,8 @@ export interface ConversationFolders {
   /** Folders the conversation itself can have. */
   readonly limit: number;
   readonly draft: boolean;
+  /** The conversation is being created with these: they can't change until that is done. */
+  readonly sending: boolean;
   /** Only the conversation's owner attaches; others see the list. */
   readonly canChange: boolean;
   /** Why the last send of a new conversation was refused because of them. */
@@ -51,12 +55,13 @@ export interface ConversationFolders {
 }
 
 /**
- * The shared folders of a conversation (`threadId`), or of the new one being written (null)
+ * The shared folders of a conversation (`threadId`), or of the new one of a pane (null, `draftKey`)
  * (KOBE-1209, AT2, AT9). null where there is no Workspace around the chat (a test pane).
  */
 export function useConversationFolders(
   threadId: string | null,
   summary: Pick<ThreadSummary, "readOnly" | "deletedAt"> | undefined,
+  draftKey: string,
 ): ConversationFolders | null {
   const session = useContext(ChatSessionContext);
   const ctx = useWorkspaceProjects();
@@ -64,16 +69,9 @@ export function useConversationFolders(
   const ensure = ctx?.ensure;
   useEffect(() => ensure?.(), [ensure]);
 
-  const draft = useSyncExternalStore(
-    session?.draftFolders.subscribe ?? none,
-    () => session?.draftFolders.snapshot(),
-    () => undefined,
-  );
-  const draftProjectId = useSyncExternalStore(
-    session?.subscribeDraftProject ?? none,
-    () => session?.draftProjectId ?? null,
-    () => null,
-  );
+  const getDraft = () => session?.drafts.get(draftKey) ?? EMPTY_DRAFT;
+  const draft = useSyncExternalStore(session?.drafts.subscribe ?? none, getDraft, getDraft);
+  const draftProjectId = draft.projectId;
   const own = useAttachedTo(attached, threadId === null ? null : { kind: "thread", id: threadId });
   const ofProject = useAttachedTo(
     attached,
@@ -88,18 +86,19 @@ export function useConversationFolders(
   const folders = ctx?.folders;
   const foldersRead = ctx?.foldersStatus === "ready";
   // A refused send: the lists here are old. A folder that is gone can't be taken off by hand.
-  const issue = draft?.issue ?? null;
+  const issue = draft.folderIssue;
   const reload = ctx?.reload;
   useEffect(() => {
     if (issue !== null) reload?.();
   }, [issue, reload]);
   useEffect(() => {
     if (!foldersRead || folders === undefined) return;
-    session?.draftFolders.keepOnly(new Set([...folders.values()].map((f) => f.id)));
+    session?.drafts.keepOnly(new Set([...folders.values()].map((f) => f.id)));
+    session?.drafts.sawMarked(markedFolders(folders.values()).map((f) => f.id));
   }, [session, foldersRead, folders]);
   const shown = useMemo(() => {
     if (threadId !== null) return own?.folders ?? NO_FOLDERS;
-    if (folders === undefined || draft === undefined) return NO_FOLDERS;
+    if (folders === undefined) return NO_FOLDERS;
     return draftConversationFolders(folders.values(), draft, ofProject?.folders ?? []);
   }, [threadId, own, folders, draft, ofProject]);
 
@@ -110,14 +109,14 @@ export function useConversationFolders(
         const marked = [...(folders?.values() ?? [])].some(
           (f) => f.id === folderId && f.attachToNew === true,
         );
-        session.draftFolders.set(folderId, attach, marked);
+        session.drafts.setFolder(draftKey, folderId, attach, marked);
         return undefined;
       }
       const refused = await attached.change({ kind: "thread", id: threadId }, folderId, attach);
       if (refused === undefined) session.foldersChanged(threadId);
       return refused?.message;
     },
-    [session, attached, threadId, folders],
+    [session, attached, threadId, draftKey, folders],
   );
 
   if (session === null || ctx === null) return null;
@@ -126,6 +125,7 @@ export function useConversationFolders(
     folders: shown,
     limit: own?.limit ?? ATTACHED_FOLDERS_MAX,
     draft: threadId === null,
+    sending: threadId === null && draft.sending,
     canChange:
       threadId === null ||
       (summary !== undefined && summary.readOnly !== true && summary.deletedAt == null),

@@ -7,10 +7,11 @@
  */
 import type { RemoteThreadListAdapter } from "@assistant-ui/react";
 import type { ApiError, ApiResult } from "../api/client";
-import type { ChatSession, DraftProjectIssue } from "./session";
+import { NEW_DRAFT } from "./attachments";
+import type { DraftProjectIssue } from "./new-drafts";
+import type { ChatSession } from "./session";
 import { activityOfSummary } from "./thread-activity";
 import { placementCustom } from "./thread-groups";
-import type { DraftFolders } from "../folders/draft-folders";
 import type { ThreadSummary } from "./types";
 
 /** An API failure surfaced through assistant-ui (which expects rejected promises). */
@@ -65,6 +66,8 @@ export interface ThreadListAdapterOptions {
    * (403, 404) means it will not open; anything else (status 0 for the network, 5xx) may pass.
    */
   readonly onFetchFailed?: (threadId: string, error: ApiError) => void;
+  /** The draft its new conversations are created from: the pane's own (`newDraftKey`). */
+  readonly newDraft?: string;
 }
 
 /** The read of a thread answered: no such thread in the active Workspace for this member. */
@@ -102,7 +105,7 @@ function folderIssueOf(err: unknown, sent: readonly string[]): string | null {
 
 export function createThreadListAdapter(
   session: ChatSession,
-  { onError, onFetchFailed }: ThreadListAdapterOptions,
+  { onError, onFetchFailed, newDraft = NEW_DRAFT }: ThreadListAdapterOptions,
 ): RemoteThreadListAdapter {
   const api = session.api;
   const unwrap = async <T>(call: Promise<ApiResult<T>>): Promise<T> => {
@@ -114,26 +117,6 @@ export function createThreadListAdapter(
 
   const meta = (thread: ThreadSummary) =>
     metadataOf(thread, session.provisionalTitle(thread.threadId));
-
-  /**
-   * Takes the marked folders the member removed off the conversation just created, before its first
-   * message (KOBE-1209). If one stays, nothing is sent: the conversation goes to Trash again.
-   */
-  const takeOff = async (threadId: string, folders: DraftFolders): Promise<void> => {
-    const answers = await Promise.all(
-      folders.removed.map((id) => session.attachedApi.detach({ kind: "thread", id: threadId }, id)),
-    );
-    // A folder deleted meanwhile is off as well.
-    const failed = answers.find((res) => !res.ok && res.error.code !== "not_found");
-    if (failed === undefined || failed.ok) return;
-    await api.trashThread(threadId).catch(() => undefined);
-    session.draftFolders.restore(
-      folders,
-      "A shared folder could not be taken off, so your message was not sent. Try again.",
-    );
-    onError(failed.error);
-    throw new ChatApiError(failed.error);
-  };
 
   return {
     async list(params) {
@@ -213,15 +196,18 @@ export function createThreadListAdapter(
       const model = session.takeNextModel();
       const thinking = session.takeNextThinking();
       const agent = session.takeNextAgent();
-      const projectId = session.takeNextProject();
       const provisional = session.takeNextTitle();
+      const testChat = test !== undefined || skillDraftId !== undefined;
       // KOBE-451 review MEDIUM-3: connectors turned off before the first message; never for a
       // test chat (the server refuses them there). Taken: the next new conversation starts on.
-      const off =
-        test === undefined && skillDraftId === undefined ? session.draftConnectors.take() : [];
-      const folders =
-        test === undefined && skillDraftId === undefined ? session.draftFolders.take() : undefined;
-      const added = folders?.added ?? [];
+      const off = testChat ? [] : session.draftConnectors.take();
+      // KOBE-1209: created with the folders the member saw: one marked since then is not among
+      // them. A test chat shows none, and a list not read yet says nothing: the server adds all.
+      const sent = session.drafts.send(newDraft);
+      const { projectId, added, removed } = sent.draft;
+      const { marked } = sent;
+      const folderIds = testChat ? [] : added.filter((id) => marked?.includes(id) !== true);
+      const markedIds = testChat ? undefined : marked?.filter((id) => !removed.includes(id));
       const created = await unwrap(
         api.createThread(
           // Untitled on purpose: the server titles it after the first answer (KOBE-219).
@@ -237,27 +223,20 @@ export function createThreadListAdapter(
           thinking,
           skillDraftId,
           off,
-          added,
+          folderIds,
+          markedIds,
         ),
       ).catch((err: unknown) => {
-        // A refused creation gives the draft its off connectors back.
-        for (const id of off) session.draftConnectors.set(id, false);
-        // NC5: the draft keeps its project, and the control says why it was refused.
-        const folderIssue = folderIssueOf(err, added);
-        if (folders) session.draftFolders.restore(folders, folderIssue);
-        if (projectId !== null) {
-          const issue = folderIssue === null ? projectIssueOf(err) : null;
-          session.refuseDraftProject(projectId, issue);
+        // NC5: the draft keeps its project and folders, and says why it was refused.
+        const folders = folderIssueOf(err, folderIds);
+        const project = projectId === null || folders !== null ? null : projectIssueOf(err);
+        // A draft the member has left meanwhile stays gone: its choices are not the next one's.
+        if (sent.refused({ project, folders })) {
+          for (const id of off) session.draftConnectors.set(id, false);
         }
         throw err;
       });
-      if (folders !== undefined && folders.removed.length > 0) {
-        await takeOff(created.threadId, folders).catch((err: unknown) => {
-          for (const id of off) session.draftConnectors.set(id, false);
-          if (projectId !== null) session.refuseDraftProject(projectId, null);
-          throw err;
-        });
-      }
+      sent.created(created.threadId);
       session.setProvisionalTitle(created.threadId, provisional);
       session.seed(created);
       return { remoteId: created.threadId, externalId: undefined };

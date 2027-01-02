@@ -147,6 +147,7 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["PUT", `/v1/projects/${projectId}/folders/${mine.id}`, {}],
       ["DELETE", `/v1/projects/${projectId}/folders/${mine.id}`],
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
+      ["POST", "/v1/threads", { marked_folder_ids: [] }],
     ] as const) {
       const res = await asAgent(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(403);

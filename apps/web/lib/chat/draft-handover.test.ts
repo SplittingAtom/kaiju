@@ -15,6 +15,7 @@ function stores(): DraftStores & { readonly moves: string[] } {
     skillPicks: store("skillPicks"),
     appItems: store("appItems"),
     pagePicks: store("pagePicks"),
+    drafts: store("drafts"),
   };
 }
 
@@ -32,6 +33,7 @@ describe("handOverDraft (KOBE-940)", () => {
       "skillPicks:new-2->new",
       "appItems:new-2->new",
       "pagePicks:new-2->new",
+      "drafts:new-2->new",
     ]);
     expect(heard).toHaveBeenCalledOnce();
     expect(texts.take("new")).toBe("keep me");

@@ -23,14 +23,23 @@ export class FakeAttachedFolders {
     this.byProject.set(projectId, held.add(folderId));
   }
 
-  /** What a new conversation starts with: the marked folders, then `ids`. */
-  start(threadId: string, ids: readonly string[]): void {
+  /** What a new conversation starts with: the marked folders (of them `only`), then `ids`. */
+  start(threadId: string, ids: readonly string[], only?: readonly string[]): void {
     const held = new Map<string, Own>();
     for (const f of this.#k.projects) {
-      if (f["attach_to_new"] === true && !f["archived_at"]) held.set(String(f["id"]), "marked");
+      const id = String(f["id"]);
+      if (f["attach_to_new"] !== true || f["archived_at"]) continue;
+      if (only === undefined || only.includes(id)) held.set(id, "marked");
     }
     for (const id of ids) if (!held.has(id)) held.set(id, "conversation");
     this.byThread.set(threadId, held);
+  }
+
+  /** The folders its owner attached: a fork starts with them. */
+  ownOf(threadId: string): readonly string[] {
+    return [...(this.byThread.get(threadId) ?? [])]
+      .filter(([, own]) => own === "conversation")
+      .map(([id]) => id);
   }
 
   refusal(): Response | undefined {

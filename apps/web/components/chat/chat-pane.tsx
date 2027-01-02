@@ -33,6 +33,7 @@ import { PaneContext, type PaneId } from "./pane-context";
 import { ThreadNotFoundNotice } from "./thread-not-found-notice";
 import { PaneBody } from "./pane-strip";
 import { PaneArtifactScope, SecondPaneArtifacts } from "./canvas-state";
+import { PublishSecondConversation } from "./second-conversation";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadView } from "./thread-view";
 import { TreeHost } from "./tree-host";
@@ -61,7 +62,7 @@ export const STARTER_SUGGESTIONS = [
 /**
  * One pane's runtime: the thread list (its own adapter) controlled by `threadId`, the thread it
  * is opening (KOBE-866) and the not-found notice (KOBE-933: `setThreadId(undefined, "replace")`).
- * NC4: another conversation in the pane ends the draft's project.
+ * NC4: another conversation in the pane ends its draft's project and shared folders.
  */
 export function usePaneRuntime({
   pane,
@@ -80,25 +81,26 @@ export function usePaneRuntime({
     threadId,
     setThreadId,
   );
+  const newDraft = newDraftKey(pane);
   const adapter = useMemo(
-    () => createThreadListAdapter(session, { onError: onListError, onFetchFailed }),
-    [session, onListError, onFetchFailed],
+    () => createThreadListAdapter(session, { onError: onListError, onFetchFailed, newDraft }),
+    [session, onListError, onFetchFailed, newDraft],
   );
   const changeThread = useCallback(
     (next: string | undefined) => {
-      session.endDraft();
+      session.drafts.end(newDraft, next);
       // The runtime switched itself (a row chosen, a first send): nothing to await (KOBE-866).
       markSwitched(next);
       setThreadId(next);
     },
-    [session, setThreadId, markSwitched],
+    [session, newDraft, setThreadId, markSwitched],
   );
   const runtime = useKaijuRuntime({
     session,
     adapter,
     threadId,
     onThreadIdChange: changeThread,
-    newDraft: newDraftKey(pane),
+    newDraft,
   });
   // Created, retitled, pinned, archived, moved: the list is read again (its titles too).
   useThreadListReload(session, runtime);
@@ -249,6 +251,7 @@ function SecondPaneBody({
         {/* This pane's tabs, artifacts and live run, for the canvas (KOBE-947). */}
         <SecondPaneArtifacts teamId={session.teamId} threadId={threadId ?? undefined} />
         <PaneScope pane="secondary" focused={focused}>
+          <PublishSecondConversation />
           <PaneFrame pane="secondary" focused={focused} split onFocus={onFocus}>
             <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />
             {/* Its own Conversation tree, not at `/tree` (that one is the first pane's). */}

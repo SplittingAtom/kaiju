@@ -230,6 +230,8 @@ export function useKaijuThreadRuntime(
         threadId = (await aui.threadListItem.initialize()).remoteId;
       } catch (err) {
         controller?.reportError(apiErrorOf(err, "The conversation could not be created."), text);
+        // Its pane was closed meanwhile: the next new conversation there has the text (KOBE-1209).
+        if (session.composerTexts.read(draft) === undefined) session.composerTexts.put(draft, text);
         return false;
       }
     }

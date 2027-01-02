@@ -6,12 +6,13 @@ import { useMemo, useState } from "react";
 import type { ApiResult } from "../../lib/api/client";
 import { createAttachedApi, type AttachedFolder } from "../../lib/folders/attached-api";
 import type { Project } from "../../lib/projects/api";
+import { visible } from "../../lib/security/visible";
 import { useTeamAccess } from "../admin/console-context";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
 import { useResource } from "../admin/use-resource";
-import { useProjectsMoved } from "../folders/use-folder-events";
+import { useFoldersMoved } from "../folders/use-folder-events";
 import { useFoldersApi } from "../folders/use-folders";
 import {
   Button,
@@ -53,7 +54,7 @@ export function ProjectFolders({
   const api = useMemo(() => createAttachedApi(teamId), [teamId]);
   const place = { kind: "project", id: project.id } as const;
   const { state, reload } = useResource(() => api.list(place));
-  useProjectsMoved(teamId, reload);
+  useFoldersMoved(teamId, reload);
   const mutation = useProjectMutation();
   const [confirm, confirmDialog] = useConfirm();
   const panel = useEntityPanel<never>();
@@ -72,7 +73,7 @@ export function ProjectFolders({
   async function detach(folder: AttachedFolder, index: number, trigger: HTMLElement | null) {
     const yes = await confirm(
       {
-        title: `Detach ${folder.name} from this project?`,
+        title: `Detach ${visible(folder.name)} from this project?`,
         description:
           "Conversations in the project can no longer read it, unless they have it themselves. The folder and its files stay.",
         confirmLabel: "Detach",
@@ -80,7 +81,7 @@ export function ProjectFolders({
       trigger,
     );
     if (!yes) return;
-    const done = await act(() => api.detach(place, folder.id), `Detached ${folder.name}.`);
+    const done = await act(() => api.detach(place, folder.id), `Detached ${visible(folder.name)}.`);
     if (done) focus.removed(folder.id, index);
   }
 
@@ -132,7 +133,7 @@ export function ProjectFolders({
                   {data.folders.map((f, index) => (
                     <TableRow key={f.id}>
                       <TableRowHeader>
-                        <Link href={`/me/folders/${f.id}`}>{f.name}</Link>
+                        <Link href={`/me/folders/${f.id}`}>{visible(f.name)}</Link>
                         {f.archivedAt !== null && " (archived)"}
                       </TableRowHeader>
                       <TableCell>{f.description}</TableCell>
@@ -141,7 +142,7 @@ export function ProjectFolders({
                           <RowActions>
                             <IconButton
                               icon={UnlinkIcon}
-                              label={`Detach ${f.name}`}
+                              label={`Detach ${visible(f.name)}`}
                               data-remove=""
                               disabled={mutation.pending}
                               onClick={(e) => void detach(f, index, eventTrigger(e))}
@@ -171,7 +172,7 @@ export function ProjectFolders({
             onAttach={async (folder) => {
               const done = await act(
                 () => api.attach(place, folder.id),
-                `Attached ${folder.name}.`,
+                `Attached ${visible(folder.name)}.`,
               );
               if (done) panel.close();
             }}
@@ -226,7 +227,7 @@ function AttachForm({
                 <option value="">Choose a folder…</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.name}
+                    {visible(f.name)}
                   </option>
                 ))}
               </Select>

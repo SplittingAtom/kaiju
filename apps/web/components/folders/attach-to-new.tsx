@@ -13,6 +13,7 @@ import {
   type MarkedFolder,
 } from "../../lib/folders/attached-api";
 import type { Project } from "../../lib/projects/api";
+import { visible } from "../../lib/security/visible";
 import { useTeamAccess } from "../admin/console-context";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { useProjectMutation } from "../projects/use-project-mutation";
@@ -117,7 +118,7 @@ function MarkDialog({
       },
       () =>
         replaced
-          ? `Every new conversation now gets this folder, in place of ${replaced.name}.`
+          ? `Every new conversation now gets this folder, in place of ${visible(replaced.name)}.`
           : "Every new conversation now gets this folder.",
     );
     if (done) return onMarked();
@@ -134,7 +135,7 @@ function MarkDialog({
       open
       onOpenChange={(next) => !next && onClose()}
       returnFocus={returnFocus}
-      title={`Attach ${folder.name} to new conversations?`}
+      title={`Attach ${visible(folder.name)} to new conversations?`}
       description="This reaches everyone: each new conversation of every member in this workspace gets the folder, and its agent can read it. Members can take it off theirs. Conversations that exist already and schedules don't change."
     >
       <form
@@ -147,7 +148,7 @@ function MarkDialog({
       >
         {offered.length > 0 && (
           <ChoiceGroup
-            legend={`Which folder should ${folder.name} replace?`}
+            legend={`Which folder should ${visible(folder.name)} replace?`}
             hint={
               offered.length === taken?.length
                 ? `At most ${MARKED_FOLDERS_MAX} folders can attach to new conversations.`
@@ -161,7 +162,7 @@ function MarkDialog({
                 key={f.id}
                 {...(i === 0 ? { ref: first } : {})}
                 name="replace"
-                label={`${f.name} (${formatBytes(f.sizeBytes)})`}
+                label={`${visible(f.name)} (${formatBytes(f.sizeBytes)})`}
                 checked={f.id === replace}
                 disabled={pending}
                 onChange={() => setReplace(f.id)}
@@ -173,8 +174,8 @@ function MarkDialog({
           <div role="alert">
             <p className="m-0">
               At most {MARKED_FOLDERS_MAX} folders can attach to new conversations, and none of
-              these is yours to replace: {taken.map((f) => f.name).join(", ")}. Ask a workspace
-              admin to replace one.
+              these is yours to replace: {taken.map((f) => visible(f.name)).join(", ")}. Ask a
+              workspace admin to replace one.
             </p>
           </div>
         )}

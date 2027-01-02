@@ -108,6 +108,8 @@ type FileBrowserProps = {
   readonly onMoveHere?: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
   /** The shared folders of the conversation on screen, or of the new one (KOBE-1209). */
   readonly conversationFolders?: FoldersHere | null | undefined;
+  /** What to call the conversation the rail acts on, where there are two (KOBE-1209). */
+  readonly conversationName?: string | undefined;
   /** The active workspace's name (the switcher's): the tree's top row (FP1). */
   readonly workspaceName?: string | undefined;
   /** Refresh files in the top row (KOBE-461): wakes and lists again (a new `wakeKey`). Absent: none. */
@@ -162,6 +164,7 @@ export function FileBrowser({
   onNewConversationIn,
   onMoveHere,
   conversationFolders = null,
+  conversationName,
   canCreateProjects = false,
   onPromoted,
   events,
@@ -239,6 +242,7 @@ export function FileBrowser({
     onMoved,
     onPromoted,
     onMoveHere,
+    conversationName,
   });
 
   const firstShow = useRef(true);

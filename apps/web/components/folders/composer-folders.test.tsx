@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const button = (name: string | RegExp = /^Shared folders/) => screen.findByRole("button", { name });
@@ -70,26 +71,8 @@ describe("before the first message", () => {
     await send(user);
     await waitFor(() => expect(posted()).toHaveLength(1));
     expect([...must(fake.attached.byThread.get(only().thread_id)).keys()]).toEqual([legal]);
-    const calls = fake.requests.map((r) => `${r.method} ${r.path}`);
-    const off = calls.findIndex((c) => c.startsWith("DELETE") && c.endsWith(`/folders/${brand}`));
-    expect(off).toBeGreaterThan(-1);
-    expect(off).toBeLessThan(calls.findIndex((c) => c.endsWith("/messages")));
-  });
-
-  it("sends nothing when a folder can't be taken off, and keeps the draft", async () => {
-    mark(brand);
-    openApp(fake);
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Take Brand off this conversation" }),
-    );
-    fake.attached.refuseNext = { status: 503, body: { code: "unavailable", message: "Down." } };
-    await send(user);
-    expect(await screen.findByText(/could not be taken off, so your message was not/)).toBeTruthy();
-    expect(posted()).toHaveLength(0);
-    expect(only().deleted_at).not.toBeNull();
-    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Plan");
-    expect(screen.queryByRole("list", { name: "Shared folders" })).toBeNull();
+    // Created without it: no moment in which the conversation exists with the folder.
+    expect(fake.requests.filter((r) => r.path.includes("/folders/"))).toEqual([]);
   });
 
   it("says why a folder stopped the conversation, and the draft keeps it", async () => {
@@ -123,6 +106,20 @@ describe("before the first message", () => {
     const held = await box("Brand");
     expect([held.checked, held.disabled]).toEqual([true, true]);
     expect(screen.getByText("From the project")).toBeTruthy();
+  });
+
+  it("shows hidden characters in a folder's name", async () => {
+    mark(fake.addSharedFolder("Br\u202eand").id);
+    fake.addSharedFolder("Le\u200bgal");
+    openApp(fake);
+    const user = userEvent.setup();
+    expect(within(await chips()).getByText("Br\\u202eand")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Take Br\\u202eand off this conversation" }),
+    ).toBeTruthy();
+    await user.click(await button());
+    await user.click(await box("Le\\u200bgal"));
+    expect(await screen.findByText("Attached Le\\u200bgal.")).toBeTruthy();
   });
 
   it("starts the next new conversation without them", async () => {
@@ -187,6 +184,7 @@ describe("during the conversation", () => {
   });
 
   it("follows an editor who attaches a folder to the project", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // no wait to spread the load
     const alpha = fake.addProject("Alpha");
     const t = fake.addThread("Budget");
     fake.thread(t).project_id = alpha;
@@ -194,7 +192,13 @@ describe("during the conversation", () => {
     await button("Shared folders");
     await waitFor(() => expect(fake.workspaceEvents.open).toBe(1));
     fake.attached.attachToProject(alpha, brand);
+    const reads = () => fake.requests.filter((r) => r.path.endsWith("/folders")).length;
+    const before = [reads(), fake.requests.length] as const;
+    // A file saved in some project: the projects are read again, what is attached is not.
     act(() => fake.workspaceEvents.bump("projects"));
+    await waitFor(() => expect(fake.requests.length).toBeGreaterThan(before[1]));
+    expect(reads()).toBe(before[0]);
+    act(() => fake.workspaceEvents.bump("folders"));
     expect(await button("Shared folders, 1 attached")).toBeTruthy();
   });
 });
