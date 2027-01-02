@@ -358,6 +358,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "rows",
   "rule",
   "ruleId",
+  "ruleScope",
   "ruleSetVersion",
   "rules",
   "runKind",
@@ -387,6 +388,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "skipped",
   "slug",
   "source",
+  "sourceProjectId", // KOBE-1205 project.created: the project a shared folder was copied from (an id)
   "spent",
   "starters",
   "startedFrom",
@@ -575,6 +577,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "memory.pass.failed": ["reason"],
   "project.attach_to_new_changed": ["reason"],
   "project.checkout_discarded": ["reason"],
+  "project.created": ["from"], // KOBE-1205: my_files or project, never a name
   "project.edit_access_changed": ["from", "to"],
   "project.member_role_changed": ["from", "to"],
   "project.save_mode_changed": ["from", "to"],

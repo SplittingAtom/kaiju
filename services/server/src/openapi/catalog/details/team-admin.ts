@@ -47,6 +47,15 @@ const argPattern = {
   description: "JSON Pointer into the tool input → glob.",
 };
 
+/** What a rule for `save_shared_files` covers (KOBE-1212, protocol `ruleCoversSchema`). */
+const ruleCovers = obj({
+  what: oneOfStrings("all_folders", "place", "deleted"),
+  "id?": uuid,
+  "kind?": oneOfStrings("folder", "project"),
+  "name?": str,
+  "archived?": bool,
+});
+
 /** A team rule as `listTeamRules` / `createTeamRule` show it (`StoredRule`, scope `team`). */
 const teamRule = obj({
   id: uuid,
@@ -59,6 +68,7 @@ const teamRule = obj({
   created_by: uuid,
   created_at: dateTime,
   expires_at: nullable(dateTime),
+  "covers?": ruleCovers,
 });
 const TeamRuleEnvelope = untyped("TeamPolicyRuleEnvelope", obj({ rule: teamRule }));
 
@@ -71,6 +81,7 @@ export const rememberedRuleFields = {
   arg_pattern: nullable(argPattern),
   arg_pointers: arr(str),
   remember_scope: oneOfStrings(...REMEMBER_SCOPES),
+  "covers?": ruleCovers,
   thread_id: nullable(uuid),
   thread_title: nullable(str),
   run_id: nullable(uuid),

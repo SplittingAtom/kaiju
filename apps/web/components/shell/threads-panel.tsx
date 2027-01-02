@@ -42,6 +42,9 @@ import {
 import { useShellBand } from "./shell-band";
 import { ThreadFileMap } from "./thread-file-row";
 import { useShownThreads, useThreadLinks } from "./use-file-links";
+import { activeRole, useMyTeams } from "../../app/team-switcher";
+import { canCreateProjects } from "../../lib/projects/promote";
+import { CanCreateProjects } from "../projects/project-group-menu";
 import { NodeList } from "./thread-node-list";
 import { useThreadGroups } from "./thread-groups";
 import { SearchHits, useThreadsSearch } from "./threads-search";
@@ -242,6 +245,7 @@ export function ThreadsPanelContent({
   // "Used in" (KOBE-612): the panel closes onto the thread, as for a search hit not yet listed.
   const openThread = (threadId: string) => onChosen(threadId);
 
+  const canCreate = canCreateProjects(activeRole(useMyTeams(false)));
   return (
     <RailAnnounce.Provider value={announce}>
       <ThreadFileMap.Provider value={fileMap}>
@@ -307,19 +311,21 @@ export function ThreadsPanelContent({
                 <CleanupList cleanup={cleanup} />
               ) : (
                 <CleanupRows.Provider value={cleanup.rows}>
-                  <NodeList
-                    node={node}
-                    groups={groups}
-                    archived={archived}
-                    archivedNotes={archivedNotes}
-                    trash={trashIds.map((id, index) => ({ id, index }))}
-                    loading={loading}
-                    hasMore={hasMore && (node.kind === "current" || node.kind === "folder")}
-                    hasSubfolders={(chosenPlaced?.childCount ?? 0) > 0}
-                    isOpen={(g: ThreadGroup) => !memory.flipped(g.key)}
-                    onToggle={(g: ThreadGroup) => memory.flip(g.key)}
-                    onMove={moveByDrop}
-                  />
+                  <CanCreateProjects value={canCreate}>
+                    <NodeList
+                      node={node}
+                      groups={groups}
+                      archived={archived}
+                      archivedNotes={archivedNotes}
+                      trash={trashIds.map((id, index) => ({ id, index }))}
+                      loading={loading}
+                      hasMore={hasMore && (node.kind === "current" || node.kind === "folder")}
+                      hasSubfolders={(chosenPlaced?.childCount ?? 0) > 0}
+                      isOpen={(g: ThreadGroup) => !memory.flipped(g.key)}
+                      onToggle={(g: ThreadGroup) => memory.flip(g.key)}
+                      onMove={moveByDrop}
+                    />
+                  </CanCreateProjects>
                 </CleanupRows.Provider>
               )}
               <p role="status" className="sr-only" data-kaiju-rail-status="">

@@ -23,7 +23,7 @@ import { noteIdOfTab } from "../../lib/memory/note-tabs";
 import { canCreateProjects } from "../../lib/projects/promote";
 import { WorkspaceConflictNotices } from "../files/workspace-conflict-notices";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
-import type { MyTeamsState } from "../../app/team-switcher";
+import { activeRole, type MyTeamsState } from "../../app/team-switcher";
 import type { CommandId } from "../../lib/shell/commands";
 import { useRailLayout } from "../../lib/shell/workspace-rail-layout";
 import {
@@ -47,10 +47,6 @@ import { useBindCommands } from "./command-bindings";
 import { focusSectionHeader, type RailSection } from "./workspace-rail-sections";
 
 const NO_APPS = "No app is placed in the Workspace Rail here.";
-
-/** The member's role in the active team, once their teams are read. */
-const activeRole = ({ my }: MyTeamsState) =>
-  my?.teams.find((t) => t.id === my.activeTeamId)?.role ?? null;
 
 export interface WorkspaceRailSections {
   /** The sections on screen, in rail order (WR-1). */
@@ -349,6 +345,7 @@ export function useWorkspaceRailSections({
     myFilesActions: actionsEl,
     onProjectCount: setProjectCount,
     onFolderCount: setFolderCount,
+    onFolderMade: () => openSection("shared-folders"),
   };
   const projectName =
     conversation.activeProjectId === null

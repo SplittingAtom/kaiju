@@ -211,8 +211,7 @@ describe("the Shared Folders section (ac-1)", () => {
   it("shows one line, Share a folder, when there is none", async () => {
     routes[FOLDERS] = [200, { projects: [] }];
     mount();
-    const link = await screen.findByRole("link", { name: "Share a folder" });
-    expect(link.getAttribute("href")).toBe("/me/folders#new");
+    await screen.findByRole("button", { name: "Share a folder" });
     expect(screen.getByTestId("folders").textContent).toBe("Share a folder");
   });
 
@@ -220,7 +219,7 @@ describe("the Shared Folders section (ac-1)", () => {
     routes[FOLDERS] = [200, { projects: [] }];
     mount(false);
     expect(await screen.findByText("No shared folders yet.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Share a folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share a folder" })).toBeNull();
   });
 
   it("keeps the projects when the folders can't be read, and reads them again on request", async () => {
@@ -229,7 +228,7 @@ describe("the Shared Folders section (ac-1)", () => {
     routes[FOLDERS] = [500, { code: "internal", message: "down" }];
     mount();
     expect(await screen.findByText(/The shared folders could not be read/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Share a folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share a folder" })).toBeNull();
     expect(
       await within(screen.getByRole("tree", { name: "Projects" })).findByRole("treeitem", {
         name: "Budget plan",

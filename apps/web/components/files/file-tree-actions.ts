@@ -41,6 +41,7 @@ export function treeActions({
   onProjectAction,
   onOpenProjectPage,
   onRepo,
+  onCopyProject,
 }: {
   readonly work: ReturnType<typeof useProjectsInTree>;
   readonly act: ReturnType<typeof useFileActions>;
@@ -60,6 +61,8 @@ export function treeActions({
   readonly onOpenProjectPage: (projectId: string) => void;
   /** KOBE-768: a Repo's details, or Convert to repo…. */
   readonly onRepo: (project: ProjectRef, kind: RepoPanelKind) => void;
+  /** KOBE-1205: Copy to a new shared folder…. */
+  readonly onCopyProject: (projectId: string) => void;
 }): { readonly actions: TreeActions; readonly projectActions: TreeActions } {
   const { checkedOut } = work;
   const { setDialog } = act;
@@ -118,6 +121,9 @@ export function treeActions({
               onPromote: offersPromote(entry, canCreateProjects)
                 ? () => setDialog({ kind: "promote", entry })
                 : undefined,
+              onShare: offersPromote(entry, canCreateProjects)
+                ? () => setDialog({ kind: "share", entry })
+                : undefined,
             }),
           },
     onRename: (entry: FileEntry) => setDialog({ kind: "rename", entry }),
@@ -144,6 +150,7 @@ export function treeActions({
           onNewConversationIn,
           onMoveHere: onMoveHere && ((ref) => void act.moveHere(ref)),
           onOpenPage: onOpenProjectPage,
+          onCopy: canCreateProjects ? () => onCopyProject(p.id) : undefined,
         }),
         ...repoBindings(
           { id: p.id, name: p.name },

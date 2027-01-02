@@ -1,6 +1,11 @@
 "use client";
 
-import { createTeamRule, deleteTeamRule, listTeamRules } from "../../../lib/admin/api/team/policy";
+import {
+  createTeamRule,
+  deleteTeamRule,
+  listSavePlaces,
+  listTeamRules,
+} from "../../../lib/admin/api/team/policy";
 import {
   getTeamRememberLimits,
   listMemberRules,
@@ -36,6 +41,7 @@ export function TeamPolicyPage() {
         load={() => listTeamRules(teamId)}
         create={(rule) => createTeamRule(teamId, rule)}
         remove={(id) => deleteTeamRule(teamId, id)}
+        savePlaces={() => listSavePlaces(teamId)}
       />
       <Section
         id={MEMBER_RULES}

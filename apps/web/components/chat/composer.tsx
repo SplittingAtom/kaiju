@@ -130,7 +130,7 @@ export function Composer({
     if (prefill !== undefined) aui.composer.setText(prefill);
   }, [remoteId, session, aui]);
   useReloadDraft(draft);
-  useComposerHandover(draft);
+  useComposerHandover(draft, controller);
   useComposerAutoFocus(
     input,
     focusRequest === undefined ? threadKey : `${threadKey}#${focusRequest}`,

@@ -24,6 +24,12 @@ import { RepoNotices } from "../projects/repo-notices";
 import { RepoPanel } from "../projects/repo-panel";
 import { usedInBindings, type RepoPanelKind } from "./file-row-menus";
 import { createProjectsApi } from "../../lib/projects/api";
+import { createFoldersApi } from "../../lib/folders/api";
+import {
+  CopyToFolderDialog,
+  ShareAnyFolderDialog,
+  useFolderArrival,
+} from "../folders/new-folder-dialogs";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import { useDirectFilesApi } from "../projects/use-direct-files";
 import { useNavigate } from "../shell/use-navigate";
@@ -71,6 +77,8 @@ export interface FileBrowserSections {
   /** The number of projects listed, for the Projects header's count (null: not read yet). */
   readonly onProjectCount?: ((count: number | null) => void) | undefined;
   readonly onFolderCount?: ((count: number | null) => void) | undefined;
+  /** Opens the Shared Folders section: a folder was just made there (KOBE-1205). */
+  readonly onFolderMade?: (() => void) | undefined;
 }
 
 type FileBrowserProps = {
@@ -231,6 +239,26 @@ export function FileBrowser({
     () => workspaceProjects?.projects ?? createProjectsApi(api.teamId),
     [workspaceProjects?.projects, api.teamId],
   );
+  const foldersApi = useMemo(
+    () => workspaceProjects?.foldersApi ?? createFoldersApi(api.teamId),
+    [workspaceProjects?.foldersApi, api.teamId],
+  );
+  const arrive = useFolderArrival({
+    folders: workspaceProjects?.folders,
+    onMoved: (from, to) => {
+      tree.moved(from, to);
+      onMoved?.(from, to);
+    },
+    show: (path) => {
+      sections?.onFolderMade?.();
+      reveal(path);
+      focusRow(path, "folders");
+    },
+  });
+  /** What the Shared Folders and Projects sections ask for a new folder (KOBE-1205). */
+  const [sharing, setSharing] = useState(false);
+  const [copying, setCopying] = useState<string | null>(null);
+  const copied = [...(workspaceProjects?.bySlug.values() ?? [])].find((p) => p.id === copying);
   const act = useFileActions({
     api: heads,
     onWritten: heads.forget,
@@ -243,6 +271,7 @@ export function FileBrowser({
     onPromoted,
     onMoveHere,
     conversationName,
+    onFolderMade: arrive,
   });
 
   const firstShow = useRef(true);
@@ -279,6 +308,7 @@ export function FileBrowser({
       workspaceProjects?.reloadGit();
       setRepoPanel({ project, kind });
     },
+    onCopyProject: setCopying,
   });
   const projectCount = work.ready ? (work.all ?? work.rows.length) : null;
   const onProjectCount = sections?.onProjectCount;
@@ -359,6 +389,22 @@ export function FileBrowser({
           onClose={closeRepoPanel}
         />
       )}
+      {copied && (
+        <CopyToFolderDialog
+          key={`copy:${copied.id}`}
+          project={copied}
+          api={foldersApi}
+          onDone={(folder) => {
+            setCopying(null);
+            act.folderMade(folder);
+          }}
+          onAway={(folder) => act.madeAway(folder)}
+          onCancel={() => {
+            setCopying(null);
+            focusRow(`projects/${copied.slug}`);
+          }}
+        />
+      )}
       {projectAction && (
         <ProjectWorkPanel
           key={`${projectAction.project.id}:${projectAction.action}`}
@@ -382,7 +428,24 @@ export function FileBrowser({
           header={() => <FoldersFilter work={sharedFolders} />}
         />
       </div>
-      <FoldersStatus work={sharedFolders} canCreate={canCreateProjects} />
+      {sharing ? (
+        <ShareAnyFolderDialog
+          folders={tree.knownFolders}
+          api={foldersApi}
+          onDone={(folder, entry) => {
+            setSharing(false);
+            act.folderMade(folder, entry);
+          }}
+          onAway={act.madeAway}
+          onCancel={() => setSharing(false)}
+        />
+      ) : (
+        <FoldersStatus
+          work={sharedFolders}
+          canCreate={canCreateProjects}
+          onShare={() => setSharing(true)}
+        />
+      )}
     </div>
   );
   const upload = (files: FileList | null) =>
@@ -513,9 +576,12 @@ export function FileBrowser({
         checkedOut={checkedOut}
         folders={tree.knownFolders}
         projectsApi={projectsApi}
+        foldersApi={foldersApi}
         onRemove={(entry, seen) => void act.remove(entry, seen)}
         onMove={(from, to, verb) => void act.move(from, to, verb)}
         onPromoted={act.promoted}
+        onShared={(entry, folder) => act.folderMade(folder, entry)}
+        onAway={act.madeAway}
         onClose={act.closeDialog}
       />
       <p role="status" className="sr-only">

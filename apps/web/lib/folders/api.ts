@@ -6,7 +6,7 @@
  */
 import type { ProjectEditAccess } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
-import type { Project } from "../projects/api";
+import type { FolderPreview, Project } from "../projects/api";
 
 export interface FolderInput {
   readonly name: string;
@@ -43,6 +43,15 @@ export interface FoldersApi {
   unarchive(id: string): Promise<ApiResult<Project>>;
   /** SF8: only an empty folder; refused like `archive`. Its history goes too. */
   remove(id: string, seen: FolderUsedIn): Promise<ApiResult<unknown>>;
+  /**
+   * Share with workspace (KOBE-1205, SF5): the caller's My files folder becomes a shared folder they
+   * own and leaves My files.
+   */
+  share(path: string, name: string): Promise<ApiResult<Project>>;
+  /** What sharing that folder would move, the files the tree does not know included. */
+  previewFolder(path: string): Promise<ApiResult<FolderPreview>>;
+  /** Copy to a new shared folder (SF6): the project's current files; the project stays as it is. */
+  copyProject(projectId: string, name: string): Promise<ApiResult<Project>>;
 }
 
 const enc = encodeURIComponent;
@@ -100,6 +109,11 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
         undefined,
         true,
       ),
+    share: (path, name) =>
+      call("/v1/projects/from-folder", "POST", { path, name: name.trim(), kind: "folder" }),
+    previewFolder: (path) => call(`/v1/projects/from-folder/preview?path=${enc(path)}&kind=folder`),
+    copyProject: (projectId, name) =>
+      call(`${base(projectId)}/copy-to-folder`, "POST", { name: name.trim() }),
   };
 }
 

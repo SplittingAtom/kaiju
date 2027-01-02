@@ -9,7 +9,7 @@ import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
  * and for its own project when that saves directly. The mounted copy stays read-only; the agent
  * prepares files in My files and the server saves them.
  *
- * One call is one version and one approval. The policy check lets the call through without asking;
+ * One call is one version and one approval, unless a rule allows saving there. The policy check lets the call through without asking;
  * the server then builds the approval's input itself ({@link saveSharedFilesApprovalSchema}): the
  * place, and every file with the SHA-256 of its new content and of the version it started from. It
  * is signed over that, and saved only as that. The result waits for the member's decision.
@@ -31,10 +31,10 @@ export const isSharedFileTool = (tool: string): tool is SharedFileTool =>
 
 /**
  * Tools a person approves every time: no allow rule, remembered approval or Dangerous agent lifts
- * their prompt, and a run that can't ask is refused. Deleting and moving stay here for good (AP5);
- * KOBE-1212 takes `save_shared_files` out when saves can be remembered.
+ * their prompt, and a run that can't ask is refused. Deleting and moving stay here for good (AP5).
+ * `save_shared_files` may be allowed for one folder at a time (KOBE-1212, save-rules.ts).
  */
-export const ALWAYS_ASK_TOOLS: readonly string[] = SHARED_FILE_TOOLS;
+export const ALWAYS_ASK_TOOLS: readonly string[] = [DELETE_SHARED_FILES_TOOL];
 
 /** Files in one call: what one card can still show. */
 export const SHARED_FILES_PER_CALL_MAX = 100;
@@ -99,17 +99,17 @@ export const sharedFileToolInputSchema = {
 
 // ----------------------------------------------------------------------------- the approval
 
-const placeSchema = z.strictObject({
+export const sharedFilesPlaceSchema = z.strictObject({
   kind: z.enum(["folder", "project"]),
   id: uuidSchema,
   slug: projectSlugSchema,
   /** As it was when the approval was asked. */
   name: z.string(),
 });
-export type SharedFilesPlace = z.infer<typeof placeSchema>;
+export type SharedFilesPlace = z.infer<typeof sharedFilesPlaceSchema>;
 
 const approvalShape = {
-  place: placeSchema,
+  place: sharedFilesPlaceSchema,
   /** The version the files were compared with; `before` of a comparison is read there. 0: none. */
   base_seq: z.number().int().nonnegative(),
   message: messageSchema,

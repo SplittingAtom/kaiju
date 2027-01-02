@@ -1,7 +1,8 @@
-import { APPROVAL_MODES, type ApprovalMode } from "@kaiju/protocol";
+import { APPROVAL_MODES, type ApprovalMode, type RunStartedBy } from "@kaiju/protocol";
 import { sql, withTeam, type KaijuDb } from "@kaiju/db";
 import { strictestApprovalMode } from "../policy/approval-floor.js";
 import { dangerousToolsFor } from "../policy/dangerous-mode.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import type { RunPolicyContextSource } from "../sandbox-wire/types.js";
 import type { McpPrincipal } from "./decide-types.js";
 
@@ -24,6 +25,8 @@ export interface ActiveRunContext {
   readonly runId: string;
   readonly threadId: string;
   readonly trigger: "user" | "schedule";
+  /** Who is behind the run; only when asked for ({@link loadActiveRuns}). */
+  readonly startedBy?: RunStartedBy | undefined;
   /** A skill eval's run (KOBE-325): never prompts, never uses the starter's own allow rules. */
   readonly skillEval?: boolean;
   /** An agent scenario execution's run (KOBE-1032): connector writes are skipped. */
@@ -67,6 +70,8 @@ export async function loadActiveRuns(
   db: KaijuDb,
   runContext: RunPolicyContextSource,
   principal: McpPrincipal,
+  /** KOBE-1212: also who is behind each run, which only saving shared files depends on. */
+  options: { readonly startedBy?: boolean } = {},
 ): Promise<ActiveRuns> {
   return withTeam(db, principal.teamId, async (tx) => {
     const res = await tx.execute<{
@@ -99,6 +104,13 @@ export async function loadActiveRuns(
        LIMIT ${MAX_ACTIVE_RUNS_PER_SANDBOX + 1}`);
     if (res.rows.length > MAX_ACTIVE_RUNS_PER_SANDBOX)
       return { ok: false, reason: "too_many_runs" };
+    const startedBy = options.startedBy
+      ? await runsStartedBy(
+          tx,
+          principal.teamId,
+          res.rows.map((r) => r.run_id),
+        )
+      : undefined;
     const runs: ActiveRunContext[] = [];
     for (const row of res.rows) {
       const context = await runContext.load(tx, {
@@ -115,6 +127,7 @@ export async function loadActiveRuns(
         runId: row.run_id,
         threadId: row.thread_id,
         trigger: row.trigger,
+        ...(startedBy ? { startedBy: startedBy.get(row.run_id) } : {}),
         ...(row.skill_eval ? { skillEval: true } : {}),
         ...(row.skill_eval && row.agent_scenario ? { agentScenario: true } : {}),
         agentId: row.agent_id,

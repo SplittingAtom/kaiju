@@ -90,6 +90,8 @@ export interface CopyLoop<P, R> {
   isPlan(planned: P | R): planned is P;
   /** The contents the plan needs stored (held contents excluded). */
   copiesOf(plan: P): readonly Copy[];
+  /** Bytes the write takes off the team's storage again (a move, KOBE-1205); default none. */
+  freedBy?(plan: P): number;
   /** Step 2 of one copy, returning its mime type; undefined when there is no object storage. */
   readonly store: ((copy: Copy, plan: P) => Promise<string>) | undefined;
   /** How many contents are stored at the same time (default 1). */
@@ -117,7 +119,13 @@ export async function copyThenWrite<P, R>(loop: CopyLoop<P, R>): Promise<R> {
       if (!store) return loop.refuse.storage();
       // Fail fast on the quota before moving bytes (the write step checks again under the lock).
       const early = await withTeam(loop.db, loop.teamId, (tx) =>
-        overLimit(tx, loop.teamId, loop.limits, sumSizes(copies), copies.length),
+        overLimit(
+          tx,
+          loop.teamId,
+          loop.limits,
+          sumSizes(copies) - (loop.freedBy?.(planned) ?? 0),
+          copies.length,
+        ),
       );
       if (early !== undefined) return loop.refuse.quota(early);
       await withTeam(loop.db, loop.teamId, (tx) =>

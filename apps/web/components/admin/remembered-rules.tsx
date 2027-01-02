@@ -21,6 +21,7 @@ import {
 } from "../ui/console";
 import { MutationStatus } from "./error-notice";
 import { DateTime, ResourceView } from "./parts";
+import { Covers, coversText } from "./rule-covers";
 import { useFocusAfterRemoval } from "./use-focus-after-removal";
 import { useMutation, useResource } from "./use-resource";
 
@@ -47,6 +48,7 @@ function Scope({ rule }: { readonly rule: MemberRule }) {
 }
 
 function Pattern({ rule }: { readonly rule: MemberRule }) {
+  if (rule.covers !== undefined) return <Covers covers={rule.covers} />;
   if (rule.argPointers.length === 0) return <>Any input</>;
   if (rule.argPattern === null) {
     return (
@@ -147,7 +149,7 @@ export function RememberedRules({
     const verb = rule.applies ? "Revoke" : "Remove";
     const yes = await confirm(
       {
-        title: `${verb} the remembered approval${who} for ${rule.toolGlob}?`,
+        title: `${verb} the remembered approval${who} for ${rule.toolGlob}${coversText(rule.covers)}?`,
         description: rule.applies
           ? "Kaiju asks again the next time this tool needs approval."
           : "It no longer applies; this removes it from the list.",
@@ -182,7 +184,7 @@ export function RememberedRules({
                     {showMember && <TableHeader>Member</TableHeader>}
                     <TableHeader>Tool</TableHeader>
                     <TableHeader>Remembered for</TableHeader>
-                    <TableHeader>Only this action</TableHeader>
+                    <TableHeader>Covers</TableHeader>
                     <TableHeader>Expires</TableHeader>
                     <TableHeader>Last used</TableHeader>
                     <TableHeader>Status</TableHeader>
@@ -211,6 +213,7 @@ export function RememberedRules({
                           <span className="sr-only">
                             {" "}
                             {showMember ? `${r.userName}'s ` : ""}rule for {r.toolGlob}
+                            {coversText(r.covers)}
                           </span>
                         </Button>
                       </TableCell>

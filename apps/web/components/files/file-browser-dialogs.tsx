@@ -8,10 +8,12 @@ import { ConfirmDelete, deleteText, MoveForm, RenameForm } from "./file-dialogs"
 import type { SeenFile } from "../../lib/projects/direct-files";
 import type { DirectAccess } from "../../lib/projects/direct-files-api";
 import { DirectDelete } from "./direct-dialogs";
+import { ShareFolderDialog } from "../folders/new-folder-dialogs";
+import type { FoldersApi } from "../../lib/folders/api";
 import { PromoteDialog } from "./promote-dialog";
 import type { Dialog } from "./use-file-actions";
 
-/** The file browser's open dialog, if any: delete, rename, promote to project, or move. */
+/** The file browser's open dialog, if any: delete, rename, promote to project, share, or move. */
 export function FileBrowserDialog({
   dialog,
   direct,
@@ -19,9 +21,12 @@ export function FileBrowserDialog({
   checkedOut,
   folders,
   projectsApi,
+  foldersApi,
   onRemove,
   onMove,
   onPromoted,
+  onShared,
+  onAway,
   onClose,
 }: {
   readonly dialog: Dialog;
@@ -31,9 +36,13 @@ export function FileBrowserDialog({
   readonly checkedOut: ReadonlySet<string> | undefined;
   readonly folders: readonly FileEntry[];
   readonly projectsApi: ProjectsApi;
+  readonly foldersApi: Pick<FoldersApi, "share" | "previewFolder">;
   onRemove(entry: FileEntry, seen?: readonly SeenFile[]): void;
   onMove(from: string, to: string, verb: "Moved" | "Renamed"): void;
   onPromoted(entry: FileEntry, project: Project): void;
+  onShared(entry: FileEntry, folder: Project): void;
+  /** Either was made after the member left the dialog. */
+  onAway(made: Project, entry: FileEntry): void;
   onClose(entry: FileEntry): void;
 }) {
   if (dialog === null) return null;
@@ -80,6 +89,17 @@ export function FileBrowserDialog({
           entry={entry}
           api={projectsApi}
           onDone={(project) => onPromoted(entry, project)}
+          onAway={(project) => onAway(project, entry)}
+          onCancel={() => onClose(entry)}
+        />
+      );
+    case "share":
+      return (
+        <ShareFolderDialog
+          entry={entry}
+          api={foldersApi}
+          onDone={(folder) => onShared(entry, folder)}
+          onAway={(folder) => onAway(folder, entry)}
           onCancel={() => onClose(entry)}
         />
       );

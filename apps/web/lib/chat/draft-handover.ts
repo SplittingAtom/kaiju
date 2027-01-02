@@ -5,6 +5,8 @@
  * shows that conversation.
  */
 
+import type { ApiError } from "../api/client";
+
 /** What a draft handover moves besides the text (the session's per-draft stores). */
 export interface DraftStores {
   readonly attachments: {
@@ -17,39 +19,62 @@ export interface DraftStores {
   readonly drafts: { move(from: string, to: string): void };
 }
 
+/** A text handed to a draft. */
+export interface HandedText {
+  readonly text: string;
+  /** A message that was not sent: it goes before what is written there, which stays. */
+  readonly unsent?: { readonly error: ApiError };
+}
+
 /**
  * The composers' texts by draft key: each composer lets its text be read while it is mounted,
- * and takes a text handed to its draft (`put`) when it shows that draft.
+ * and takes a text handed to its draft (`put`, `giveBack`) when it shows that draft.
  */
 export class ComposerTexts {
-  readonly #readers = new Map<string, () => string>();
-  readonly #handed = new Map<string, string>();
+  readonly #shown = new Map<string, { readonly read: () => string }>();
+  readonly #handed = new Map<string, HandedText>();
   readonly #listeners = new Set<() => void>();
 
   /** The composer showing `draft` lets its text be read; the returned function stops it. */
   register(draft: string, read: () => string): () => void {
-    this.#readers.set(draft, read);
+    const shown = { read };
+    this.#shown.set(draft, shown);
     return () => {
-      if (this.#readers.get(draft) === read) this.#readers.delete(draft);
+      if (this.#shown.get(draft) === shown) this.#shown.delete(draft);
     };
   }
 
   /** The text of the composer showing `draft`, if one is mounted. */
   read(draft: string): string | undefined {
-    return this.#readers.get(draft)?.();
+    return this.#shown.get(draft)?.read();
+  }
+
+  /** What stands for the composer showing `draft`: another one, or the same after it left, differs. */
+  showing(draft: string): object | undefined {
+    return this.#shown.get(draft);
+  }
+
+  #hand(draft: string, handed: HandedText): void {
+    this.#handed.set(draft, handed);
+    for (const listener of [...this.#listeners]) listener();
   }
 
   /** Hands `text` to the composer of `draft` (now, or when it next shows that draft). */
   put(draft: string, text: string): void {
-    this.#handed.set(draft, text);
-    for (const listener of [...this.#listeners]) listener();
+    this.#hand(draft, { text });
   }
 
-  /** The text handed to `draft`, once. */
-  take(draft: string): string | undefined {
-    const text = this.#handed.get(draft);
+  /** A message whose own composer is gone goes to the one of `draft`, with why it wasn't sent. */
+  giveBack(draft: string, text: string, error: ApiError): void {
+    const waiting = this.#handed.get(draft)?.text;
+    this.#hand(draft, { text: waiting ? `${text}\n${waiting}` : text, unsent: { error } });
+  }
+
+  /** What was handed to `draft`, once. */
+  take(draft: string): HandedText | undefined {
+    const handed = this.#handed.get(draft);
     this.#handed.delete(draft);
-    return text;
+    return handed;
   }
 
   subscribe(listener: () => void): () => void {

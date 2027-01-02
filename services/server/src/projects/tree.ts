@@ -64,7 +64,14 @@ export interface CommitAuthor {
   readonly runId?: string | undefined;
   /** An accepted agent proposal (KOBE-591, PE4): audited as `source: "proposal"`. */
   readonly proposalId?: string | undefined;
+  /** What allowed an agent's save of shared files (KOBE-1212): audited with the version. */
+  readonly allowedBy?: SaveAllowedBy | undefined;
 }
+
+/** The member's approval of this save, or the rule that let it run without asking. */
+export type SaveAllowedBy =
+  | { readonly approvalId: string }
+  | { readonly ruleId: string; readonly ruleScope: "user" | "team" };
 
 export const toTreeEntry = (f: TreeFile): ProjectTreeEntry => ({
   path: f.path,
@@ -276,6 +283,11 @@ export async function writeCommit(
     readonly message: string;
     readonly audit?: boolean;
     /**
+     * KOBE-1205: the caller's other writes, done before the audit log's site-wide lock is taken, and
+     * the events that come before `project.committed`.
+     */
+    readonly beforeAudit?: () => Promise<void>;
+    /**
      * KOBE-766: the Repo mirror writes the host's files into a Repo (G17). Only the mirror sets
      * it; a project being converted stays blocked.
      */
@@ -337,6 +349,7 @@ export async function writeCommit(
     await tx.execute(sql`
       DELETE FROM retention_blob_deletions WHERE team_id = ${teamId} AND key IN ${keys}`);
   }
+  await input.beforeAudit?.();
   if (input.audit !== false) {
     await recordAudit(tx, {
       action: "project.committed",
@@ -352,6 +365,7 @@ export async function writeCommit(
         ...(author.proposalId === undefined
           ? {}
           : { source: "proposal" as const, proposalId: author.proposalId }),
+        ...author.allowedBy,
         added: changes.filter((c) => c.change === "added").length,
         modified: changes.filter((c) => c.change === "modified").length,
         deleted: changes.filter((c) => c.change === "deleted").length,

@@ -136,7 +136,6 @@ export class ChatSession {
   readonly draftConnectors = new DraftConnectorStore();
   /** The project and shared folders of the conversations not created yet, per draft (KOBE-1209). */
   readonly drafts = new NewDraftStore();
-  /** What the first send takes marked folders off a conversation with (KOBE-1209). */
   /** MCP Apps `ui/message` items as chips per composer draft (KOBE-490); never sent by themselves. */
   readonly appItems = new AppItemStore();
   /** The composers' texts by draft, for a draft handed to the other pane (KOBE-940). */
@@ -615,6 +614,14 @@ export class ChatSession {
       if (!res.ok && this.#projects?.result === result) this.#projects = undefined;
     });
     return result;
+  }
+
+  /** One project or shared folder (the list above has no folders and no archived ones). */
+  async project(id: string): Promise<ApiResult<Project>> {
+    const listed = await this.projects();
+    const found = listed.ok ? listed.data.find((p) => p.id === id) : undefined;
+    if (listed.ok && found !== undefined) return { ...listed, data: found };
+    return createProjectsApi(this.teamId, this.#options.fetchFn).get(id);
   }
 
   /** Called when a new thread got its first message (the thread list reads its title again). */

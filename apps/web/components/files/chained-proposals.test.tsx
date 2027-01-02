@@ -13,7 +13,7 @@ import { openApp } from "../chat/testing";
 
 /**
  * KOBE-878 (html-iteration HI10): a proposal the server based on the conversation's pending one
- * is reviewed on top of it, and the older one is marked "Replaced by a newer proposal"; a
+ * is reviewed against the file as it is, earlier changes included (KOBE-1213), and the older one is marked "Replaced by a newer proposal"; a
  * proposal whose file moved on offers "Apply to the current file" (a three-way merge in the web)
  * when the changes do not overlap, and only Discard when they do. Commit all still goes through
  * the save with the proposal named.
@@ -83,7 +83,7 @@ const V1 = "<h1>Markets</h1>\n<p>Dresden, 10-18</p>\n<p>Nuremberg</p>\n";
 const V2 = "<h1>Markets</h1>\n<p>Dresden, 10-18</p>\n<p>Nuremberg</p>\n<p>Cologne</p>\n";
 
 describe("chained proposals (878 ac-2)", () => {
-  it("reviews the newer proposal on top of the pending one; the older is marked replaced", async () => {
+  it("reviews the newer proposal with the pending one's changes; the older is marked replaced", async () => {
     const path = "itinerary.html";
     const thread = threadWithCalls(path, FILE, ["pe1", "pe2"]);
     const base = await sha(FILE);
@@ -118,18 +118,18 @@ describe("chained proposals (878 ac-2)", () => {
     const region = await screen.findByRole("region", { name: `Proposed edit to ${path}` });
     await user.click(within(region).getByRole("tab", { name: "Diffs" }));
     const view = await editorView(`Proposed content of ${path}`);
-    // One change on top of the first proposal (Cologne), not the hours again.
-    await waitFor(() => expect(getChunks(view.state)?.chunks).toHaveLength(1));
+    // Commit all saves the first proposal's hours too, so they are a change as well as Cologne.
+    await waitFor(() => expect(getChunks(view.state)?.chunks).toHaveLength(2));
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     expect(
       must(within(region).getByRole("tabpanel").querySelector("iframe")).getAttribute("src"),
-    ).toBe(proposalFrameUrl({ id: FIRST, threadId: thread }, fake.teamId));
+    ).toBe(proposalFrameUrl({ id: SECOND, threadId: thread }, fake.teamId, "base"));
     await user.click(within(region).getByRole("button", { name: "Commit all" }));
     await waitFor(() => expect(fake.workspaceSaves).toHaveLength(1));
     expect(fake.workspaceSaves[0]).toEqual({ path, base, text: V2 });
   });
 
-  it("a Markdown chain shows the older proposal as the Old version", async () => {
+  it("a Markdown chain shows the file as it is as the Old version", async () => {
     const path = "plan.md";
     const thread = threadWithCalls(path, "# Plan\n", ["pe1", "pe2"]);
     const base = await sha("# Plan\n");
@@ -159,7 +159,7 @@ describe("chained proposals (878 ac-2)", () => {
     );
     const region = await screen.findByRole("region", { name: `Proposed edit to ${path}` });
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
-    expect(within(region).getByRole("heading", { name: "Draft one" })).toBeTruthy();
+    expect(within(region).getByRole("heading", { name: "Plan" })).toBeTruthy();
   });
 });
 

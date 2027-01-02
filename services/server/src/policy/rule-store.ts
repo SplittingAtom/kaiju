@@ -18,12 +18,14 @@ import {
   rememberScopeSchema,
   type ArgPattern,
   type RememberScope,
+  type RuleCovers,
 } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import type { PolicyRuleSource, PolicySettingsSource } from "./engine.js";
-import { allowGlobScoped, isLiteralGlob } from "./patterns.js";
+import { allowRuleScoped, isLiteralGlob } from "./patterns.js";
 import { readTeamRememberLimits } from "./remember-limits-store.js";
 import type { PolicyRule, RuleEffect, RuleScope } from "./rules.js";
+import { ruleCovers } from "./rule-covers.js";
 import { liveUserRule } from "./live-rule.js";
 import {
   DEFAULT_POLICY_SETTINGS,
@@ -48,6 +50,8 @@ export interface StoredRule {
   readonly thread_id?: string;
   readonly run_id?: string;
   readonly last_used_at?: string | null;
+  /** A team's allow rule for `save_shared_files` (KOBE-1212): what it covers, by its name now. */
+  readonly covers?: RuleCovers;
 }
 
 export interface RuleFields {
@@ -79,7 +83,10 @@ export function toPolicyRule(
   const glob = globSchema.safeParse(row.toolGlob);
   const args = row.argPattern === null ? undefined : argPatternSchema.safeParse(row.argPattern);
   const valid = glob.success && (args === undefined || args.success);
-  if (row.effect === "allow" && (!valid || !allowGlobScoped(row.toolGlob))) return undefined;
+  if (row.effect === "allow") {
+    const rule = { tool_glob: row.toolGlob, arg_pattern: row.argPattern };
+    if (!valid || !allowRuleScoped(rule, scope)) return undefined;
+  }
   if (row.effect === "allow" && scope === "user" && !isLiteralGlob(row.toolGlob)) return undefined;
   // A user rule's scope (KOBE-289) must be readable: an unknown one is dropped (it only allows).
   const remember = scope === "user" ? rememberScopeSchema.safeParse(row.rememberScope) : undefined;
@@ -275,9 +282,12 @@ function columns(fields: RuleFields) {
   };
 }
 
-export type CreateResult = { ok: true; rule: StoredRule } | { ok: false; error: "too_many_rules" };
-export type UpdateResult =
-  { ok: true; rule: StoredRule } | { ok: false; error: "too_many_rules" | "not_found" };
+type Result<E> = { ok: true; rule: StoredRule } | { ok: false; error: E };
+export type CreateResult = Result<"too_many_rules">;
+export type UpdateResult = Result<"too_many_rules" | "not_found">;
+/** `place_not_found`: an allow rule for saving names no folder or project here (KOBE-1212). */
+export type CreateTeamResult = Result<"too_many_rules" | "place_not_found">;
+export type UpdateTeamResult = Result<"too_many_rules" | "not_found" | "place_not_found">;
 
 /** Caps per scope: rules, and `arg_pattern` entries across them (bounds evaluation work). */
 export interface ScopeLimits {
@@ -401,15 +411,38 @@ export async function deleteSiteRule(db: KaijuDb, id: string): Promise<boolean> 
 }
 
 export async function listTeamRules(db: KaijuDb, teamId: string): Promise<StoredRule[]> {
-  const rows = await withTeam(db, teamId, (tx) =>
-    tx
+  return withTeam(db, teamId, async (tx) => {
+    const rows = await tx
       .select()
       .from(toolRules)
       .where(eq(toolRules.scope, "team"))
-      .orderBy(asc(toolRules.createdAt), asc(toolRules.id)),
-  );
-  return rows.map(storedTeam);
+      .orderBy(asc(toolRules.createdAt), asc(toolRules.id));
+    return withCovers(tx, teamId, rows.map(storedTeam));
+  });
 }
+
+async function withCovers(
+  tx: KaijuTx,
+  teamId: string,
+  rules: readonly StoredRule[],
+): Promise<StoredRule[]> {
+  const coversOf = await ruleCovers(tx, teamId, rules);
+  return rules.map((rule) => {
+    const covers = coversOf(rule);
+    return covers === undefined ? rule : { ...rule, covers };
+  });
+}
+
+/** Whether an allow rule for saving names a folder or project this Workspace doesn't have. */
+async function namesNoPlace(
+  tx: KaijuTx,
+  teamId: string,
+  body: RuleFields & { effect: RuleEffect },
+): Promise<boolean> {
+  return (await ruleCovers(tx, teamId, [body]))(body)?.what === "deleted";
+}
+
+const NO_PLACE = { ok: false, error: "place_not_found" } as const;
 
 export async function createTeamRule(
   db: KaijuDb,
@@ -417,8 +450,9 @@ export async function createTeamRule(
   body: RuleFields & { effect: RuleEffect },
   createdBy: string,
   limits: ScopeLimits,
-): Promise<CreateResult> {
+): Promise<CreateTeamResult> {
   return withTeam(db, teamId, async (tx) => {
+    if (await namesNoPlace(tx, teamId, body)) return NO_PLACE;
     if (!(await fitsScope(tx, { table: "team", teamId }, body.arg_pattern, limits))) {
       return TOO_MANY;
     }
@@ -428,7 +462,8 @@ export async function createTeamRule(
       .returning();
     if (!row) throw new Error("team rule insert returned no row");
     await auditRule(tx, "policy.rule.created", storedTeam(row), teamId);
-    return { ok: true, rule: storedTeam(row) } as const;
+    const [rule = storedTeam(row)] = await withCovers(tx, teamId, [storedTeam(row)]);
+    return { ok: true, rule } as const;
   });
 }
 
@@ -438,9 +473,10 @@ export async function updateTeamRule(
   id: string,
   body: RuleFields & { effect: RuleEffect },
   limits: ScopeLimits,
-): Promise<UpdateResult> {
+): Promise<UpdateTeamResult> {
   return withTeam(db, teamId, async (tx) => {
     const ref = { table: "team", teamId } as const;
+    if (await namesNoPlace(tx, teamId, body)) return NO_PLACE;
     if (!(await fitsScope(tx, ref, body.arg_pattern, limits, id))) return TOO_MANY;
     const [row] = await tx
       .update(toolRules)
@@ -449,7 +485,8 @@ export async function updateTeamRule(
       .returning();
     if (!row) return NOT_FOUND;
     await auditRule(tx, "policy.rule.updated", storedTeam(row), teamId);
-    return { ok: true, rule: storedTeam(row) } as const;
+    const [rule = storedTeam(row)] = await withCovers(tx, teamId, [storedTeam(row)]);
+    return { ok: true, rule } as const;
   });
 }
 

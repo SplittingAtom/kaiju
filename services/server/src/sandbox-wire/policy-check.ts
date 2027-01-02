@@ -3,15 +3,20 @@ import {
   APPROVAL_TTL_MS,
   MEMORY_TOOLS,
   PROJECT_TOOLS,
+  SAVE_SHARED_FILES_TOOL,
   SHARED_FILE_TOOLS,
   SKILL_DRAFT_AGENT_TOOLS,
   AGENT_DRAFT_AGENT_TOOLS,
   approvalModeSchema,
+  builtinToolDescriptor,
+  isSharedFileTool,
   type ApprovalMode,
+  type JsonObject,
   type PolicyDecision,
   type PolicyEngine,
   type PolicyInput,
   type PolicyReason,
+  type SavePlace,
   type ToolDescriptor,
   type ToolRegistry,
 } from "@kaiju/protocol";
@@ -22,6 +27,7 @@ import { isArtifactTool } from "../artifacts/allowed.js";
 import { logger } from "../logger.js";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { readApprovalFloor, strictestApprovalMode } from "../policy/approval-floor.js";
+import { runsStartedBy } from "../runs/started-by.js";
 import { neverPromptReason } from "../policy/evaluate.js";
 import { appliedUserRule, recordRuleApplied } from "../policy/rule-applied.js";
 import {
@@ -39,6 +45,7 @@ import { guardResourceToolCall } from "../mcp/resources/gate.js";
 import { recordSkippedActionInTx } from "../policy/skipped-actions.js";
 import { decideAcrossRuns, policyInputFor } from "../mcp/decide-policy.js";
 import { loadActiveRuns } from "../mcp/run-context.js";
+import { findAgentPlace } from "../projects/agent-places.js";
 import { toolCallLink } from "../thread-file-links/paths.js";
 import { recordWorkspaceLink } from "../thread-file-links/record.js";
 import type {
@@ -70,7 +77,9 @@ export { dangerousToolsFor };
  * policy check answers `allow` instead of asking, tells the caller through `onDeferred`, and the
  * tool's frame handler asks for the signed approval (`sandbox-wire/project-commit.ts`,
  * `shared-files.ts`). A rule that allows `commit_project` outright still allows it without any
- * approval; no rule can allow the shared file tools (`ALWAYS_ASK_TOOLS`).
+ * approval. For the shared file tools the handler also decides whether to ask at all
+ * ({@link decideServerCall}, KOBE-1212): an allow is left to it like an ask, so a remembered
+ * approval is recorded once, where it is used.
  */
 export const SERVER_APPROVED_TOOLS: ReadonlySet<string> = new Set([
   "commit_project",
@@ -191,8 +200,9 @@ async function evaluateOnce(
   deps: PolicyCheckDeps,
   target: SandboxTarget,
   frame: PolicyCheckFrame,
+  place?: SavePlace,
 ): Promise<Evaluated> {
-  const built = await buildInput(deps, target, frame);
+  const built = await buildInput(deps, target, frame, place);
   if ("code" in built) return { reason: built };
   const { input, viewedPath } = built;
   return {
@@ -219,9 +229,14 @@ export async function retryEvaluation(
   }
 }
 
-function evaluateWithRetry(deps: PolicyCheckDeps, target: SandboxTarget, frame: PolicyCheckFrame) {
+function evaluateWithRetry(
+  deps: PolicyCheckDeps,
+  target: SandboxTarget,
+  frame: PolicyCheckFrame,
+  place?: SavePlace,
+) {
   return retryEvaluation(
-    () => evaluateOnce(deps, target, frame),
+    () => evaluateOnce(deps, target, frame, place),
     deps.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
     (err, attempt) =>
       logger.error(
@@ -312,11 +327,28 @@ const SCENARIO_CONNECTOR_WRITE: PolicyReason = {
 const connectorWrite = (tool: { readonly source: string; readonly risk: string }) =>
   tool.source === "mcp" && tool.risk !== "read";
 
+/**
+ * KOBE-1212: where a shared file call would act, for the rules that name a folder by id. Only a
+ * place this run may save to; else none, and no allow rule matches (the handler says why).
+ */
+async function placeOf(
+  deps: PolicyCheckDeps,
+  target: SandboxTarget,
+  frame: PolicyCheckFrame,
+): Promise<SavePlace | undefined> {
+  const { folder } = frame.input as { folder?: unknown };
+  if (!isSharedFileTool(frame.tool) || typeof folder !== "string") return undefined;
+  const run = { owner: target, threadId: frame.thread_id, runId: frame.run_id };
+  const found = await findAgentPlace(deps.db, run, folder.slice(folder.lastIndexOf("/") + 1));
+  return found.ok ? { kind: found.place.kind, id: found.place.id } : undefined;
+}
+
 /** Builds the engine input from server state (and the run's viewed file), or the reason to deny. */
 async function buildInput(
   deps: PolicyCheckDeps,
   target: SandboxTarget,
   frame: PolicyCheckFrame,
+  knownPlace?: SavePlace,
 ): Promise<{ readonly input: PolicyInput; readonly viewedPath?: string } | PolicyReason> {
   const loaded = await withTeam(deps.db, target.teamId, async (tx) => {
     const res = await tx.execute<{
@@ -340,10 +372,15 @@ async function buildInput(
       runId: frame.run_id,
       threadId: row.thread_id,
     });
-    return { row, context };
+    // KOBE-1212: a run the server started on a schedule's behalf is a `user` run too.
+    const startedBy =
+      frame.tool === SAVE_SHARED_FILES_TOOL
+        ? (await runsStartedBy(tx, target.teamId, [frame.run_id])).get(frame.run_id)
+        : undefined;
+    return { row, context, startedBy };
   });
   if (!loaded) return denyReason("run_not_active", "The run was not found.");
-  const { row, context } = loaded;
+  const { row, context, startedBy } = loaded;
   if (row.owner_user_id !== target.userId || row.thread_id !== frame.thread_id) {
     return denyReason("run_not_active", "The run does not belong to this sandbox.");
   }
@@ -364,6 +401,7 @@ async function buildInput(
   if (tool === undefined) {
     return denyReason("unknown_tool", `${frame.tool.slice(0, 256)} is not a known tool.`);
   }
+  const place = knownPlace ?? (await placeOf(deps, target, frame));
   const projectId = context.projectId ?? row.project_id ?? undefined;
   const scheduled = row.trigger === "schedule";
   const requested = scheduled ? "auto" : (context.approvalMode ?? "ask-on-write");
@@ -384,7 +422,12 @@ async function buildInput(
       tools_deny: [...(context.toolsDeny ?? [])],
       dangerous_tools: dangerousToolsFor(context),
     },
-    run: { run_id: frame.run_id, thread_id: row.thread_id, approval_mode: mode },
+    run: {
+      run_id: frame.run_id,
+      thread_id: row.thread_id,
+      approval_mode: mode,
+      ...(startedBy === undefined ? {} : { started_by: startedBy }),
+    },
     tool,
     tool_call_id: frame.tool_call_id,
     ...(frame.parent_tool_call_id === undefined
@@ -394,6 +437,7 @@ async function buildInput(
     context: {
       enforcement_point: "sandbox",
       ...(projectId === undefined ? {} : { project_id: projectId }),
+      ...(place === undefined ? {} : { place }),
       // Required for MCP tools (protocol policy.ts). The engine applies the stricter of this and
       // the team's real exposure from its ConnectorStateSource, so the server's own state decides
       // (KOBE-37: without it every MCP call was `invalid_input`; KOBE-58/59 may narrow it here).
@@ -525,7 +569,9 @@ async function acrossSandboxRuns(
   named: PolicyDecision,
 ): Promise<PolicyDecision> {
   if (!decidedAcrossRuns(input.tool) || named.effect === "deny") return named;
-  const loaded = await loadActiveRuns(deps.db, deps.runContext, target);
+  const loaded = await loadActiveRuns(deps.db, deps.runContext, target, {
+    startedBy: input.tool.name === SAVE_SHARED_FILES_TOOL,
+  });
   if (!loaded.ok) {
     const message = "Too many active runs in this sandbox; try again.";
     return { effect: "deny", risk: named.risk, reasons: [denyReason("run_not_active", message)] };
@@ -542,7 +588,7 @@ async function acrossSandboxRuns(
         input.input,
         // As the wire's own input: the engine applies the team's real exposure (its state); a
         // built-in ignores it.
-        { enforcementPoint: "sandbox", exposure: "all" },
+        { enforcementPoint: "sandbox", exposure: "all", place: input.context.place },
       );
       // The proxy's Kaiju connector guard, per run (kaiju-mcp/service.ts); a no-op for built-ins.
       return guardKaijuAdmin(await deps.engine.decide(siblingInput), {
@@ -893,7 +939,13 @@ async function decideCounted(
         SCENARIO_CONNECTOR_WRITE.message,
       );
     }
-    if (decision.effect === "allow") return await allowOutcome(d, evaluated.input, decision);
+    if (decision.effect === "allow") {
+      if (isSharedFileTool(frame.tool) && onDeferred !== undefined) {
+        onDeferred();
+        return allowFrame(frame, decision.reasons);
+      }
+      return await allowOutcome(d, evaluated.input, decision);
+    }
     if (decision.effect === "deny") {
       const message = decision.reasons[0]?.message ?? "Denied by policy.";
       return await refuse(d, decision.risk, decision.reasons, message);
@@ -907,5 +959,57 @@ async function decideCounted(
       [],
       "Policy could not be evaluated, so the call was denied. Try again.",
     );
+  }
+}
+
+/**
+ * Decides a call again for the server's own handler of a {@link SERVER_APPROVED_TOOLS} tool, as it
+ * stands now and with every guard of the policy check, sibling runs included (KOBE-1212). The
+ * handler asks right before it changes anything, so a deny rule added while the card was open stops
+ * an approved call, and it asks for the card itself unless a rule allows the call. Nothing is
+ * recorded here. `require_approval` only where a person can be asked; every failure is a deny.
+ */
+export async function decideServerCall(
+  deps: PolicyCheckDeps,
+  target: PolicyCheckTarget,
+  call: Pick<PolicyCheckFrame, "run_id" | "thread_id" | "tool_call_id" | "tool"> & {
+    /** As the frame's schema parsed it from JSON. */
+    readonly input: object;
+  },
+  /** Where a shared file call acts: the rule that allows it then names the place that is saved to. */
+  place?: SavePlace,
+): Promise<PolicyDecision> {
+  const { run_id, thread_id, tool_call_id, tool, input } = call;
+  const frame: PolicyCheckFrame = {
+    v: 1,
+    type: "policy.check",
+    request_id: tool_call_id,
+    run_id,
+    thread_id,
+    tool_call_id,
+    tool,
+    input: input as JsonObject,
+  };
+  const denied = (reasons: PolicyReason[]): PolicyDecision => ({
+    effect: "deny",
+    risk: builtinToolDescriptor(tool)?.risk ?? "destructive",
+    reasons,
+  });
+  try {
+    const evaluated = await evaluateWithRetry(deps, target, frame, place);
+    if ("reason" in evaluated) return denied([evaluated.reason]);
+    const { eval: evalRun } = await evalThreadKind(deps.db, target.teamId, thread_id);
+    if (evalRun) return denied([EVAL_ISOLATED]);
+    const decision = await guardedDecision(
+      { deps, target, frame, mayRecordDenied: () => false, evalRun },
+      evaluated,
+    );
+    const never = neverPromptReason(evaluated.input);
+    return decision.effect === "require_approval" && never !== undefined
+      ? denied([never, ...decision.reasons])
+      : decision;
+  } catch (err) {
+    logger.error({ err, runId: run_id, tool }, "policy re-check failed; call denied");
+    return denied([denyReason("policy_error", "Policy could not be evaluated. Try again.")]);
   }
 }

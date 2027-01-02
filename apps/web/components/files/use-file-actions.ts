@@ -34,7 +34,7 @@ export interface TakenUpload {
 }
 
 export type Dialog = {
-  readonly kind: "delete" | "rename" | "move" | "promote";
+  readonly kind: "delete" | "rename" | "move" | "promote" | "share";
   readonly entry: FileEntry;
 } | null;
 
@@ -55,6 +55,7 @@ export function useFileActions({
   onMoveHere,
   conversationName = "this conversation",
   onWritten,
+  onFolderMade,
 }: {
   readonly api: FilesApi;
   readonly tree: Pick<FileTree, "reveal" | "moved" | "reloadAll">;
@@ -69,6 +70,8 @@ export function useFileActions({
   readonly conversationName?: string | undefined;
   /** A change went through: what was read before it is old. */
   readonly onWritten?: (() => void) | undefined;
+  /** A shared folder was made, from `from` of My files or from a project (KOBE-1205). */
+  readonly onFolderMade?: ((folder: Project, from?: FileEntry, away?: boolean) => void) | undefined;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -261,6 +264,29 @@ export function useFileActions({
     onPromoted?.({ id: project.id, name: project.name });
   };
 
+  /** KOBE-1205: shared from `from`, or copied from a project; the lists read again and show it. */
+  const folderMade = (folder: Project, from?: FileEntry) => {
+    setDialog(null);
+    start();
+    onWritten?.();
+    setNotice(
+      from === undefined
+        ? `Copied the files to the new shared folder ${folder.name}`
+        : `Moved ${from.name} into the new shared folder ${folder.name}`,
+    );
+    onFolderMade?.(folder, from);
+    retryProjects();
+    tree.reloadAll();
+  };
+
+  /** The same once the member left the dialog, without touching what they do now. */
+  const madeAway = (made: Project, from?: FileEntry) => {
+    onWritten?.();
+    if (made.kind === "folder") onFolderMade?.(made, from, true);
+    retryProjects();
+    tree.reloadAll();
+  };
+
   const moveHere = async (ref: ProjectRef) => {
     start();
     const refused = await onMoveHere?.(ref);
@@ -312,6 +338,8 @@ export function useFileActions({
     uploadInto,
     createFolder,
     promoted,
+    folderMade,
+    madeAway,
     moveHere,
     attachHere,
     note,

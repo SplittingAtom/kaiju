@@ -1,6 +1,7 @@
 import {
   DEFAULT_REMEMBER_LIMITS,
   REMEMBER_SCOPE_LABELS,
+  SAVE_SHARED_FILES_TOOL,
   type RememberLimits,
   type RememberScope,
   type ToolDescriptor,
@@ -51,6 +52,8 @@ export function exactPattern(
   rule: PolicyRule,
   tool: Pick<ToolDescriptor, "name" | "source">,
 ): boolean {
+  // KOBE-1212: a remembered save names a folder, not the contents.
+  if (tool.name === SAVE_SHARED_FILES_TOOL) return false;
   const pattern = rule.arg_pattern;
   if (pattern === undefined || !Object.values(pattern).every((glob) => isLiteralGlob(glob))) {
     return false;

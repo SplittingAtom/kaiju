@@ -64,7 +64,9 @@ export function createSkillDraftAgentTools(
         runId: frame.run_id,
         toolCallId: frame.tool_call_id,
       };
-      const checked = await agentDraftContext(db, t);
+      // `run_skill_draft_eval` only estimates: the member starts the eval. A `test_run_id` only reads.
+      const startsRun = frame.tool === "test_skill_draft" && frame.input.test_run_id === undefined;
+      const checked = await agentDraftContext(db, t, { startsRun });
       if (!checked.ok) return checked;
       const { ctx } = checked;
       switch (frame.tool) {
