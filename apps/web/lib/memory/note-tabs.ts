@@ -1,3 +1,5 @@
+import { windowRequest } from "../shell/window-request";
+
 /**
  * A memory note's tab in the canvas (KOBE-1053, spec docs/specs/memory-notes-view.md
  * MN-1): a tab of kind `note`, `note:<docId>`, showing one note (a `memory_docs` row, personal or
@@ -25,21 +27,15 @@ export const isNoteTab = (id: string): boolean => noteIdOfTab(id) !== null;
 
 export const OPEN_NOTE_EVENT = "kaiju:open-note";
 
-export interface OpenNoteRequest {
-  readonly docId: string;
-}
+const openRequest = windowRequest<{ readonly docId: string }, string>(OPEN_NOTE_EVENT, (detail) => {
+  const id = (detail as { readonly docId?: unknown } | null)?.docId;
+  return typeof id === "string" && UUID.test(id) ? id.toLowerCase() : null;
+});
 
 /** Opens a note's tab beside the conversation on screen (from anywhere in the page). */
 export function requestOpenNote(docId: string): void {
-  window.dispatchEvent(new CustomEvent<OpenNoteRequest>(OPEN_NOTE_EVENT, { detail: { docId } }));
+  openRequest.request({ docId });
 }
 
 /** Calls `open` for every valid request; returns the unsubscribe. */
-export function onOpenNoteRequest(open: (docId: string) => void): () => void {
-  const on = (e: Event) => {
-    const docId = (e as CustomEvent<Partial<OpenNoteRequest> | null>).detail?.docId;
-    if (typeof docId === "string" && UUID.test(docId)) open(docId.toLowerCase());
-  };
-  window.addEventListener(OPEN_NOTE_EVENT, on);
-  return () => window.removeEventListener(OPEN_NOTE_EVENT, on);
-}
+export const onOpenNoteRequest = openRequest.listen;

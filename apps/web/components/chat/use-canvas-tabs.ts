@@ -75,7 +75,10 @@ export function useCanvasTabs(key: string | null, conversation?: string): Canvas
       key !== null &&
       conversation !== undefined &&
       seen.conversation === conversation;
-    if (!adopted) {
+    // The same thread, whose conversation is now on screen: the tabs are its own already, one
+    // opened meanwhile too (KOBE-1214).
+    const shown = key !== null && seen.key === key;
+    if (!adopted && !shown) {
       setTabs(key === null ? NO_TABS : readTabs(key));
       setRequest(null);
     }

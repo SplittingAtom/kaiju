@@ -105,13 +105,20 @@ async function save(
     });
   }
   const saved: { path: string; sha256: string; size_bytes: number }[] = [];
+  const puts = new Map<ProjectSaveChange, Uint8Array>();
   for (const c of changes) {
-    if (c.op === "put") {
-      const bytes = c.content.from === "upload" ? d.uploads.get(c.content.upload_id) : undefined;
-      if (!bytes) return error(409, "upload_missing", "The upload is gone. Upload it again.");
-      k.workspaceFiles.set(root(d) + c.path, bytes);
-      saved.push({ path: c.path, sha256: await sha256Hex(bytes), size_bytes: bytes.length });
-    } else if (c.op === "new_folder") {
+    if (c.op !== "put") continue;
+    const bytes = c.content.from === "upload" ? d.uploads.get(c.content.upload_id) : undefined;
+    if (!bytes) return error(409, "upload_missing", "The upload is gone. Upload it again.");
+    puts.set(c, bytes);
+    saved.push({ path: c.path, sha256: await sha256Hex(bytes), size_bytes: bytes.length });
+  }
+  // Nothing is awaited from here on: the files and the version change at once, as on the server.
+  for (const c of changes) {
+    const put = puts.get(c);
+    if (put !== undefined) k.workspaceFiles.set(root(d) + c.path, put);
+    else if (c.op === "put") continue;
+    else if (c.op === "new_folder") {
       k.workspaceFiles.set(`${root(d)}${c.path}/.keep`, new Uint8Array());
       k.workspaceDirs.add(root(d) + c.path);
     } else {
