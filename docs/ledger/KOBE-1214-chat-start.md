@@ -31,6 +31,14 @@ None of these came with the release: each web test fails on the web code of `547
    new conversation), `shell/workspace-panel.test.tsx`, `chat/use-canvas-tabs.test.ts`. Release note: `chat-start-fixes` covers it.
    File, app and proposal tabs are opened from inside the mounted chat, so only the second fault could reach them.
 
+**CI, 2027-01-02:** two web tests failed once each, in different runs.
+
+- `files/direct-editor.test.tsx` ("what is typed while a save or a Replace runs stays a draft", in the merge queue run of
+  #1214): the fake server set the file, awaited its hash and only then recorded the version, so a test could see one
+  without the other. `fake/direct-saves.ts` now changes both at once.
+- `chat/approvals.test.tsx` ("the input shown is the input the server stored ..."): no receipt within 5 s of Allow. Passed 22
+  times in a row locally; cause not found, the log cuts the page off before the card. Look again if it returns.
+
 **Guide:** no change; it already describes all three as they work now.
 
 ## Evidence
