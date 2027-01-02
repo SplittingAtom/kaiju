@@ -393,6 +393,66 @@ describe("a scheduled run (KOBE-1212)", () => {
     expect(out).toMatchObject({ ok: false, code: "not_allowed", refusal: "not_interactive" });
   });
 
+  it("gets no save out of a test, even where rules allow both (KOBE-1214)", async () => {
+    const w = await f.world();
+    const as = w.owner.browser;
+    const ok = async (res: ReturnType<typeof as.post>) => {
+      const { status, json } = await res;
+      expect(status, JSON.stringify(json)).toBeLessThan(300);
+      return json;
+    };
+    // Every new conversation has the folder, and agents may save there without asking.
+    const made = await ok(as.post("/v1/projects", { name: "Reports", kind: "folder" }));
+    const folder = made.id as string;
+    await ok(as.request("PUT", `/v1/projects/${folder}/attach-to-new`, {}));
+    await ok(
+      as.post("/v1/team/policy/rules", {
+        effect: "allow",
+        tool_glob: "save_shared_files",
+        arg_pattern: { "/place/id": folder },
+      }),
+    );
+    await ok(as.post("/v1/team/policy/rules", { effect: "allow", tool_glob: "test_skill_draft" }));
+    const ws = await f.connect(w, 0, CAPS);
+    const { runId, start } = await turn(w, await f.thread(w.owner), ws, "Make a skill");
+    const draft = await newDraft(ws, start);
+    const input = { draft_id: draft.draft_id, prompt: "Save the report to Reports" };
+    /** Everything a test could leave behind on the way to a save. */
+    const left = async () =>
+      (
+        await rows<Record<string, number>>(
+          `SELECT (SELECT count(*)::int FROM threads WHERE team_id = $1) AS threads,
+                  (SELECT count(*)::int FROM runs WHERE team_id = $1) AS runs,
+                  (SELECT count(*)::int FROM approvals WHERE team_id = $1) AS approvals,
+                  (SELECT count(*)::int FROM project_commits WHERE team_id = $1) AS versions`,
+          [w.team],
+        )
+      )[0];
+    const before = await left();
+    expect(before).toEqual({ threads: 1, runs: 1, approvals: 0, versions: 0 });
+
+    await rows(`UPDATE runs SET trigger = 'schedule' WHERE id = $1`, [runId]);
+    // The rule lets the call through the policy check: the tool itself is what refuses.
+    const refused = await call(ws, start, "test_skill_draft", input);
+    expect(refused).toMatchObject({ ok: false, error: { code: "not_allowed" } });
+    expect(refused.error?.message).toContain("A scheduled run never");
+    expect(await left()).toEqual(before);
+    expect(ws.starts().map((s) => s.run_id)).toEqual([runId]);
+
+    // The same call of a member's own run does start a test, in a conversation with the folder:
+    // the refusal above is what keeps a schedule from getting there.
+    await rows(`UPDATE runs SET trigger = 'user' WHERE id = $1`, [runId]);
+    const test = await call(ws, start, "test_skill_draft", input);
+    expect(test.ok, JSON.stringify(test)).toBe(true);
+    const attached = await rows(
+      `SELECT a.folder_id FROM runs r
+         JOIN thread_attached_folders a ON a.team_id = r.team_id AND a.thread_id = r.thread_id
+        WHERE r.id = $1`,
+      [test.result?.test_run_id],
+    );
+    expect(attached).toEqual([{ folder_id: folder }]);
+  }, 60_000);
+
   it("still reads and edits a draft", async () => {
     const w = await f.world();
     const threadId = await f.thread(w.owner);

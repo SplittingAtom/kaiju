@@ -5,7 +5,8 @@ import { STORAGE_STATE } from "./tests/support/constants.js";
  * Browser suite for the chat surfaces (v1.1 Phase A/B), run against a deployment; in CI only as
  * Gate 5 (e2e/gate5.sh, KOBE-227) against k3d.
  * The deployment and the account come from the environment only (the repository is public):
- * KAIJU_BASE_URL, KAIJU_USER, KAIJU_PW. See README.md.
+ * KAIJU_BASE_URL, KAIJU_USER, KAIJU_PW. Specs with more members read KAIJU_USER2 to KAIJU_USER4 and
+ * KAIJU_PW2 to KAIJU_PW4 themselves, and skip without them. See README.md.
  */
 const baseURL = process.env["KAIJU_BASE_URL"];
 if (!baseURL) throw new Error("KAIJU_BASE_URL is required (the deployment's https URL)");

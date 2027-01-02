@@ -1,10 +1,11 @@
 import { reviewChanges } from "../testing/save-mode.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITY_PROJECTS, type PolicyDecision, type PolicyEngine } from "@kaiju/protocol";
 import { projectCommitResultFrameSchema } from "@kaiju/protocol/sandbox-wire";
 import { approvalKeyring } from "../approvals/index.js";
 import { createApp } from "../app.js";
+import { commitProject } from "../git/repo-commit/dispatch.js";
 import { diffHash } from "./tree.js";
 import { RawBody, TestBrowser } from "../testing/browser.js";
 import {
@@ -28,6 +29,14 @@ const auth = new FakeSandboxAuth();
 const objects = new MemoryObjects();
 const PREFIX = "kaiju/";
 const KEY = approvalKeyring("approval-key-for-tests-".padEnd(48, "k"));
+/** The real step that writes a commit, watched: on a Repo it is what goes to the git host. */
+vi.mock("../git/repo-commit/dispatch.js", async (original) => {
+  const real = await original<{ commitProject: typeof commitProject }>();
+  return { ...real, commitProject: vi.fn(real.commitProject) };
+});
+beforeEach(() => {
+  vi.mocked(commitProject).mockClear();
+});
 const silent = { error: () => {}, warn: () => {}, info: () => {} };
 const sandboxes: FakeSandbox[] = [];
 let listener: Awaited<ReturnType<typeof sandboxListener>>;
@@ -474,31 +483,37 @@ describe("project.commit (ac-3)", () => {
   });
 });
 
-describe("project.commit on a Repo (KOBE-767 review M2)", () => {
-  it("asks as commit_repo with where it pushes, even when a rule allows commit_project", async () => {
-    mode = "rule";
-    const w = await world("editor");
-    // The project is a Repo of a connected organization (no reachable host: the push itself is
-    // KOBE-767's db suite; this checks the decision and the approval).
-    const { rows } = await fx.admin.query<{ id: string }>(
-      `INSERT INTO git_connections
+/**
+ * Makes the project a Repo of a connected organization (no reachable host: the push itself is
+ * KOBE-767's db suite; here it is the decision and the approval).
+ */
+async function asRepo(w: World): Promise<void> {
+  const { rows } = await fx.admin.query<{ id: string }>(
+    `INSERT INTO git_connections
          (team_id, provider, base_url, organization, display_name, credential_kind,
           credential_sealed, credential_key_id, access_level, created_by)
        VALUES ($1, 'forgejo', 'https://git.repo.test', 'acme', 'Acme', 'access_token',
                'e1.kid.a.b', 'kid', 'read_write', $2) RETURNING id`,
-      [w.team, w.owner.id],
-    );
-    await fx.admin.query(
-      `INSERT INTO git_repositories
+    [w.team, w.owner.id],
+  );
+  await fx.admin.query(
+    `INSERT INTO git_repositories
          (team_id, connection_id, base_url, host_repo_id, full_name, project_id, origin,
           created_by, mirror_head_sha)
        VALUES ($1, $2, 'https://git.repo.test', '7', 'acme/app', $3, 'conversion', $4, $5)`,
-      [w.team, must(rows[0], "connection").id, w.projectId, w.owner.id, "a".repeat(40)],
-    );
-    await fx.admin.query(`UPDATE projects SET kind = 'repo' WHERE team_id = $1 AND id = $2`, [
-      w.team,
-      w.projectId,
-    ]);
+    [w.team, must(rows[0], "connection").id, w.projectId, w.owner.id, "a".repeat(40)],
+  );
+  await fx.admin.query(`UPDATE projects SET kind = 'repo' WHERE team_id = $1 AND id = $2`, [
+    w.team,
+    w.projectId,
+  ]);
+}
+
+describe("project.commit on a Repo (KOBE-767 review M2)", () => {
+  it("asks as commit_repo with where it pushes, even when a rule allows commit_project", async () => {
+    mode = "rule";
+    const w = await world("editor");
+    await asRepo(w);
     const sb = await started(w);
     expect((await check(sb, w, "r1")).decision).toBe("allow");
     // The rule allowed commit_project, but a push to a git host still asks a person.
@@ -533,6 +548,31 @@ describe("project.commit on a Repo (KOBE-767 review M2)", () => {
       await commit(sb, w, id);
       return (await approvals(w.team)).length >= 2;
     });
+    expect(await commits(w.projectId)).toHaveLength(1);
+    expect(commitProject).toHaveBeenCalledOnce();
+    mode = "ask";
+  });
+
+  it("asks the policy again after the approval: a deny rule from meanwhile stops the push (KOBE-1214)", async () => {
+    mode = "ask";
+    const w = await world("editor");
+    await asRepo(w);
+    const sb = await started(w);
+    await check(sb, w, "d1");
+    expect(await commit(sb, w, "d1")).toMatchObject({ outcome: { status: "pending_approval" } });
+    const [approval] = await approvals(w.team);
+    expect(approval?.tool).toBe("commit_repo");
+    mode = "deny";
+    await decide(w.owner, w.team, must(approval, "approval").id, "allow");
+    await eventually(async () => {
+      const denied = await q<{ payload: { reasons: { code: string }[] } }>(
+        `SELECT payload FROM run_events WHERE run_id = $1 AND type = 'policy.denied'`,
+        [w.runId],
+      );
+      return denied[0]?.payload.reasons[0]?.code === "team_deny_rule";
+    });
+    // The step that writes to the git host was never reached.
+    expect(commitProject).not.toHaveBeenCalled();
     expect(await commits(w.projectId)).toHaveLength(1);
     mode = "ask";
   });

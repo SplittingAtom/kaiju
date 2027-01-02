@@ -33,8 +33,8 @@ import {
  *
  * - The owner (KAIJU_USER, a Team admin) shares the My files folder Research with the workspace and
  *   attaches it to new conversations.
- * - A contributor nobody named on the folder (KAIJU_USER3 / KAIJU_PW3, whose Workspace role must be
- *   contributor while this runs) plans Japan 2027 in a project: her agent reads Research, saves the
+ * - A contributor nobody named on the folder (KAIJU_USER4 / KAIJU_PW4, a contributor of
+ *   the Workspace) plans Japan 2027 in a project: her agent reads Research, saves the
  *   itinerary to the project and a find to Research, each after one approval.
  * - The owner's agent uses the find in a second project, Italy 2027.
  * - A plain member (KAIJU_USER2 / KAIJU_PW2) uses it in an ordinary conversation, can't change the
@@ -47,8 +47,8 @@ import {
  * gets the folder. Everything it makes is removed at the end; the two projects are archived, because
  * their conversations are in Trash.
  */
-const CONTRIBUTOR = process.env["KAIJU_USER3"];
-const CONTRIBUTOR_PW = process.env["KAIJU_PW3"];
+const CONTRIBUTOR = process.env["KAIJU_USER4"];
+const CONTRIBUTOR_PW = process.env["KAIJU_PW4"];
 const MEMBER = process.env["KAIJU_USER2"];
 const MEMBER_PW = process.env["KAIJU_PW2"];
 
@@ -92,8 +92,14 @@ async function expectInHistory(page: Page, url: string, message: string, author:
 }
 
 test("Travel: one shared folder, two projects, three members", async ({ chat, page, browser }) => {
-  test.skip(!CONTRIBUTOR || !CONTRIBUTOR_PW, "KAIJU_USER3 and KAIJU_PW3 name the contributor");
-  test.skip(!MEMBER || !MEMBER_PW, "KAIJU_USER2 and KAIJU_PW2 name the plain member");
+  test.skip(
+    !CONTRIBUTOR || !CONTRIBUTOR_PW,
+    "KAIJU_USER4 and KAIJU_PW4 name a contributor of the workspace",
+  );
+  test.skip(
+    !MEMBER || !MEMBER_PW,
+    "KAIJU_USER2 and KAIJU_PW2 name a plain member of the workspace",
+  );
   test.setTimeout(8 * RUN_TIMEOUT_MS);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const dir = `kobe-1214-${tag}`;

@@ -35,18 +35,20 @@ npx playwright install chromium   # once, unless you use the Playwright containe
 KAIJU_BASE_URL=https://kaiju.example.org KAIJU_USER=member@example.org KAIJU_PW='…' npx playwright test
 ```
 
-| Variable          | Meaning                                                                                                                                                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `KAIJU_BASE_URL`  | The deployment's URL (required).                                                                                                                                                                                                                                               |
-| `KAIJU_USER`      | A member who can sign in with a password, can run conversations and (for the theme spec) can open the team admin console.                                                                                                                                                      |
-| `KAIJU_PW`        | That member's password. Pass it from a secret store; never write it to a file or a log.                                                                                                                                                                                        |
-| `KAIJU_USER2`     | A second member of the same team (password sign-in, only that team), for the sharing spec; optional.                                                                                                                                                                           |
-| `KAIJU_PW2`       | That member's password; same rules as `KAIJU_PW`.                                                                                                                                                                                                                              |
-| `KAIJU_USER3`     | Another Team admin of the same team (password sign-in) who confirms in the Site proposals spec, so `KAIJU_USER` may decide; without it that spec skips. The Travel spec (KOBE-1214) needs this account to be a contributor instead: change its Workspace role between the two. |
-| `KAIJU_PW3`       | That admin's password; same rules as `KAIJU_PW`.                                                                                                                                                                                                                               |
-| `KAIJU_LONE_USER` | A password account in no Workspace, for the full workspace deletion spec (ac-5); optional.                                                                                                                                                                                     |
-| `KAIJU_LONE_PW`   | That account's password; same rules as `KAIJU_PW`.                                                                                                                                                                                                                             |
-| `KAIJU_WORKERS`   | Specs in parallel (default 1: each one starts a sandbox and spends tokens).                                                                                                                                                                                                    |
+| Variable          | Meaning                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KAIJU_BASE_URL`  | The deployment's URL (required).                                                                                                                        |
+| `KAIJU_USER`      | A member who can sign in with a password, can run conversations and (for the theme spec) can open the team admin console.                               |
+| `KAIJU_PW`        | That member's password. Pass it from a secret store; never write it to a file or a log.                                                                 |
+| `KAIJU_USER2`     | A second member of the same team (password sign-in, only that team), for the sharing spec; optional.                                                    |
+| `KAIJU_PW2`       | That member's password; same rules as `KAIJU_PW`.                                                                                                       |
+| `KAIJU_USER3`     | Another Team admin of the same team (password sign-in) who confirms in the Site proposals spec, so `KAIJU_USER` may decide; without it that spec skips. |
+| `KAIJU_PW3`       | That admin's password; same rules as `KAIJU_PW`.                                                                                                        |
+| `KAIJU_USER4`     | A contributor of the same team, not a Team admin (password sign-in), for the Travel spec (KOBE-1214); without it that spec skips.                       |
+| `KAIJU_PW4`       | That contributor's password; same rules as `KAIJU_PW`.                                                                                                  |
+| `KAIJU_LONE_USER` | A password account in no Workspace, for the full workspace deletion spec (ac-5); optional.                                                              |
+| `KAIJU_LONE_PW`   | That account's password; same rules as `KAIJU_PW`.                                                                                                      |
+| `KAIJU_WORKERS`   | Specs in parallel (default 1: each one starts a sandbox and spends tokens).                                                                             |
 
 One spec: `npx playwright test theme` (by file name) or `-g "Compact now"` (by title). The
 **Regenerate with** spec skips itself when the team has only one enabled model.
@@ -108,8 +110,7 @@ keeps it from being deleted) and puts the rail's layout back. No tokens:
 ## Shared folders, release checks (KOBE-1214)
 
 `shared-folders-travel.spec.ts` is the Travel story with three members: `KAIJU_USER` (a Team admin)
-shares a My files folder and attaches it to new conversations; `KAIJU_USER3`, whose Workspace role has
-to be **contributor** for this, uses it in a project, saves an itinerary there and a file to the
+shares a My files folder and attaches it to new conversations; `KAIJU_USER4`, a **contributor**, uses it in a project, saves an itinerary there and a file to the
 folder; the owner's second project and the plain member `KAIJU_USER2` get that file; the member can't
 change the folder until named; two people change one file. It fails at once when a role is different,
 changes no role, and skips without the accounts: a skip proves nothing. For a few minutes every new
