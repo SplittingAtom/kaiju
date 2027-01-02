@@ -244,7 +244,9 @@ saves it to the project at once, with no checkout. Where changes are reviewed, t
 In a project that saves changes directly, and in a shared folder attached to the conversation, there
 is no checkout: the agent prepares its files in My files and asks you before each save, unless you
 allowed saves to that folder before. See
-[Changes to shared files](../internet-and-approvals/approvals.md#changes-to-shared-files).
+[Changes to shared files](../internet-and-approvals/approvals.md#changes-to-shared-files). For a
+single text file it can also propose an edit for you to review: see
+[Review the agent's proposed edit](file-editor.md#review-the-agents-proposed-edit).
 
 Deleting a project is possible only once it has no files, conversations or project memory left.
 Members may still have working copies of it: the confirmation names how many hold uncommitted

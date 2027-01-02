@@ -10,6 +10,7 @@
  * New version, Diffs and Old version (`proposal-tabs.tsx`), opening on Diffs (KOBE-920), with Commit
  * all and Discard all on the tab row; other text files keep the Diffs view alone.
  */
+import { visibleLine } from "../../lib/security/visible";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -60,7 +61,7 @@ export function ProposalBubble({ summary }: { readonly summary: string }) {
       data-kaiju-proposal-bubble=""
       className="kaiju-glow-gold bg-card m-0 w-fit max-w-full shrink-0 self-start rounded-full px-3 py-1 text-sm break-words"
     >
-      <strong>Proposed edit:</strong> {summary}
+      <strong>Proposed edit:</strong> {visibleLine(summary)}
     </p>
   );
 }
@@ -108,9 +109,8 @@ function changeText(current: number | null, open: number | null): string {
 }
 
 /**
- * Where the New version and Old version tabs read their page (KOBE-874, HI8). A chained proposal
- * (KOBE-878, HI10) is compared with the proposal it builds on; once applied to the current file,
- * Old version is the file as it is now.
+ * Where the New version and Old version tabs read their page (KOBE-874, HI8). Once applied to the
+ * current file, Old version is the file as it is now.
  */
 function versionSources(
   review: ProposalView,
@@ -120,12 +120,11 @@ function versionSources(
   applied: boolean,
 ): { readonly next: VersionSource; readonly old: VersionSource } {
   const name = fileName(review.path);
-  const chained = !applied && review.basedOnContent !== undefined;
   if (previewOf(review.path).kind === "markdown") {
     return {
       next: { kind: "text", text: review.content },
       old:
-        stale && !chained
+        stale && !applied
           ? { kind: "note", note: OLD_GONE(name) }
           : { kind: "text", text: original },
     };
@@ -134,24 +133,18 @@ function versionSources(
   if (teamId === undefined) {
     return { next: { kind: "note", note: NO_PREVIEW }, old: { kind: "note", note: NO_PREVIEW } };
   }
-  const older =
-    chained && review.basedOnProposalId !== undefined && review.threadId !== undefined
-      ? { id: review.basedOnProposalId, threadId: review.threadId }
-      : undefined;
   return {
     next:
       id === undefined
         ? { kind: "note", note: NO_PREVIEW }
         : { kind: "frame", src: proposalFrameUrl(id, teamId) },
-    old: older
-      ? { kind: "frame", src: proposalFrameUrl(older, teamId) }
-      : applied
-        ? { kind: "frame", src: workspaceFrameUrl(review.path, teamId) }
-        : id !== undefined
-          ? { kind: "frame", src: proposalFrameUrl(id, teamId, "base") }
-          : stale
-            ? { kind: "note", note: OLD_GONE(name) }
-            : { kind: "frame", src: workspaceFrameUrl(review.path, teamId) },
+    old: applied
+      ? { kind: "frame", src: workspaceFrameUrl(review.path, teamId) }
+      : id !== undefined
+        ? { kind: "frame", src: proposalFrameUrl(id, teamId, "base") }
+        : stale
+          ? { kind: "note", note: OLD_GONE(name) }
+          : { kind: "frame", src: workspaceFrameUrl(review.path, teamId) },
   };
 }
 
@@ -160,6 +153,9 @@ const OLD_GONE = (name: string) =>
   `${name} changed since the agent proposed this edit; the version it was based on is not shown here.`;
 
 export const REPLACED_NOTE = "Replaced by a newer proposal.";
+/** The server can't know which of them the member rejected, so it is said for all. */
+export const BUILDS_ON_NOTE =
+  "Builds on an earlier proposal for this file and can include its changes, even if you rejected them. Diffs shows every change to the file as it is now.";
 
 /** The proposal applied to the file as it is now (HI10). */
 interface Applied {
@@ -278,10 +274,10 @@ export function ProposalReview({
   const [applied, setApplied] = useState<Applied | null>(null);
   const content = applied?.merged ?? review.content;
   const [proposed, setProposed] = useState(review.content);
-  // The file as the review started (or, for a chained proposal, the proposal it builds on): a
-  // re-read never rebuilds the diff (and its accept/reject); a file that moved on ends the review
-  // with the notice below instead.
-  const [started] = useState(review.basedOnContent ?? text);
+  // The file as the review started, also for a proposal that builds on another (KOBE-1213): what
+  // Commit all changes is what Diffs shows. A re-read never rebuilds the diff (and its
+  // accept/reject); a file that moved on ends the review with the notice below instead.
+  const [started] = useState(text);
   const original = applied?.original ?? started;
   const baseSha256 = applied?.sha256 ?? review.baseSha256;
   const replaced = useSyncExternalStore(

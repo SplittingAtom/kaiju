@@ -13,6 +13,7 @@ import { resolveMime, SNIFF_BYTES } from "../uploads/mime.js";
 import { verifyingStream, type ObjectStore } from "../workspace-sync/object-store.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { loadAccess, type ProjectRow } from "./access.js";
+import { foldersOfThread } from "./attached-folders.js";
 import { heldContents, type CommitDeps } from "./commits.js";
 import { atVersion, beforeVersion } from "./file-versions.js";
 import { copyThenWrite, type Copy } from "./copy-loop.js";
@@ -32,12 +33,13 @@ import { projectWriteBlock, ProjectWriteBlocked, type ProjectWriteBlock } from "
 
 /**
  * Accept commits an agent's proposal (KOBE-591, projects-in-conversations PE4-PE6). The thread's
- * owner accepts a `file.edit_proposed` event for a file of the conversation's project; the server
+ * owner accepts a `file.edit_proposed` event for a file of the conversation's project, or of a
+ * shared folder attached to the conversation (KOBE-1213, Shared Folders SV4); the server
  * commits exactly the recorded content (never bytes from the request) as a new head whose tree is
  * the head tree with that one file replaced or added (CM1 snapshot). Three steps, as CM5, so no
  * transaction is held while bytes move:
  *  1. inspect (read): the thread is the caller's, the proposal is in it, the project is the
- *     proposal's and still the conversation's, the caller may edit it now, the head still has the
+ *     proposal's and still the conversation's (a folder: still attached), the caller may edit it now, the head still has the
  *     proposal's base (`proposal_stale`), the limits;
  *  2. store (no transaction): the content goes to `teams/<t>/projects/<p>/blobs/<sha256>` through a
  *     hash and size check, the key reserved in `retention_blob_deletions` first; skipped when the
@@ -129,8 +131,10 @@ async function findProposal(
 
 /**
  * The commit an earlier accept of this proposal wrote, if any (idempotency without a column): the
- * same author, run, file and content, on the proposal's base. When the version before it was pruned
- * (KOBE-1200) the base may be gone with it, and the rest decides.
+ * same author, run, file and content, on the proposal's base, and newer than the version the file
+ * was proposed for: an older one came from an earlier proposal of the same contents, undone since.
+ * When the version before it was pruned (KOBE-1200) the base may be gone with it, and the rest
+ * decides.
  */
 async function acceptedBefore(
   tx: KaijuTx,
@@ -140,7 +144,7 @@ async function acceptedBefore(
   runId: string,
   rel: string,
   sha256: string,
-  base: string | undefined,
+  proposal: FileEditProposedPayload,
 ): Promise<{ seq: number; commitId: string } | undefined> {
   const res = await tx.execute<{ id: string; seq: number }>(sql`
     SELECT c.id, c.seq FROM project_commits c
@@ -151,7 +155,8 @@ async function acceptedBefore(
      WHERE c.team_id = ${teamId} AND c.project_id = ${projectId} AND c.run_id = ${runId}
        AND c.thread_id = ${req.threadId} AND c.author_kind = 'user'
        AND c.author_user_id = ${req.owner.userId}
-       AND (pe.sha256 IS NOT DISTINCT FROM ${base ?? null}
+       AND c.seq > ${proposal.base_commit_seq ?? 0}
+       AND (pe.sha256 IS NOT DISTINCT FROM ${proposal.base_sha256 ?? null}
             OR (pe.path IS NULL AND c.seq > 1 AND NOT EXISTS (
                   SELECT 1 FROM project_commits p
                    WHERE p.team_id = c.team_id AND p.project_id = c.project_id
@@ -188,18 +193,16 @@ async function inspect(
   if (proposal.project_id !== req.projectId) return { status: "not_allowed", reason: "moved" };
   const content = Buffer.from(proposal.content, "utf8");
   const sha256 = createHash("sha256").update(content).digest("hex");
-  const done = await acceptedBefore(
-    tx,
-    teamId,
-    req.projectId,
-    req,
-    runId,
-    rel,
-    sha256,
-    proposal.base_sha256,
-  );
+  const done = await acceptedBefore(tx, teamId, req.projectId, req, runId, rel, sha256, proposal);
   if (done) return { status: "committed", ...done };
-  if (t.project_id !== req.projectId) return { status: "not_allowed", reason: "moved" };
+  // Attaching is what let the agent into the folder (AT6), so detaching ends what it proposed there
+  // too; attached again, the proposal can be accepted if the file is still the same.
+  if (access.project.kind === "folder") {
+    const attached = await foldersOfThread(tx, teamId, req.threadId);
+    if (!attached.some(({ folder }) => folder.id === req.projectId)) {
+      return { status: "not_allowed", reason: "detached" };
+    }
+  } else if (t.project_id !== req.projectId) return { status: "not_allowed", reason: "moved" };
   if (!access.can.edit) return { status: "not_allowed", reason: "no_edit_access" };
   if (access.project.archivedAt !== null) return { status: "not_allowed", reason: "archived" };
   const block = await projectWriteBlock(tx, teamId, req.projectId);

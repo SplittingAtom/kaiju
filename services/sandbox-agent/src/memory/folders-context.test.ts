@@ -30,6 +30,9 @@ describe("foldersContextText (KOBE-1208, AT5)", () => {
     expect(text).toContain('(the user can change it), name: "Press"');
     expect(text).toContain("read-only copies");
     expect(text).toContain("call save_shared_files with that hash as base_sha256");
+    // KOBE-1213: one way for one file the user reviews, the other for everything else.
+    expect(text).toMatch(/one text file the user has open .* call propose_file_edit/);
+    expect(text).toContain("never both");
     expect(text).not.toMatch(/commit_project|Archived|NOT AVAILABLE/);
   });
 

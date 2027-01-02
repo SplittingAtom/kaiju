@@ -208,7 +208,9 @@ An agent in **Auto** mode can't ask, so it saves only where a team admin added a
 refused.
 
 Scheduled runs never change shared files, whatever is remembered or allowed. They list the call under
-**Skipped actions**. The same goes for a save in a run that continues a scheduled one, when a
+**Skipped actions**. They can still
+[propose an edit](../files/file-editor.md#review-the-agents-proposed-edit): nothing changes until you
+accept it. The same goes for a save in a run that continues a scheduled one, when a
 connector's task it started finishes later.
 
 ## Remember an approval

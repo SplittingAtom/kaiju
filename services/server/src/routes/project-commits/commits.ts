@@ -6,10 +6,12 @@ import {
 } from "@kaiju/protocol";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { commitProject } from "../../git/repo-commit/dispatch.js";
+import { delegationOf } from "../../kaiju-mcp/delegation.js";
 import { commitProposal } from "../../projects/from-proposal.js";
 import { commitDetail, historyPage } from "../../projects/history.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import {
+  fail,
   idParam,
   seqParam,
   notFound,
@@ -41,9 +43,14 @@ export function projectCommitWriteRoutes(kit: CommitKit): Hono<{ Variables: Team
 
   /**
    * PE4-PE6 (KOBE-591): the thread's owner accepts an agent's proposal for a file of the
-   * conversation's project; the recorded content is committed (never content from the request).
+   * conversation's project or of a shared folder attached to it; the recorded content is committed
+   * (never content from the request). Never an agent acting for the member: accepting is the
+   * person's review of what the agent proposed.
    */
   app.post("/:id/commits/from-proposal", async (c) => {
+    if (delegationOf(c) !== undefined) {
+      return fail(c, 403, "member_session_required", "Only a member can accept a proposed edit.");
+    }
     const id = param(c, "id", idParam);
     if (!id.success) return notFound(c);
     const body = await parseBody(c, commitFromProposalRequestSchema);

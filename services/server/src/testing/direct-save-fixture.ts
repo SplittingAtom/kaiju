@@ -63,7 +63,7 @@ export async function put(
   b: TestBrowser,
   id: string,
   path: string,
-  content: string,
+  content: string | Buffer,
   base: string | null = null,
 ) {
   const upload = await staged(b, id, path, content);
