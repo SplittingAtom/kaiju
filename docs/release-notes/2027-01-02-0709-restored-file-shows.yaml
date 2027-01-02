@@ -1,0 +1,5 @@
+title: A restored file shows in the Files tab at once
+summary: After Restore file or Revert in a shared folder's or project's History, the files are up to date even if you changed tabs before it was done. Before, they only showed after loading the page again.
+guide: files/workspaces-and-projects.md#history
+audience: member
+icon: wrench

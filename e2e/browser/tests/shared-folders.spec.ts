@@ -92,7 +92,9 @@ test("a shared folder: made from the rail, filled on its page, read from the rai
       .first()
       .click({ timeout: SHELL_TIMEOUT_MS });
     const add = page.getByRole("dialog", { name: "Add files" });
-    await add.getByLabel("Files").setInputFiles([text("a.md", "first\n"), text("b.md", "other\n")]);
+    await add
+      .getByLabel("Files", { exact: true })
+      .setInputFiles([text("a.md", "first\n"), text("b.md", "other\n")]);
     await add.getByRole("button", { name: "Add files" }).click();
     await expect(panel.getByRole("rowheader", { name: "a.md" })).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,
@@ -116,6 +118,9 @@ test("a shared folder: made from the rail, filled on its page, read from the rai
     await panel.getByText("All 2 files at this version").click();
     await panel.getByRole("button", { name: "Restore a.md from this version" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Restore file" }).click();
+    await expect(panel.getByRole("cell", { name: "Restore a.md from #1" })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
     await panel.getByRole("tab", { name: "Files", exact: true }).click();
     await expect(panel.getByRole("rowheader", { name: "a.md" })).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,

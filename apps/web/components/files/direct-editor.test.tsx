@@ -250,6 +250,32 @@ describe("the file moved on (ac-2)", () => {
     await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
   });
 
+  it.each([
+    ["Save it again", () => fake.workspaceFiles.delete(`${ROOT}plan.md`)],
+    ["Replace", () => fake.workspaceFiles.set(`${ROOT}plan.md`, enc("theirs\n"))],
+  ])("%s that fails says so, keeps the text and can be tried again", async (choice, moveOn) => {
+    const { user, v, save } = await editing("plan.md", "one\n", "mine\n");
+    moveOn();
+    await save();
+    const reason = "Too many uploads are waiting. Try again in a minute.";
+    await user.click((await conflict()).getByRole("button", { name: choice }));
+    await waitFor(() => expect(live("plan.md")).toBe("mine\n"));
+    type(v, "mine 2\n");
+    moveOn();
+    await save();
+    const again = await conflict();
+    project.refusals.push(
+      Response.json({ code: "uploads_waiting", message: reason }, { status: 503 }),
+    );
+    await user.click(again.getByRole("button", { name: choice }));
+    expect(await screen.findByText(reason, { exact: false })).toBeTruthy();
+    expect(v.state.doc.toString()).toBe("mine 2\n");
+    expect(live("plan.md")).not.toBe("mine 2\n");
+    await save();
+    await user.click(await button(choice));
+    await waitFor(() => expect(live("plan.md")).toBe("mine 2\n"));
+  });
+
   it("a renamed file takes the text under its new name", async () => {
     const { user, save } = await editing("plan.md", "one\n", "mine\n");
     fake.workspaceFiles.delete(`${ROOT}plan.md`);

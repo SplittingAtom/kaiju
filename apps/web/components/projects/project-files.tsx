@@ -7,7 +7,7 @@ import { worded, type Project, type ProjectFile } from "../../lib/projects/api";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
-import { useMutation, useResource } from "../admin/use-resource";
+import { useMutation, useReloadOn, useResource } from "../admin/use-resource";
 import {
   Button,
   EntityPanel,
@@ -50,9 +50,12 @@ function size(bytes: number): string {
 export function ProjectFiles({
   project,
   canManage,
+  filesVersion,
   onOtherSaveMode,
 }: {
   readonly project: Project;
+  /** Goes up when the History changed the files: they are read again. */
+  readonly filesVersion: number;
   readonly canManage: boolean;
   /** Refused because the owner switched how files are saved: the project is read again. */
   readonly onOtherSaveMode?: (() => void) | undefined;
@@ -63,6 +66,7 @@ export function ProjectFiles({
   };
   const api = useProjectsApi();
   const { state, reload } = useResource(() => api.files(project.id));
+  useReloadOn(filesVersion, reload);
   const roster = useRoster();
   const mutation = useMutation();
   const direct = useDirectFiles();

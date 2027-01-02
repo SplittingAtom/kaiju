@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useReducer, useState } from "react";
 import { projectPermissions, type ProjectEditAccess } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { wordedFolder, type FolderInput } from "../../lib/folders/api";
@@ -81,6 +81,8 @@ export function FolderView({
   const archived = folder.archivedAt !== null;
   const canManage = can.manage && !archived;
   const [tab, setTab] = useState("files");
+  // The History may be gone when its change is through: the tab that shows now reads again.
+  const [filesVersion, filesChanged] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     const asked = window.location.hash.slice(1);
     if (TABS.some(([id]) => id === asked)) setTab(asked);
@@ -158,11 +160,18 @@ export function FolderView({
             folder={folder}
             canEdit={can.edit && !archived}
             marks={marks}
+            filesVersion={filesVersion}
             onRead={readMarks}
           />
         </TabsContent>
         <TabsContent value="history">
-          <ProjectHistory project={folder} canRevert={can.revert} canRestoreFile={can.edit} />
+          <ProjectHistory
+            project={folder}
+            canRevert={can.revert}
+            canRestoreFile={can.edit}
+            filesVersion={filesVersion}
+            onFilesChanged={filesChanged}
+          />
         </TabsContent>
         <TabsContent value="people">
           <Section title="Editing">

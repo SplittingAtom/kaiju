@@ -15,7 +15,6 @@ import {
   cleanUp,
   contentsOf,
   createPlace,
-  expectAgentTold,
   expectMyFile,
   mountOf,
   removeFolder,
@@ -243,7 +242,8 @@ test("Travel: one shared folder, two projects, three members", async ({ chat, pa
     // The member reads the folder and can't change it, nor can their agent.
     const before = await contentsOf(page, research);
     await quick.ask(saveTurn(research, "tips.md", from("found.md"), "Add tips"));
-    await expectAgentTold(paul, await quick.threadId(), "The user can only read it");
+    // Its agent is not even offered the tool: nothing ran, nothing asks (KOBE-1211).
+    await expect(paul.getByRole("region", { name: "Tool call save_shared_files" })).toHaveCount(0);
     await expect(waitingCards(paul)).toHaveCount(0);
     expect(await saveText(paul, research, "tips.md", "tips\n", null)).toBe(403);
     expect(await contentsOf(page, research)).toEqual(before);
@@ -263,7 +263,7 @@ test("Travel: one shared folder, two projects, three members", async ({ chat, pa
       .first()
       .click({ timeout: SHELL_TIMEOUT_MS });
     const add = paul.getByRole("dialog", { name: "Add files" });
-    await add.getByLabel("Files").setInputFiles({
+    await add.getByLabel("Files", { exact: true }).setInputFiles({
       name: "tips.md",
       mimeType: "text/markdown",
       buffer: Buffer.from("tips\n"),

@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
-import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi } from "../admin/testing";
+import { answerConfirm, forbidNativeConfirm, holdApi, renderTeam, stubApi } from "../admin/testing";
 import { ProjectDetailPage } from "../projects/project-detail-page";
 import { ProjectsPage } from "../projects/projects-page";
 import { FolderPage } from "./folder-page";
@@ -390,6 +390,59 @@ describe("a folder's page (ac-3)", () => {
       base_sha256: "b".repeat(64),
     });
   });
+
+  it.each(["Files", "History"])(
+    "a restore that ends after the member left History shows in %s (KOBE-1214)",
+    async (shown) => {
+      window.history.replaceState(null, "", `/me/folders/${F}#history`);
+      const files = `GET /v1/projects/${F}/files`;
+      const versions = `GET /v1/projects/${F}/commits`;
+      const restore = `POST /v1/projects/${F}/commits/1/restore`;
+      let restored = false;
+      const routes = {
+        ...base(),
+        [`GET /v1/projects/${F}/commits/2`]: [
+          200,
+          { commit: commit(2), diff: [], tree: [] },
+        ] as const,
+        get [files]() {
+          return [200, { files: [file("kept.md"), ...(restored ? [file()] : [])] }] as const;
+        },
+        get [versions]() {
+          const all = [...(restored ? [commit(3)] : []), commit(2), commit(1)];
+          return [200, { commits: all, next_before: null }] as const;
+        },
+        get [restore]() {
+          restored = true;
+          return [200, { status: "committed", seq: 3, commit_id: "c-3" }] as const;
+        },
+      };
+      const calls = stubApi(routes);
+      const answerRestore = holdApi(restore);
+      renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+      await user.click(await screen.findByText("All 1 files at this version"));
+      await user.click(
+        screen.getByRole("button", { name: "Restore logo.md from this version", hidden: true }),
+      );
+      await answerConfirm("Restore logo.md from #1?", "Restore file");
+      await openTab("Files");
+      await screen.findByRole("rowheader", { name: /kept\.md/ });
+      if (shown === "History") {
+        await openTab("History");
+        await screen.findByRole("button", { name: "#2 changes" });
+      }
+      const marked = () => calls.filter((c) => c.url.endsWith("/opened")).length;
+      const marksBefore = marked();
+      answerRestore();
+      if (shown === "History") await screen.findByRole("button", { name: "#3 changes" });
+      else {
+        await screen.findByRole("rowheader", { name: /logo\.md/ });
+        expect(marked()).toBeGreaterThan(marksBefore);
+      }
+    },
+  );
 
   it("lets an owner revert the folder and say who can edit (SF3, SF9)", async () => {
     const calls = stubApi({

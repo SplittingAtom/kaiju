@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import { useSettleReport } from "../ui/settle-gate";
 
@@ -60,6 +60,16 @@ export function useResource<T>(load: () => Promise<ApiResult<T>>): {
   useSettleReport(state.status !== "loading");
   const reload = useCallback(() => setGeneration((g) => g + 1), []);
   return { state, reload };
+}
+
+/** Reads again when `version` moves on: what a page shows changed in another part of it. */
+export function useReloadOn(version: number, reload: () => void): void {
+  const seen = useRef(version);
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    reload();
+  }, [version, reload]);
 }
 
 export interface Mutation {

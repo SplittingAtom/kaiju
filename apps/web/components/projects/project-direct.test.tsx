@@ -8,7 +8,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
-import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi } from "../admin/testing";
+import { answerConfirm, forbidNativeConfirm, holdApi, renderTeam, stubApi } from "../admin/testing";
 import { ProjectDetailPage } from "./project-detail-page";
 import { wireProject } from "./workspace-testing";
 
@@ -275,6 +275,34 @@ it("Revert names the newest version listed, so a newer one is never undone unsee
   expect(await screen.findByText("Someone saved a newer version.", { exact: false })).toBeTruthy();
   const body = calls.find((c) => c.url.endsWith("/commits/1/revert"))?.body;
   expect(JSON.parse(String(body))).toEqual({ head_seq: 2 });
+});
+
+it("a Revert that ends after the member left History shows in the files (KOBE-1214)", async () => {
+  const revert = `POST /v1/projects/${P}/commits/1/revert`;
+  open(
+    {},
+    {
+      [`GET /v1/projects/${P}/commits/1`]: [200, { commit: commit(1), tree: [], diff: [] }],
+      [`GET /v1/projects/${P}/files`]: [
+        [200, { files: [FILE] }], // the Overview the page opens with
+        [200, { files: [FILE] }], // and again, before the answer
+        [200, { files: [FILE, { ...FILE, id: "f-2", path: "back.md" }] }],
+      ],
+      [revert]: [200, { status: "committed", seq: 3, commit_id: "c-3" }],
+    },
+  );
+  const answerRevert = holdApi(revert);
+  const user = userEvent.setup();
+  await screen.findByRole("rowheader", { name: /plan\.md/ });
+  await tab(user, "History");
+  await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+  await user.click(await screen.findByRole("button", { name: "Revert to #1" }));
+  await answerConfirm(/to #1\?/, "Revert");
+  await tab(user, "Overview");
+  await screen.findByRole("rowheader", { name: /plan\.md/ });
+  expect(screen.queryByRole("rowheader", { name: /back\.md/ })).toBeNull();
+  answerRevert();
+  await screen.findByRole("rowheader", { name: /back\.md/ });
 });
 
 describe("words (ac-3, ac-5)", () => {

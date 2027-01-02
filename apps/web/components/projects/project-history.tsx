@@ -24,7 +24,7 @@ import { changeLabel, changeOf, isFolder, wordedFor } from "../../lib/projects/w
 import { savesDirectly } from "../../lib/projects/workspace";
 import { ErrorNotice, MutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
-import { useMutation, useResource } from "../admin/use-resource";
+import { useMutation, useReloadOn, useResource } from "../admin/use-resource";
 import {
   Button,
   EmptyState,
@@ -58,8 +58,17 @@ export function ProjectHistory({
   project,
   canRevert,
   canRestoreFile = false,
+  filesVersion,
+  onFilesChanged,
 }: {
   readonly project: Project;
+  /** Goes up with each `onFilesChanged`: the versions are read again. */
+  readonly filesVersion: number;
+  /**
+   * A revert or a restored file went through, also when the member left this tab meanwhile: what
+   * shows the files now reads them again (KOBE-1214).
+   */
+  onFilesChanged(): void;
   readonly canRevert: boolean;
   /** Shared folders: one file back to an earlier version of it, as a new version (editors). */
   readonly canRestoreFile?: boolean;
@@ -70,6 +79,7 @@ export function ProjectHistory({
   const [before, setBefore] = useState<number | null>(null);
   const [older, setOlder] = useState<readonly ProjectCommit[]>([]);
   const { state, reload } = useResource(() => api.history(project.id));
+  useReloadOn(filesVersion, reload);
   const [open, setOpen] = useState<number | null>(null);
   const [olderError, setOlderError] = useState<ApiError | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -208,7 +218,7 @@ export function ProjectHistory({
                     setOpen(null);
                     setOlder([]);
                     setBefore(null);
-                    reload();
+                    onFilesChanged();
                   }}
                 />
               )}
