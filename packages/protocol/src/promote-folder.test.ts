@@ -9,10 +9,13 @@ import {
 
 /** KOBE-586 (PF3): the promote request is strict, name only beside the path (no visibility). */
 describe("promoteFolderRequestSchema", () => {
-  it("takes a workspace path and a project name", () => {
-    expect(promoteFolderRequestSchema.safeParse({ path: "docs/q3", name: "Q3" }).success).toBe(
-      true,
-    );
+  /** What the preview told the member (KOBE-1206). */
+  const files_sha256 = "f".repeat(64);
+
+  it("takes a workspace path, a project name and what the preview told", () => {
+    const body = { path: "docs/q3", name: "Q3" };
+    expect(promoteFolderRequestSchema.safeParse({ ...body, files_sha256 }).success).toBe(true);
+    expect(promoteFolderRequestSchema.safeParse(body).success).toBe(false);
   });
 
   it("refuses unknown keys, the retired visibility among them", () => {
@@ -20,12 +23,12 @@ describe("promoteFolderRequestSchema", () => {
       { path: "docs", name: "Docs", visibility: "workspace" },
       { path: "docs", name: "Docs", slug: "docs" },
     ]) {
-      expect(promoteFolderRequestSchema.safeParse(body).success).toBe(false);
+      expect(promoteFolderRequestSchema.safeParse({ ...body, files_sha256 }).success).toBe(false);
     }
   });
 
   it("takes the folder kind and no other (KOBE-1205)", () => {
-    const body = { path: "docs", name: "Docs" };
+    const body = { path: "docs", name: "Docs", files_sha256 };
     expect(promoteFolderRequestSchema.safeParse({ ...body, kind: "folder" }).success).toBe(true);
     for (const kind of ["project", "repo", "", null]) {
       expect(promoteFolderRequestSchema.safeParse({ ...body, kind }).success).toBe(false);
@@ -43,7 +46,8 @@ describe("promoteFolderRequestSchema", () => {
       { path: "docs", name: "x".repeat(101) },
       { path: "docs" },
     ]) {
-      expect(promoteFolderRequestSchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
+      const res = promoteFolderRequestSchema.safeParse({ ...body, files_sha256 });
+      expect(res.success, JSON.stringify(body)).toBe(false);
     }
   });
 

@@ -2,7 +2,7 @@
 
 import type { FileEntry } from "../../lib/files/api";
 import type { Project, ProjectsApi } from "../../lib/projects/api";
-import { useFolderPreview, WhatMoves } from "./folder-preview";
+import { asTold, useFolderPreview, WhatMoves } from "./folder-preview";
 import { NameDialog } from "./name-dialog";
 
 /**
@@ -35,7 +35,7 @@ export function PromoteDialog({
       done={(project) => `${entry.name} is now the project ${project.name}`}
       failed={`${entry.name} did not become a project`}
       blocked={preview.status !== "ready"}
-      submit={(name) => api.promoteFolder(entry.path, name)}
+      submit={(name) => asTold(preview, (files) => api.promoteFolder(entry.path, name, files))}
       onDone={onDone}
       onAway={onAway}
       onCancel={onCancel}

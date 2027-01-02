@@ -279,6 +279,7 @@ export const THREADS_EVENTS = {
    * proposal (KOBE-591, PE4: `source: "proposal"` with its `proposalId`, author the accepting member).
    * An agent's save of shared files names what allowed it (KOBE-1212): the member's approval, or
    * the rule (`user`: remembered by the member; `team`: the Workspace's allow rule).
+   * `source: "my_files"`: files a member added from their My files (KOBE-1206).
    */
   "project.committed": event("team", {
     projectId: id,
@@ -287,7 +288,7 @@ export const THREADS_EVENTS = {
     authorKind: z.enum(PROJECT_COMMIT_AUTHOR_KINDS),
     threadId: id.optional(),
     runId: id.optional(),
-    source: z.enum(["proposal"]).optional(),
+    source: z.enum(["proposal", "my_files"]).optional(),
     proposalId: id.optional(),
     approvalId: id.optional(),
     ruleId: id.optional(),

@@ -432,6 +432,11 @@ export const promoteFolderRequestSchema = z.strictObject({
   name: nameSchema,
   /** Share with workspace (KOBE-1205, SF5): a shared folder instead of a project. */
   kind: z.literal("folder").optional(),
+  /**
+   * The preview's: the files the member was told of (KOBE-1206). If the folder holds other files by
+   * now, nothing is made and the answer is 409 `files_changed`. New contents of those files go along.
+   */
+  files_sha256: sha256HexSchema,
 });
 export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
 
@@ -439,9 +444,14 @@ export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
  * `GET /v1/projects/from-folder/preview?path=&kind=` (KOBE-1205): what would move, said before it
  * does. Same rights and the same refusals of the folder itself.
  */
-export const folderPreviewQuerySchema = promoteFolderRequestSchema.omit({ name: true });
+export const folderPreviewQuerySchema = promoteFolderRequestSchema.omit({
+  name: true,
+  files_sha256: true,
+});
 export const folderPreviewSchema = z.strictObject({
   files: z.int().positive(),
+  /** Names those files (a hash of their paths in My files), for the request that moves them. */
+  files_sha256: sha256HexSchema,
   /** The first hidden files and folders (`.env`, `.git/`), relative to the folder. */
   hidden: z.array(z.string()),
   hidden_count: z.int().nonnegative(),

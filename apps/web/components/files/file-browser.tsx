@@ -32,6 +32,7 @@ import {
 } from "../folders/new-folder-dialogs";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import { useDirectFilesApi } from "../projects/use-direct-files";
+import { PROJECTS_FOLDER, projectSlugOf } from "../../lib/projects/workspace";
 import { useNavigate } from "../shell/use-navigate";
 import type { WorkspaceEventFeed } from "../../lib/files/workspace-events";
 import {
@@ -283,7 +284,17 @@ export function FileBrowser({
     reveal(showFolder.path); // a drop landed there: open it and list it again
   }, [showFolder, reveal]);
 
+  /** KOBE-1206: what "Add to shared folder…" offers: the folders, and the ones inside them read so far. */
+  const addTargets = useMemo(() => {
+    const roots = sharedFolders.editable.map((f) => `${PROJECTS_FOLDER}/${f.slug}`);
+    const inside = tree.knownFolders.map((f) => f.path);
+    return [...new Set([...roots, ...inside])]
+      .filter((path) => sharedFolders.editable.some((f) => f.slug === projectSlugOf(path)))
+      .flatMap((path) => heads.direct?.targetOf(path) ?? [])
+      .sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+  }, [sharedFolders.editable, tree.knownFolders, heads.direct]);
   const { actions, projectActions } = treeActions({
+    canAdd: addTargets.length > 0,
     work,
     act,
     tree,
@@ -578,10 +589,12 @@ export function FileBrowser({
         projectsApi={projectsApi}
         foldersApi={foldersApi}
         onRemove={(entry, seen) => void act.remove(entry, seen)}
-        onMove={(from, to, verb) => void act.move(from, to, verb)}
+        onMove={(from, to, verb, type) => void act.move(from, to, verb, type)}
         onPromoted={act.promoted}
         onShared={(entry, folder) => act.folderMade(folder, entry)}
         onAway={act.madeAway}
+        addTargets={addTargets}
+        onAdded={act.filesAdded}
         onClose={act.closeDialog}
       />
       <p role="status" className="sr-only">

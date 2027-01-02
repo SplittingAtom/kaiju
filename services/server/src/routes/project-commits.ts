@@ -1,3 +1,4 @@
+import { addFromMyFilesRoutes } from "./project-commits/add-from-my-files.js";
 import { projectCheckoutRoutes } from "./project-commits/checkouts.js";
 import { projectCommitWriteRoutes } from "./project-commits/commits.js";
 import { projectSaveRoutes } from "./project-commits/saves.js";
@@ -34,6 +35,7 @@ export function projectCommitRoutes(
   app.route("/", projectCommitWriteRoutes(kit));
   app.route("/", projectHistoryRoutes(kit));
   app.route("/", projectSaveRoutes(kit));
+  app.route("/", addFromMyFilesRoutes(kit));
   return app;
 }
 

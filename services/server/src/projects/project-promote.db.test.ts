@@ -10,6 +10,7 @@ import {
   rows,
   setHold,
   sha,
+  shareTold,
   treeOf,
   workspaceUpload,
   world,
@@ -27,8 +28,7 @@ import { listLive } from "../workspace-sync/store.js";
  * and carol (team members).
  */
 
-const promote = (b: TestBrowser, path: string, name: string) =>
-  b.post("/v1/projects/from-folder", { path, name });
+const promote = (b: TestBrowser, path: string, name: string) => shareTold(b, { path, name });
 
 async function myFiles(w: World, userId: string): Promise<Record<string, string>> {
   const entries = await withTeam(fx.db, w.team, (tx) =>
@@ -178,7 +178,14 @@ describe("limits refused up front (PF4), My files and projects untouched", () =>
     expect((await promote(w.as.alice, "docs", " ")).status).toBe(400);
     expect((await w.as.alice.post("/v1/projects/from-folder", { path: "docs" })).status).toBe(400);
     expect(
-      (await w.as.alice.post("/v1/projects/from-folder", { path: "docs", name: "D", x: 1 })).status,
+      (
+        await w.as.alice.post("/v1/projects/from-folder", {
+          path: "docs",
+          name: "D",
+          files_sha256: sha("x"),
+          x: 1,
+        })
+      ).status,
     ).toBe(400);
     await untouched(w, w.people.alice.id, before, n);
   });

@@ -466,6 +466,13 @@ POST /v1/projects/:id/uploads (anonymous)
 POST /v1/projects/:id/save (anonymous)
 POST /v1/projects/:id/save bodyLimit
 POST /v1/projects/:id/save (anonymous)
+POST /v1/projects/:id/add-from-my-files/preview (anonymous)
+POST /v1/projects/:id/add-from-my-files/preview bodyLimit
+POST /v1/projects/:id/add-from-my-files/preview (anonymous)
+POST /v1/projects/:id/add-from-my-files (anonymous)
+POST /v1/projects/:id/add-from-my-files (anonymous)
+POST /v1/projects/:id/add-from-my-files bodyLimit
+POST /v1/projects/:id/add-from-my-files (anonymous)
 ALL /v1/projects/:id/repo-conversion (anonymous)
 ALL /v1/projects/:id/repo-conversion (anonymous)
 ALL /v1/projects/:id/repo-conversion bodyLimit

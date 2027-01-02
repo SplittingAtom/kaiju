@@ -1,5 +1,10 @@
 import { z } from "zod";
 import {
+  addFromMyFilesPreviewSchema,
+  addFromMyFilesRequestSchema,
+  addFromMyFilesResponseSchema,
+  addFromMyFilesTargetSchema,
+  namesTakenSchema,
   commitConflictErrorSchema,
   commitFromProposalRequestSchema,
   commitFromProposalResponseSchema,
@@ -67,6 +72,17 @@ const common = {
   "401": json("Error", "`unauthenticated`: no session."),
   "403": json("Error", "`not_a_team_member`, or `forbidden`: the project role doesn't allow it."),
   "404": json("Error", "`not_found`: no such project in the caller's workspace."),
+};
+
+const addRefusals = {
+  "400": json("Error", "`invalid_request`."),
+  "403": json("Error", "`forbidden`: the role; `member_session_required`: an agent."),
+  "404": json("Error", "`not_found`, or `source_missing` (the message names the file)."),
+  "413": json("Error", "`file_too_large` or `payload_too_large`."),
+  "422": json(
+    "Error",
+    "`too_many_files`, or `invalid_input`: not of My files, a conflict copy, or a bad name.",
+  ),
 };
 
 const op = (
@@ -347,6 +363,39 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         { requestBody: body("ProjectSaveBody") },
       ),
     },
+    "/v1/projects/{id}/add-from-my-files/preview": {
+      post: op(
+        "previewAddFromMyFiles",
+        "What adding files of My files would do (editor+)",
+        "KOBE-1206: how many files the named files and folders hold, the first hidden ones, the names that are taken in the shared folder or project (each with the version there and an unused name), and whether the originals may leave My files. Nothing is written. Members only: an agent is refused.",
+        {
+          "200": json("AddFromMyFilesPreview", "What would be added."),
+          ...addRefusals,
+          "409": json("Error", "`folder_gone`, `path_clash`, `checkout_required`, `archived`, ..."),
+          "429": json("Error", "`rate_limited`: 600 previews per 10 minutes."),
+        },
+        { requestBody: body("AddFromMyFilesTarget") },
+      ),
+    },
+    "/v1/projects/{id}/add-from-my-files": {
+      post: op(
+        "addFromMyFiles",
+        "Copy or move files of My files here, as one version (editor+)",
+        "KOBE-1206: for shared folders and projects that save directly. The server copies the bytes. All files become one version, or none. `choices` gives a taken name a new name or the version to overwrite; a name that is taken and not settled by a choice answers 409 `names_taken` with those files only. `files_sha256` is the preview's: if files were added or removed since, the answer is 409 `files_changed`. With `mode: move` the originals leave My files in the same transaction. Members only: an agent is refused. Audited `project.committed` (`source: my_files`) and, for a move, `workspace.file_deleted`, without names.",
+        {
+          "200": json("AddFromMyFilesResult", "`saved {seq, commit_id, added}` or `unchanged`."),
+          ...addRefusals,
+          "409": json(
+            "NamesTaken",
+            "`names_taken {taken}`. Or an Error: `files_changed` (not the files of `files_sha256`), `legal_hold` (a move), `folder_gone`, `path_clash`, `checkout_required`, `archived`, `marked_folder_full`.",
+          ),
+          "429": json("Error", "`rate_limited`: counted with the other saves."),
+          "503": json("Error", "`storage_unavailable`, or `busy`."),
+          "507": json("ProjectQuotaError", "`quota_exceeded {limit: bytes|objects}`."),
+        },
+        { requestBody: body("AddFromMyFilesBody") },
+      ),
+    },
     "/v1/projects/{id}/download": {
       get: op(
         "downloadProjectHead",
@@ -371,6 +420,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
             "Error",
             "`invalid_input`: not a folder of My files, a file, an empty folder or too many files.",
           ),
+          "429": json("Error", "`rate_limited`: 600 previews per 10 minutes."),
         },
         {},
         [
@@ -386,12 +436,18 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         'KOBE-586 (PF3): the caller\'s own folder (never `uploads/`, `projects/` or an internal path) becomes a project they own; its files, sub-folders kept as paths, are the first commit "Imported from My files/<path>" (blobs copied server-side, hash-verified). Only once the project and the commit exist is the folder deleted from My files (as the Files panel\'s Delete), then the project mounts for the caller. Any refusal leaves My files and the projects unchanged. Audited `project.created`, `project.committed`, `workspace.file_deleted`. With `kind: folder` (KOBE-1205, Share with workspace) it becomes a shared folder: every member of the workspace can read it, admins and contributors can change it, its first version is "Shared from My files". Members only: an agent is refused.',
         {
           "201": json("Project", "The new project or shared folder."),
-          "400": json("Error", "`invalid_request`: path, name (1-100) and kind (folder) only."),
+          "400": json(
+            "Error",
+            "`invalid_request`: path, name (1-100), the preview's files_sha256 and kind (folder) only.",
+          ),
           "403": json(
             "Error",
             "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
           ),
-          "409": json("Error", "`legal_hold`, or `slug_taken`."),
+          "409": json(
+            "Error",
+            "`legal_hold`, `files_changed` (not the files of `files_sha256`), or `slug_taken`.",
+          ),
           "413": json("Error", "`file_too_large` (the message names the file)."),
           "422": json(
             "Error",
@@ -520,6 +576,11 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     RevertProjectBody: schema(revertProjectRequestSchema, "input"),
     RestoreProjectFileBody: schema(restoreProjectFileRequestSchema, "input"),
     ProjectUpload: schema(projectUploadSchema),
+    AddFromMyFilesTarget: schema(addFromMyFilesTargetSchema, "input"),
+    AddFromMyFilesPreview: schema(addFromMyFilesPreviewSchema),
+    AddFromMyFilesBody: schema(addFromMyFilesRequestSchema, "input"),
+    AddFromMyFilesResult: schema(addFromMyFilesResponseSchema),
+    NamesTaken: schema(namesTakenSchema),
     ProjectSaveBody: schema(projectSaveRequestSchema, "input"),
     ProjectSaveResult: schema(projectSaveResponseSchema),
     ProjectSaveConflict: schema(projectSaveConflictSchema),

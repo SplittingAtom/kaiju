@@ -44,13 +44,16 @@ and your agent see it. Every conversation you have runs in your own sandbox with
   **Download**, **History** (text files, see
   [History, Compare and Restore](file-editor.md#history-compare-and-restore)), **Rename**,
   **Move to…**, **Copy path**, **Used in** (the threads that read or wrote it), **Promote to
-  project…** and **Share with workspace…** (a folder, below) and **Delete**; a project's row adds the project actions below.
+  project…** and **Share with workspace…** (a folder, below), **Add to shared folder…** and
+  **Delete**; a project's row adds the project actions below.
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.
 - **Add to project** on a file (or on an artifact) copies it into a project you can edit.
 - **Promote to project…** on a My files folder's **⋯** menu (team admins and contributors) turns the
   folder into a new project you own, as its first commit. Everyone in the workspace can read it then;
   like **Share with workspace…**, the dialog says how many files move and names hidden ones.
 - **Share with workspace…** beside it turns the folder into a [shared folder](#share-a-folder).
+- **Add to shared folder…** puts a file or folder into a shared folder that exists, as
+  [dragging it there](#add-files-from-my-files) does.
 
 Your files are kept while your sandbox sleeps and come back when it wakes.
 
@@ -104,7 +107,8 @@ If you can edit a shared folder, you change its files where you see them, as in 
 [saves directly](#save-directly): **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly)
 saves for everyone; **Rename**, **Move to…** and **Delete** are in the **⋯** menu of its files and
 the folders inside it; **Upload a file to** and **New folder in** are in the **My Files** header while
-the folder is selected. Files can't be dragged onto a shared folder in the rail yet. If you can only
+the folder is selected. Files dragged from your computer onto the folder, or a folder inside it, are
+uploaded there. If you can only
 read it, its files open read-only. If you lose the right to edit, or the folder is archived, while you
 have unsaved changes, your text stays in the tab: **Save As** keeps a copy in My files.
 
@@ -131,6 +135,34 @@ limits first (1,000 files, 50 MiB a file, the workspace's [storage](storage-limi
 can't go along, it names the file and changes nothing. Sharing a folder is refused while the
 workspace is under a legal hold, or while the folder has a conflict copy. Agents can't promote or
 share a folder or copy a project this way: only you can.
+
+### Add files from My files
+
+Drag a file or folder from **My Files** in the Workspace Rail onto a shared folder you can edit, or
+onto a folder inside it. With the keyboard or on a touch screen, choose **Add to shared folder…** in its **⋯**
+menu and pick the folder. A project that [saves directly](#save-directly) takes the same drop, and
+**Move to…** into either one asks the same questions.
+
+Nothing happens until you answer the dialog. It says that everyone in the workspace will be able to
+read the files, how many there are, and which hidden ones go along. If files are added or removed while
+the dialog is open, nothing is shared and it shows the new list first. **Share with workspace…** and
+**Promote to project…** do the same.
+
+- **Copy** leaves the originals in My files. **Move** takes them out of My files once the shared
+  version is saved. Move isn't offered while a legal hold keeps your files. Open tabs follow a moved
+  file, with any unsaved text. If the file it replaces is open with unsaved text of its own, both tabs
+  stay, and the moved file's says that it is no longer in your files.
+- If a name is **already taken**, choose **Save under a new name** (an unused one is filled in) or
+  **Overwrite**, for each file or for all of them. Names that differ only in capitals or in how an
+  accent is stored count as the same. An overwritten version stays in **History**, where you can
+  restore it. If someone changes one of those files before you finish, you are asked again about
+  that file.
+- **Cancel** changes nothing.
+
+Everything you drop becomes one version, or nothing is saved: up to 1,000 files at once, within the
+limits below. A folder you can only read refuses the files and says why. Only files and folders of
+My files can be added this way, so not another shared folder's files. Agents can't do this; they
+save to a shared folder with their own tool.
 
 ### Who can read and edit
 
@@ -176,7 +208,8 @@ copies nothing: everyone keeps working with the same files.
   project can have 10 folders. A project's folders can't be taken off one conversation.
 
 In the rail, a project's folders are inside it, after its own files, with the mark **attached**. They
-are links: opening one shows the same files as the **Shared Folders** section. A green dot marks the
+are links: opening one shows the same files as the **Shared Folders** section. Files can be
+dragged onto them there too. A green dot marks the
 folders the conversation on screen can use. With two conversations side by side, the rail shows and
 changes the one you last clicked in.
 

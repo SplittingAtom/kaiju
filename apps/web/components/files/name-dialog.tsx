@@ -9,7 +9,7 @@ import { nameProblem, PROMOTE_NAME_MAX } from "../../lib/projects/promote";
 const BUTTON = "rounded-md border px-2 py-0.5 text-xs disabled:opacity-50";
 
 /** Nobody sees the dialog: its rail is collapsed or its drawer closed, where it stays mounted. */
-const outOfSight = (el: HTMLElement) =>
+export const outOfSight = (el: HTMLElement) =>
   el.closest("[hidden]") !== null || el.checkVisibility?.() === false;
 
 /**

@@ -10,6 +10,8 @@
 import { useMemo, useState } from "react";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
+import { isMyFile } from "../../lib/files/format";
+import { baseName, joinPath } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import {
   PROJECTS_FILTER_AT,
@@ -17,6 +19,7 @@ import {
   sharedFolderRows,
 } from "../../lib/projects/files-panel";
 import {
+  editsDirectly,
   effectiveRole,
   isProjectFolder,
   mayEdit,
@@ -27,6 +30,7 @@ import {
 import { isProjectOnly, type ConversationFolder } from "../../lib/folders/conversation-folders";
 import type { MenuBindings } from "../../lib/shell/menu";
 import { rowBindings } from "../files/file-row-menus";
+import { ONLY_MY_FILES } from "../files/file-tree-actions";
 import type { RowDecoration, TreeActions } from "../files/file-tree";
 import type { useFileActions } from "../files/use-file-actions";
 import type { FileTree } from "../files/use-file-tree";
@@ -61,6 +65,8 @@ export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null
     });
   }, [folders, held, loads, expanded, limits, filter, showAll]);
 
+  /** Folders the member may change. */
+  const editable = useMemo(() => [...(folders?.values() ?? [])].filter(editsDirectly), [folders]);
   const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
   /** In the member's sandbox, as far as their own listing says. */
   const isMounted = (path: string) => mountedSlugs.has(projectSlugOf(path) ?? "");
@@ -79,10 +85,19 @@ export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null
     count: ctx?.foldersStatus === "ready" ? shaped.total : null,
     folderOf,
     isMounted,
+    editable,
   };
 }
 
 export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
+
+/** Why the folder takes no files, if it doesn't. An archived one is still linked from its projects. */
+const refusalOf = (folder: Project): string | undefined =>
+  folder.archivedAt !== null
+    ? "This folder is archived, so it can't change."
+    : mayEdit(effectiveRole(folder))
+      ? undefined
+      : "You can read this folder, not change it.";
 
 const notHere = (name: string) =>
   `${name} isn't attached to this conversation, so its files can't be mentioned`;
@@ -119,7 +134,8 @@ function hereBindings(
 /**
  * What the section's rows do: open and read, the folder's page, and for members who can edit it the
  * file actions of a project that saves directly (KOBE-1203): rename, move and delete here, Upload and
- * New folder in My Files' header. Dragging is KOBE-1206.
+ * New folder in My Files' header. Rows of My Files and files from the computer are dropped on it
+ * (KOBE-1206).
  */
 export function folderTreeActions({
   work,
@@ -135,7 +151,15 @@ export function folderTreeActions({
   readonly work: FoldersInTree;
   readonly act: Pick<
     ReturnType<typeof useFileActions>,
-    "setDialog" | "download" | "copyPath" | "note" | "attachHere"
+    | "setDialog"
+    | "download"
+    | "copyPath"
+    | "note"
+    | "move"
+    | "uploadInto"
+    | "askToAdd"
+    | "refuseRow"
+    | "attachHere"
   >;
   /** Slugs whose files the member may change (`WorkspaceProjects.writable`). */
   readonly checkedOut: ReadonlySet<string> | undefined;
@@ -148,7 +172,6 @@ export function folderTreeActions({
   /** The conversation on screen; null outside the chat. */
   readonly here?: FoldersHere | null;
 }): TreeActions {
-  const nothing = () => undefined;
   const mentionRefusal = (path: string) => {
     const folder = work.folderOf(path);
     return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
@@ -160,19 +183,25 @@ export function folderTreeActions({
     onOpenFile,
     onRename: rename,
     onDelete: remove,
-    onMove: nothing,
-    onUpload: nothing,
-    noDrops: true,
+    onMove: (row, folder) =>
+      void act.move(row.path, joinPath(folder, baseName(row.path)), "Moved", row.type),
+    onUpload: (folder, items) => void act.uploadInto(folder, items),
+    receives: (row, path) => {
+      const folder = work.folderOf(path);
+      if (folder === undefined) return undefined;
+      const refusal = refusalOf(folder);
+      if (refusal !== undefined) return { refusal };
+      if (projectSlugOf(row.path) === folder.slug) return "move";
+      return isMyFile(row.path) ? "add" : { refusal: ONLY_MY_FILES };
+    },
+    onAdd: (row, folder) => act.askToAdd(row, folder, "folders"),
+    onRefusedRow: act.refuseRow,
     checkedOut,
     mentionRefusal,
     onRefusedDrop: act.note,
     dropRefusal: (path) => {
       const folder = work.folderOf(path);
-      if (folder === undefined) return undefined;
-      if (folder.archivedAt !== null) return "This folder is archived, so it can't change.";
-      return mayEdit(effectiveRole(folder))
-        ? `Files can't be dropped on ${folder.name} yet: select it, then use Upload.`
-        : "You can read this folder, not change it.";
+      return folder && refusalOf(folder);
     },
     decorate: (entry): RowDecoration | undefined => {
       if (!isProjectFolder(entry.path)) return undefined;
@@ -234,7 +263,19 @@ export function withFolderLinks(
     ...projects,
     onOpenFile: (entry) => of(entry.path).onOpenFile?.(entry),
     bindings: (entry) => of(entry.path).bindings(entry),
-    noDrops: (path) => work.folderOf(path) !== undefined,
+    onMove: (row, folder) => of(folder).onMove(row, folder),
+    onUpload: (folder, items) => of(folder).onUpload(folder, items),
+    receives: (row, folder, own) => {
+      if (of(folder) === folders) return folders.receives?.(row, folder, own);
+      // A file of a shared folder stays in it, as when it is dragged from the other section.
+      const linked = of(row.path) === folders;
+      return (
+        projects.receives?.(row, folder, own && !linked) ??
+        (linked ? { refusal: ONLY_MY_FILES } : undefined)
+      );
+    },
+    // Shown where it was dropped, not in the other section.
+    onAdd: (row, folder) => projects.onAdd?.(row, folder),
     dropRefusal: (path) => of(path).dropRefusal?.(path),
     mentionRefusal: (path) => of(path).mentionRefusal?.(path),
     decorate: (entry) => {
