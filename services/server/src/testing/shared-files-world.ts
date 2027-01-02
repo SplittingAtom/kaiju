@@ -4,6 +4,7 @@ import { CAPABILITY_PROJECTS, CAPABILITY_SHARED_FILE_TOOLS } from "@kaiju/protoc
 import type { ServerToSandboxFrame } from "@kaiju/protocol/sandbox-wire";
 import { approvalKeyring } from "../approvals/index.js";
 import { createApp } from "../app.js";
+import { delegationEnv } from "../kaiju-mcp/delegation.js";
 import { RawBody, TestBrowser } from "../testing/browser.js";
 import {
   EventStreamFixture,
@@ -23,6 +24,7 @@ export const fx = new EventStreamFixture();
 export const auth = new FakeSandboxAuth();
 export const objects = new MemoryObjects();
 export const PREFIX = "kaiju/";
+const JSON_TYPE = "application/json";
 export const silent = { error: () => {}, warn: () => {}, info: () => {} };
 export const sandboxes: FakeSandbox[] = [];
 let listener: Awaited<ReturnType<typeof sandboxListener>>;
@@ -66,6 +68,45 @@ export function browserFor(p: Person, team: string): TestBrowser {
   for (const [k, v] of p.browser.cookies) b.cookies.set(k, v);
   b.team = team;
   return b;
+}
+
+/** Every route and middleware of the app, for a test that tries them all. */
+export const appRoutes = () => app.routes;
+
+/** A request as the Kaiju tools make one: the member's delegated session in their own run. */
+export async function asAgent(
+  as: { readonly team: string; readonly userId: string; readonly runId: string },
+  method: string,
+  path: string,
+  body?: object,
+): Promise<{ readonly status: number; readonly json: any }> {
+  const { rows } = await fx.admin.query<{ thread_id: string }>(
+    `SELECT thread_id FROM runs WHERE id = $1`,
+    [as.runId],
+  );
+  const raw = body instanceof RawBody ? body : new RawBody(JSON.stringify(body ?? {}), JSON_TYPE);
+  const bytes = Buffer.from(raw.content);
+  const res = await app.request(
+    `${PUBLIC_URL}${path}`,
+    {
+      method,
+      headers: {
+        "content-type": raw.contentType,
+        "content-length": String(bytes.length),
+        "x-kaiju-team": as.team,
+      },
+      ...(method === "GET" ? {} : { body: bytes }),
+    },
+    delegationEnv({
+      userId: as.userId,
+      teamId: as.team,
+      runId: as.runId,
+      threadId: must(rows[0], "run").thread_id,
+      toolCallId: "call-1",
+    }),
+  );
+  const text = await res.text();
+  return { status: res.status, json: text === "" ? null : (JSON.parse(text) as unknown) };
 }
 
 export interface Place {

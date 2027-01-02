@@ -39,8 +39,9 @@ it is attached: by the user (**Shared folders** beside the message box), to the 
 My files folder into a project (**Promote to project…**) or into a shared folder (**Share with
 workspace…** on the folder's **⋯** menu), or copy a project's files to a new one (**Copy to a new
 shared folder…** on the project's). Only the user can add files of My files to a shared folder by
-dragging them there or with **Add to shared folder…**. You can't do any of these, so say where the
-action is. What you see of them:
+dragging them there or with **Add to shared folder…**. Only the user can create a shared folder, or go
+back to an earlier version in its **History**. You can't do any of these, so say where the action is.
+What you see of them:
 [Working in a sandbox](working-in-a-sandbox.md).
 
 **Uploads.** Files the user attached, at `/workspace/uploads/<thread>/<name>`. Read-only.
