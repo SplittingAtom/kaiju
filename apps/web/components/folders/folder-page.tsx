@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { projectPermissions, type ProjectEditAccess } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { wordedFolder, type FolderInput } from "../../lib/folders/api";
@@ -29,6 +29,8 @@ import { EditAccessField, FolderForm } from "./folder-form";
 import { FolderFiles } from "./folder-files";
 import { FolderUsedIn } from "./folder-used-in";
 import { useFoldersApi } from "./use-folders";
+
+const AttachToNew = lazy(() => import("./attach-to-new").then((m) => ({ default: m.AttachToNew })));
 
 const TABS = [
   ["files", "Files"],
@@ -173,6 +175,11 @@ export function FolderView({
               />
             </div>
           </Section>
+          {!archived && (
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <AttachToNew folder={folder} canManage={canManage} onChanged={onChanged} />
+            </Suspense>
+          )}
           <ProjectStorage project={folder} />
         </TabsContent>
       </Tabs>

@@ -66,13 +66,14 @@ export interface TreeActions {
   readonly checkedOut?: ReadonlySet<string> | undefined;
   /**
    * What a row dropped on `folder` does when that is not a move in this tree (KOBE-1206): `add` calls
-   * {@link onAdd}; a refusal is said when the member lets go there. `own`: the row is of this tree.
+   * {@link onAdd}; `move` is one from another tree that shows the same files (KOBE-1209); a refusal is
+   * said when the member lets go there. `own`: the row is of this tree.
    */
   receives?(
     row: Dragging,
     folder: string,
     own: boolean,
-  ): "add" | { readonly refusal: string } | undefined;
+  ): "add" | "move" | { readonly refusal: string } | undefined;
   /** A row of My files dropped on a shared folder, or a project that saves directly. */
   onAdd?(row: Dragging, folder: string): void;
   /** A row of this tree was let go over a folder that refuses it. */
@@ -403,8 +404,12 @@ function useDrag(actions: TreeActions) {
     const own = row.tree === tree;
     const answer = actions.receives?.(row, folder, own);
     row.refusal = typeof answer === "object" ? answer.refusal : undefined;
-    if (answer !== undefined) return answer === "add" ? "add" : undefined;
-    return own && canMoveInto(row.path, row.type, folder, actions.checkedOut) ? "move" : undefined;
+    if (answer === "add") return answer;
+    if (typeof answer === "object") return undefined;
+    const moves = own || answer === "move";
+    return moves && canMoveInto(row.path, row.type, folder, actions.checkedOut)
+      ? "move"
+      : undefined;
   };
   const handlers: DragHandlers = {
     start(e, { entry: { path, type } }) {

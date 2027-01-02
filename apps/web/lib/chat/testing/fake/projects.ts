@@ -125,6 +125,9 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
     })();
   }
+  if (area === "projects" && id && action === "folders") {
+    return k.attached.route("project", method, id, sub);
+  }
   if (area === "projects" && id === "from-folder" && action === "preview" && method === "GET") {
     const root = `${url.searchParams.get("path") ?? ""}/`;
     const files = [...k.workspaceFiles.keys()].filter((p) => p.startsWith(root));

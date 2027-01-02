@@ -187,10 +187,51 @@ A folder's page has five tabs:
   one** in the list.
 - **Used in**: the projects the folder is attached to. Conversations are never listed, because they
   are private.
-- **Settings**: the name, the description and the storage the folder uses.
+- **Settings**: the name, the description,
+  [**Attach to new conversations**](#give-a-folder-to-every-new-conversation) and the storage the
+  folder uses.
 
 Members who cannot edit see the same page without the actions that change something. An archived
 folder is read-only for everyone; **Show archived folders** on the list shows them.
+
+### Attach a shared folder
+
+The agent reads a shared folder once it is attached to the conversation or to its project. Attaching
+copies nothing: everyone keeps working with the same files.
+
+- **To a conversation**: press **Shared folders** (the folders icon) beside the message box and tick
+  the folders, before the first message or later. Or open the **⋯** menu of a folder in the rail and
+  choose **Attach to this conversation** or **Detach from this conversation**. Only the
+  conversation's owner can do this; anyone else who reads it sees the names of its folders. A
+  conversation can have 10 folders of its own, and your conversations together can use 20.
+- **To a project**: on the project's page, under **Shared folders**, press **Attach a folder**. Every
+  conversation in the project can read it. Owners, editors and team admins can attach and detach; a
+  project can have 10 folders. A project's folders can't be taken off one conversation.
+
+In the rail, a project's folders are inside it, after its own files, with the mark **attached**. They
+are links: opening one shows the same files as the **Shared Folders** section. A green dot marks the
+folders the conversation on screen can use. With two conversations side by side, the rail shows and
+changes the one you last clicked in.
+
+If a folder is ticked but the agent can't read it, the list says why. You may have too many shared
+folders open: take some off other conversations. Or the folders every new conversation gets are too
+large together: untick the folder, then tick it again to use it in this conversation.
+
+An archived folder stays where it is attached, and can't be attached anywhere new.
+
+### Give a folder to every new conversation
+
+A folder's owners and team admins can press **Attach to new conversations…** in the folder's
+**Settings**. From then on, every new conversation of everyone in the workspace starts with the
+folder. Conversations that exist already and scheduled runs don't change.
+
+Before your first message, these folders show above the message box: press **×** on one to leave it
+out of this conversation. You can also untick it later.
+
+At most 5 folders can be attached to new conversations, and they can only hold a limited amount
+together, because every member's sandbox gets a copy. When there are 5 already, you choose which one
+to replace: owners can replace their own folders, team admins any. **Stop attaching to new
+conversations** ends it; conversations that have the folder keep it.
 
 ## Work on a project in a conversation
 

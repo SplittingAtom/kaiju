@@ -163,7 +163,7 @@ export function treeActions({
       if (work.projectOf(folder)?.kind !== "direct") return undefined;
       return isMyFile(row.path) ? ("add" as const) : { refusal: ONLY_MY_FILES };
     },
-    onAdd: act.askToAdd,
+    onAdd: (row: Dragging, folder: string) => act.askToAdd(row, folder, "projects"),
     bindings: (entry: FileEntry): MenuBindings => {
       const own = actions.bindings(entry);
       const project = isProjectFolder(entry.path) ? work.projectOf(entry.path) : undefined;

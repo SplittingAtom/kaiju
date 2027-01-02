@@ -14,10 +14,12 @@ import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/d
 import { COPIED, type DirectTarget } from "../../lib/projects/direct-files-api";
 import { conflictOf } from "../../lib/projects/direct-save";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
+import { visible } from "../../lib/security/visible";
 import { toast } from "../../lib/ui/toast";
 import type { ProjectRef } from "../projects/project-work";
 import type { AddedFiles } from "./add-to-folder-dialog";
 import { where } from "./file-browser-parts";
+import type { Which } from "./use-tree-focus";
 import type { FileTree } from "./use-file-tree";
 
 const COPY_FAILED = {
@@ -43,6 +45,8 @@ export type Dialog =
       readonly kind: "add";
       readonly entry: Pick<FileEntry, "name" | "path" | "type">;
       readonly into?: DirectTarget | undefined;
+      /** The tree it was dropped in: a shared folder's rows are in two (KOBE-1209). */
+      readonly tree?: Which | undefined;
     }
   | null;
 
@@ -61,6 +65,7 @@ export function useFileActions({
   onMoved,
   onPromoted,
   onMoveHere,
+  conversationName = "this conversation",
   onWritten,
   onFolderMade,
 }: {
@@ -68,11 +73,13 @@ export function useFileActions({
   readonly tree: Pick<FileTree, "reveal" | "moved" | "reloadAll">;
   readonly mentionRefusal: (path: string) => string | undefined;
   readonly retryProjects: () => void;
-  readonly focusRow: (path: string) => void;
+  readonly focusRow: (path: string, tree?: Which) => void;
   readonly onMention: ((entry: FileEntry) => string | undefined) | undefined;
   readonly onMoved: ((from: string, to: string) => void) | undefined;
   readonly onPromoted: ((project: ProjectRef) => void) | undefined;
   readonly onMoveHere: ((project: ProjectRef) => Promise<string | undefined>) | undefined;
+  /** The conversation the rail acts on, for what it says it did. */
+  readonly conversationName?: string | undefined;
   /** A change went through: what was read before it is old. */
   readonly onWritten?: (() => void) | undefined;
   /** A shared folder was made, from `from` of My files or from a project (KOBE-1205). */
@@ -145,11 +152,15 @@ export function useFileActions({
   };
 
   /** Into a shared folder or a project that saves directly: the dialog asks before anything goes. */
-  const askToAdd = (row: Pick<FileEntry, "path" | "type">, folder: string) => {
+  const askToAdd = (
+    row: Pick<FileEntry, "path" | "type">,
+    folder: string,
+    tree: Which = "folders",
+  ) => {
     const into = api.direct?.targetOf(folder);
     if (into === undefined) return;
     start();
-    setDialog({ kind: "add", entry: { ...row, name: baseName(row.path) }, into });
+    setDialog({ kind: "add", entry: { ...row, name: baseName(row.path) }, into, tree });
   };
 
   const move = async (
@@ -337,7 +348,7 @@ export function useFileActions({
     );
     if (mode === "move") reveal(parentPath(entry.path));
     reveal(folder);
-    focusRow(to);
+    focusRow(to, (dialog?.kind === "add" && dialog.tree) || "folders");
   };
 
   /** A row let go over a folder that doesn't take it: said where it is seen. */
@@ -351,7 +362,25 @@ export function useFileActions({
     if (refused !== undefined) {
       return setActionError({ status: 0, code: "client_error", message: refused });
     }
-    setNotice(`Moved this conversation to ${ref.name}`);
+    setNotice(`Moved ${conversationName} to ${ref.name}`);
+  };
+
+  /** A shared folder attached to or taken off the conversation on screen (KOBE-1209). */
+  const attachHere = async (
+    folder: Pick<Project, "id" | "name">,
+    attach: boolean,
+    set: ((folderId: string, attach: boolean) => Promise<string | undefined>) | undefined,
+  ) => {
+    start();
+    const refused = await set?.(folder.id, attach);
+    if (refused !== undefined) {
+      return setActionError({ status: 0, code: "client_error", message: refused });
+    }
+    setNotice(
+      attach
+        ? `Attached ${visible(folder.name)} to ${conversationName}`
+        : `Detached ${visible(folder.name)} from ${conversationName}`,
+    );
   };
 
   /** A note instead of an action (a refused drop, a file that opens nowhere). */
@@ -384,6 +413,7 @@ export function useFileActions({
     filesAdded,
     refuseRow,
     moveHere,
+    attachHere,
     note,
   };
 }

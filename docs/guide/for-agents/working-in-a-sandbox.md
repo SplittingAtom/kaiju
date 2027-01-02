@@ -482,7 +482,7 @@ To save with `save_shared_files`:
 - **`changed`**: someone changed a file since you read it, and nothing was saved. Read it again in
   the folder, merge your changes into what is there now, and call again with the new hash.
 - **`not_attached`, `read_only`, `archived`**: you can't save there. Only the user can attach a
-  folder or get access; tell them, and do not try another way.
+  folder (**Shared folders** beside the message box) or get access; tell them, and do not try another way.
 - **`too_many_waiting`**: too many of these calls already wait for the user, maybe in another of their
   conversations. Do not retry; tell the user to answer those cards first.
 

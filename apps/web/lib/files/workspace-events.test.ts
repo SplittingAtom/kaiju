@@ -36,12 +36,14 @@ let feed: WorkspaceEventFeed;
 let heard: WorkspaceMoved[];
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
   sources = [];
   heard = [];
   probe = () => Promise.resolve(true);
   feed = new WorkspaceEventFeed({
     teamId: TEAM,
     debounceMs: 100,
+    spreadMs: 1_000,
     reopenDelaysMs: [1_000, 5_000],
     probe: () => probe(),
     eventSource: (url) => {
@@ -54,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   feed.dispose();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const listen = () => feed.subscribe((moved) => heard.push(moved));
@@ -84,14 +87,14 @@ describe("workspace event feed (KOBE-599)", () => {
     await vi.advanceTimersByTimeAsync(99);
     expect(heard).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
-    expect(heard).toEqual([{ files: true, projects: true }]);
+    expect(heard).toEqual([{ files: true, projects: true, folders: true }]);
     // Same versions again (a hint that changed nothing for us): nothing.
     s.send("workspace.changed", v(3, "b"));
     await vi.advanceTimersByTimeAsync(200);
     expect(heard).toHaveLength(1);
     s.send("workspace.changed", v(3, "c"));
     await vi.advanceTimersByTimeAsync(100);
-    expect(heard.at(-1)).toEqual({ files: false, projects: true });
+    expect(heard.at(-1)).toEqual({ files: false, projects: true, folders: true });
   });
 
   it("drops malformed messages", async () => {
@@ -114,7 +117,7 @@ describe("workspace event feed (KOBE-599)", () => {
     expect(sources).toHaveLength(2);
     src(1).send("workspace.state", v(4));
     await vi.advanceTimersByTimeAsync(100);
-    expect(heard).toEqual([{ files: true, projects: false }]);
+    expect(heard).toEqual([{ files: true, projects: false, folders: false }]);
   });
 
   it("stops for good when the page's team is no longer the active one", async () => {
@@ -134,5 +137,24 @@ describe("workspace event feed (KOBE-599)", () => {
     src(1).send("workspace.state", v(7));
     await vi.advanceTimersByTimeAsync(200);
     expect(heard).toEqual([]);
+  });
+
+  it("waits a random moment before a project change, but not for the member's files (KOBE-1209)", async () => {
+    vi.mocked(Math.random).mockReturnValue(0.5);
+    listen();
+    const s = src(0);
+    s.send("workspace.state", v(1, "a.x"));
+    s.send("workspace.changed", v(1, "b.x"));
+    await vi.advanceTimersByTimeAsync(599);
+    expect(heard).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(heard).toEqual([{ files: false, projects: true, folders: false }]);
+    s.send("workspace.changed", v(1, "b.y"));
+    await vi.advanceTimersByTimeAsync(50);
+    s.send("workspace.changed", v(2, "b.y"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(heard.slice(1)).toEqual([{ files: true, projects: true, folders: true }]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(heard).toHaveLength(2);
   });
 });

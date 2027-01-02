@@ -410,6 +410,88 @@ describe("what is refused (ac-6)", () => {
   });
 });
 
+/** KOBE-1209: the folder's rows are also inside each project it is attached to. */
+describe("a shared folder shown inside a project", () => {
+  const refusal = () =>
+    toasts.error.mock.calls.map(([, o]) => (o as { description: string }).description);
+  let notes: { readonly id: string } & FakeDirectProject;
+  async function withLink() {
+    notes = fake.addDirectProject("Notes");
+    put("projects/notes/own.md", "own");
+    fake.attached.attachToProject(notes.id, brand.id);
+    const { user } = await mount();
+    await user.click(await row("Notes", "Projects"));
+    const link = await row("Brand", "Projects");
+    await row("old", "Projects");
+    return { user, link };
+  }
+
+  it("takes files of My files, and the focus goes to them there", async () => {
+    const { link } = await withLink();
+    expect(drag(await row("todo.md"), link)).toBe(true);
+    await press(await dialog("Add todo.md to Brand"), "Copy");
+    await closed();
+    expect(text("projects/brand/todo.md")).toBe("todo");
+    await waitFor(async () =>
+      expect(document.activeElement).toBe(await row("todo.md", "Projects")),
+    );
+    // Dropped in the other section, the focus goes there, wherever the member was before.
+    drag(await row("docs"), await row("Brand", "Shared folders"));
+    await press(await dialog("Add docs to Brand"), "Copy");
+    await closed();
+    await waitFor(async () =>
+      expect(document.activeElement).toBe(await row("docs", "Shared folders")),
+    );
+  });
+
+  it("takes files from the computer", async () => {
+    await withLink();
+    const dataTransfer = transfer([new File(["n"], "new.md")]);
+    const old = await row("old", "Projects");
+    expect(fireEvent.dragOver(old, { dataTransfer })).toBe(false); // taken
+    fireEvent.drop(old, { dataTransfer });
+    await waitFor(() => expect(text("projects/brand/old/new.md")).toBe("n"));
+  });
+
+  it("its files move inside it, also between the two sections, and not to the project", async () => {
+    await withLink();
+    expect(drag(await row("plan.md", "Projects"), await row("Notes", "Projects"))).toBe(false);
+    expect(drag(await row("own.md", "Projects"), await row("Brand", "Projects"))).toBe(false);
+    const why = "Only files and folders of My files can be added here.";
+    expect(refusal()).toEqual([why, why]);
+    expect(drag(await row("plan.md", "Shared folders"), await row("old", "Projects"))).toBe(true);
+    await waitFor(() => expect(text("projects/brand/old/plan.md")).toBe("theirs"));
+    expect(text("projects/notes/own.md")).toBe("own");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("refuses with the reason when it is archived or can only be read", async () => {
+    const project = fake.projects.find((p) => p.id === brand.id);
+    for (const [change, why] of [
+      [{ archived_at: "2026-12-01T00:00:00Z" }, "This folder is archived, so it can't change."],
+      [{ archived_at: null, my_role: "reader" }, "You can read this folder, not change it."],
+    ] as const) {
+      Object.assign(project ?? {}, change);
+      notes = fake.addDirectProject(`Notes ${why.length}`);
+      fake.attached.attachToProject(notes.id, brand.id);
+      render(
+        <IconActionProvider>
+          <WorkspaceProjectsProvider teamId={fake.teamId} fetchFn={fetchFn}>
+            <Harness />
+          </WorkspaceProjectsProvider>
+        </IconActionProvider>,
+      );
+      await userEvent.setup().click(await row(`Notes ${why.length}`, "Projects"));
+      toasts.error.mockClear();
+      expect(drag(await row("todo.md"), await row("Brand", "Projects"))).toBe(false);
+      expect(refusal()).toEqual([why]);
+      cleanup();
+      localStorage.clear();
+      sessionStorage.clear();
+    }
+  });
+});
+
 describe("other ways in", () => {
   it("files from the computer are uploaded there, as one version", async () => {
     await mount();

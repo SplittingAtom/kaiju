@@ -6,8 +6,11 @@
  * until then the rail shows the first line of its first message (kept in the session only).
  */
 import type { RemoteThreadListAdapter } from "@assistant-ui/react";
+import { ATTACHED_FOLDERS_MAX } from "@kaiju/protocol";
 import type { ApiError, ApiResult } from "../api/client";
-import type { ChatSession, DraftProjectIssue } from "./session";
+import { NEW_DRAFT } from "./attachments";
+import type { DraftProjectIssue } from "./new-drafts";
+import type { ChatSession } from "./session";
 import { activityOfSummary } from "./thread-activity";
 import { placementCustom } from "./thread-groups";
 import type { ThreadSummary } from "./types";
@@ -64,6 +67,8 @@ export interface ThreadListAdapterOptions {
    * (403, 404) means it will not open; anything else (status 0 for the network, 5xx) may pass.
    */
   readonly onFetchFailed?: (threadId: string, error: ApiError) => void;
+  /** The draft its new conversations are created from: the pane's own (`newDraftKey`). */
+  readonly newDraft?: string;
 }
 
 /** The read of a thread answered: no such thread in the active Workspace for this member. */
@@ -82,9 +87,26 @@ function projectIssueOf(err: unknown): DraftProjectIssue | null {
   return gone ? { kind: "unusable", message: apiError.message } : null;
 }
 
+/** Refusals of a creation because of a shared folder of the draft (KOBE-1209), not its project. */
+const FOLDER_REFUSALS: Readonly<Record<string, string | undefined>> = {
+  folder_archived:
+    "A shared folder you attached is archived. Take it off to start this conversation.",
+  not_a_folder:
+    "One of the attached folders can't be used. Take it off to start this conversation.",
+  not_found:
+    "A shared folder you attached was deleted. Send your message again to start without it.",
+};
+
+function folderIssueOf(err: unknown, sent: readonly string[]): string | null {
+  const apiError = err instanceof ChatApiError ? err.apiError : undefined;
+  if (apiError === undefined || sent.length === 0) return null;
+  if (apiError.code === "folder_limit") return apiError.message;
+  return FOLDER_REFUSALS[apiError.code] ?? null;
+}
+
 export function createThreadListAdapter(
   session: ChatSession,
-  { onError, onFetchFailed }: ThreadListAdapterOptions,
+  { onError, onFetchFailed, newDraft = NEW_DRAFT }: ThreadListAdapterOptions,
 ): RemoteThreadListAdapter {
   const api = session.api;
   const unwrap = async <T>(call: Promise<ApiResult<T>>): Promise<T> => {
@@ -175,12 +197,23 @@ export function createThreadListAdapter(
       const model = session.takeNextModel();
       const thinking = session.takeNextThinking();
       const agent = session.takeNextAgent();
-      const projectId = session.takeNextProject();
       const provisional = session.takeNextTitle();
+      const testChat = test !== undefined || skillDraftId !== undefined;
       // KOBE-451 review MEDIUM-3: connectors turned off before the first message; never for a
       // test chat (the server refuses them there). Taken: the next new conversation starts on.
-      const off =
-        test === undefined && skillDraftId === undefined ? session.draftConnectors.take() : [];
+      const off = testChat ? [] : session.draftConnectors.take();
+      // KOBE-1209: created with the folders the member saw: one marked since then is not among
+      // them. A test chat shows none, and a list not read yet says nothing: the server adds all.
+      const composer = session.composerTexts.showing(newDraft);
+      const sent = session.drafts.send(newDraft);
+      const { projectId, added, removed } = sent.draft;
+      const { marked } = sent;
+      // What the member ticked goes by itself, also when it is marked: the mark may end before the
+      // server creates this. At most as many as it takes, those that are not marked first.
+      const isMarked = (id: string) => marked?.includes(id) === true;
+      const ticked = [...added.filter((id) => !isMarked(id)), ...added.filter(isMarked)];
+      const folderIds = testChat ? [] : ticked.slice(0, ATTACHED_FOLDERS_MAX);
+      const markedIds = testChat ? undefined : marked?.filter((id) => !removed.includes(id));
       const created = await unwrap(
         api.createThread(
           // Untitled on purpose: the server titles it after the first answer (KOBE-219).
@@ -196,14 +229,23 @@ export function createThreadListAdapter(
           thinking,
           skillDraftId,
           off,
+          folderIds,
+          markedIds,
         ),
       ).catch((err: unknown) => {
-        // A refused creation gives the draft its off connectors back.
-        for (const id of off) session.draftConnectors.set(id, false);
-        // NC5: the draft keeps its project, and the control says why it was refused.
-        if (projectId !== null) session.refuseDraftProject(projectId, projectIssueOf(err));
+        // NC5: the draft keeps its project and folders, and says why it was refused.
+        const folders = folderIssueOf(err, folderIds);
+        const project = projectId === null || folders !== null ? null : projectIssueOf(err);
+        // A draft the member has left meanwhile stays gone: its choices are not the next one's.
+        if (sent.refused({ project, folders })) {
+          for (const id of off) session.draftConnectors.set(id, false);
+        }
         throw err;
       });
+      sent.created(
+        created.threadId,
+        (draft) => composer !== undefined && session.composerTexts.showing(draft) === composer,
+      );
       session.setProvisionalTitle(created.threadId, provisional);
       session.seed(created);
       return { remoteId: created.threadId, externalId: undefined };
