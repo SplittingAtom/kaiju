@@ -131,6 +131,15 @@ const press = async (d: Dialog, name: string) => {
 };
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
+const choose = async (name: string, item: string) => {
+  const user = userEvent.setup();
+  (await row(name)).focus();
+  await user.keyboard("{Shift>}{F10}{/Shift}");
+  const menu = within(await screen.findByRole("menu", { name: `Actions for ${name}` }));
+  await user.click(menu.getByRole("menuitem", { name: item }));
+  return user;
+};
+
 describe("a drop on a shared folder", () => {
   it("asks Copy or Move and says who can read; Cancel and Escape change nothing (ac-1)", async () => {
     const { user, view } = await mount();
@@ -492,6 +501,70 @@ describe("a shared folder shown inside a project", () => {
   });
 });
 
+describe("an archived folder (KOBE-1210)", () => {
+  const why = "This folder is archived, so it can't change.";
+  const refusal = () =>
+    toasts.error.mock.calls.map(([, o]) => (o as { description: string }).description);
+
+  it("takes nothing and gives nothing away, and is no place to add to", async () => {
+    Object.assign(fake.projects.find((p) => p.id === brand.id) ?? {}, {
+      archived_at: "2026-12-01T00:00:00Z",
+    });
+    fake.addSharedFolder("Assets");
+    const notes = fake.addDirectProject("Notes");
+    fake.attached.attachToProject(notes.id, brand.id);
+    render(
+      <IconActionProvider>
+        <WorkspaceProjectsProvider teamId={fake.teamId} fetchFn={fetchFn}>
+          <Harness />
+        </WorkspaceProjectsProvider>
+      </IconActionProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await row("Notes", "Projects"));
+    const link = await row("Brand", "Projects");
+    within(link).getByText("attached, archived");
+    await user.click(link);
+    const [old, plan] = [await row("old", "Projects"), await row("plan.md", "Projects")];
+    const before = [...fake.workspaceFiles.keys()].sort();
+
+    for (const [from, to] of [
+      [await row("todo.md"), link],
+      [await row("docs"), old],
+      [plan, old],
+    ] as const) {
+      toasts.error.mockClear();
+      expect(drag(from, to)).toBe(false);
+      expect(refusal()).toEqual([why]);
+    }
+    for (const to of [
+      await row("Notes", "Projects"),
+      await row("Assets", "Shared folders"),
+      await row("docs"),
+    ]) {
+      expect(drag(plan, to)).toBe(false);
+    }
+    const files = transfer([new File(["n"], "new.md")]);
+    fireEvent.dragOver(old, { dataTransfer: files });
+    fireEvent.drop(old, { dataTransfer: files });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect([...fake.workspaceFiles.keys()].sort()).toEqual(before);
+    expect(brand.added).toEqual([]);
+
+    await user.click(within(plan).getByRole("button", { name: "Actions for plan.md" }));
+    const menu = within(await screen.findByRole("menu", { name: "Actions for plan.md" }));
+    for (const item of menu.queryAllByRole("menuitem", { name: /^(Rename|Move to|Delete)/ })) {
+      expect(item.getAttribute("aria-disabled")).toBe("true");
+    }
+    await user.keyboard("{Escape}");
+
+    await choose("todo.md", "Add to shared folder…");
+    const d = await dialog("Add todo.md to a shared folder");
+    const pick = d.getByRole<HTMLSelectElement>("combobox", { name: "Shared folder" });
+    expect([...pick.options].map((o) => o.text)).toEqual(["Assets"]);
+  });
+});
+
 describe("other ways in", () => {
   it("files from the computer are uploaded there, as one version", async () => {
     await mount();
@@ -512,15 +585,6 @@ describe("other ways in", () => {
     await closed();
     expect(notes.added).toHaveLength(1);
   });
-
-  const choose = async (name: string, item: string) => {
-    const user = userEvent.setup();
-    (await row(name)).focus();
-    await user.keyboard("{Shift>}{F10}{/Shift}");
-    const menu = within(await screen.findByRole("menu", { name: `Actions for ${name}` }));
-    await user.click(menu.getByRole("menuitem", { name: item }));
-    return user;
-  };
 
   it("Add to shared folder… picks a folder, then is the same dialog (ac-7)", async () => {
     fake.addSharedFolder("Assets");

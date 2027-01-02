@@ -20,6 +20,7 @@ import {
 } from "../../lib/projects/files-panel";
 import {
   editsDirectly,
+  FOLDER_ARCHIVED,
   effectiveRole,
   isProjectFolder,
   mayEdit,
@@ -94,7 +95,7 @@ export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
 /** Why the folder takes no files, if it doesn't. An archived one is still linked from its projects. */
 const refusalOf = (folder: Project): string | undefined =>
   folder.archivedAt !== null
-    ? "This folder is archived, so it can't change."
+    ? FOLDER_ARCHIVED
     : mayEdit(effectiveRole(folder))
       ? undefined
       : "You can read this folder, not change it.";

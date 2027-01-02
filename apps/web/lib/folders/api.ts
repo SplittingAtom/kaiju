@@ -4,6 +4,7 @@
  * APIs; here are the calls only folders need: their list, creating and editing one, where it is used,
  * and saving directly (`packages/protocol/src/project-saves.ts`): each call is one version.
  */
+import { FOLDER_ARCHIVED } from "../projects/workspace";
 import type { ProjectEditAccess } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 import type { FolderPreview, Project } from "../projects/api";
@@ -143,7 +144,7 @@ export function describeFolderError(error: Pick<ApiError, "status" | "code" | "m
     case "forbidden":
       return "You can read this folder, not change it.";
     case "archived":
-      return "This folder is archived, so it can't change.";
+      return FOLDER_ARCHIVED;
     case "project_in_use":
       return "Only an empty folder can be deleted. Delete what is in it first.";
     case "already_exists":

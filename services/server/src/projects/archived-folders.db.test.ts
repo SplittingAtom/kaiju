@@ -1,5 +1,5 @@
 import pg from "pg";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { folderUseChangedErrorSchema, folderUsedInResponseSchema } from "@kaiju/protocol";
 import type { TestBrowser } from "../testing/browser.js";
 import {
@@ -18,6 +18,7 @@ import {
   audits,
   fx,
   multipart,
+  objects,
   projectUpload,
   rows,
   seqs,
@@ -236,6 +237,108 @@ describe("an archived folder (ac-1, ac-2)", () => {
       archived_at: null,
       description: "Back",
     });
+  });
+});
+
+describe("dragging files, with an archived folder (KOBE-1206)", () => {
+  const addUrl = () => `${url}/add-from-my-files`;
+  const mine = async (b: TestBrowser) => {
+    const { entries } = (await b.get("/v1/workspace/files?path=")).json as {
+      entries: { path: string }[];
+    };
+    return entries.map((e) => e.path).filter((p) => p.endsWith(".md"));
+  };
+  const code = (res: { status: number; json: unknown }) => [
+    res.status,
+    (res.json as { code?: string }).code,
+  ];
+  const told = async () => {
+    const res = await w.as.admin.post(`${addUrl()}/preview`, { paths: ["mine.md"] });
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    return (res.json as { files_sha256: string }).files_sha256;
+  };
+  const add = (mode: string, files_sha256: string) =>
+    w.as.admin.post(addUrl(), { paths: ["mine.md"], mode, files_sha256 });
+
+  beforeEach(async () => {
+    await projectUpload(w.as.alice, w.folder.id, "a.md", "A");
+    await workspaceUpload(w.as.admin, "", "mine.md", "mine");
+  });
+
+  /** Nothing was saved, and the original is where it was. */
+  const unchanged = async () => {
+    expect(await filesOf(w.as.admin, w.folder.id)).toEqual({ "a.md": sha("A") });
+    expect(await seqs(w.folder.id)).toEqual([1]);
+    expect(await mine(w.as.admin)).toEqual(["mine.md"]);
+    expect(await audits(w.team, "workspace.file_deleted")).toEqual([]);
+  };
+
+  it.each(["copy", "move"])("archived after the preview: a %s is refused", async (mode) => {
+    const files = await told();
+    expect((await archive(w.as.alice)).status).toBe(200);
+    expect(code(await add(mode, files))).toEqual([409, "archived"]);
+    expect(code(await w.as.admin.post(`${addUrl()}/preview`, { paths: ["mine.md"] }))).toEqual([
+      409,
+      "archived",
+    ]);
+    await unchanged();
+  });
+
+  it.each(["copy", "move"])("archived while a %s is being saved: refused too", async (mode) => {
+    const files = await told();
+    const real = objects.put.bind(objects);
+    const spy = vi.spyOn(objects, "put").mockImplementation(async (key, body, size) => {
+      if (key.includes("/projects/") && (await folderNow()).archived_at === null) {
+        expect((await archive(w.as.alice)).status).toBe(200);
+      }
+      return real(key, body, size);
+    });
+    try {
+      expect(code(await add(mode, files))).toEqual([409, "archived"]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await folderNow()).archived_at).not.toBeNull();
+    await unchanged();
+  });
+
+  it("no file moves within it or out of it; a copy of one can go elsewhere", async () => {
+    const admin = w.as.admin;
+    const made = await admin.post("/v1/threads", { folder_ids: [w.folder.id] });
+    expect(made.status).toBe(201);
+    const other = (await admin.post("/v1/projects", { name: "Other", kind: "folder" })).json
+      .id as string;
+    expect((await archive(w.as.alice)).status).toBe(200);
+    await fx.replica(0).deps.projectMounts.reconcileUser(w.team, w.admin.id);
+    const here = `projects/${w.folder.slug}`;
+
+    const within = await saveAll(admin, w.folder.id, [
+      { op: "move", path: "a.md", base_sha256: sha("A"), to: "b.md" },
+    ]);
+    expect(code(within)).toEqual([409, "archived"]);
+    for (const [from, to] of [
+      [`${here}/a.md`, `${here}/b.md`],
+      [`${here}/a.md`, "a.md"],
+      ["mine.md", `${here}/mine.md`],
+    ]) {
+      expect(code(await admin.post("/v1/workspace/files/move", { from, to })), to).toEqual([
+        403,
+        "read_only",
+      ]);
+    }
+    await unchanged();
+
+    const copied = await saveAll(admin, other, [
+      {
+        op: "put",
+        path: "a.md",
+        base_sha256: null,
+        content: { from: "workspace_file", path: `${here}/a.md` },
+      },
+    ]);
+    expect(copied.status, JSON.stringify(copied.json)).toBe(200);
+    expect(await filesOf(admin, other)).toEqual({ "a.md": sha("A") });
+    await unchanged();
   });
 });
 
