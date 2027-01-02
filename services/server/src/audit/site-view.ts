@@ -358,6 +358,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "rows",
   "rule",
   "ruleId",
+  "ruleScope",
   "ruleSetVersion",
   "rules",
   "runKind",

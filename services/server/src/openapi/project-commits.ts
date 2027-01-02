@@ -244,7 +244,7 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
           ),
           "409": {
             description:
-              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, no_edit_access, archived, not_a_project_proposal; `marked_folder_full {limit_bytes}`: the folders marked Attach to new conversations would hold too much together.",
+              "`proposal_stale {head_seq}`: the file changed since the proposal; `proposal_not_allowed {reason}`: moved, detached (the shared folder is no longer attached to the conversation), no_edit_access, archived, not_a_project_proposal; `marked_folder_full {limit_bytes}`: the folders marked Attach to new conversations would hold too much together.",
             content: {
               "application/json": {
                 schema: {

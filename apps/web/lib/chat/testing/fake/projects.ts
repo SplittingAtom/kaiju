@@ -104,6 +104,10 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       projects: k.projects.filter((p) => (p["kind"] === "folder") === folders),
     });
   }
+  if (area === "projects" && id && action === undefined && method === "GET") {
+    const project = k.projects.find((p) => p.id === id);
+    return project ? json(200, project) : error(404, "not_found");
+  }
   if (area === "projects" && id === "from-folder" && method === "POST") {
     // Promote to project (KOBE-586): the folder's name makes the project; recorded in requests.
     const asked = body as { name?: unknown; kind?: unknown; path?: unknown } | undefined;

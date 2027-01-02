@@ -22,7 +22,8 @@ export type AgentToolOutcome =
       readonly code: string;
       readonly message: string;
       /** Set when the refusal is a security event the caller audits. */
-      readonly refusal?: "run_not_active" | "not_own_run" | "test_or_eval_thread";
+      readonly refusal?:
+        "run_not_active" | "not_own_run" | "not_interactive" | "test_or_eval_thread";
     };
 
 export const refused = (
@@ -41,10 +42,14 @@ export const refused = (
  * member's message run on this thread and still active, the thread is neither a skill eval's nor a
  * Workbench test chat's (a draft under test never edits or tests itself), and the member is still in
  * the team. Their team role then decides which drafts they may edit (records.ts `canEdit`).
+ *
+ * `startsRun`: the call sends a test prompt. A scheduled run may not (KOBE-1212): the test would be a
+ * run that no longer counts as scheduled. It reads and edits drafts as any run does.
  */
 export async function agentDraftContext(
   db: KaijuDb,
   target: AgentToolTarget,
+  options: { readonly startsRun?: boolean } = {},
 ): Promise<
   { readonly ok: true; readonly ctx: DraftContext } | Extract<AgentToolOutcome, { ok: false }>
 > {
@@ -52,11 +57,12 @@ export async function agentDraftContext(
     tx.execute<{
       status: string;
       kind: string;
+      trigger: string;
       owner_user_id: string;
       skill_test: boolean;
       skill_eval: boolean;
     }>(sql`
-      SELECT r.status, r.kind, t.owner_user_id, t.skill_test, t.skill_eval
+      SELECT r.status, r.kind, r.trigger, t.owner_user_id, t.skill_test, t.skill_eval
         FROM runs r JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
        WHERE r.team_id = ${target.teamId} AND r.id = ${target.runId}
          AND t.team_id = ${target.teamId} AND r.thread_id = ${target.threadId}`),
@@ -69,6 +75,12 @@ export async function agentDraftContext(
       "not_allowed",
       "Skill drafts work only in your own conversations.",
       "not_own_run",
+    );
+  if (options.startsRun && row.trigger !== "user")
+    return refused(
+      "not_allowed",
+      "A scheduled run never sends a skill draft a test prompt.",
+      "not_interactive",
     );
   if (row.skill_test || row.skill_eval)
     return refused(

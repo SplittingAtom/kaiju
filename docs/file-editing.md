@@ -463,8 +463,14 @@ visible to the whole workspace when this shipped.
   files in My files. The card names the project and shows the diff against its head; **Accept**
   commits it (`POST /v1/projects/:id/commits/from-proposal`; message = the agent's summary, editable
   before Accept; author the member who accepted). If the file changed after the proposal the
-  answer is `proposal_stale` and the agent must propose again. A reader's agent is refused: "You can
-  read &lt;Project&gt; but not change it." Other projects and thread uploads stay read-only.
+  answer is `proposal_stale` and the agent must propose again. A reader's agent is refused
+  (`read_only`). Other projects and thread uploads stay read-only.
+- **Shared folders too** (KOBE-1213). The same works for a shared folder attached to the
+  conversation, directly or through its project (`agentPlace`). Accept looks up the attachment, the
+  right and the archived state again under the folder's lock; a detached folder answers
+  `proposal_not_allowed` with the reason `detached`. An agent acting for the member can't accept
+  (403 `member_session_required`). The review compares with the current file, never with an earlier
+  proposal it builds on, and is refused in the card when that file isn't text or is another version.
 - **Promote a folder** (KOBE-586). **Promote to project…** in a My files folder's ⋯ menu (team
   admins and contributors) moves the folder into a new project you own, as its first commit, and
   mounts it for you. A project made on the projects page is also mounted for its creator.

@@ -68,9 +68,14 @@ export interface SaveRequest {
    * throws {@link SaveStopped} to save nothing, and must take no locks.
    */
   readonly check?: (tx: KaijuTx, written: readonly PlannedWrite[]) => Promise<void>;
+  /**
+   * The caller's last say (KOBE-1212), once the contents are stored and right before the transaction
+   * that writes the version; no transaction is open. It throws {@link SaveStopped} to save nothing.
+   */
+  readonly beforeWrite?: () => Promise<void>;
 }
 
-/** Thrown by {@link SaveRequest.check}; passes through {@link saveDirectly}. */
+/** Thrown by {@link SaveRequest.check} or `beforeWrite`; passes through {@link saveDirectly}. */
 export class SaveStopped extends Error {}
 
 /** One file a save writes. */
@@ -516,7 +521,10 @@ async function attempt(deps: SaveDeps, req: SaveRequest): Promise<SaveResult> {
           }
         }
       : undefined,
-    write: (mimes) => write(deps, req, mimes, copied),
+    write: async (mimes) => {
+      await req.beforeWrite?.();
+      return write(deps, req, mimes, copied);
+    },
     refuse: {
       quota: (limit) => refused("quota_exceeded", { limit }),
       storage: () =>

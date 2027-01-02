@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { delegationEnv } from "../kaiju-mcp/delegation.js";
 import { RunFixture } from "../testing/run-fixture.js";
@@ -152,6 +153,12 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],
       ["GET", "/v1/projects/from-folder/preview?path=docs"],
       ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
+      // KOBE-1213: nor accept what it proposed itself.
+      [
+        "POST",
+        `/v1/projects/${mine.id}/commits/from-proposal`,
+        { thread_id: threadId, proposal_id: randomUUID() },
+      ],
     ] as const) {
       const res = await asAgent(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(403);

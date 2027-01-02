@@ -186,23 +186,15 @@ describe("propose_file_edit for the conversation's project (KOBE-591, ac-1, ac-2
     }
   });
 
-  it("refuses a reader's run with the project's name", async () => {
+  it("refuses a reader's run", async () => {
     const w = await world();
     await projectUpload(w.as.alice, w.project.id, "plan.md", "v1\n");
-    const name = must(
-      (
-        await fx.admin.query<{ name: string }>(`SELECT name FROM projects WHERE id = $1`, [
-          w.project.id,
-        ])
-      ).rows[0],
-      "project",
-    ).name;
     const c = await conversation(w, "carol");
     for (const rel of ["plan.md", "new.md"]) {
       expect(await propose(w, c, projectPath(w, rel), "x")).toEqual({
         ok: false,
         code: "read_only",
-        message: `You can read ${name} but not change it.`,
+        message: "The user can only read it, so you can't change it either.",
       });
     }
     expect(await proposals(w, c.runId)).toEqual([]);

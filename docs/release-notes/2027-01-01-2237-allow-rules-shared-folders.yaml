@@ -1,0 +1,5 @@
+title: Allow rules for saving to shared folders
+summary: On the Policy page, an Allow rule for save_shared_files lets agents in Auto mode save to all shared folders or to the ones you name. The rule list shows which folder each rule covers.
+guide: admin/team-admin.md#let-agents-save-to-shared-folders
+audience: admin
+icon: shield

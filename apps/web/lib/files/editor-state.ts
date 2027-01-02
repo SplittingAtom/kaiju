@@ -127,11 +127,10 @@ export interface ProposalView {
   readonly threadId?: string | undefined;
   /**
    * KOBE-878 (HI10): the pending proposal of the same conversation this one builds on, as the
-   * server decided it. Its review shows the changes on top of that proposal.
+   * server decided it. Its content may hold that one's changes, also when the member rejected it,
+   * so its review compares with the file as it is and says so (KOBE-1213).
    */
   readonly basedOnProposalId?: string | undefined;
-  /** The content of that proposal, once the card found it (the review's starting point). */
-  readonly basedOnContent?: string | undefined;
 }
 
 /** Fields the server records only for project files and new files, in web casing. */
@@ -177,8 +176,7 @@ export type ReviewOutcome = "committed" | "discarded";
 /**
  * The proposal under review per file (at most one), and how reviews ended, per tool call.
  * KOBE-878 (HI10): it also knows the proposals the conversation's cards have shown (by proposal
- * id), so a chained proposal finds the content it builds on, and which proposals a newer one
- * replaced.
+ * id), and which of them a newer one replaced.
  */
 export class FileReviewStore extends Snapshots<ProposalView> {
   #outcomes: ReadonlyMap<string, ReviewOutcome> = new Map();
@@ -206,31 +204,9 @@ export class FileReviewStore extends Snapshots<ProposalView> {
     this.replace(new Map(this.map));
   }
 
-  /** A proposal a card has shown, by its id. */
-  known(proposalId: string): ProposalView | undefined {
-    return this.#known.get(proposalId);
-  }
-
   /** A newer proposal of the conversation builds on this one. */
   isReplaced(proposalId: string | undefined): boolean {
     return proposalId !== undefined && this.#replaced.has(proposalId);
-  }
-
-  /**
-   * What the review of `proposal` starts from (HI10): the content of the pending proposal it
-   * builds on, unless the member discarded or committed that one (then the file as it is).
-   */
-  startingPoint(proposal: ProposalView): ProposalView {
-    const older =
-      proposal.basedOnProposalId === undefined ? undefined : this.known(proposal.basedOnProposalId);
-    if (!older || this.outcomeOf(older.toolCallId) !== undefined) {
-      if (proposal.basedOnContent === undefined) return proposal;
-      const { basedOnContent: _drop, ...rest } = proposal;
-      return rest;
-    }
-    return proposal.basedOnContent === older.content
-      ? proposal
-      : { ...proposal, basedOnContent: older.content };
   }
 
   reviewOf(path: string): ProposalView | undefined {

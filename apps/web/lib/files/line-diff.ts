@@ -92,13 +92,16 @@ export type DisplayRow =
   | { readonly kind: "more"; readonly count: number };
 
 /** What the card renders of `rows`: all of them up to the limit, else folded and capped. */
-export function displayRows(rows: readonly DiffRow[]): readonly DisplayRow[] {
+export function displayRows(
+  rows: readonly DiffRow[],
+  max: number = DIFF_RENDER_MAX_ROWS,
+): readonly DisplayRow[] {
   if (rows.length <= DIFF_RENDER_MAX_ROWS) return rows;
   const folded = foldUnchanged(rows);
-  if (folded.length <= DIFF_RENDER_MAX_ROWS) return folded;
-  const shown = folded.slice(0, DIFF_RENDER_MAX_ROWS);
+  if (folded.length <= max) return folded;
+  const shown = folded.slice(0, max);
   const lines = (r: DisplayRow) => (r.kind === "skipped" || r.kind === "more" ? r.count : 1);
-  const hidden = folded.slice(DIFF_RENDER_MAX_ROWS).reduce((n, r) => n + lines(r), 0);
+  const hidden = folded.slice(max).reduce((n, r) => n + lines(r), 0);
   return [...shown, { kind: "more", count: hidden }];
 }
 
