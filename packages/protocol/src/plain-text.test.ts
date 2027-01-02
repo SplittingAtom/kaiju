@@ -83,12 +83,10 @@ describe("text other people read", () => {
   });
 
   it("is read as it was stored", () => {
-    const shape = (schema: typeof projectSchema | typeof projectCommitSchema, key: string) =>
-      (schema.shape as Record<string, { safeParse(v: unknown): { success: boolean } }>)[key]!;
     for (const text of Object.values(HIDDEN)) {
-      expect(ok(shape(projectSchema, "name"), text)).toBe(true);
-      expect(ok(shape(projectSchema, "description"), text)).toBe(true);
-      expect(ok(shape(projectCommitSchema, "message"), text)).toBe(true);
+      expect(ok(projectSchema.shape.name, text)).toBe(true);
+      expect(ok(projectSchema.shape.description, text)).toBe(true);
+      expect(ok(projectCommitSchema.shape.message, text)).toBe(true);
     }
   });
 
