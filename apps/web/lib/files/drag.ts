@@ -42,9 +42,9 @@ export const droppedRowPath = (dt: DataTransfer): string => dt.getData(TREE_DRAG
  */
 export const UNMOUNTED_DRAG_TYPE = "application/x-kaiju-unmounted-project-file";
 
-export function startUnmountedDrag(dt: DataTransfer, message: string): void {
+export function startUnmountedDrag(dt: DataTransfer, message: string, movable = false): void {
   dt.setData(UNMOUNTED_DRAG_TYPE, message);
-  dt.effectAllowed = "copy";
+  dt.effectAllowed = movable ? "copyMove" : "copy";
 }
 
 export const carriesUnmountedFile = (dt: DataTransfer | null): boolean =>
@@ -53,3 +53,37 @@ export const carriesUnmountedFile = (dt: DataTransfer | null): boolean =>
 /** The refusal carried by the drag; only readable in the drop event. */
 export const droppedUnmountedMessage = (dt: DataTransfer): string =>
   dt.getData(UNMOUNTED_DRAG_TYPE);
+
+/**
+ * The row being dragged on this page (KOBE-1206). My files, Projects and Shared Folders are trees of
+ * their own, and a browser hides what a drag carries until the drop, so the tree under the pointer
+ * reads here what it is and which tree it left.
+ */
+export interface RowDrag extends DraggedRow {
+  /** The tree the row is from. */
+  readonly tree: string;
+  /** Why the folder under the pointer doesn't take it: said when the member lets go there. */
+  refusal?: string | undefined;
+}
+
+let rowDrag: RowDrag | null = null;
+
+export const setRowDrag = (drag: RowDrag): void => {
+  rowDrag = drag;
+};
+
+/** The drag is over: why the folder it was let go over refused it, if it did. */
+export const endRowDrag = (): string | undefined => {
+  const refusal = rowDrag?.refusal;
+  rowDrag = null;
+  return refusal;
+};
+
+/** The pointer left a tree: what its folders would have said no longer matters. */
+export const forgetRefusal = (): void => {
+  if (rowDrag) rowDrag.refusal = undefined;
+};
+
+/** The row that `dt` carries, when its drag started on this page. */
+export const rowDragOf = (dt: DataTransfer | null): RowDrag | null =>
+  carriesWorkspaceRow(dt) || carriesUnmountedFile(dt) ? rowDrag : null;

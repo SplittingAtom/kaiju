@@ -17,6 +17,10 @@ export function isReadOnlyPath(path: string, checkedOut?: ReadonlySet<string>): 
   return READ_ONLY_ROOTS.has(root ?? "") && !isMemberDropPath(path);
 }
 
+/** In My files and the member's own, their drops in uploads/ included: what can be shared. */
+export const isMyFile = (path: string): boolean =>
+  !isReadOnlyPath(path) && !path.startsWith("projects/");
+
 export function parentPath(path: string): string {
   const i = path.lastIndexOf("/");
   return i < 0 ? "" : path.slice(0, i);

@@ -4,7 +4,7 @@
  * (ac-1); a file that moved on offers Compare, Save as a copy or Replace, and the member's text is
  * never lost (ac-2); nothing says checkout, commit or update (ac-3).
  */
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -622,5 +622,82 @@ describe("the project now reviews changes", () => {
     expect(within(bar).queryByRole("button", { name: /^Check out/ })).toBeNull();
     await user.click(await button("Raw"));
     expect((await view("plan.md")).state.readOnly).toBe(false);
+  });
+});
+
+/** KOBE-1206: a Move over a file that has unsaved text in a tab of its own. */
+describe("a file moved onto one that is open with unsaved text", () => {
+  async function drop(from: HTMLElement, to: HTMLElement) {
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      files: [],
+      items: [],
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (k: string, v: string) => void data.set(k, v),
+      getData: (k: string) => data.get(k) ?? "",
+      effectAllowed: "all",
+      dropEffect: "none",
+    };
+    fireEvent.dragStart(from, { dataTransfer });
+    fireEvent.dragOver(to, { dataTransfer });
+    fireEvent.drop(to, { dataTransfer });
+    fireEvent.dragEnd(from, { dataTransfer });
+  }
+
+  /** The editor of the tab on screen; the other tab's stays mounted. */
+  const shown = () =>
+    waitFor(() => {
+      const seen = screen
+        .queryAllByLabelText("Edit plan.md")
+        .filter((el) => el.closest("[hidden]") === null);
+      expect(seen).toHaveLength(1);
+      return must(EditorView.findFromDOM(seen[0] as HTMLElement));
+    });
+
+  it.each([
+    ["overwrites it", "theirs\n"],
+    ["has the same contents", "one\n"],
+  ])("keeps both texts when it %s", async (how, theirs) => {
+    fake.workspaceDirs.add("projects").add("projects/notes");
+    fake.workspaceFiles.set(`${ROOT}plan.md`, enc(theirs));
+    const { user } = await openPath("plan.md", "one\n");
+    await user.click(await button("Raw"));
+    type(await shown(), "my text\n");
+    const projects = within(await screen.findByRole("tree", { name: "Projects" }));
+    const notes = await projects.findByRole("treeitem", { name: "Notes" });
+    await user.click(notes);
+    await user.click(await projects.findByRole("treeitem", { name: "plan.md" }));
+    await screen.findByRole("region", { name: "Project Notes" });
+    await user.click(await button("Raw"));
+    type(await shown(), "project text\n");
+
+    const mine = within(screen.getByRole("tree", { name: "My files" }));
+    await drop(mine.getByRole("treeitem", { name: "plan.md" }), notes);
+    const dialog = within(await screen.findByRole("dialog", { name: "Add plan.md to Notes" }));
+    await dialog.findByText("1 file.");
+    if (how === "overwrites it") {
+      await user.click(dialog.getByRole("radio", { name: "Overwrite" }));
+    }
+    await user.click(dialog.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(fake.workspaceFiles.has("plan.md")).toBe(false));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const tabs = await screen.findAllByRole("tab", { name: /plan\.md/ });
+    expect(tabs).toHaveLength(2);
+    const texts: string[] = [];
+    for (const tab of tabs) {
+      await user.click(tab);
+      texts.push((await shown()).state.doc.toString());
+    }
+    expect(texts.sort()).toEqual(["my text\n", "project text\n"]);
+    await user.click(must(tabs[0]));
+    expect(await screen.findByText(/plan\.md is no longer in your files/)).toBeTruthy();
+    expect(live("plan.md")).toBe("one\n");
+    await user.click(await button("Save it again"));
+    await waitFor(() =>
+      expect(new TextDecoder().decode(fake.workspaceFiles.get("plan.md"))).toBe("my text\n"),
+    );
   });
 });

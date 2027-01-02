@@ -6,16 +6,17 @@ import { copyText } from "../../lib/clipboard";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import type { DroppedItems } from "../../lib/files/drop";
 import { folderError } from "../../lib/files/drop";
-import { describeFileError, parentPath } from "../../lib/files/format";
+import { describeFileError, isMyFile, parentPath } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
-import { baseName } from "../../lib/files/tree";
+import { baseName, joinPath } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/direct-files";
-import { COPIED } from "../../lib/projects/direct-files-api";
+import { COPIED, type DirectTarget } from "../../lib/projects/direct-files-api";
 import { conflictOf } from "../../lib/projects/direct-save";
 import { PROJECTS_FOLDER } from "../../lib/projects/workspace";
 import { toast } from "../../lib/ui/toast";
 import type { ProjectRef } from "../projects/project-work";
+import type { AddedFiles } from "./add-to-folder-dialog";
 import { where } from "./file-browser-parts";
 import type { FileTree } from "./use-file-tree";
 
@@ -32,10 +33,18 @@ export interface TakenUpload {
   readonly pending: PendingUpload;
 }
 
-export type Dialog = {
-  readonly kind: "delete" | "rename" | "move" | "promote" | "share";
-  readonly entry: FileEntry;
-} | null;
+export type Dialog =
+  | {
+      readonly kind: "delete" | "rename" | "move" | "promote" | "share";
+      readonly entry: FileEntry;
+    }
+  /** KOBE-1206: a row of My files to a shared folder, `into` the one it was dropped on. */
+  | {
+      readonly kind: "add";
+      readonly entry: Pick<FileEntry, "name" | "path" | "type">;
+      readonly into?: DirectTarget | undefined;
+    }
+  | null;
 
 /**
  * The file browser's actions on files and folders (KOBE-148, KOBE-292, KOBE-304): download,
@@ -87,7 +96,7 @@ export function useFileActions({
     setNotice("");
   };
 
-  const closeDialog = (entry: FileEntry) => {
+  const closeDialog = (entry: Pick<FileEntry, "path">) => {
     setDialog(null);
     focusRow(entry.path);
   };
@@ -135,7 +144,24 @@ export function useFileActions({
     focusRow(parentPath(entry.path));
   };
 
-  const move = async (from: string, to: string, verb: "Moved" | "Renamed") => {
+  /** Into a shared folder or a project that saves directly: the dialog asks before anything goes. */
+  const askToAdd = (row: Pick<FileEntry, "path" | "type">, folder: string) => {
+    const into = api.direct?.targetOf(folder);
+    if (into === undefined) return;
+    start();
+    setDialog({ kind: "add", entry: { ...row, name: baseName(row.path) }, into });
+  };
+
+  const move = async (
+    from: string,
+    to: string,
+    verb: "Moved" | "Renamed",
+    type: FileEntry["type"] = "file",
+  ) => {
+    // Out of My files everybody gets to read it: asked there, also for Move to… (KOBE-1206).
+    if (isMyFile(from) && api.direct?.targetOf(to) !== undefined) {
+      return askToAdd({ path: from, type }, parentPath(to));
+    }
     setBusy(true);
     start();
     const res = await api.move(from, to);
@@ -283,6 +309,42 @@ export function useFileActions({
     tree.reloadAll();
   };
 
+  /**
+   * KOBE-1206: the files are in the folder. `away`: the member left the dialog; their focus and page
+   * stay as they are.
+   */
+  const filesAdded = (
+    entry: Pick<FileEntry, "name" | "path">,
+    result: AddedFiles,
+    away = false,
+  ) => {
+    const { added, mode, target } = result;
+    const root = `${PROJECTS_FOLDER}/${target.slug}`;
+    const folder = target.path === "" ? root : `${root}/${target.path}`;
+    const inFolder = (added[0]?.path ?? "").slice(target.path === "" ? 0 : target.path.length + 1);
+    const to = joinPath(folder, inFolder.split("/")[0] ?? "");
+    onWritten?.();
+    if (mode === "move") {
+      moved(entry.path, to);
+      // Open tabs follow their file, each under the name it has there, with unsaved text.
+      for (const { source, path } of added) onMoved?.(source, `${root}/${path}`);
+    }
+    if (away) return tree.reloadAll();
+    setDialog(null);
+    start();
+    setNotice(
+      `${mode === "move" ? "Moved" : "Copied"} ${added.length === 1 ? "1 file" : `${added.length} files`} to ${target.name}`,
+    );
+    if (mode === "move") reveal(parentPath(entry.path));
+    reveal(folder);
+    focusRow(to);
+  };
+
+  /** A row let go over a folder that doesn't take it: said where it is seen. */
+  const refuseRow = (reason: string) => {
+    toast.error("Nothing was added", { id: "kaiju-refused-row", description: reason });
+  };
+
   const moveHere = async (ref: ProjectRef) => {
     start();
     const refused = await onMoveHere?.(ref);
@@ -318,6 +380,9 @@ export function useFileActions({
     promoted,
     folderMade,
     madeAway,
+    askToAdd,
+    filesAdded,
+    refuseRow,
     moveHere,
     note,
   };

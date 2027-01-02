@@ -153,6 +153,9 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],
       ["GET", "/v1/projects/from-folder/preview?path=docs"],
       ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
+      // KOBE-1206: nor add files of My files to one.
+      ["POST", `/v1/projects/${mine.id}/add-from-my-files`, { paths: ["a.md"], mode: "copy" }],
+      ["POST", `/v1/projects/${mine.id}/add-from-my-files/preview`, { paths: ["a.md"] }],
       // KOBE-1213: nor accept what it proposed itself.
       [
         "POST",

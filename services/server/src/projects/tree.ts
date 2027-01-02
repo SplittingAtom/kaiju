@@ -287,6 +287,8 @@ export async function writeCommit(
      * the events that come before `project.committed`.
      */
     readonly beforeAudit?: () => Promise<void>;
+    /** KOBE-1206: the files came from a member's My files, for the audit log. */
+    readonly source?: "my_files" | undefined;
     /**
      * KOBE-766: the Repo mirror writes the host's files into a Repo (G17). Only the mirror sets
      * it; a project being converted stays blocked.
@@ -363,7 +365,9 @@ export async function writeCommit(
         ...(author.threadId === undefined ? {} : { threadId: author.threadId }),
         ...(author.runId === undefined ? {} : { runId: author.runId }),
         ...(author.proposalId === undefined
-          ? {}
+          ? input.source === undefined
+            ? {}
+            : { source: input.source }
           : { source: "proposal" as const, proposalId: author.proposalId }),
         ...author.allowedBy,
         added: changes.filter((c) => c.change === "added").length,

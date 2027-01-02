@@ -416,8 +416,8 @@ export function CanvasProvider({
   // a move from anywhere (KOBE-516), whichever comes first; the second finds nothing to move.
   const moveFiles = useCallback(
     (from: string, to: string) => {
-      editDrafts.move(from, to);
-      for (const t of everyPane()) t.retargetFiles(from, to);
+      const stay = editDrafts.move(from, to);
+      for (const t of everyPane()) t.retargetFiles(from, to, stay);
     },
     [editDrafts, everyPane],
   );

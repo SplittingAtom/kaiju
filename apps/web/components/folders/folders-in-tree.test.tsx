@@ -188,7 +188,7 @@ describe("the Shared Folders section (ac-1)", () => {
     expect(navigate).toHaveBeenCalledWith("/me/folders/p-brand");
   });
 
-  it("refuses files dropped from the computer with a reason", async () => {
+  it("refuses files dropped from the computer on a folder the member can only read", async () => {
     const { calls } = mount();
     const csv = new File(["a"], "a.csv");
     const dataTransfer = {
@@ -201,10 +201,6 @@ describe("the Shared Folders section (ac-1)", () => {
     };
     fireEvent.drop(await row("Legal plan"), { dataTransfer });
     expect(screen.getByText("You can read this folder, not change it.")).toBeTruthy();
-    fireEvent.drop(await row("Brand plan"), { dataTransfer });
-    expect(
-      screen.getByText("Files can't be dropped on Brand plan yet: select it, then use Upload."),
-    ).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.url === "/v1/workspace/files")).toBe(false);
   });
 

@@ -9,7 +9,8 @@
 import { useMemo, useState } from "react";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
-import { splitProjectRows, visibleRows } from "../../lib/files/tree";
+import { isMyFile } from "../../lib/files/format";
+import { baseName, joinPath, splitProjectRows, visibleRows } from "../../lib/files/tree";
 import type { Project } from "../../lib/projects/api";
 import {
   PROJECTS_FILTER_AT,
@@ -17,6 +18,7 @@ import {
   unmountedProjectEntry,
 } from "../../lib/projects/files-panel";
 import {
+  editsDirectly,
   effectiveRole,
   isProjectFolder,
   mayEdit,
@@ -26,6 +28,7 @@ import {
 } from "../../lib/projects/workspace";
 import type { MenuBindings } from "../../lib/shell/menu";
 import { rowBindings } from "../files/file-row-menus";
+import { ONLY_MY_FILES } from "../files/file-tree-actions";
 import type { RowDecoration, TreeActions } from "../files/file-tree";
 import type { useFileActions } from "../files/use-file-actions";
 import type { FileTree } from "../files/use-file-tree";
@@ -76,6 +79,8 @@ export function useFoldersInTree(tree: FileTree) {
     });
   }, [folders, loads, expanded, limits, filter, showAll]);
 
+  /** Folders the member may change. */
+  const editable = useMemo(() => [...(folders?.values() ?? [])].filter(editsDirectly), [folders]);
   const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
   /** In the member's sandbox, as far as their own listing says. */
   const isMounted = (path: string) => mountedSlugs.has(projectSlugOf(path) ?? "");
@@ -94,10 +99,13 @@ export function useFoldersInTree(tree: FileTree) {
     count: ctx?.foldersStatus === "ready" ? shaped.total : null,
     folderOf,
     isMounted,
+    editable,
   };
 }
 
 export type FoldersInTree = ReturnType<typeof useFoldersInTree>;
+
+const READ_ONLY = "You can read this folder, not change it.";
 
 const notHere = (name: string) =>
   `${name} isn't attached to this conversation, so its files can't be mentioned`;
@@ -105,7 +113,8 @@ const notHere = (name: string) =>
 /**
  * What the section's rows do: open and read, the folder's page, and for members who can edit it the
  * file actions of a project that saves directly (KOBE-1203): rename, move and delete here, Upload and
- * New folder in My Files' header. Dragging is KOBE-1206.
+ * New folder in My Files' header. Rows of My Files and files from the computer are dropped on it
+ * (KOBE-1206).
  */
 export function folderTreeActions({
   work,
@@ -120,7 +129,14 @@ export function folderTreeActions({
   readonly work: FoldersInTree;
   readonly act: Pick<
     ReturnType<typeof useFileActions>,
-    "setDialog" | "download" | "copyPath" | "note"
+    | "setDialog"
+    | "download"
+    | "copyPath"
+    | "note"
+    | "move"
+    | "uploadInto"
+    | "askToAdd"
+    | "refuseRow"
   >;
   /** Slugs whose files the member may change (`WorkspaceProjects.writable`). */
   readonly checkedOut: ReadonlySet<string> | undefined;
@@ -131,7 +147,6 @@ export function folderTreeActions({
   /** "Used in (N threads)" of a file. */
   readonly usedIn: (entry: FileEntry) => MenuBindings;
 }): TreeActions {
-  const nothing = () => undefined;
   const mentionRefusal = (path: string) => {
     const folder = work.folderOf(path);
     return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
@@ -143,18 +158,24 @@ export function folderTreeActions({
     onOpenFile,
     onRename: rename,
     onDelete: remove,
-    onMove: nothing,
-    onUpload: nothing,
-    noDrops: true,
+    onMove: (row, folder) =>
+      void act.move(row.path, joinPath(folder, baseName(row.path)), "Moved", row.type),
+    onUpload: (folder, items) => void act.uploadInto(folder, items),
+    receives: (row, path, own) => {
+      const folder = work.folderOf(path);
+      if (folder === undefined) return undefined;
+      if (!mayEdit(effectiveRole(folder))) return { refusal: READ_ONLY };
+      if (own && projectSlugOf(row.path) === folder.slug) return undefined;
+      return isMyFile(row.path) ? "add" : { refusal: ONLY_MY_FILES };
+    },
+    onAdd: act.askToAdd,
+    onRefusedRow: act.refuseRow,
     checkedOut,
     mentionRefusal,
     onRefusedDrop: act.note,
     dropRefusal: (path) => {
       const folder = work.folderOf(path);
-      if (folder === undefined) return undefined;
-      return mayEdit(effectiveRole(folder))
-        ? `Files can't be dropped on ${folder.name} yet: select it, then use Upload.`
-        : "You can read this folder, not change it.";
+      return folder === undefined || mayEdit(effectiveRole(folder)) ? undefined : READ_ONLY;
     },
     decorate: (entry): RowDecoration | undefined => {
       if (!isProjectFolder(entry.path)) return undefined;

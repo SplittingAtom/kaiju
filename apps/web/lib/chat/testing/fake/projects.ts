@@ -1,6 +1,7 @@
 /** Projects, their files and commits (KOBE-163/585/586/592) (KOBE-717 area). */
 import type { ProjectCommit, ProjectFile } from "@kaiju/protocol";
 import type { FakeCore } from "./core";
+import { filesHash } from "./direct-saves";
 import { error, json, NOW, uuid, type FakeAnswer, type FakeRequest, type Json } from "./state";
 
 export function projectCommits(
@@ -112,19 +113,29 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     // Promote to project (KOBE-586): the folder's name makes the project; recorded in requests.
     const asked = body as { name?: unknown; kind?: unknown; path?: unknown } | undefined;
     const name = String(asked?.name ?? "");
-    if (asked?.kind === "folder") return newFolder(k, name, `${String(asked.path)}/`, true);
-    const projectId = k.addProject(name);
-    return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
+    const root = `${String(asked?.path)}/`;
+    const now = [...k.workspaceFiles.keys()].filter((p) => p.startsWith(root));
+    const told = (body as { files_sha256?: string } | undefined)?.files_sha256;
+    return (async () => {
+      if (told !== (await filesHash(now))) {
+        return error(409, "files_changed", "Files were added or removed since you looked.");
+      }
+      if (asked?.kind === "folder") return newFolder(k, name, `${String(asked.path)}/`, true);
+      const projectId = k.addProject(name);
+      return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
+    })();
   }
   if (area === "projects" && id === "from-folder" && action === "preview" && method === "GET") {
     const root = `${url.searchParams.get("path") ?? ""}/`;
     const files = [...k.workspaceFiles.keys()].filter((p) => p.startsWith(root));
     const hidden = files.map((p) => p.slice(root.length)).filter((p) => p.startsWith("."));
-    return json(200, {
-      files: Math.max(files.length, 1),
-      hidden: hidden.slice(0, 5),
-      hidden_count: hidden.length,
-    });
+    return (async () =>
+      json(200, {
+        files: Math.max(files.length, 1),
+        files_sha256: await filesHash(files),
+        hidden: hidden.slice(0, 5),
+        hidden_count: hidden.length,
+      }))();
   }
   if (area === "projects" && id && action === "copy-to-folder" && method === "POST") {
     const source = k.projects.find((p) => p.id === id);

@@ -3,7 +3,7 @@
  * Changing a shared folder's files from the rail (KOBE-1204, SV1): upload, rename, move, delete and
  * new folder, each one version, for members who can edit it; the folder is in the sandbox or not.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -171,28 +171,4 @@ it("a reader gets none of it, and the rail says why", async () => {
   const offered = items(await menu("plan.md"));
   for (const gone of ["Rename", "Move to…", "Delete"]) expect(offered).not.toContain(gone);
   expect(folder.versions).toEqual([]);
-});
-
-it("rows are not moved by dragging yet (KOBE-1206)", async () => {
-  await mount();
-  const plan = await row("plan.md");
-  expect((await row("old")).getAttribute("draggable")).toBe("false");
-  const data = new Map<string, string>();
-  const dataTransfer = {
-    files: [],
-    items: [],
-    get types() {
-      return [...data.keys()];
-    },
-    setData: (k: string, v: string) => void data.set(k, v),
-    getData: (k: string) => data.get(k) ?? "",
-    setDragImage: () => undefined,
-    dropEffect: "none",
-    effectAllowed: "all",
-  };
-  fireEvent.dragStart(plan, { dataTransfer });
-  // Not accepted: the browser would show "no drop" there.
-  const old = await row("old");
-  expect(fireEvent.dragOver(old, { dataTransfer })).toBe(true);
-  expect(old.hasAttribute("data-drop-target")).toBe(false);
 });

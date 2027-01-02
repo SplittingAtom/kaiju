@@ -23,6 +23,7 @@ import { IconActionProvider } from "../shell/icon-action";
 
 const AUDIENCE =
   "Everyone in this workspace will be able to read its files. Workspace admins and contributors will be able to edit them.";
+const HASH = "f".repeat(64);
 const SHARE = "POST /v1/projects/from-folder";
 const COPY = "POST /v1/projects/p-budget/copy-to-folder";
 const PREVIEW = "GET /v1/projects/from-folder/preview?path=notes&kind=folder";
@@ -83,7 +84,7 @@ beforeEach(() => {
     ],
     [FOLDERS]: [200, { projects: [] }],
     "GET /v1/projects/p-team-notes/files": [200, { files: [] }],
-    [PREVIEW]: [200, { files: 2, hidden: [], hidden_count: 0 }],
+    [PREVIEW]: [200, { files: 2, files_sha256: HASH, hidden: [], hidden_count: 0 }],
     "GET /v1/me/checkouts": [200, { checkouts: [] }],
     [SHARE]: [201, made],
     [COPY]: [201, made],
@@ -151,6 +152,30 @@ async function arrived() {
 }
 
 describe("Share with workspace… (ac-1)", () => {
+  it("shows the new list and shares nothing when files were added since (KOBE-1206)", async () => {
+    const other = "e".repeat(64);
+    routes[PREVIEW] = [
+      [200, { files: 2, files_sha256: HASH, hidden: [], hidden_count: 0 }],
+      [200, { files: 3, files_sha256: other, hidden: [".env"], hidden_count: 1 }],
+    ];
+    const message = "Files were added or removed since you looked, so nothing was shared.";
+    routes[SHARE] = [
+      [409, { code: "files_changed", message }],
+      [201, made],
+    ];
+    const { user, posted } = mount();
+    const { menu } = await menuOf(user, "notes", "My files");
+    await user.click(menu.getByRole("menuitem", { name: "Share with workspace…" }));
+    await screen.findByText("2 files move.");
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await screen.findByText("3 files move.");
+    expect(screen.getByText(/can hold passwords or keys: \.env\./)).toBeTruthy();
+    expect(screen.getByText(message)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await arrived();
+    expect(posted()).toMatchObject([{ files_sha256: HASH }, { files_sha256: other }]);
+  });
+
   it("says who will read and edit, then moves the folder and shows it", async () => {
     const { user, view, posted } = mount();
     const { menu, items } = await menuOf(user, "notes", "My files");
@@ -173,7 +198,9 @@ describe("Share with workspace… (ac-1)", () => {
     await user.type(name, "Team notes");
     await user.click(within(dialog).getByRole("button", { name: "Share" }));
     await arrived();
-    expect(posted()).toEqual([{ path: "notes", name: "Team notes", kind: "folder" }]);
+    expect(posted()).toEqual([
+      { path: "notes", name: "Team notes", kind: "folder", files_sha256: HASH },
+    ]);
     expect(onMoved).toHaveBeenCalledWith("notes", "projects/team-notes");
   });
 
@@ -221,7 +248,10 @@ describe("what goes along", () => {
     d.getByRole("button", { name: "Share" }) as HTMLButtonElement;
 
   it("counts the files, names hidden ones and leaves earlier versions out", async () => {
-    routes[PREVIEW] = [200, { files: 1200, hidden: [".env", ".git/"], hidden_count: 7 }];
+    routes[PREVIEW] = [
+      200,
+      { files: 1200, files_sha256: HASH, hidden: [".env", ".git/"], hidden_count: 7 },
+    ];
     const { dialog } = await openShare();
     expect(await dialog.findByText("1,200 files move.")).toBeTruthy();
     expect(dialog.getByText(/go along too.*: \.env, \.git\/ and 5 more\.$/)).toBeTruthy();
@@ -368,7 +398,9 @@ describe("Share a folder, in the empty section", () => {
     await counted();
     await user.click(within(dialog).getByRole("button", { name: "Share" }));
     await arrived();
-    expect(posted()).toEqual([{ path: "notes", name: "notes", kind: "folder" }]);
+    expect(posted()).toEqual([
+      { path: "notes", name: "notes", kind: "folder", files_sha256: HASH },
+    ]);
   });
 
   it("with no folder in My files only offers the new one", async () => {

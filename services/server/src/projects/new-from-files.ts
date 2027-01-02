@@ -25,6 +25,8 @@ export type NewFromFilesRefusal =
   | "quota_exceeded"
   | "legal_hold"
   | "slug_taken"
+  /** Not the files the member was told of (KOBE-1206). */
+  | "files_changed"
   | "changed"
   | "storage_failed"
   /** Copy to a new shared folder: the source is a Repo, or a shared folder already. */
