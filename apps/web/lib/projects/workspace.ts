@@ -81,6 +81,9 @@ export function dropRefusal(access: ProjectFileAccess): string | undefined {
   return undefined;
 }
 
+/** Why nothing in an archived shared folder changes (SF7). */
+export const FOLDER_ARCHIVED = "This folder is archived, so it can't change.";
+
 export const ROLE_LABELS: Readonly<Record<ProjectRole, string>> = {
   owner: "owner",
   editor: "editor",
@@ -98,7 +101,7 @@ export function projectReadOnlyReason(access: ProjectFileAccess): string | undef
   if (!access.project) return "Project files are read-only here.";
   if (access.project.archivedAt !== null) {
     return access.project.kind === "folder"
-      ? "This folder is archived, so it can't change."
+      ? FOLDER_ARCHIVED
       : "This project is archived: its files are read-only.";
   }
   return readableReason(access.project);

@@ -11,11 +11,13 @@ import {
   createAttachedApi,
   markedFoldersOf,
   type MarkedFolder,
+  type MarkedRoom,
 } from "../../lib/folders/attached-api";
 import type { Project } from "../../lib/projects/api";
 import { visible } from "../../lib/security/visible";
 import { useTeamAccess } from "../admin/console-context";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
+import { useResource } from "../admin/use-resource";
 import { useProjectMutation } from "../projects/use-project-mutation";
 import { Button, ChoiceGroup, Dialog, DialogClose, Radio, Section } from "../ui/console";
 
@@ -34,13 +36,19 @@ export function AttachToNew({
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const marked = folder.attachToNew === true;
+  const room = useResource(() => api.room(folder.id));
 
   async function unmark() {
     const done = await mutation.run(
       () => api.unmark(folder.id),
       () => "New conversations no longer get this folder. Those that have it keep it.",
     );
-    if (done) onChanged();
+    if (done) changed();
+  }
+
+  function changed() {
+    room.reload();
+    onChanged();
   }
 
   return (
@@ -53,6 +61,9 @@ export function AttachToNew({
       }
     >
       <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={open} />
+      {room.state.status === "ready" && (
+        <p className="m-0 mb-2 text-sm text-console-muted">{roomText(room.state.data)}</p>
+      )}
       {canManage && (
         <Button
           ref={button}
@@ -75,12 +86,20 @@ export function AttachToNew({
           onClose={() => setOpen(false)}
           onMarked={() => {
             setOpen(false);
-            onChanged();
+            changed();
           }}
         />
       )}
     </Section>
   );
+}
+
+/** AT9: what the folders that attach to new conversations hold, beside the limit. */
+function roomText({ marked, sizeBytes, markedBytes, limitBytes }: MarkedRoom): string {
+  const together = `The folders new conversations get hold ${formatBytes(markedBytes)} together; the limit is ${formatBytes(limitBytes)}.`;
+  return marked
+    ? `${together} This one holds ${formatBytes(sizeBytes)}.`
+    : `${together} This one would add ${formatBytes(sizeBytes)}.`;
 }
 
 function MarkDialog({

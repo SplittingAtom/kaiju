@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { Chat, expect, sectionHeader, sectionPanel, test } from "./support/chat.js";
 import { SHELL_TIMEOUT_MS } from "./support/constants.js";
-import { pageApi, railLayout, secondBrowser } from "./support/gate5.js";
+import { archiveProject, pageApi, railLayout, secondBrowser } from "./support/gate5.js";
 import { panelOf } from "./support/panel.js";
 
 /**
@@ -159,7 +159,7 @@ test("shared folders: attached to a project, a conversation and every new one", 
     if (marked !== undefined) {
       await pageApi(page, "DELETE", `/v1/projects/${marked}/attach-to-new`);
     }
-    for (const id of made) await pageApi(page, "PATCH", `/v1/projects/${id}`, { archived: true });
+    for (const id of made) await archiveProject(page, id);
     await pageApi(page, "PUT", "/v1/team/workspace-rail", layout);
   }
 });

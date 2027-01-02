@@ -165,6 +165,8 @@ describe("quota, object budget and the storage view (ac-4)", () => {
       live_objects: 2,
       history_bytes: 0,
       history_objects: 0,
+      waiting_upload_bytes: 0,
+      waiting_upload_objects: 0,
       history_keep: { mode: "all" },
       history_max_commits: 1000,
       max_mounted_per_member: 20,

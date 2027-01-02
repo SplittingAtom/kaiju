@@ -208,7 +208,7 @@ export function FileBrowser({
   const shownSeq = useRef(showFolder?.seq ?? 0);
   const { reveal } = tree;
   const work = useProjectsInTree(tree, activeProjectId, showEditing);
-  const sharedFolders = useFoldersInTree(tree);
+  const sharedFolders = useFoldersInTree(tree, conversationFolders);
   const { checkedOut } = work;
   const shownFiles = useMemo(
     () =>

@@ -150,7 +150,8 @@ export function useProjectHeads(api: FilesApi): ProjectHeadsApi {
         const slug = projectSlugOf(path);
         if (slug === undefined) return real;
         const project = current.bySlug.get(slug) ?? (await folderOf(current, slug));
-        if (!project || project.archivedAt !== null) return real;
+        // An archived folder stays readable where it is attached (KOBE-1210, SF7).
+        if (!project || (project.archivedAt !== null && project.kind !== "folder")) return real;
         const files = await heads(project.id, current.projects);
         if (!files.ok) return { ok: false, error: files.error };
         const inside = insideOf(path, slug);

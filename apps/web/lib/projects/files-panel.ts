@@ -74,6 +74,8 @@ export function headListing(
 }
 
 export interface ShapeInput {
+  /** The rows are chosen already: archived ones among them stay (a conversation's folder, SF7). */
+  readonly chosen?: boolean;
   /** Display name by slug. */
   readonly projects: ReadonlyMap<string, Project>;
   /** The active project's slug, or undefined. */
@@ -110,7 +112,7 @@ export function shapeProjectRows(rows: readonly TreeRow[], input: ShapeInput): S
     else groups.get(slug)?.push(row);
   }
   const live = [...groups.keys()].filter(
-    (slug) => (input.projects.get(slug)?.archivedAt ?? null) === null,
+    (slug) => input.chosen === true || (input.projects.get(slug)?.archivedAt ?? null) === null,
   );
   const nameOf = (slug: string) => input.projects.get(slug)?.name ?? slug;
   const needle = input.filter.trim().toLowerCase();

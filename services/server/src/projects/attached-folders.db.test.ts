@@ -71,8 +71,13 @@ const listOf = async (b: TestBrowser, t: string) =>
   (await ok(b.get(`/v1/threads/${t}/folders`))).folders as Listed[];
 const sourcesOf = async (b: TestBrowser, t: string) =>
   Object.fromEntries((await listOf(b, t)).map((f) => [f.id, f.sources]));
-const archive = (b: TestBrowser, id: string, archived = true) =>
-  b.patch(`/v1/projects/${id}`, { archived });
+const archive = async (b: TestBrowser, id: string, archived = true) => {
+  const { revision } = (await b.get(`/v1/projects/${id}/used-in`)).json as { revision?: string };
+  return b.patch(`/v1/projects/${id}`, {
+    archived,
+    ...(archived && revision ? { confirmed_use: revision } : {}),
+  });
+};
 
 describe("attaching to a conversation (AT2)", () => {
   it("mounts the folder for its owner, read-only, until it is detached", async () => {
@@ -221,18 +226,18 @@ describe("attaching to a project (AT1)", () => {
     const f = await folder(w.as.alice, "Research");
     await thread(w.as.carol, { folder_ids: [f.id] });
     const used = () => ok(w.as.alice.get(`/v1/projects/${f.id}/used-in`));
-    expect(await used()).toEqual({ projects: [] });
+    expect(await used()).toMatchObject({ projects: [], attach_to_new: false });
     await ok(put(w.as.alice, onProject(w.project.id, f.id)));
-    expect(await used()).toEqual({
+    expect(await used()).toMatchObject({
       projects: [{ id: w.project.id, name: expect.any(String) as string, archived_at: null }],
     });
     // SF8: deleting needs the folder empty, not unattached.
     await projectUpload(w.as.alice, f.id, "a.md", "A");
-    expect((await del(w.as.alice, `/v1/projects/${f.id}`)).json).toMatchObject({
-      code: "project_in_use",
-    });
+    const remove = async () =>
+      del(w.as.alice, `/v1/projects/${f.id}?confirmed_use=${String((await used()).revision)}`);
+    expect((await remove()).json).toMatchObject({ code: "project_in_use" });
     await removeFile(w.as.alice, f.id, "a.md");
-    expect((await del(w.as.alice, `/v1/projects/${f.id}`)).status).toBe(204);
+    expect((await remove()).status).toBe(204);
     expect((await ok(w.as.alice.get(`/v1/projects/${w.project.id}/folders`))).folders).toEqual([]);
   });
 });

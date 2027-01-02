@@ -223,4 +223,47 @@ describe("the conversation on screen", () => {
     await brand.user.keyboard("{Escape}");
     expect(within(await row("Brand plan", "Shared folders")).queryByRole("img")).toBeNull();
   });
+
+  it("shows an archived folder while the conversation has it, to read and take off (KOBE-1210)", async () => {
+    const archived_at = "2026-11-02T00:00:00Z";
+    routes["GET /v1/projects?kind=folder&include_archived=true"] = [
+      200,
+      { projects: [wireFolder("brand", { archived_at }), wireFolder("old", { archived_at })] },
+    ];
+    const set = vi.fn<FoldersHere["set"]>().mockResolvedValue(undefined);
+    mount({ folders: [here("brand", { archivedAt: archived_at })], canChange: true, set });
+    const brand = await row("Brand plan", "Shared folders");
+    expect(names("Shared folders")).toEqual(["1 Brand plan"]);
+    expect(within(brand).getByText("Archived")).toBeTruthy();
+    expect(
+      document.getElementById(brand.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toMatch(/Archived/);
+    // Not in the sandbox, its files list from the latest version.
+    brand.focus();
+    await userEvent.setup().keyboard("{ArrowRight}");
+    await row("logo.md", "Shared folders");
+    const { user, items } = await menu("Brand plan");
+    expect(within(items).queryByRole("menuitem", { name: /Rename|Delete|Attach/ })).toBeNull();
+    await user.click(
+      within(items).getByRole("menuitem", { name: "Detach from this conversation" }),
+    );
+    expect(set).toHaveBeenCalledWith("p-brand", false);
+    cleanup();
+    // Another conversation: not listed.
+    mount({ folders: [], canChange: true, set });
+    expect(await screen.findByText("No shared folders yet.")).toBeTruthy();
+  });
+
+  it("says that a project's folder is archived (KOBE-1210)", async () => {
+    routes["GET /v1/projects?kind=folder&include_archived=true"] = [
+      200,
+      { projects: [wireFolder("brand", { archived_at: "2026-11-02T00:00:00Z" })] },
+    ];
+    mount();
+    await open("Budget plan");
+    const link = await row("Brand plan");
+    expect(within(link).getByText("attached, archived")).toBeTruthy();
+    await open("Brand plan");
+    await row("logo.md");
+  });
 });

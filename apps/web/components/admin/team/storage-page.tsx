@@ -89,6 +89,13 @@ function Usage({ storage: s }: { readonly storage: TeamStorage }) {
       title="Usage"
       description={`Used ${bytesOrDash(s.usedBytes)} of ${bytesOrDash(s.quotaBytes ?? s.defaultQuotaBytes)}, ${countOrDash(s.usedObjects)} of ${countOrDash(s.maxObjects ?? s.defaultMaxObjects)} objects.`}
     >
+      {(s.waitingUploadObjects ?? 0) > 0 && (
+        <p className="m-0 mb-2 text-sm">
+          {bytesOrDash(s.waitingUploadBytes)} more in {countOrDash(s.waitingUploadObjects)}{" "}
+          {s.waitingUploadObjects === 1 ? "upload" : "uploads"} not saved yet. They count against
+          the limits until they are saved, or deleted after a few hours.
+        </p>
+      )}
       <Table caption="Storage by workspace and project">
         <TableHead>
           <TableRow>

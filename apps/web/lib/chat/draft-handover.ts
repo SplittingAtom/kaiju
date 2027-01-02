@@ -6,6 +6,8 @@
  */
 
 import type { ApiError } from "../api/client";
+import type { MentionStore } from "./mentions";
+import type { SkillPickStore } from "./skill-picks";
 
 /** What a draft handover moves besides the text (the session's per-draft stores). */
 export interface DraftStores {
@@ -16,8 +18,16 @@ export interface DraftStores {
   readonly skillPicks: { move(from: string, to: string): void };
   readonly appItems: { move(from: string, to: string): void };
   readonly pagePicks: { move(from: string, to: string): void };
-  readonly drafts: { move(from: string, to: string): void };
+  readonly drafts: {
+    setAside(draft: string): string | undefined;
+    move(from: string, to: string): void;
+  };
 }
+
+type ReturnStores = Omit<DraftStores, "drafts" | "mentions" | "skillPicks"> & {
+  readonly mentions: MentionStore;
+  readonly skillPicks: SkillPickStore;
+};
 
 /** A text handed to a draft. */
 export interface HandedText {
@@ -83,9 +93,32 @@ export class ComposerTexts {
   }
 }
 
+/** Moves a draft's files and chips to another key. */
+export function moveChips(stores: Omit<DraftStores, "drafts">, from: string, to: string): void {
+  if (from === to) return;
+  stores.attachments.move(from, to, { uploading: true });
+  stores.mentions.move(from, to);
+  stores.skillPicks.move(from, to);
+  stores.appItems.move(from, to);
+  stores.pagePicks.move(from, to);
+}
+
+/**
+ * A message that was not sent: what it carried comes back beside what the draft on screen has by
+ * now. Of two picked skills the one there stays, as a message has one.
+ */
+export function returnChips(stores: ReturnStores, from: string, to: string): void {
+  if (from === to) return;
+  stores.mentions.restore(to, stores.mentions.chips(from));
+  stores.mentions.clear(from);
+  if (stores.skillPicks.get(to) !== undefined) stores.skillPicks.clear(from);
+  moveChips(stores, from, to);
+}
+
 /**
  * Moves the new-conversation draft `from` into `to`: its text replaces the other composer's (an
- * empty text too, as the closed pane's draft goes with it) and its chips follow.
+ * empty text too, as the closed pane's draft goes with it) and its chips follow. What `to` is
+ * sending meanwhile goes aside first (KOBE-1210).
  */
 export function handOverDraft(
   texts: ComposerTexts,
@@ -94,11 +127,9 @@ export function handOverDraft(
   to: string,
 ): void {
   if (from === to) return;
-  stores.attachments.move(from, to, { uploading: true });
-  stores.mentions.move(from, to);
-  stores.skillPicks.move(from, to);
-  stores.appItems.move(from, to);
-  stores.pagePicks.move(from, to);
+  const aside = stores.drafts.setAside(to);
+  if (aside !== undefined) moveChips(stores, to, aside);
+  moveChips(stores, from, to);
   stores.drafts.move(from, to);
   texts.put(to, texts.read(from) ?? "");
 }

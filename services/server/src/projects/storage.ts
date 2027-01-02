@@ -11,6 +11,7 @@ import {
 } from "../uploads/quota.js";
 import { DEFAULT_TEAM_MAX_OBJECTS } from "../uploads/settings.js";
 import { MOUNTS_MAX_SETTING, mountLimit } from "./mounts.js";
+import { waitingUploads } from "./uploads.js";
 
 /**
  * Storage governance of a workspace (KOBE-579, Workspaces GV2, GV3, MT3): the object budget beside
@@ -124,6 +125,9 @@ export interface StorageView {
   readonly history_bytes: number;
   readonly live_objects: number;
   readonly history_objects: number;
+  /** Uploaded for a direct save and not saved yet; beside `used_*`, which leave them out. */
+  readonly waiting_upload_bytes: number;
+  readonly waiting_upload_objects: number;
   readonly history_keep: HistoryKeep;
   readonly history_max_commits: number;
   readonly max_mounted_per_member: number;
@@ -150,6 +154,8 @@ export async function storageView(
   tx: KaijuTx,
   teamId: string,
   limits: TeamLimits & { readonly historyMaxCommits: number },
+  /** The object store's key prefix; none without a store, which holds no uploads. */
+  prefix: string | undefined,
 ): Promise<StorageView> {
   const quota = await tx.execute<{ max_bytes: string | null; max_objects: string | null }>(sql`
     SELECT max_bytes, max_objects FROM team_storage_quotas WHERE team_id = ${teamId}`);
@@ -189,6 +195,8 @@ export async function storageView(
   const sum = (k: "live_bytes" | "history_bytes" | "live_objects" | "history_objects") =>
     perProject.reduce((n, p) => n + p[k], 0);
   const own = quota.rows[0];
+  const waiting =
+    prefix === undefined ? { bytes: 0, objects: 0 } : await waitingUploads(tx, prefix, teamId);
   return {
     used_bytes: await storageUsed(tx, teamId),
     used_objects: await objectsUsed(tx, teamId),
@@ -200,6 +208,8 @@ export async function storageView(
     history_bytes: sum("history_bytes"),
     live_objects: sum("live_objects"),
     history_objects: sum("history_objects"),
+    waiting_upload_bytes: waiting.bytes,
+    waiting_upload_objects: waiting.objects,
     history_keep: await historyKeep(tx, teamId),
     history_max_commits: limits.historyMaxCommits,
     max_mounted_per_member: await mountLimit(tx, teamId),

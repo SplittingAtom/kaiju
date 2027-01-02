@@ -35,8 +35,8 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.deleted": {
     fields:
-      "`projectId`, `workingCopies`, `uncommittedWorkingCopies` (KOBE-780; absent on older rows)",
-    when: "Project deleted (refused while threads, memory or files remain)",
+      "`projectId`, `workingCopies`, `uncommittedWorkingCopies` (KOBE-780; absent on older rows); a shared folder's row also `kind` (folder) and `attachedProjects` (KOBE-1210)",
+    when: "Project or shared folder deleted (refused while threads, memory or files remain)",
   },
   "project.edit_access_changed": {
     fields: "`projectId`, `from`, `to` (contributors, chosen)",
@@ -96,7 +96,8 @@ export const THREADS_EVENT_DOCS = {
     when: "A team admin changed the workspace storage settings (GV2, GV3, MT3; KOBE-579): the values in force afterwards",
   },
   "project.updated": {
-    fields: "`projectId`, `fields` (names of the changed settings)",
+    fields:
+      "`projectId`, `fields` (names of the changed settings), `archived?` (when it was archived: true, or came back: false; KOBE-1210)",
     when: "Project settings changed; values (instructions, description) are not audited",
   },
   "project.visibility_changed": {

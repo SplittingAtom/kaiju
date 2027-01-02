@@ -72,6 +72,16 @@ export async function pageApi<T = Record<string, unknown>>(
   );
 }
 
+/** Archives a project or a shared folder, also one in use (KOBE-1210: that has to be confirmed). */
+export async function archiveProject(page: Page, id: string): Promise<void> {
+  const path = `/v1/projects/${id}`;
+  const { revision } = (await pageApi<{ revision?: string }>(page, "GET", `${path}/used-in`)).json;
+  await pageApi(page, "PATCH", path, {
+    archived: true,
+    ...(revision === undefined ? {} : { confirmed_use: revision }),
+  });
+}
+
 /** The member's stored layout (`GET /v1/me/preferences`). */
 export async function preferences(page: Page): Promise<Record<string, unknown>> {
   const r = await pageApi<{ preferences?: Record<string, unknown> }>(

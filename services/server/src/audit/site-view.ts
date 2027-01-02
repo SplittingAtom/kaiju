@@ -372,6 +372,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "scrubbed",
   // KOBE-1208: true or false.
   "attachToNew",
+  // KOBE-1210: archived or back (true or false), and how many projects had a deleted shared folder.
+  "archived",
+  "attachedProjects",
   "selfApproved",
   "semver",
   "seq",

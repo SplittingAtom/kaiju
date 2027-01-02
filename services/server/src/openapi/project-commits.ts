@@ -530,6 +530,8 @@ const teamStorageSchema = z.strictObject({
   history_bytes: z.number().int(),
   live_objects: z.number().int(),
   history_objects: z.number().int(),
+  waiting_upload_bytes: z.number().int(),
+  waiting_upload_objects: z.number().int(),
   history_keep: z.unknown(),
   history_max_commits: z.number().int(),
   max_mounted_per_member: z.number().int(),

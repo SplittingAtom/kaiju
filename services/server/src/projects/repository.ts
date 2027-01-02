@@ -8,6 +8,8 @@ import {
   isLegalHoldViolation,
   isNotNull,
   isNull,
+  isUnderLegalHold,
+  lockLegalHolds,
   memoryDocs,
   ne,
   sql,
@@ -30,6 +32,7 @@ import type {
   UpdateProjectRequest,
 } from "@kaiju/protocol";
 import { canPinAgent, findPinnableAgent } from "../agents/versions.js";
+import { confirmsUse, folderUsedIn } from "./attached-folders.js";
 import { projectCheckouts } from "./checkouts.js";
 import { queueProjectBlobs } from "./tree.js";
 import { recordAudit } from "../audit/record.js";
@@ -67,7 +70,11 @@ export type ProjectFailure =
   /** KOBE-1201 (SF3): `edit_access` for a project or Repo. */
   | "folders_only"
   /** KOBE-1201 (SV5): a folder always saves directly, a Repo always with review. */
-  | "save_mode_fixed";
+  | "save_mode_fixed"
+  /** KOBE-1210 (SF7, SF8): a folder is used elsewhere than the member confirmed. */
+  | "folder_use_changed"
+  /** KOBE-1210: a folder isn't deleted under a hold, also one that never had a file. */
+  | "folder_held";
 
 export type Outcome<T> =
   | { readonly ok: true; readonly value: T }
@@ -331,13 +338,22 @@ export async function updateProject(
   mounts: ProjectMounts,
   viewer: Viewer,
   access: ProjectAccess,
-  body: UpdateProjectRequest,
+  { confirmed_use: confirmedUse, ...body }: UpdateProjectRequest,
   /** Who just confirmed that their sandbox holds no unsynced edit (`confirmCheckouts`). */
   confirmed: ReadonlySet<string> = new Set(),
 ): Promise<Outcome<{ row: ProjectRow }>> {
   const folder = access.project.kind === "folder";
   if (folder && hasProjectOnlyFields(body)) return fail("not_for_folders");
   if (!folder && body.edit_access !== undefined) return fail("folders_only");
+  const was = access.project.archivedAt !== null;
+  // SF7 (KOBE-1210): nobody changes an archived folder, whose name and description every agent in
+  // the conversations that have it reads. Its people can change, so that someone can own it again.
+  const more = Object.keys(body).some((field) => field !== "archived");
+  if (folder && was && body.archived !== false && more) return fail("archived");
+  if (folder && !was && body.archived === true) {
+    const use = await folderUsedIn(tx, access.project);
+    if (!confirmsUse(use, confirmedUse)) return fail("folder_use_changed");
+  }
   if (body.default_agent_id && !(await validAgent(tx, viewer, body.default_agent_id))) {
     return fail("invalid_agent");
   }
@@ -377,7 +393,11 @@ export async function updateProject(
   await recordAudit(tx, {
     action: "project.updated",
     teamId: viewer.teamId,
-    target: { projectId: row.id, fields: Object.keys(body).sort() },
+    target: {
+      projectId: row.id,
+      fields: Object.keys(body).sort(),
+      ...(body.archived === undefined || body.archived === was ? {} : { archived: body.archived }),
+    },
   });
   if (row.editAccess !== access.project.editAccess) {
     await recordAudit(tx, {
@@ -404,10 +424,15 @@ export async function updateProject(
 export async function deleteProject(
   tx: KaijuTx,
   viewer: Viewer,
-  projectId: string,
-  /** Working copies with uncommitted changes the caller agreed to discard (KOBE-780). */
-  confirmedUncommitted = 0,
+  project: ProjectRow,
+  confirmed: {
+    /** Working copies with uncommitted changes the caller agreed to discard (KOBE-780). */
+    readonly uncommitted?: number | undefined;
+    /** A shared folder: where the caller saw it used ({@link confirmsUse}). */
+    readonly use?: string | undefined;
+  } = {},
 ): Promise<Outcome<readonly string[]>> {
+  const projectId = project.id;
   // A running or failed conversion holds the project (review L3): abandon it first.
   if ((await projectWriteBlock(tx, viewer.teamId, projectId)) === "converting") {
     return fail("conversion_in_progress");
@@ -431,12 +456,20 @@ export async function deleteProject(
   ] as const;
   const held = blockers.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
   if (held.length > 0) return fail("in_use", held.join(", "));
+  const use = project.kind === "folder" ? await folderUsedIn(tx, project) : undefined;
+  if (use !== undefined) {
+    if (!confirmsUse(use, confirmed.use)) return fail("folder_use_changed");
+    // The guard below is over versions, which a folder without any does not have.
+    await lockLegalHolds(tx);
+    if (await isUnderLegalHold(tx, viewer.teamId)) return fail("folder_held");
+  }
   // KOBE-780 (P2-42): the checkouts end with the project (cascade); each is audited, with how
   // many held uncommitted changes (the web's confirm names them before the delete).
   // The caller holds the project row lock, so no checkout starts between this count and the delete.
   const copies = await projectCheckouts(tx, viewer.teamId, projectId);
   const uncommitted = copies.filter((c) => c.changed_files > 0).length;
-  if (uncommitted > confirmedUncommitted) return fail("uncommitted_work", String(uncommitted));
+  if (uncommitted > (confirmed.uncommitted ?? 0))
+    return fail("uncommitted_work", String(uncommitted));
   const members = await membersOf(tx, viewer.teamId, projectId);
   try {
     // A savepoint: the hold guard over commit history (0200) refuses the cascade with KH001.
@@ -476,6 +509,7 @@ export async function deleteProject(
       projectId,
       workingCopies: copies.length,
       uncommittedWorkingCopies: uncommitted,
+      ...(use === undefined ? {} : { kind: "folder", attachedProjects: use.projects.length }),
     },
   });
   return { ok: true, value: members };

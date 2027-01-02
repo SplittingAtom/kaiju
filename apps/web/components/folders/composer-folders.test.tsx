@@ -183,6 +183,34 @@ describe("during the conversation", () => {
     expect(screen.queryByRole("button", { name: /^Shared folders/ })).toBeNull();
   });
 
+  it("labels an archived folder, and offers it nowhere new (KOBE-1210)", async () => {
+    const old = fake.addSharedFolder("Old");
+    must(fake.projects.find((p) => p["id"] === old.id))["archived_at"] = "2026-12-01T00:00:00Z";
+    const has = fake.addThread("Budget");
+    fake.attached.start(has, [old.id]);
+    openApp(fake, has);
+    const user = userEvent.setup();
+    await user.click(await button("Shared folders, 1 attached"));
+    const held = await box("Old");
+    expect(document.getElementById(held.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Archived",
+    );
+    await user.click(held);
+    await screen.findByText("Took off Old.");
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Old" })).toBeNull());
+    cleanup();
+    const alpha = fake.addProject("Alpha");
+    fake.attached.attachToProject(alpha, old.id);
+    openApp(fake, undefined, undefined, `?project=${alpha}`);
+    expect(within(await chips()).getByText("archived")).toBeTruthy();
+    cleanup();
+    const read = fake.addThread("Plan");
+    fake.thread(read).read_only = true;
+    fake.attached.start(read, [old.id]);
+    openApp(fake, read);
+    expect(await screen.findByText("Shared folders: Old (archived)")).toBeTruthy();
+  });
+
   it("follows an editor who attaches a folder to the project", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0); // no wait to spread the load
     const alpha = fake.addProject("Alpha");

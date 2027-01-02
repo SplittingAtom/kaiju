@@ -62,9 +62,10 @@ interface Entry {
 
 /** Follows a draft while its message is sent, since closing the first pane can move it. */
 export interface DraftTrack {
+  /** Where its files and chips are. */
   readonly key: string;
-  /** Another pane's draft took its place: what is under `key` is not its own any more. */
-  readonly replaced: boolean;
+  /** The draft on screen in its place: another one than `key` once it was set aside. */
+  readonly onScreen: string;
   /** The pane that sends it is still there, whatever it shows. */
   paneOpen(): boolean;
 }
@@ -72,7 +73,8 @@ export interface DraftTrack {
 export class NewDraftStore {
   readonly #drafts = new Map<string, Entry>();
   readonly #listeners = new Set<() => void>();
-  readonly #tracks = new Set<{ key: string; replaced: boolean }>();
+  readonly #tracks = new Set<{ key: string; onScreen: string }>();
+  #aside = 0;
   /** The panes on screen, by the key of their draft. */
   readonly #panes = new Map<string, object>();
   #marked: readonly string[] | undefined;
@@ -142,11 +144,23 @@ export class NewDraftStore {
     if (entry?.now.sending !== true || entry.threadId !== undefined) this.end(draft);
   }
 
+  /**
+   * Another draft takes the place of `draft`: when that one is being sent, the key its files and
+   * chips go to meanwhile, so that they stay apart from the other's (KOBE-1210).
+   */
+  setAside(draft: string): string | undefined {
+    const sending = [...this.#tracks].filter((track) => track.key === draft);
+    if (sending.length === 0) return undefined;
+    const key = `sending:${(this.#aside += 1)}`;
+    for (const track of sending) track.key = key;
+    return key;
+  }
+
   /** A draft handed to the other pane (KOBE-940), also while it is being sent. */
   move(from: string, to: string): void {
     for (const track of this.#tracks) {
-      if (track.key === to) track.replaced = true;
-      else if (track.key === from) track.key = to;
+      if (track.key === from) track.key = to;
+      if (track.onScreen === from) track.onScreen = to;
     }
     const entry = this.#drafts.get(from);
     this.#drafts.delete(from);
@@ -169,7 +183,7 @@ export class NewDraftStore {
     const pane = this.#panes.get(draft);
     const track = {
       key: draft,
-      replaced: false,
+      onScreen: draft,
       paneOpen: () => pane !== undefined && this.#panes.get(draft) === pane,
     };
     this.#tracks.add(track);

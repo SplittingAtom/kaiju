@@ -19,7 +19,7 @@ export function FolderUsedIn({ folder }: { readonly folder: Project }) {
       description="The projects this folder is attached to. Conversations are private, so they are not shown."
     >
       <ResourceView state={state} label="the projects">
-        {(projects) =>
+        {({ projects }) =>
           projects.length === 0 ? (
             <EmptyState title="Not attached to any project." />
           ) : (

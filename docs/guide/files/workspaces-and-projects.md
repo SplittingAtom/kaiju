@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace), a project and a shared folder are, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace), a project and a shared folder are, how to archive or delete a shared folder, the Workspace Rail's Agent Notes section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -188,11 +188,10 @@ A folder's page has five tabs:
 - **Used in**: the projects the folder is attached to. Conversations are never listed, because they
   are private.
 - **Settings**: the name, the description,
-  [**Attach to new conversations**](#give-a-folder-to-every-new-conversation) and the storage the
-  folder uses.
+  [**Attach to new conversations**](#give-a-folder-to-every-new-conversation), the storage the
+  folder uses, and [**Archive** and **Delete**](#archive-or-delete-a-shared-folder).
 
-Members who cannot edit see the same page without the actions that change something. An archived
-folder is read-only for everyone; **Show archived folders** on the list shows them.
+Members who cannot edit see the same page without the actions that change something.
 
 ### Attach a shared folder
 
@@ -218,7 +217,8 @@ If a folder is ticked but the agent can't read it, the list says why. You may ha
 folders open: take some off other conversations. Or the folders every new conversation gets are too
 large together: untick the folder, then tick it again to use it in this conversation.
 
-An archived folder stays where it is attached, and can't be attached anywhere new.
+An [archived folder](#archive-or-delete-a-shared-folder) stays where it is attached, and can't be
+attached anywhere new.
 
 ### Give a folder to every new conversation
 
@@ -231,8 +231,29 @@ out of this conversation. You can also untick it later.
 
 At most 5 folders can be attached to new conversations, and they can only hold a limited amount
 together, because every member's sandbox gets a copy. When there are 5 already, you choose which one
-to replace: owners can replace their own folders, team admins any. **Stop attaching to new
-conversations** ends it; conversations that have the folder keep it.
+to replace: owners can replace their own folders, team admins any. The **Settings** show how much
+these folders hold together, beside the limit. **Stop attaching to new conversations** ends it;
+conversations that have the folder keep it.
+
+### Archive or delete a shared folder
+
+A folder's owners and team admins do this in the folder's **Settings**. An agent can't.
+
+- **Archive…** keeps the folder for reading only. Nobody can edit it or attach it anywhere new, and
+  new conversations no longer get it. Where it is attached, people and agents can still read it, and
+  see that it is **Archived**. The rail lists it only while the conversation on screen has it;
+  **Show archived folders** on the **Shared folders** page lists them all.
+  Its owners and team admins can still change its **People**, so that somebody can become its owner
+  and bring it back.
+- **Unarchive…** brings it back. If every new conversation got the folder before, turn that on again
+  yourself: it doesn't come back with the folder. Permission for agents to save to the folder without
+  asking, remembered by a member or given by a rule of the workspace, does work again.
+- **Delete…** is there only when the folder is empty. Its history is deleted too, and it disappears
+  wherever it is attached. Nothing can be deleted while the workspace is under a legal hold.
+
+Before you confirm, Kaiju lists the projects the folder is attached to, and says if new conversations
+get it. Conversations are private, so it doesn't list or count them. If somebody attaches the folder
+while the question is open, nothing happens yet: Kaiju asks again with the new list.
 
 ## Work on a project in a conversation
 

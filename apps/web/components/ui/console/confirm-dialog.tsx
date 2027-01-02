@@ -88,8 +88,9 @@ export function ConfirmDialog({
         >
           <AlertDialog.Title className="m-0 text-lg font-semibold">{title}</AlertDialog.Title>
           {description && (
-            <AlertDialog.Description className="m-0 mt-2 text-console-muted">
-              {description}
+            // A div: a description may hold a list (KOBE-1210).
+            <AlertDialog.Description asChild>
+              <div className="m-0 mt-2 text-console-muted">{description}</div>
             </AlertDialog.Description>
           )}
           {confirmText !== undefined && (
