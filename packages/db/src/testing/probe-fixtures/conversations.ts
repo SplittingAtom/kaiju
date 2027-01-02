@@ -22,6 +22,7 @@ import {
   threadFileLinks,
   threadFolders,
   threads,
+  threadVisits,
   users,
 } from "../../schema/index.js";
 import type { conversations } from "../../tenancy/conversations.js";
@@ -227,6 +228,16 @@ export const conversationsFixtures: Record<(typeof conversations.team)[number], 
       },
       { teamId, threadId, projectId: project.id, path: "docs/probe.md", access: "read" },
     ]);
+  },
+  thread_visits: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    await tx.insert(threadVisits).values({
+      teamId,
+      userId,
+      threadId: await insertThread(tx, teamId),
+    });
   },
   smart_starters: async (tx, teamId) => {
     // A generated chip and an admin's pinned one (KOBE-893).
