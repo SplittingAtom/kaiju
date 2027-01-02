@@ -4,7 +4,7 @@
  * floor. Responses arrive camelized (`argPattern` kept verbatim); bodies go in snake_case. The
  * server enforces every scope and limit; these pages list, revoke and set.
  */
-import type { RememberScope } from "@kaiju/protocol";
+import type { RememberScope, RuleCovers } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../api/client";
 
 const enc = encodeURIComponent;
@@ -19,6 +19,8 @@ export interface MemberRule {
   /** The pattern's pointers: its shape, shown even when the values are masked. */
   readonly argPointers: readonly string[];
   readonly rememberScope: RememberScope;
+  /** A remembered save of shared files (KOBE-1212): the folder or project it covers. */
+  readonly covers?: RuleCovers;
   readonly threadId: string | null;
   readonly threadTitle: string | null;
   readonly runId: string | null;

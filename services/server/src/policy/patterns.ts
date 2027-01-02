@@ -5,6 +5,8 @@ import {
   GLOB_MAX_LENGTH,
   matchGlob,
   resolveJsonPointer,
+  SAVE_SHARED_FILES_TOOL,
+  saveRuleTarget,
   type ArgPattern,
   type JsonObject,
   type ToolDescriptor,
@@ -169,7 +171,8 @@ export function isLiteralGlob(glob: string): boolean {
   return true;
 }
 
-export const ALWAYS_ASKS_MESSAGE = "Changes to shared files are approved each time.";
+export const ALWAYS_ASKS_MESSAGE =
+  "Deleting, renaming and moving shared files is approved each time.";
 
 /**
  * Allow rules (team and user) must name what they allow: exactly one built-in, or tools of one
@@ -181,4 +184,20 @@ export function allowGlobScoped(glob: string): boolean {
   if (ALWAYS_ASK_TOOLS.includes(glob)) return false;
   if (Object.hasOwn(BUILTIN_TOOLS, glob)) return true;
   return MCP_CONNECTOR_PREFIX.test(literalPrefix(glob));
+}
+
+/**
+ * Whether a whole allow rule is narrow enough: {@link allowGlobScoped}, and for `save_shared_files`
+ * (KOBE-1212, Shared Folders AP2) it names the folders it covers by id, or "all shared folders"
+ * (a Workspace's rule only). A rule without that, or over the path the agent sends, is not one: it
+ * can't be made, is not loaded and never matches.
+ */
+export function allowRuleScoped(
+  rule: { readonly tool_glob: string; readonly arg_pattern?: ArgPattern | null | undefined },
+  scope: "team" | "user" | "site",
+): boolean {
+  if (!allowGlobScoped(rule.tool_glob)) return false;
+  if (rule.tool_glob !== SAVE_SHARED_FILES_TOOL) return true;
+  const target = saveRuleTarget(rule.arg_pattern);
+  return target !== undefined && (target !== "all_folders" || scope === "team");
 }

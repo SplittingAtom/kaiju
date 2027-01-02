@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { builtin, mcpTool } from "../testing/policy-fixtures.js";
 import {
   allowGlobScoped,
+  allowRuleScoped,
   MAX_GLOB_SUBJECT_LENGTH,
   matchAgentToolEntry,
   matchArgPattern,
@@ -147,11 +148,27 @@ describe("agent tools.allow / tools.deny entries", () => {
   });
 });
 
-describe("allowGlobScoped: tools that ask every time (KOBE-1211)", () => {
-  it("no allow rule can name them, in any spelling", () => {
-    for (const glob of ["save_shared_files", "delete_shared_files", "save\\_shared_files", "*"]) {
+describe("allow rules for shared files (KOBE-1211, KOBE-1212)", () => {
+  const ID = "5b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44";
+  const SAVE = "save_shared_files";
+
+  it("no allow rule can name deleting, in any spelling", () => {
+    for (const glob of ["delete_shared_files", "save\\_shared_files", "*"]) {
       expect(allowGlobScoped(glob), glob).toBe(false);
     }
-    expect(allowGlobScoped("share_file")).toBe(true);
+    const named = { tool_glob: "delete_shared_files", arg_pattern: { "/place/id": ID } };
+    expect(allowRuleScoped(named, "team")).toBe(false);
+  });
+
+  it("one for saving names a place by id; only a Workspace's may cover all folders", () => {
+    const one = { tool_glob: SAVE, arg_pattern: { "/place/id": ID } };
+    const all = { tool_glob: SAVE, arg_pattern: { "/place/kind": "folder" } };
+    expect(allowRuleScoped(one, "team")).toBe(true);
+    expect(allowRuleScoped(one, "user")).toBe(true);
+    expect(allowRuleScoped(all, "team")).toBe(true);
+    expect(allowRuleScoped(all, "user")).toBe(false);
+    for (const arg_pattern of [undefined, null, {}, { "/folder": "*" }, { "/place/id": "*" }]) {
+      expect(allowRuleScoped({ tool_glob: SAVE, arg_pattern }, "team")).toBe(false);
+    }
   });
 });

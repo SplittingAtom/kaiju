@@ -7,6 +7,7 @@ import { fileOpenSpec } from "../file-open.js";
 import type { InFlight, ToolFrameSpecs } from "../gated-frame.js";
 import type { NestedChecks } from "../nested-checks.js";
 import { notebookRunSpec } from "../notebook-run.js";
+import { decideServerCall } from "../policy-check.js";
 import { projectCommitSpec } from "../project-commit.js";
 import { sharedFilesSpec } from "../shared-files.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
@@ -68,6 +69,7 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
     log: port.log,
     send: (out) => port.send(out),
   };
+  const caller = { ...target, sandboxId: port.sandboxId, connectionId: port.connectionId };
   return {
     "artifact.put": artifactPutSpec(port, d.inFlight.artifacts),
     "file.share": fileShareSpec(port, d.inFlight.fileShares),
@@ -79,6 +81,7 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       target,
       connectionId: port.connectionId,
       ruleAllowed: (frame) => d.allowed.ruleAllowed(frame.run_id, frame.tool_call_id),
+      decide: (frame) => decideServerCall(ctx.policy, caller, frame),
       pending: d.pendingCommits,
       signal: d.signal,
       hasCapability: (name) => d.hasCapability?.(name) === true,
@@ -88,6 +91,7 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       deps: ctx.projectCommits,
       target,
       connectionId: port.connectionId,
+      decide: (frame, place) => decideServerCall(ctx.policy, caller, frame, place),
       mounts: ctx.projectMounts,
       inFlight: d.inFlight.sharedFiles,
       signal: d.signal,

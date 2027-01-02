@@ -40,3 +40,11 @@ export function ruleLimitReached(c: Context) {
     409,
   );
 }
+
+/** An allow rule for `save_shared_files` must name a folder or project of its Workspace. */
+export function noSuchPlace(c: Context) {
+  return invalidRequest(
+    c,
+    "Check arg_pattern: this Workspace has no shared folder or project with that id.",
+  );
+}

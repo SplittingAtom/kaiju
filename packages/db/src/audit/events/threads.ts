@@ -267,6 +267,8 @@ export const THREADS_EVENTS = {
   /**
    * CM5/CM6: a new head. `threadId`/`runId` for an agent's commit_project and for an accepted
    * proposal (KOBE-591, PE4: `source: "proposal"` with its `proposalId`, author the accepting member).
+   * An agent's save of shared files names what allowed it (KOBE-1212): the member's approval, or
+   * the rule (`user`: remembered by the member; `team`: the Workspace's allow rule).
    */
   "project.committed": event("team", {
     projectId: id,
@@ -277,6 +279,9 @@ export const THREADS_EVENTS = {
     runId: id.optional(),
     source: z.enum(["proposal"]).optional(),
     proposalId: id.optional(),
+    approvalId: id.optional(),
+    ruleId: id.optional(),
+    ruleScope: z.enum(["user", "team"]).optional(),
     added: count,
     modified: count,
     deleted: count,

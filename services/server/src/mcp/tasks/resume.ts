@@ -37,4 +37,7 @@ export function resumeMessage(
 }
 
 /** The resumed run's client key: a second attempt (another replica, a retry) gets the same run. */
-export const resumeClientKey = (taskRef: string): string => `connector-task:${taskRef}`;
+export const resumeClientKey = (taskRef: string): string => `${RESUME_KEY_PREFIX}${taskRef}`;
+
+/** Also how a run that a task resumed is known later (`runs/started-by.ts`): never change it. */
+export const RESUME_KEY_PREFIX = "connector-task:";

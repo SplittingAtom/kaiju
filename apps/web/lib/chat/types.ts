@@ -284,6 +284,8 @@ export interface RememberOptions {
     readonly pinsAll: boolean;
   } | null;
   readonly exactOnly: boolean;
+  /** A save of shared files (KOBE-1212): remembering covers only this folder or project. */
+  readonly covers?: { readonly kind: "folder" | "project"; readonly name: string } | null;
   readonly approveAll: { readonly approvalIds: readonly string[] } | null;
   readonly approveAllReason: string | null;
 }

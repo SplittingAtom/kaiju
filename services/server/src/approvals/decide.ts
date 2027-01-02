@@ -25,6 +25,7 @@ import { resumeIfNoneWaiting } from "./expiry.js";
 import { auditExpiredApprovals, expireRunApprovalsInTx } from "./run-end.js";
 import { listApprovals, loadApproval, type ApprovalRow } from "./store.js";
 import { viewOf, type ApprovalView } from "./view.js";
+import { saveAskedAnyway } from "./remember-options.js";
 import { parseCanonicalInput } from "./canonical-input.js";
 
 /** A connection not touched for this long has lost its replica (the wire's `staleConnectionMs`). */
@@ -99,6 +100,8 @@ export async function decideApproval(
   if (body.remember !== undefined && ALWAYS_ASK_TOOLS.includes(head.tool)) {
     throw new ApprovalError("invalid_remember", 400, ALWAYS_ASKS_MESSAGE);
   }
+  const askedAnyway = body.remember === undefined ? null : saveAskedAnyway(head);
+  if (askedAnyway !== null) throw new ApprovalError("remember_not_allowed", 403, askedAnyway);
   // The server's own descriptor of the approved tool (KOBE-289): risk and source decide which
   // remember choices are allowed. Resolved outside the transaction (the registry reads on its own).
   const rememberTool =

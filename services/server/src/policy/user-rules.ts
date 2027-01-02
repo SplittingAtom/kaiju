@@ -1,8 +1,10 @@
 import {
   rememberScopeSchema,
+  SAVE_SHARED_FILES_TOOL,
   type ArgPattern,
   type RememberLimits,
   type RememberScope,
+  type RuleCovers,
   type ToolRegistry,
 } from "@kaiju/protocol";
 import {
@@ -16,6 +18,7 @@ import {
 import { liveUserRule } from "./live-rule.js";
 import { readTeamRememberLimits } from "./remember-limits-store.js";
 import { RULE_REFUSAL_TEXT, rememberedRuleRefusal } from "./remember-limits.js";
+import { ruleCovers } from "./rule-covers.js";
 import { auditRule, type StoredRule } from "./rule-store.js";
 
 /**
@@ -37,6 +40,11 @@ export interface MemberRuleView {
   /** The pattern's pointers (its shape), shown even when the values are masked. */
   readonly arg_pointers: readonly string[];
   readonly remember_scope: RememberScope;
+  /**
+   * A remembered save of shared files (KOBE-1212): the folder or project it covers. Shown to team
+   * admins too when `masked`: they see every folder and project of the Workspace anyway.
+   */
+  readonly covers?: RuleCovers;
   /** The conversation a `thread` rule holds in; null when `masked`. */
   readonly thread_id: string | null;
   /** Its title (null: untitled, or `masked`). */
@@ -73,6 +81,10 @@ type Row = {
   exact_keys: boolean;
 };
 
+/** Every user rule is an allow rule. */
+const asAllow = ({ tool_glob, arg_pattern }: Row) =>
+  ({ effect: "allow", tool_glob, arg_pattern }) as const;
+
 const iso = (v: Date | string): string => (v instanceof Date ? v : new Date(v)).toISOString();
 const isoOrNull = (v: Date | string | null): string | null => (v === null ? null : iso(v));
 
@@ -88,6 +100,7 @@ async function view(
   teamId: string,
   limits: RememberLimits,
   now: Date,
+  covers: RuleCovers | undefined,
 ): Promise<MemberRuleView | undefined> {
   const scope = rememberScopeSchema.safeParse(row.remember_scope);
   if (!scope.success) return undefined;
@@ -97,22 +110,25 @@ async function view(
   const refusal =
     tool === undefined
       ? "gone"
-      : rememberedRuleRefusal(
-          {
-            id: row.id,
-            scope: "user",
-            effect: "allow",
-            tool_glob: row.tool_glob,
-            ...(row.arg_pattern === null ? {} : { arg_pattern: row.arg_pattern }),
-            // As the engine reads it (rule-store), or exact-only would judge it inexact (P2-21).
-            ...(row.exact_keys ? { exact_keys: true } : {}),
-            remember_scope: scope.data,
-            created_at: iso(row.created_at),
-          },
-          tool,
-          limits,
-          now,
-        );
+      : // Deleted, or a save rule that names no folder: nothing it could allow.
+        tool.name === SAVE_SHARED_FILES_TOOL && covers?.what !== "place"
+        ? "place_gone"
+        : rememberedRuleRefusal(
+            {
+              id: row.id,
+              scope: "user",
+              effect: "allow",
+              tool_glob: row.tool_glob,
+              ...(row.arg_pattern === null ? {} : { arg_pattern: row.arg_pattern }),
+              // As the engine reads it (rule-store), or exact-only would judge it inexact (P2-21).
+              ...(row.exact_keys ? { exact_keys: true } : {}),
+              remember_scope: scope.data,
+              created_at: iso(row.created_at),
+            },
+            tool,
+            limits,
+            now,
+          );
   return {
     id: row.id,
     user_id: row.user_id,
@@ -121,6 +137,7 @@ async function view(
     arg_pattern: masked ? null : row.arg_pattern,
     arg_pointers: row.arg_pattern === null ? [] : Object.keys(row.arg_pattern).sort(),
     remember_scope: scope.data,
+    ...(covers === undefined ? {} : { covers }),
     thread_id: masked ? null : row.thread_id,
     thread_title: masked ? null : row.thread_title,
     run_id: masked ? null : row.run_id,
@@ -134,7 +151,9 @@ async function view(
         ? null
         : refusal === "gone"
           ? "This tool is no longer available."
-          : RULE_REFUSAL_TEXT[refusal],
+          : refusal === "place_gone"
+            ? "The folder or project it covered was deleted."
+            : RULE_REFUSAL_TEXT[refusal],
   };
 }
 
@@ -146,8 +165,8 @@ async function listLive(
   judge: RuleJudge,
   now: Date,
 ): Promise<MemberRuleView[]> {
-  const { rows, limits } = await withTeam(db, teamId, async (tx) => ({
-    rows: await tx.execute<Row>(sql`
+  const { rows, limits, coversOf } = await withTeam(db, teamId, async (tx) => {
+    const { rows } = await tx.execute<Row>(sql`
       SELECT tool_rules.id, tool_rules.user_id, u.name AS user_name, tool_rules.tool_glob,
              tool_rules.arg_pattern, tool_rules.remember_scope, tool_rules.thread_id,
              t.title AS thread_title, (t.shared_to_team OR t.shared_to_project) AS thread_shared,
@@ -160,11 +179,14 @@ async function listLive(
          ${userId === undefined ? sql`` : sql`AND tool_rules.user_id = ${userId}::uuid`}
          AND ${liveUserRule(now)}
        ORDER BY tool_rules.created_at DESC, tool_rules.id DESC
-       LIMIT 1000`),
-    limits: (await readTeamRememberLimits(tx, teamId)).effective,
-  }));
+       LIMIT 1000`);
+    const limits = (await readTeamRememberLimits(tx, teamId)).effective;
+    return { rows, limits, coversOf: await ruleCovers(tx, teamId, rows.map(asAllow)) };
+  });
   const views = await Promise.all(
-    rows.rows.map((r) => view(r, userId === undefined, judge, teamId, limits, now)),
+    rows.map((r) =>
+      view(r, userId === undefined, judge, teamId, limits, now, coversOf(asAllow(r))),
+    ),
   );
   return views.flatMap((v) => v ?? []);
 }

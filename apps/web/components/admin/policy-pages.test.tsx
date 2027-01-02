@@ -245,6 +245,73 @@ describe("Team policy", () => {
   });
 });
 
+describe("allow rules for saving shared files (KOBE-1212)", () => {
+  const FOLDER = "5b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44";
+  const covers = (r: object) => ({ ...rule("r-1", "allow", "save_shared_files"), ...r });
+  const api = (rules: object[]) =>
+    stubApi({
+      "GET /v1/team/policy/rules": [200, { rules }],
+      "GET /v1/projects?kind=folder": [200, { projects: [{ id: FOLDER, name: "Research" }] }],
+      "GET /v1/projects": [
+        200,
+        {
+          projects: [
+            { id: "p-1", name: "Direct", save_mode: "direct" },
+            { id: "p-2", name: "Reviewed", save_mode: "review" },
+          ],
+        },
+      ],
+      "POST /v1/team/policy/rules": [201, { rule: covers({}) }],
+      ...TEAM_REMEMBER,
+    });
+
+  it("asks which folders, says what is given up, and sends the folder's id", async () => {
+    const calls = api([]);
+    renderTeam(<TeamPolicyPage />);
+    const form = await screen.findByRole("form", { name: "Add a rule" });
+    await userEvent.type(within(form).getByLabelText(/^Tool pattern/), "save_shared_files");
+    expect(within(form).queryByLabelText(/Agents may save to/)).toBeNull();
+    await userEvent.selectOptions(within(form).getByLabelText("Effect"), "allow");
+    const where = await within(form).findByLabelText(/Agents may save to/);
+    expect(
+      within(where)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Choose…", "All shared folders", "Research", "Direct"]);
+    expect(form.textContent).toMatch(/You give up part of a protection/);
+    const add = within(form).getByRole<HTMLButtonElement>("button", { name: "Add rule" });
+    expect(add.disabled).toBe(true);
+    await userEvent.selectOptions(where, FOLDER);
+    await userEvent.click(add);
+    await screen.findByText(/Added: Allow for save_shared_files/);
+    const post = must(calls.find((c) => c.method === "POST"));
+    expect(JSON.parse(String(post.body))).toMatchObject({
+      effect: "allow",
+      tool_glob: "save_shared_files",
+      arg_pattern: { "/place/id": FOLDER },
+    });
+  });
+
+  it("lists which folder a rule covers, archived and deleted ones too", async () => {
+    const place = { what: "place", id: FOLDER, kind: "folder", name: "Research", archived: true };
+    api([
+      covers({ id: "r-1", arg_pattern: { "/place/id": FOLDER }, covers: place }),
+      covers({ id: "r-2", covers: { what: "all_folders" } }),
+      covers({ id: "r-3", covers: { what: "deleted", id: FOLDER } }),
+    ]);
+    renderTeam(<TeamPolicyPage />);
+    const table = await screen.findByRole("table", { name: /Team rules \(3\)/ });
+    expect(table.textContent).toMatch(/Only the shared folder Research/);
+    expect(table.textContent).toMatch(/Archived: nothing can be saved there/);
+    expect(table.textContent).toMatch(/All shared folders, no projects/);
+    expect(table.textContent).toMatch(/was deleted: this does nothing any more/);
+    expect(table.textContent).not.toContain("/place/id");
+    expect(
+      screen.getByRole("button", { name: /Remove rule Allow save_shared_files \(Research\)/ }),
+    ).toBeTruthy();
+  });
+});
+
 describe("Members' remembered approvals and remember limits (KOBE-289)", () => {
   const memberRule = {
     id: "mr-1",
@@ -284,6 +351,26 @@ describe("Members' remembered approvals and remember limits (KOBE-289)", () => {
     await screen.findByText(/Revoked: mcp__jira__create_issue/);
     const del = must(calls.find((c) => c.method === "DELETE"));
     expect(del.headers.get("x-kaiju-team")).toBe(TEAM.id);
+  });
+
+  it("names the folder a remembered save covers (KOBE-1212)", async () => {
+    const place = { what: "place", id: "f-1", kind: "folder", name: "Research", archived: false };
+    const saves = {
+      ...memberRule,
+      tool_glob: "save_shared_files",
+      arg_pattern: null,
+      arg_pointers: ["/place/id"],
+      masked: true,
+      covers: place,
+    };
+    stubApi({
+      "GET /v1/team/policy/rules": [200, { rules: [] }],
+      ...TEAM_REMEMBER,
+      "GET /v1/team/policy/member-rules": [200, { rules: [saves] }],
+    });
+    renderTeam(<TeamPolicyPage />);
+    const table = await screen.findByRole("table", { name: /Remembered approvals \(1\)/ });
+    expect(table.textContent).toMatch(/save_shared_files.*Only the shared folder Research/);
   });
 
   it("never shows a member's private thread or argument values to an admin (D18)", async () => {

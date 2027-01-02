@@ -13,6 +13,7 @@ import {
   policyInput,
   rule,
   ruleSet,
+  SAMPLE_INPUTS,
 } from "../testing/policy-fixtures.js";
 import { evaluatePolicy } from "./evaluate.js";
 import type { PolicyRule } from "./rules.js";
@@ -82,6 +83,70 @@ describe("evaluatePolicy: invariants over every combination", () => {
           unattended ? "deny" : "require_approval",
         );
       }
+    }
+  });
+
+  it("saving shared files: never without asking in a scheduled run or ask-all (KOBE-1212)", () => {
+    const id = "5b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44";
+    const SAVE = "save_shared_files";
+    const everyAllow = (place: string) => [
+      rule("team", "allow", SAVE, { arg_pattern: { "/place/id": place } }),
+      rule("team", "allow", SAVE, { arg_pattern: { "/place/kind": "folder" } }),
+      rule("user", "allow", SAVE, { arg_pattern: { "/place/id": place } }),
+    ];
+    const decide = (
+      mode: (typeof APPROVAL_MODES)[number],
+      kind: "user" | "schedule",
+      rules: PolicyRule[],
+      place: { kind: "folder" | "project"; id: string } | undefined,
+      startedBy: "member" | "schedule" | "server" | null = "member",
+    ) => {
+      const input = policyInput(builtin(SAVE), SAMPLE_INPUTS[SAVE], {
+        mode,
+        kind,
+        dangerous: [SAVE],
+      });
+      return evaluatePolicy({
+        input: {
+          ...input,
+          run: { ...input.run, ...(startedBy ? { started_by: startedBy } : {}) },
+          context: { ...input.context, ...(place ? { place } : {}) },
+        },
+        tool: builtin(SAVE),
+        rules: ruleSet(rules),
+        connector: undefined,
+        settings: DEFAULT_POLICY_SETTINGS,
+        now: NOW,
+      }).effect;
+    };
+    const folder = { kind: "folder", id } as const;
+    for (const mode of APPROVAL_MODES) {
+      expect(decide(mode, "schedule", everyAllow(id), folder), mode).toBe("deny");
+    }
+    expect(decide("ask-all", "user", everyAllow(id), folder)).toBe("require_approval");
+    expect(decide("ask-on-write", "user", everyAllow(id), folder)).toBe("allow");
+    expect(decide("auto", "user", everyAllow(id), folder)).toBe("allow");
+    // A run that no message of the member started uses no rule; one that goes back to a schedule can't
+    // ask either. Unknown is never the member.
+    for (const by of ["server", null] as const) {
+      expect(decide("ask-on-write", "user", everyAllow(id), folder, by)).toBe("require_approval");
+      expect(decide("auto", "user", everyAllow(id), folder, by)).toBe("deny");
+    }
+    for (const mode of APPROVAL_MODES) {
+      expect(decide(mode, "user", everyAllow(id), folder, "schedule"), mode).toBe("deny");
+    }
+    // Without a place the server found, or for another one, no rule counts.
+    const [named, , mine] = everyAllow("6b1c0f52-8f6e-4a34-9d57-3a6e0c1f2b44");
+    const others = [named, mine].filter((r) => r !== undefined);
+    expect(decide("auto", "user", everyAllow(id), undefined)).toBe("deny");
+    expect(decide("auto", "user", others, folder)).toBe("deny");
+    expect(decide("ask-on-write", "user", others, folder)).toBe("require_approval");
+    for (const scope of ["site", "team"] as const) {
+      const denied = [...everyAllow(id), rule(scope, "deny", SAVE)];
+      expect(decide("auto", "user", denied, folder)).toBe("deny");
+      const asked = [...everyAllow(id), rule(scope, "ask", SAVE)];
+      expect(decide("ask-on-write", "user", asked, folder)).toBe("require_approval");
+      expect(decide("auto", "user", asked, folder)).toBe("deny");
     }
   });
 
