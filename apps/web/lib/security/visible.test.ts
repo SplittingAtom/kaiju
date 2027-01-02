@@ -59,6 +59,10 @@ describe("visible", () => {
     expect(visible("pay\u200cpal")).toBe("pay\\u200cpal");
     expect(visible("한\u200d국")).toBe("한\\u200d국");
     expect(visible("ه\u200cक")).toBe("ه\\u200cक");
+    // Marks alone are no word: a letter of the script has to stand on each side.
+    expect(visible("pay\u0650\u200c\u0650pal")).toBe("pay\u0650\\u200c\u0650pal");
+    expect(visible("ه\u200c\u0650pal")).toBe("ه\\u200c\u0650pal");
+    expect(visible("pay\u0650\u200cه")).toBe("pay\u0650\\u200cه");
     expect(visible("१\u200c२")).toBe("१\\u200c२");
   });
 

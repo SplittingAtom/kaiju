@@ -18,8 +18,8 @@ const EMOJI_PART =
 
 /**
  * The scripts whose words are written with joiners (U+200C, U+200D): one between two letters of the
- * same script is ordinary spelling, as in Persian or Hindi, and left alone (KOBE-1214). Vowel signs
- * and the virama count as part of the letter before.
+ * same script is ordinary spelling, as in Persian or Hindi, and left alone (KOBE-1214). Marks of
+ * the script, such as vowel signs and the virama, may stand between a letter and the joiner.
  */
 const JOINER_SCRIPTS = [
   "Arabic",
@@ -37,7 +37,9 @@ const JOINER_SCRIPTS = [
 ];
 const WORD_JOINER = JOINER_SCRIPTS.map((script) => {
   const sc = `\\p{Script_Extensions=${script}}`;
-  return `(?<=(?=[\\p{L}\\p{M}])${sc})[\\u200c\\u200d](?=[\\p{L}\\p{M}])(?=${sc})`;
+  const letter = `(?=\\p{L})${sc}`;
+  const marks = `(?:(?=\\p{M})${sc})*`;
+  return `(?<=${letter}${marks})[\\u200c\\u200d](?=${marks}${letter})`;
 }).join("|");
 
 const PARTS = new RegExp(`(${EMOJI_PART.source}|${WORD_JOINER})|${INVISIBLE.source}`, "gu");
