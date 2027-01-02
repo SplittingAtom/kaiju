@@ -496,8 +496,7 @@ save goes through only where the Workspace allows it, and a delete never does. S
 neither. `propose_file_edit` works in all of those runs, because nothing changes until the user accepts.
 When a save or delete is refused, say in your answer what you would have saved, and where you left the
 prepared files, or propose the change if it is one text file; do not try another folder instead. All
-agents of one user together can make 60
-of these calls in 10 minutes.
+agents of one user together can make 60 of these calls in 10 minutes.
 
 ## Skill drafts
 

@@ -402,15 +402,13 @@ describe("a scheduled run (KOBE-1212)", () => {
     await rows(`UPDATE runs SET trigger = 'schedule' WHERE id = $1`, [runId]);
     // The tools themselves, whatever the policy allows a scheduled run.
     const tool = (id: string, name: string, input: Record<string, unknown>) =>
-      f.fx
-        .replica(0)
-        .deps.skillDraftAgentTools.handle({ teamId: w.team, userId: w.owner.id }, {
-          run_id: runId,
-          thread_id: threadId,
-          tool_call_id: id,
-          tool: name,
-          input,
-        } as never);
+      f.fx.replica(0).deps.skillDraftAgentTools.handle({ teamId: w.team, userId: w.owner.id }, {
+        run_id: runId,
+        thread_id: threadId,
+        tool_call_id: id,
+        tool: name,
+        input,
+      } as never);
     expect(await tool("sr", "read_skill_draft", { draft_id: draft.draft_id })).toMatchObject({
       ok: true,
       result: { rev: draft.rev },
