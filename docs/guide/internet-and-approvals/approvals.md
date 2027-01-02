@@ -202,7 +202,7 @@ Every save is still a version you can go back from, and the audit log says what 
   ask rule for saving, and while a scheduled run of yours is going.
 - Where the Workspace allows only exact actions to be remembered, a save can't be.
 - While the folder is archived nothing can be saved there; the approval counts again when the folder is
-  restored. Once the folder is deleted, the approval is listed as no longer applying.
+  unarchived. Once the folder is deleted, the approval is listed as no longer applying.
 
 An agent in **Auto** mode can't ask, so it saves only where a team admin added an
 [allow rule](../admin/team-admin.md#let-agents-save-to-shared-folders). Without one the save is

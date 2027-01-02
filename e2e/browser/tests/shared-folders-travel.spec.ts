@@ -39,7 +39,9 @@ import {
  * - The owner's agent uses the find in a second project, Italy 2027.
  * - A plain member (KAIJU_USER2 / KAIJU_PW2) uses it in an ordinary conversation, can't change the
  *   folder, and can once the owner names them.
+ * - The contributor drags a file onto the folder, where its name is taken: she is asked first.
  * - Two people change the same file: nobody's text is lost.
+ * - Archived, the folder stays where it is attached, takes no change and goes nowhere new.
  *
  * Nothing depends on what a model says: the agents get exact commands, and what they read is checked
  * by the bytes that arrive in the member's own files, what they save by the card, the version and the
@@ -210,8 +212,14 @@ test("Travel: one shared folder, two projects, three members", async ({ chat, pa
       author_kind: "agent",
       message: "Add the ryokan guide",
     });
-    await expectInHistory(cora, `/me/projects/${japan.id}`, "Add the itinerary", /Agent/);
-    await expectInHistory(page, `/me/folders/${research.id}`, "Add the ryokan guide", /Agent/);
+    await expectInHistory(cora, `/me/projects/${japan.id}`, "Add the itinerary", /Agent.* for /);
+    const folderPage = `/me/folders/${research.id}`;
+    await expectInHistory(page, folderPage, "Add the ryokan guide", /Agent.* for /);
+    // The owner opened the folder before that: the file is marked for them.
+    await page.goto(folderPage);
+    await expect(panelOf(page).getByRole("rowheader", { name: /^ryokan\.md New$/ })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
 
     // The Italy project can use it: another member, another sandbox.
     const italy = await project(page, "Italy 2027");
@@ -265,13 +273,42 @@ test("Travel: one shared folder, two projects, three members", async ({ chat, pa
       timeout: SHELL_TIMEOUT_MS,
     });
 
-    // Two people change one file: the second is asked, and both texts are kept (SV2).
+    // The contributor drags a file of her own onto the folder, where its name is taken (UI7).
+    expect(await workspaceFile(cora, `${dir}/tips.md`, "hers\n")).toBe(201);
     await cora.goto(`/?thread=${thread}`);
     await planning.showBothPanels();
     await planning.openSection("Shared Folders");
     const tree = sectionPanel(cora, "shared-folders").getByRole("tree", { name: "Shared folders" });
     const open = tree.getByRole("treeitem", { name: research.name, exact: true });
     await expect(open).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    await filesSection(cora).getByRole("button", { name: "Refresh files" }).click();
+    const hers = filesSection(cora).getByRole("tree", { name: "My files" });
+    const privateRow = hers.getByRole("treeitem", { name: dir, exact: true });
+    await privateRow.click({ timeout: SHELL_TIMEOUT_MS });
+    await hers
+      .getByRole("treeitem", { name: "tips.md", exact: true })
+      .dragTo(open, { timeout: SHELL_TIMEOUT_MS });
+    const drop = cora.getByRole("dialog", { name: `Add tips.md to ${research.name}` });
+    await expect(
+      drop.getByText("Everyone in this workspace will be able to read this file."),
+    ).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    const how = drop.getByRole("radiogroup", { name: "What to do with tips.md" });
+    await expect(how.getByRole("radio", { name: "Save under a new name" })).toBeChecked();
+    await expect(how.getByRole("radio", { name: "Overwrite" })).not.toBeChecked();
+    await expect(drop.getByRole("button", { name: "Move", exact: true })).toBeEnabled();
+    const unchanged = await contentsOf(page, research);
+    expect(unchanged["tips.md"]).toBe(sha256("tips\n"));
+    expect(Object.values(unchanged)).not.toContain(sha256("hers\n"));
+    await drop.getByRole("textbox", { name: "New name for tips.md" }).fill("her-tips.md");
+    await drop.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(drop).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
+    expect(await contentsOf(page, research)).toEqual({
+      ...unchanged,
+      "her-tips.md": sha256("hers\n"),
+    });
+    await expectMyFile(cora, `${dir}/tips.md`, "hers\n");
+
+    // Two people change one file: the second is asked, and both texts are kept (SV2).
     if ((await open.getAttribute("aria-expanded")) !== "true") await open.click();
     await tree
       .getByRole("treeitem", { name: "hotels.md", exact: true })
@@ -294,6 +331,24 @@ test("Travel: one shared folder, two projects, three members", async ({ chat, pa
         timeout: SHELL_TIMEOUT_MS,
       })
       .toEqual(expect.arrayContaining([sha256("Chris\n"), sha256("Cora")]));
+
+    // Archived: it stays where it is, can't change and goes nowhere new (SF7).
+    await page.goto(`${folderPage}#settings`);
+    await panelOf(page)
+      .getByRole("button", { name: "Archive…" })
+      .click({ timeout: SHELL_TIMEOUT_MS });
+    await page
+      .getByRole("alertdialog", { name: `Archive ${research.name}?` })
+      .getByRole("button", { name: "Archive folder" })
+      .click();
+    await expect(panelOf(page).getByRole("button", { name: "Unarchive…" })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    const kept = await pageApi(cora, "GET", `/v1/threads/${thread}/folders`);
+    expect(JSON.stringify(kept.json)).toContain(research.id);
+    expect(await saveText(cora, research, "late.md", "late\n", null)).toBe(409);
+    const anew = `/v1/projects/${italy.id}/folders/${research.id}`;
+    expect((await pageApi(page, "PUT", anew, {})).status).toBe(409);
   } finally {
     await chat.trashAll();
     await cleanUp(steps);

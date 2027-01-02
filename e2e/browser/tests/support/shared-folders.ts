@@ -167,13 +167,14 @@ export async function denyUntilIdle(chat: Chat): Promise<readonly string[]> {
  */
 export async function removeFolder(page: Page, folder: Place): Promise<void> {
   const url = `/v1/projects/${folder.id}`;
+  await pageApi(page, "PATCH", url, { archived: false });
   await pageApi(page, "DELETE", `${url}/attach-to-new`);
   const files = Object.entries(await contentsOf(page, folder));
   if (files.length > 0) {
     const changes = files.map(([path, base_sha256]) => ({ op: "delete", path, base_sha256 }));
     await pageApi(page, "POST", `${url}/save`, { changes });
   }
-  // Where the server answers a revision of the folder's use, both steps have to name it.
+  // Both steps have to name how the folder is used now (KOBE-1210).
   const use = await pageApi<{ revision?: string }>(page, "GET", `${url}/used-in`);
   const { revision } = use.json;
   const query = revision === undefined ? "" : `?confirmed_use=${encodeURIComponent(revision)}`;

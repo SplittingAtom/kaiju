@@ -332,8 +332,10 @@ one that is there, nothing is uploaded until you choose: **Keep both** (yours be
 `plan-copy.md`), **Replace** or **Cancel**. If someone changed a file just before you deleted or
 renamed it, Kaiju says so and leaves it. What was replaced or deleted stays in the History.
 
-You can move a single file between My files and such a project. Folders move only inside one project.
-If the file was copied but could not be removed where it was, Kaiju says it is in both places.
+Files and folders of My files go into such a project the way they go
+[into a shared folder](#add-files-from-my-files). The other way, **Move to…** takes a single file back to
+My files; if it was copied but could not be removed from the project, Kaiju says it is in both places.
+Folders of a project move only inside it.
 An empty folder holds a file named `.keep`, as in My files.
 
 The agent sees these files read-only. It proposes a change for you to review, or asks you before it

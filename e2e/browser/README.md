@@ -112,8 +112,8 @@ keeps it from being deleted) and puts the rail's layout back. No tokens:
 `shared-folders-travel.spec.ts` is the Travel story with three members: `KAIJU_USER` (a Team admin)
 shares a My files folder and attaches it to new conversations; `KAIJU_USER4`, a **contributor**, uses it in a project, saves an itinerary there and a file to the
 folder; the owner's second project and the plain member `KAIJU_USER2` get that file; the member can't
-change the folder until named; two people change one file. It fails at once when a role is different,
-changes no role, and skips without the accounts: a skip proves nothing. For a few minutes every new
+change the folder until named; the contributor drags a file onto it where its name is taken; two people change one file. It fails at once when a role is different,
+archives the folder at the end, changes no role, and skips without the accounts: a skip proves nothing. For a few minutes every new
 conversation in the Workspace gets the folder; with five such folders already, it stops. Six short
 model turns: `npx playwright test shared-folders-travel`.
 

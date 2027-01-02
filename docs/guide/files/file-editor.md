@@ -185,7 +185,8 @@ file the agent can also run it (after asking you) and read its run pane: see
    the current change, then **Commit all** and **Discard all**.
 3. In the text each change also has its own buttons: a green check (Accept change) and a red cross
    (Reject change).
-4. You can keep typing while you review. **Commit all** saves exactly what you see.
+4. You can keep typing while you review. **Commit all** saves exactly what you see to the file; it
+   makes no project commit.
 
 A proposal to an **HTML or Markdown** file opens in three tabs, on **Diffs**, so you can accept
 or reject the changes straight away:
@@ -194,7 +195,7 @@ or reject the changes straight away:
 - **Diffs**: the change-by-change review above, with Accept and Reject;
 - **Old version**: the page as it was when the agent proposed the edit, rendered.
 
-**Commit all** and **Discard all** stay on the tab row, so you can commit from any tab. Commit all
+**Commit all** and **Discard all** stay on the tab row, so you can save from any tab. Commit all
 saves what the Diffs tab holds: every change, unless you rejected some there. Other files show the
 Diffs view alone. The proposal card's own review (a project file, or a proposed new file) has the
 same tabs, also opening on Diffs, with **Accept**, **Reject** and **Close** on the tab row; a new
@@ -244,7 +245,7 @@ Kaiju compares the proposal, the file as it was when proposed, and the file now:
 
 - if the changes do not overlap, the review offers **Apply to the current file**: the proposal is
   merged into the file as it is now, and the Diffs show the merged result for you to accept,
-  reject and commit as usual (New version still shows the proposal as the agent made it);
+  reject and save as usual (New version still shows the proposal as the agent made it);
 - if they overlap, the review offers only **Discard**; ask the agent to propose again.
 
 For an HTML file you can still look at the New version and Old version tabs. Apply to the
@@ -309,7 +310,7 @@ renders each commit's version in the locked-down frame; other text files show th
 
 When you ask for a web page or a document (an itinerary, a report), the agent writes it as one file
 in My files and opens it here. Ask for changes in the conversation: while the file is open, the
-agent proposes each change for you to review and commit; otherwise it changes the file directly.
+agent proposes each change for you to review and accept; otherwise it changes the file directly.
 It does not also keep a copy of the page as an artifact, so there is only ever one version to look
 at. Artifacts remain for one-off output such as a chart or a diagram.
 

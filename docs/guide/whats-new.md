@@ -26,12 +26,23 @@ account sees the dialog from the first update after it was made.
 
 ## Shared folders, and projects that save directly
 
-**Shared folders** hold files the whole workspace uses, such as brand files or research: attach one
-to a project or a conversation and its agents can read it. In a shared folder, and in every new
-project, **Save** is a new version for everyone at once, with no checkout, and **History** brings an
-older one back. An agent asks you before it saves there, unless you allowed saves to that
-folder before, and always before it deletes. Projects made
-before keep their checkouts and commits until an owner changes that. See
+Until now, files were either yours alone or part of one project. **Shared folders** hold what the whole
+workspace uses, such as brand files or research, in one place.
+
+- **Fill one.** Share a folder of yours with **Share with workspace…**, copy a project's files to a new
+  one, or start empty with the **+** in the **Shared Folders** section of the Workspace Rail. Drag more
+  files there from My Files: Kaiju asks whether to copy or move them, and what to do when a name is
+  taken. Everyone can read the folder; its owners choose who can edit.
+- **Use it.** Press **Shared folders** beside the message box, or attach a folder on a project's page for
+  all its conversations. Owners can give a folder to every new conversation.
+- **Change it together.** In a shared folder, and in every new project, **Save** makes a new version for
+  everyone at once, with no checkout. If somebody was faster, you choose; **History** brings older files
+  back. Files that are new or updated since your last visit are marked.
+- **Let the agent help.** It reads the attached folders and asks you before it saves there, unless you
+  allowed that for the folder. Deleting always asks. It can also propose an edit for you to accept.
+- **Put it away.** An archived folder stays readable where it is attached, and nobody can change it.
+
+Projects you have keep their checkouts and commits until an owner changes that, and Repos always do. See
 [Shared folders](files/workspaces-and-projects.md#shared-folders),
 [Save directly](files/workspaces-and-projects.md#save-directly) and
 [Changes to shared files](internet-and-approvals/approvals.md#changes-to-shared-files).

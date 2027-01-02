@@ -339,11 +339,31 @@ describe("a file that tells the agent to copy it into other folders (SE2, SE3)",
 describe("the audit log (SE5)", () => {
   it("has each change of a folder once, by whom, with the run of an agent's, and no file names", async () => {
     const t = await travel();
-    const { id } = t.research;
-    const url = `/v1/projects/${id}`;
-    const ok = async (res: Promise<{ status: number; json: unknown }>) => {
+    const ok = async (res: ReturnType<TestBrowser["post"]>) => {
       const { status, json } = await res;
       expect(status, JSON.stringify(json)).toBeLessThan(300);
+      return json;
+    };
+    // Share with workspace: a folder of My files becomes the shared folder (KOBE-1205).
+    await upload(t.owner, "private", "hotels.md", "H1");
+    const from = "/v1/projects/from-folder";
+    const told = await ok(t.owner.get(`${from}/preview?path=private&kind=folder`));
+    const shared = await ok(
+      t.owner.post(from, {
+        path: "private",
+        name: "Guides",
+        kind: "folder",
+        files_sha256: told.files_sha256,
+      }),
+    );
+    const guides = shared as unknown as Place;
+    const { id } = guides;
+    const url = `/v1/projects/${id}`;
+    /** What the dialog after a drop sends, for a file of My files (KOBE-1206). */
+    const drop = async (path: string, mode: "copy" | "move") => {
+      const add = `${url}/add-from-my-files`;
+      const { files_sha256 } = await ok(t.contributor.post(`${add}/preview`, { paths: [path] }));
+      await ok(t.contributor.post(add, { paths: [path], mode, files_sha256 }));
     };
     const japan = await place(t.owner, { name: "Japan 2027" });
     await ok(t.owner.request("PUT", `/v1/projects/${japan.id}/folders/${id}`, {}));
@@ -355,12 +375,24 @@ describe("the audit log (SE5)", () => {
     await ok(t.owner.patch(url, { edit_access: "contributors" }));
     const c = await converse(t, "cora");
     await upload(t.contributor, "drafts", "ryokan.md", "R1");
-    const card = await allowed(c, saves(t.research, "ryokan.md", "/workspace/drafts/ryokan.md"));
+    const card = await allowed(c, saves(guides, "ryokan.md", "/workspace/drafts/ryokan.md"));
     await ok(t.owner.post(`${url}/commits/1/revert`, { head_seq: 2 }));
     await ok(t.owner.post(`${url}/commits/2/restore`, { path: "ryokan.md", base_sha256: null }));
+    await upload(t.contributor, "drafts", "trains.md", "T1");
+    await upload(t.contributor, "drafts", "ferries.md", "F1");
+    await drop("drafts/trains.md", "copy");
+    await drop("drafts/ferries.md", "move");
     await ok(t.owner.request("DELETE", `${url}/attach-to-new`));
     await ok(t.owner.request("DELETE", `/v1/projects/${japan.id}/folders/${id}`));
     await ok(t.owner.patch(url, { archived: true }));
+    await ok(t.owner.patch(url, { archived: false }));
+    const files = Object.entries(await filesOf(c, id));
+    await ok(
+      t.owner.post(`${url}/save`, {
+        changes: files.map(([path, base_sha256]) => ({ op: "delete", path, base_sha256 })),
+      }),
+    );
+    await ok(t.owner.request("DELETE", url));
 
     const events = await auditOf(t.team, id);
     expect(events.map((e) => e.action)).toEqual([
@@ -378,10 +410,16 @@ describe("the audit log (SE5)", () => {
       "project.committed",
       "project.commit_reverted",
       "project.file_restored",
+      "project.committed",
+      "project.committed",
       "project.attach_to_new_changed",
       "project.folder_detached",
       "project.updated",
+      "project.updated",
+      "project.committed",
+      "project.deleted",
     ]);
+    expect(events[0]?.target).toMatchObject({ from: "my_files" });
     const byAgent = (e: (typeof events)[number]) => e.target.authorKind === "agent";
     const others = events.filter((e) => !byAgent(e));
     expect(events.filter(byAgent)).toMatchObject([
@@ -391,7 +429,22 @@ describe("the audit log (SE5)", () => {
         target: { runId: c.runId, approvalId: card.id },
       },
     ]);
-    expect(new Set(others.map((e) => e.actor))).toEqual(new Set([t.chris.id]));
-    expect(JSON.stringify(events)).not.toMatch(/hotels|ryokan|\.md/);
+    const dropped = others.filter((e) => e.target.source === "my_files");
+    expect(dropped.map((e) => [e.action, e.actor])).toEqual([
+      ["project.committed", t.cora.id],
+      ["project.committed", t.cora.id],
+    ]);
+    const rest = others.filter((e) => !dropped.includes(e));
+    expect(new Set(rest.map((e) => e.actor))).toEqual(new Set([t.chris.id]));
+    // What left My files: the shared folder's file, and the one moved, not the one copied.
+    const left = await q<{ actor: string }>(
+      `SELECT actor_id AS actor FROM audit_log
+        WHERE team_id = $1 AND action = 'workspace.file_deleted' ORDER BY seq`,
+      [t.team],
+    );
+    expect(left.map((e) => e.actor)).toEqual([t.chris.id, t.cora.id]);
+    // Nothing in the Workspace's whole log names a file, or the private folder one came from.
+    const log = await q(`SELECT target FROM audit_log WHERE team_id = $1`, [t.team]);
+    expect(JSON.stringify(log)).not.toMatch(/hotels|ryokan|trains|ferries|private|\.md/);
   });
 });
