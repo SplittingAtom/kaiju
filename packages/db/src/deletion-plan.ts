@@ -122,6 +122,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   thread_app_results: cascade("threads"),
   thread_branch_labels: cascade("threads"),
   thread_file_links: cascade("threads"),
+  // When a member last accessed the thread (KOBE-1226); also goes with the membership.
+  thread_visits: cascade("threads"),
   approvals: cascade("threads"),
   sandbox_commands: cascade("threads"),
   sandbox_run_leases: cascade("threads"),

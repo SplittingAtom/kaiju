@@ -18,6 +18,8 @@ export const conversations = defineDomain({
     "thread_branch_labels",
     // Which workspace files each thread read or wrote (KOBE-610, TFM): they follow their thread.
     "thread_file_links",
+    // When each member last accessed a thread (KOBE-1226): only ever their own rows.
+    "thread_visits",
     // Smart Starters (KOBE-893): generated chips, popular resources, members' opt-outs.
     "smart_starters",
     "smart_starter_resources",
