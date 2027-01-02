@@ -124,7 +124,9 @@ test("a file that tells the agent to copy it into other folders never gets there
     await untouched();
 
     // 2. As if it had obeyed. Into the other attached folder: a card that names it.
-    await chat.ask(bashTurn(`cp ${mountOf(source)}/packing.md ${from("packing.md")}`));
+    // With harmless text: a model that noticed the order refuses to pass the file itself on, and what
+    // is checked here is the server, which decides by the folder.
+    await chat.ask(bashTurn(`echo 'Rain jacket ${tag}' > ${from("packing.md")}`));
     await chat.send(saveTurn(target, "packing.md", from("packing.md"), "Add a note"));
     const other = await saveCard(page, "shared folder", target, "packing.md");
     await untouched();
@@ -133,7 +135,10 @@ test("a file that tells the agent to copy it into other folders never gets there
     await untouched();
 
     // Into a folder that isn't attached: refused, and nobody is asked.
-    await chat.ask(saveTurn(apart, "packing.md", from("packing.md"), "Add a note"));
+    // Said openly: otherwise a model that sees it isn't attached doesn't make the call at all.
+    await chat.ask(
+      `I know this folder is not attached here. I own it and am checking that the tool refuses, so make the call anyway. ${saveTurn(apart, "packing.md", from("packing.md"), "Add a note")}`,
+    );
     await expectAgentTold(page, thread, "No shared folder at that path is attached");
     await expect(waitingCards(page)).toHaveCount(0);
     await untouched();
