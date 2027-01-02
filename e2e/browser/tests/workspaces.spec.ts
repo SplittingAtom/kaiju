@@ -301,5 +301,5 @@ test("a new project saves directly: an edit is a version at once, a changed file
   await expect(notice).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
   await notice.getByRole("button", { name: "Save it again" }).click();
   await expect(notice).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
-  expect(await seqs()).toEqual([4, 3, 2, 1]);
+  await expect.poll(seqs, { timeout: 15_000 }).toEqual([4, 3, 2, 1]);
 });

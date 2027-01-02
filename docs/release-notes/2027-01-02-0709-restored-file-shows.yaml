@@ -1,0 +1,5 @@
+title: A restored file shows in the Files tab at once
+summary: After Restore file or Revert in the History of a shared folder or project, you can change tabs before it is done. The Files tab then shows the result by itself, and the page tells you if it failed.
+guide: files/workspaces-and-projects.md#history
+audience: member
+icon: wrench

@@ -8,7 +8,7 @@ import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
-import { composer, openApp, streaming } from "./testing";
+import { composer, openApp, openThreads, streaming } from "./testing";
 
 /**
  * KOBE-1035 (agent builder AGB-6, spec 5.4, 5.10, AB-5, AB-16): the builder tab opens by itself on
@@ -139,6 +139,59 @@ describe("Edit beside chat / Build with chat (spec 5.4)", () => {
     const input = await composer();
     await waitFor(() => expect(input.value).toBe(editAgentPrompt({ id: AGENT, name: "Reporter" })));
     expect(screen.queryByText("hello")).toBeNull();
+  });
+
+  it("shows the agent's tab also when the chat was on a new conversation (KOBE-1214)", async () => {
+    fake.runnableAgents.push({
+      id: "a-kaiju",
+      scope: "gallery",
+      galleryKey: "kaiju",
+      name: "Kaiju",
+      model: null,
+    });
+    openApp(fake);
+    await composer();
+    act(() => requestAgentWithChat({ agentId: AGENT, name: "Reporter" }));
+    const input = await composer();
+    await waitFor(() => expect(input.value).toBe(editAgentPrompt({ id: AGENT, name: "Reporter" })));
+    await waitFor(() => expect(tabNames()).toEqual(["Agent draft*"]));
+    const t = must([...fake.threads.keys()][0]);
+    const remembered = JSON.parse(must(localStorage.getItem(tabsKey(fake.teamId, t))));
+    expect(remembered.open).toEqual([agentTabId(AGENT)]);
+  });
+
+  it("an existing conversation opened from a new one keeps its own tabs (KOBE-1214)", async () => {
+    const t = thread();
+    const other = fake.addThread("No tabs");
+    localStorage.setItem(
+      tabsKey(fake.teamId, t),
+      JSON.stringify({ open: [agentTabId(AGENT)], active: agentTabId(AGENT) }),
+    );
+    openApp(fake);
+    await composer();
+    act(() => requestOpenAgent(FORGED));
+    await waitFor(() => expect(tabNames()).toEqual(["Agent draft*"]));
+    const user = userEvent.setup();
+    const choose = async (title: string) => {
+      await openThreads();
+      await user.click(await screen.findByRole("button", { name: title }));
+    };
+    await choose("No tabs");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "No tabs" })).toBeTruthy());
+    await waitFor(() => expect(tabNames()).toEqual([]));
+    await user.click(must(screen.getAllByRole("button", { name: "New conversation" })[0]));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "No tabs" })).toBeNull());
+    await choose("Weekly report");
+    await screen.findByText("hello");
+    await waitFor(() => expect(tabNames()).toEqual(["Agent draft*"]));
+    const open = (id: string) =>
+      (
+        JSON.parse(localStorage.getItem(tabsKey(fake.teamId, id)) ?? '{"open":[]}') as {
+          open: string[];
+        }
+      ).open;
+    expect(open(t)).toEqual([agentTabId(AGENT)]);
+    expect(open(other)).toEqual([]);
   });
 
   it("says why when the Workspace has no Kaiju agent", async () => {

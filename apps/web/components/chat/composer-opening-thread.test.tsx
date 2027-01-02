@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drag, startDrag, transfer } from "../files/drag-testing";
 import { LAKEHOUSE_DRAG_TYPE } from "../../lib/apps/lakehouse-drop";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -91,7 +92,7 @@ const mentionChips = () =>
 const modelPicker = () => screen.queryByRole("combobox", { name: "Model for this conversation" });
 
 function lakehouseItem() {
-  const data: Record<string, string> = {
+  const data = {
     "text/plain": "`mlb.lahman.batting`",
     [LAKEHOUSE_DRAG_TYPE]: JSON.stringify({
       kind: "table",
@@ -102,15 +103,7 @@ function lakehouseItem() {
       uri: "catalyst://lakehouse/mlb/lahman/batting",
     }),
   };
-  return {
-    types: Object.keys(data),
-    getData: (t: string) => data[t] ?? "",
-    setData: () => undefined,
-    effectAllowed: "copy",
-    dropEffect: "none",
-    files: [],
-    items: [],
-  };
+  return transfer({ data });
 }
 
 /** Opens "Work" by its address and stops while it is still opening; the composer then. */
@@ -164,12 +157,14 @@ describe("composer of a thread opened by its address (KOBE-866)", () => {
 
   it("refuses a chip dropped before the thread opens, with a note; neither draft holds it", async () => {
     const input = await opening();
-    const dt = lakehouseItem();
-    const overDefault = fireEvent.dragOver(box(input), { dataTransfer: dt });
-    const dropDefault = fireEvent.drop(box(input), { dataTransfer: dt });
+    // Passed over only: nothing is said.
+    const passing = startDrag(null, lakehouseItem());
+    passing.over(box(input));
+    passing.over(document.body);
+    passing.letGo();
+    expect(within(box(input)).queryByText(COMPOSER_OPENING_DROP_REFUSED)).toBeNull();
     // Taken (so the browser inserts no text and opens no file), and refused visibly.
-    expect(overDefault).toBe(false);
-    expect(dropDefault).toBe(false);
+    expect(drag(null, box(input), lakehouseItem())).toBe(true);
     expect(await within(box(input)).findByText(COMPOSER_OPENING_DROP_REFUSED)).toBeTruthy();
     expect(itemChips()).toHaveLength(0);
 
@@ -183,22 +178,7 @@ describe("composer of a thread opened by its address (KOBE-866)", () => {
     const input = await opening();
     const files = await screen.findByRole("group", { name: "Workspace Rail sections" });
     const row = await within(files).findByRole("treeitem", { name: "report.csv" });
-    const data = new Map<string, string>();
-    const dt = {
-      get types() {
-        return [...data.keys()];
-      },
-      setData: (t: string, v: string) => data.set(t, v),
-      getData: (t: string) => data.get(t) ?? "",
-      effectAllowed: "all",
-      dropEffect: "none",
-      files: [],
-      items: [],
-    };
-    fireEvent.dragStart(row, { dataTransfer: dt });
-    fireEvent.dragOver(box(input), { dataTransfer: dt });
-    fireEvent.drop(box(input), { dataTransfer: dt });
-    fireEvent.dragEnd(row, { dataTransfer: dt });
+    expect(drag(row, box(input))).toBe(true);
     expect(await within(box(input)).findByText(COMPOSER_OPENING_DROP_REFUSED)).toBeTruthy();
 
     const menu = await openRowMenu("Actions for report.csv");

@@ -31,6 +31,13 @@ describe("lastThreadHref (KOBE-940)", () => {
     expect(lastThreadHref("team-1")).toBe("/");
   });
 
+  it("the remembered one while the active team is not read yet (KOBE-1214)", () => {
+    expect(lastThreadHref(undefined)).toBe("/");
+    rememberLastThread("team-1", A);
+    expect(lastThreadHref(undefined)).toBe(`/?thread=${A}`);
+    expect(lastThreadHref(null)).toBe("/");
+  });
+
   it("reads a value stored before the address was kept", () => {
     sessionStorage.setItem("kaiju.lastThread", JSON.stringify({ teamId: "team-1", threadId: A }));
     expect(lastThreadHref("team-1")).toBe(`/?thread=${A}`);

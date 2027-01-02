@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
-import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi } from "../admin/testing";
+import { answerConfirm, forbidNativeConfirm, holdApi, renderTeam, stubApi } from "../admin/testing";
 import { ProjectDetailPage } from "../projects/project-detail-page";
 import { ProjectsPage } from "../projects/projects-page";
 import { FolderPage } from "./folder-page";
@@ -390,6 +390,107 @@ describe("a folder's page (ac-3)", () => {
       base_sha256: "b".repeat(64),
     });
   });
+
+  it.each(["Files", "History"])(
+    "a restore that ends after the member left History shows in %s (KOBE-1214)",
+    async (shown) => {
+      window.history.replaceState(null, "", `/me/folders/${F}#history`);
+      const files = `GET /v1/projects/${F}/files`;
+      const versions = `GET /v1/projects/${F}/commits`;
+      const restore = `POST /v1/projects/${F}/commits/1/restore`;
+      let restored = false;
+      const routes = {
+        ...base(),
+        [`GET /v1/projects/${F}/commits/2`]: [
+          200,
+          { commit: commit(2), diff: [], tree: [] },
+        ] as const,
+        get [files]() {
+          return [200, { files: [file("kept.md"), ...(restored ? [file()] : [])] }] as const;
+        },
+        get [versions]() {
+          const all = [...(restored ? [commit(3)] : []), commit(2), commit(1)];
+          return [200, { commits: all, next_before: null }] as const;
+        },
+        get [restore]() {
+          restored = true;
+          return [200, { status: "committed", seq: 3, commit_id: "c-3" }] as const;
+        },
+      };
+      const calls = stubApi(routes);
+      const answerRestore = holdApi(restore);
+      renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+      await user.click(await screen.findByText("All 1 files at this version"));
+      await user.click(
+        screen.getByRole("button", { name: "Restore logo.md from this version", hidden: true }),
+      );
+      await answerConfirm("Restore logo.md from #1?", "Restore file");
+      await openTab("Files");
+      await screen.findByRole("rowheader", { name: /kept\.md/ });
+      if (shown === "History") {
+        await openTab("History");
+        await screen.findByRole("button", { name: "#2 changes" });
+      }
+      const marked = () => calls.filter((c) => c.url.endsWith("/opened")).length;
+      const marksBefore = marked();
+      answerRestore();
+      if (shown === "History") await screen.findByRole("button", { name: "#3 changes" });
+      else {
+        await screen.findByRole("rowheader", { name: /logo\.md/ });
+        expect(marked()).toBeGreaterThan(marksBefore);
+      }
+    },
+  );
+
+  it.each([
+    ["Files", false],
+    ["People", false],
+    ["History", true],
+  ])(
+    "a restore that fails after the member left History says so on %s, until dismissed (KOBE-1214)",
+    async (shown, thrown) => {
+      window.history.replaceState(null, "", `/me/folders/${F}#history`);
+      const restore = `POST /v1/projects/${F}/commits/1/restore`;
+      const message = "Brand would be over 5 MB.";
+      const calls = stubApi({
+        ...base(),
+        [`GET /v1/projects/${F}/commits/2`]: [200, { commit: commit(2), diff: [], tree: [] }],
+        [restore]: [409, { code: "marked_folder_full", message }],
+      });
+      const answerRestore = holdApi(restore, thrown);
+      renderTeam(<FolderPage folderId={F} />, { role: "contributor" });
+      const user = userEvent.setup();
+      const ask = async () => {
+        await user.click(await screen.findByRole("button", { name: "#1 changes" }));
+        await user.click(await screen.findByText("All 1 files at this version"));
+        await user.click(
+          screen.getByRole("button", { name: "Restore logo.md from this version", hidden: true }),
+        );
+        await answerConfirm("Restore logo.md from #1?", "Restore file");
+      };
+      await ask();
+      if (shown === "History") await openTab("Files");
+      await openTab(shown);
+      expect(screen.queryByRole("alert")).toBeNull();
+      answerRestore();
+      const said = (await screen.findByRole("alert")).textContent;
+      if (!thrown) expect(said).toContain(message);
+      // It stays over a change of tabs, and goes when dismissed.
+      await openTab("Used in");
+      expect(screen.getByRole("alert").textContent).toBe(said);
+      await user.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      // With History still open, it is said there, once.
+      await openTab("History");
+      const before = calls.length;
+      await ask();
+      await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+      await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+      expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    },
+  );
 
   it("lets an owner revert the folder and say who can edit (SF3, SF9)", async () => {
     const calls = stubApi({

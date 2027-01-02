@@ -174,7 +174,8 @@ export function useComposerMentionDrop({
       if (!carriesWorkspaceRow(e.dataTransfer)) return false;
       const folder = carriesWorkspaceFolder(e.dataTransfer);
       e.preventDefault();
-      e.dataTransfer.dropEffect = folder ? "none" : "copy";
+      // A folder too: it is refused on the drop, which a browser doesn't send after "none".
+      e.dataTransfer.dropEffect = "copy";
       setRowDrop(folder ? "folder" : "file");
       setNotice("");
       return true;
@@ -197,8 +198,6 @@ export function useComposerMentionDrop({
       e.preventDefault();
       setRowDrop(null);
       const path = droppedRowPath(e.dataTransfer);
-      // Browsers fire no drop after a folder's `dropEffect = "none"` (the hover hint says why);
-      // kept for any that do.
       if (carriesWorkspaceFolder(e.dataTransfer)) setNotice(MENTION_FOLDER_REFUSED);
       else if (path !== "") setNotice(mention(path) ?? "");
       return true;

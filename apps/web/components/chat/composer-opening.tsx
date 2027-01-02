@@ -48,11 +48,9 @@ export function ComposerOpening({
     () => session.composerMentions.listen(() => COMPOSER_OPENING_MENTION_REFUSED),
     [session],
   );
-  // Taken, so the browser neither inserts a drag's text nor opens a dropped file.
-  const onDragOver = (e: DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "none";
-  };
+  // Taken, so the browser neither inserts a drag's text nor opens a dropped file. With the effect
+  // "none" it would send no drop, and the note would never come.
+  const onDragOver = (e: DragEvent) => e.preventDefault();
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     opening.refuse(COMPOSER_OPENING_DROP_REFUSED);

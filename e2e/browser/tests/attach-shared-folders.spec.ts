@@ -73,7 +73,7 @@ test("shared folders: attached to a project, a conversation and every new one", 
       .first()
       .click({ timeout: SHELL_TIMEOUT_MS });
     const dialog = page.getByRole("dialog", { name: "Attach a shared folder" });
-    await dialog.getByLabel("Shared folder").selectOption({ label: names.brand });
+    await dialog.getByRole("combobox").selectOption({ label: names.brand });
     await dialog.getByRole("button", { name: "Attach", exact: true }).click();
     await expect(panel.getByRole("link", { name: names.brand })).toBeVisible();
 

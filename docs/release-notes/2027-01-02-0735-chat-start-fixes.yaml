@@ -1,0 +1,6 @@
+title: Builders beside the chat open and test reliably
+summary: Test chats beside a conversation opened by a link or a reload work again, Edit beside chat always shows the builder, conversations keep their open tabs, and closing a page right away returns to your last conversation.
+guide: agents/agents.md#the-agent-builder-beside-the-chat
+audience: member
+area: Agents and skills
+icon: wrench

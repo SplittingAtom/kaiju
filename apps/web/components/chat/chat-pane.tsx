@@ -14,7 +14,7 @@ import {
   Suggestions,
   useAui,
 } from "@assistant-ui/react";
-import { useCallback, useMemo, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ComponentProps, type ReactNode } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
 import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
@@ -102,6 +102,17 @@ export function usePaneRuntime({
     onThreadIdChange: changeThread,
     newDraft,
   });
+  // The thread the address asked for is on screen: nothing waits for it any more, nor a test chat
+  // in the canvas, which is a new conversation of its own (KOBE-1214).
+  useEffect(() => {
+    if (threadId === undefined) return;
+    const item = runtime.threads.mainItem;
+    const check = () => {
+      if (item.getState().remoteId === threadId) markSwitched(threadId);
+    };
+    check();
+    return item.subscribe(check);
+  }, [runtime, threadId, markSwitched]);
   // Created, retitled, pinned, archived, moved: the list is read again (its titles too).
   useThreadListReload(session, runtime);
   return { runtime, opening, missing, dismissMissing };

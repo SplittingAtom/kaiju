@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { errorKind, type ApiError } from "../../lib/api/client";
 import { consoleHref } from "../../lib/admin/nav/registry";
 import { Button, Notice, usePanelNotice } from "../ui/console";
@@ -9,10 +10,17 @@ import { Button, Notice, usePanelNotice } from "../ui/console";
  * Renders an API error with the way out it calls for. The text is the server's own message for
  * 4xx answers (written for people), a generic one otherwise (lib/api/client.ts).
  */
-export function ErrorNotice({ error }: { readonly error: ApiError }) {
+export function ErrorNotice({
+  error,
+  actions,
+}: {
+  readonly error: ApiError;
+  /** Buttons after the text, such as Dismiss. */
+  readonly actions?: ReactNode;
+}) {
   const kind = errorKind(error);
   return (
-    <Notice tone="error">
+    <Notice tone="error" actions={actions}>
       <p>{error.message}</p>
       {kind === "signIn" && (
         <p>

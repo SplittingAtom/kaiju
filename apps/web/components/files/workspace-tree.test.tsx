@@ -8,6 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { drag, transfer } from "./drag-testing";
 import { createFilesApi } from "../../lib/files/api";
 import { visibleAt } from "../../lib/testing/container-width";
 import { must } from "../../lib/testing/must";
@@ -85,16 +86,6 @@ function mount(extra: Partial<React.ComponentProps<typeof FileBrowser>> = {}) {
 
 const projects = () => screen.getByRole("tree", { name: "Projects" });
 const project = (name: string) => within(projects()).findByRole("treeitem", { name });
-const files = (dt: { files: File[] }) => ({
-  ...dt,
-  types: ["Files"],
-  items: dt.files.map((f) => ({ kind: "file", getAsFile: () => f, webkitGetAsEntry: () => null })),
-  dropEffect: "none",
-  effectAllowed: "all",
-  getData: () => "",
-  setData: () => undefined,
-});
-
 describe("the Workspace tree (FP1)", () => {
   it("shows the workspace, its mounted projects with roles and the editing mark, and My files", async () => {
     mount();
@@ -158,18 +149,16 @@ describe("the Workspace tree (FP1)", () => {
     const calls = mount();
     const csv = new File(["a,b"], "q4.csv", { type: "text/csv" });
     const deck = await project("Deck plan");
-    fireEvent.dragOver(deck, { dataTransfer: files({ files: [csv] }) });
-    fireEvent.drop(deck, { dataTransfer: files({ files: [csv] }) });
+    expect(drag(null, deck, transfer({ files: [csv] }))).toBe(false);
     expect(screen.getByText("You can read this project, not change it.")).toBeTruthy();
     const ops = await project("Ops plan");
-    fireEvent.drop(ops, { dataTransfer: files({ files: [csv] }) });
+    expect(drag(null, ops, transfer({ files: [csv] }))).toBe(false);
     expect(screen.getByText("Check out to edit: Ops plan is read-only.")).toBeTruthy();
     const uploads = () =>
       calls.filter((c) => c.method === "POST" && c.url === "/v1/workspace/files");
     expect(uploads()).toHaveLength(0);
     const budget = await project("Budget plan");
-    fireEvent.dragOver(budget, { dataTransfer: files({ files: [csv] }) });
-    fireEvent.drop(budget, { dataTransfer: files({ files: [csv] }) });
+    expect(drag(null, budget, transfer({ files: [csv] }))).toBe(true);
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.url === "/v1/workspace/files")).toBe(true),
     );

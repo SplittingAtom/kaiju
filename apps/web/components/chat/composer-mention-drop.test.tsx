@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mentionMarker } from "@kaiju/protocol";
+import { drag, startDrag, transfer } from "../files/drag-testing";
 import {
   MENTION_FOLDER_REFUSED,
   MENTION_NAME_REFUSED,
@@ -123,36 +124,15 @@ const posts = () =>
     .filter((r) => r.method === "POST" && /\/v1\/threads\/[^/]+\/messages$/.test(r.path))
     .map((r) => r.body as { content?: string; mentions?: string[] });
 
-/**
- * A DataTransfer good enough for happy-dom drag events (Testing Library copies its properties
- * per event, so a handler's `dropEffect` is not seen here; lib/chat/mention-insert.test.ts covers the types).
- */
-function transfer(types: string[] = [], files: File[] = []) {
-  const data = new Map<string, string>();
-  return {
-    get types() {
-      return [...types, ...data.keys()];
-    },
-    setData: (t: string, v: string) => data.set(t, v),
-    getData: (t: string) => data.get(t) ?? "",
-    effectAllowed: "all",
-    dropEffect: "none",
-    files,
-    items: [],
-  };
-}
-
 /** Drags `from` (a tree row) onto the composer; what the panel showed while hovering. */
 function dragToComposer(from: HTMLElement) {
-  const dt = transfer();
-  fireEvent.dragStart(from, { dataTransfer: dt });
-  fireEvent.dragOver(panel(), { dataTransfer: dt });
+  const moving = startDrag(from);
+  moving.over(panel());
   const hover = {
     drop: panel().getAttribute("data-mention-drop"),
     hint: document.getElementById("kaiju-composer-hint")?.textContent,
   };
-  fireEvent.drop(panel(), { dataTransfer: dt });
-  fireEvent.dragEnd(from, { dataTransfer: dt });
+  moving.letGo();
   return hover;
 }
 
@@ -216,17 +196,28 @@ describe("drag a workspace file into the composer (KOBE-374 ac-4)", () => {
     );
     expect(chips()).toEqual([`@projects/${PROJECT}/plan.md`]);
     expect(moves).toBe(0);
+
+    // Passed over and let go elsewhere: the hint goes, and nothing is said.
+    await user.type(await composer(), "x");
+    const moving = startDrag(row("notes"));
+    moving.over(panel());
+    moving.over(row("notes"));
+    moving.letGo();
+    expect(document.getElementById("kaiju-composer-hint")?.textContent).not.toBe(
+      MENTION_FOLDER_REFUSED,
+    );
   });
 
   it("files from the computer still attach, and are no mention", async () => {
     const t = fake.addThread("Work");
     await openFiles(t);
     await composer();
-    const dt = transfer(["Files"], [new File(["abc"], "dropped.csv", { type: "text/csv" })]);
-    fireEvent.dragOver(panel(), { dataTransfer: dt });
+    const csv = new File(["abc"], "dropped.csv", { type: "text/csv" });
+    const moving = startDrag(null, transfer({ files: [csv] }));
+    moving.over(panel());
     expect(panel().hasAttribute("data-dragging")).toBe(true);
     expect(panel().hasAttribute("data-mention-drop")).toBe(false);
-    fireEvent.drop(panel(), { dataTransfer: dt });
+    moving.letGo();
     await waitFor(() => expect(uploads).toEqual(["dropped.csv"]));
     expect(screen.queryByRole("list", { name: "Mentioned files" })).toBeNull();
   });
@@ -240,8 +231,7 @@ describe("drag a workspace file into the composer (KOBE-374 ac-4)", () => {
       "application/x-kaiju-unmounted-project-file",
       "Start a conversation in Ops to mention its files",
     );
-    fireEvent.dragOver(panel(), { dataTransfer: dt });
-    fireEvent.drop(panel(), { dataTransfer: dt });
+    expect(drag(null, panel(), dt)).toBe(true);
     expect(
       await screen.findByText("Start a conversation in Ops to mention its files"),
     ).toBeTruthy();
@@ -251,11 +241,7 @@ describe("drag a workspace file into the composer (KOBE-374 ac-4)", () => {
   it("the tree still moves a row dropped on a folder (the composer is not in the way)", async () => {
     const t = fake.addThread("Work");
     await openFiles(t);
-    const dt = transfer();
-    fireEvent.dragStart(row("report.csv"), { dataTransfer: dt });
-    fireEvent.dragOver(row("notes"), { dataTransfer: dt });
-    fireEvent.drop(row("notes"), { dataTransfer: dt });
-    fireEvent.dragEnd(row("report.csv"), { dataTransfer: dt });
+    expect(drag(row("report.csv"), row("notes"))).toBe(true);
     await waitFor(() => expect(moves).toBe(1));
     expect(screen.queryByRole("list", { name: "Mentioned files" })).toBeNull();
   });

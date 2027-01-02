@@ -164,6 +164,9 @@ onto a folder inside it. With the keyboard or on a touch screen, choose **Add to
 menu and pick the folder. A project that [saves directly](#save-directly) takes the same drop, and
 **Move to…** into either one asks the same questions.
 
+If the folder can't take it, for example because you can only read that folder, nothing is added and a
+message says why.
+
 Nothing happens until you answer the dialog. It says that everyone in the workspace will be able to
 read the files, how many there are, and which hidden ones go along. If files are added or removed while
 the dialog is open, nothing is shared and it shows the new list first. **Share with workspace…** and

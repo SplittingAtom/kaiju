@@ -2,7 +2,7 @@
 
 import { WORKSPACE_FOLDER_PLACEHOLDER, type FolderFileMark } from "@kaiju/protocol";
 import { DownloadIcon, Trash2Icon } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
 import { cleanFolder, describeFolderError, wordedFolder } from "../../lib/folders/api";
@@ -16,7 +16,7 @@ import { baseName } from "../../lib/files/tree";
 import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
-import { useResource } from "../admin/use-resource";
+import { useReloadOn, useResource } from "../admin/use-resource";
 import { DirectDelete, UploadTaken } from "../files/direct-dialogs";
 import { useProjectMutation } from "../projects/use-project-mutation";
 import { useCommitsApi, useDirectFiles, useProjectsApi, useRoster } from "../projects/use-projects";
@@ -59,9 +59,12 @@ export function FolderFiles({
   folder,
   canEdit,
   marks,
+  filesVersion,
   onRead,
 }: {
   readonly folder: Project;
+  /** Goes up when the History changed the files: they are read again. */
+  readonly filesVersion: number;
   readonly canEdit: boolean;
   /** The member's New and Updated marks (KOBE-1207). */
   readonly marks: FolderMarks | undefined;
@@ -75,10 +78,11 @@ export function FolderFiles({
     const res = await projects.files(folder.id);
     return res.ok ? { ...res, data: res.data.filter((f) => !isPlaceholder(f.path)) } : res;
   });
-  const reload = () => {
+  const reload = useCallback(() => {
     readFiles();
     onRead();
-  };
+  }, [readFiles, onRead]);
+  useReloadOn(filesVersion, reload);
   const roster = useRoster();
   const mutation = useProjectMutation();
   const picker = useRef<HTMLInputElement>(null);

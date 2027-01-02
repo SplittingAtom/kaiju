@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startDrag } from "../files/drag-testing";
 import { THREAD_DRAG_TYPE } from "../../lib/chat/organize";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -194,23 +195,16 @@ describe("move to project (ac-2)", () => {
     await openThreads();
     await screen.findByRole("button", { name: "Actions for Budget" });
     await waitFor(() => expect(groups()[0]?.[0]).toBe("project"));
-    const row = must(document.querySelector(`[data-kaiju-thread="${budget}"]`));
+    const row = must(document.querySelector<HTMLElement>(`[data-kaiju-thread="${budget}"]`));
     expect(row.getAttribute("draggable")).toBe("true");
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      types: [THREAD_DRAG_TYPE],
-      setData: (k: string, v: string) => data.set(k, v),
-      getData: (k: string) => data.get(k) ?? "",
-      effectAllowed: "",
-      dropEffect: "",
-    };
-    fireEvent.dragStart(row, { dataTransfer });
+    const moving = startDrag(row);
+    expect(moving.dataTransfer.types).toContain(THREAD_DRAG_TYPE);
     const header = within(
       must(document.querySelector<HTMLElement>('[data-group="project"]')),
     ).getByRole("button", { expanded: true });
-    fireEvent.dragOver(header, { dataTransfer });
+    expect(moving.over(header)).toBe(true);
     expect(header.dataset.dropTarget).toBe("true");
-    fireEvent.drop(header, { dataTransfer });
+    moving.letGo();
     await waitFor(() => expect(fake.threads.get(budget)?.project_id).toBe(q4));
     await waitFor(() => expect(groups()).toEqual([["project", ["Budget", "Plan"]]]));
   });

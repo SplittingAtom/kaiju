@@ -3,10 +3,11 @@
  * KOBE-1206 in the Workspace Rail: rows of My files dropped on a shared folder, a folder inside it or a
  * project that saves directly, and "Add to shared folder…" (Shared Folders UI7).
  */
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drag, startDrag, transfer } from "../files/drag-testing";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import type { FakeDirectProject } from "../../lib/chat/testing/fake/direct-saves";
 import { createFilesApi } from "../../lib/files/api";
@@ -99,29 +100,6 @@ async function mount() {
   return { user, view };
 }
 
-function transfer(files: File[] = []) {
-  const data = new Map<string, string>();
-  return {
-    get types() {
-      return [...(files.length > 0 ? ["Files"] : []), ...data.keys()];
-    },
-    setData: (t: string, v: string) => data.set(t, v),
-    getData: (t: string) => data.get(t) ?? "",
-    effectAllowed: "all",
-    dropEffect: "none",
-    files,
-    items: files.map((f) => ({ kind: "file", getAsFile: () => f, webkitGetAsEntry: () => null })),
-  };
-}
-/** As a browser does it: no drop where nothing took the row. Answers whether the folder took it. */
-function drag(from: HTMLElement, to: HTMLElement): boolean {
-  const dataTransfer = transfer();
-  fireEvent.dragStart(from, { dataTransfer });
-  const takes = !fireEvent.dragOver(to, { dataTransfer });
-  if (takes) fireEvent.drop(to, { dataTransfer });
-  fireEvent.dragEnd(from, { dataTransfer });
-  return takes;
-}
 const dialog = async (name: string | RegExp) => within(await screen.findByRole("dialog", { name }));
 type Dialog = Awaited<ReturnType<typeof dialog>>;
 const press = async (d: Dialog, name: string) => {
@@ -385,13 +363,46 @@ describe("what is refused (ac-6)", () => {
     expect(drag(todo, legal)).toBe(false);
     expect(refusal()).toEqual(["You can read this folder, not change it."]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
 
-    const dataTransfer = transfer();
-    fireEvent.dragStart(todo, { dataTransfer });
-    fireEvent.dragOver(legal, { dataTransfer });
-    fireEvent.dragOver(await row("Brand", "Shared folders"), { dataTransfer });
-    fireEvent.dragEnd(todo, { dataTransfer });
-    expect(refusal()).toHaveLength(1);
+  it("says nothing when the pointer left the folder and let go elsewhere", async () => {
+    const readOnly = fake.addSharedFolder("Legal");
+    const project = fake.projects.find((p) => p.id === readOnly.id);
+    if (project) project["my_role"] = "reader";
+    await mount();
+    const [todo, legal] = [await row("todo.md"), await row("Legal", "Shared folders")];
+    const overLegal = () => {
+      const moving = startDrag(todo);
+      expect(moving.over(legal)).toBe(false);
+      return moving;
+    };
+    // Outside every tree, on a row of its own tree, and out of the window.
+    let moving = overLegal();
+    moving.over(document.body);
+    expect(moving.letGo()).toBe(false);
+    moving = overLegal();
+    moving.over(todo);
+    expect(moving.letGo()).toBe(false);
+    moving = overLegal();
+    moving.leaveWindow();
+    moving.letGo();
+    // Out of the window and back, beside the folder.
+    moving = overLegal();
+    moving.leaveWindow();
+    moving.over(document.body);
+    moving.letGo();
+    // Into an app's frame: the page hears the dragleave, and nothing more until the dragend.
+    moving = overLegal();
+    moving.leaveInto(document.createElement("iframe"));
+    moving.letGo();
+    expect(refusal()).toEqual([]);
+
+    // Back on the folder, it says why again.
+    moving = overLegal();
+    moving.leaveWindow();
+    moving.over(legal);
+    moving.letGo();
+    expect(refusal()).toEqual(["You can read this folder, not change it."]);
   });
 
   it("a file of another shared folder; inside one folder it moves as before", async () => {
@@ -455,10 +466,8 @@ describe("a shared folder shown inside a project", () => {
 
   it("takes files from the computer", async () => {
     await withLink();
-    const dataTransfer = transfer([new File(["n"], "new.md")]);
-    const old = await row("old", "Projects");
-    expect(fireEvent.dragOver(old, { dataTransfer })).toBe(false); // taken
-    fireEvent.drop(old, { dataTransfer });
+    const files = transfer({ files: [new File(["n"], "new.md")] });
+    expect(drag(null, await row("old", "Projects"), files)).toBe(true);
     await waitFor(() => expect(text("projects/brand/old/new.md")).toBe("n"));
   });
 
@@ -544,9 +553,7 @@ describe("an archived folder (KOBE-1210)", () => {
     ]) {
       expect(drag(plan, to)).toBe(false);
     }
-    const files = transfer([new File(["n"], "new.md")]);
-    fireEvent.dragOver(old, { dataTransfer: files });
-    fireEvent.drop(old, { dataTransfer: files });
+    expect(drag(null, old, transfer({ files: [new File(["n"], "new.md")] }))).toBe(false);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect([...fake.workspaceFiles.keys()].sort()).toEqual(before);
     expect(brand.added).toEqual([]);
@@ -568,10 +575,8 @@ describe("an archived folder (KOBE-1210)", () => {
 describe("other ways in", () => {
   it("files from the computer are uploaded there, as one version", async () => {
     await mount();
-    const dataTransfer = transfer([new File(["n"], "new.md"), new File(["m"], "more.md")]);
-    const old = await row("old", "Shared folders");
-    expect(fireEvent.dragOver(old, { dataTransfer })).toBe(false); // taken
-    fireEvent.drop(old, { dataTransfer });
+    const files = transfer({ files: [new File(["n"], "new.md"), new File(["m"], "more.md")] });
+    expect(drag(null, await row("old", "Shared folders"), files)).toBe(true);
     await waitFor(() => expect(text("projects/brand/old/new.md")).toBe("n"));
     expect(brand.versions).toHaveLength(1);
     expect(screen.queryByRole("dialog")).toBeNull();

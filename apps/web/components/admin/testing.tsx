@@ -49,6 +49,23 @@ export function stubApi(routes: Record<string, Reply | readonly Reply[]>): Recor
   return calls;
 }
 
+/** Holds the stubbed answer to `METHOD url` back until the returned function is called; `lost`: none comes. */
+export function holdApi(key: string, lost = false): () => void {
+  const answer = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    if (`${init.method ?? "GET"} ${url}` === key) {
+      await held;
+      if (lost) throw new TypeError("network");
+    }
+    return answer(url, init);
+  });
+  return () => release();
+}
+
 /**
  * Console and My-area pages ask in their own dialog (`useConfirm`, KOBE-294..296): the native
  * `window.confirm` must never be used there, so it fails the test. Call it in `beforeEach`.

@@ -68,20 +68,43 @@ export interface RowDrag extends DraggedRow {
 
 let rowDrag: RowDrag | null = null;
 
+const forgetRefusal = (): void => {
+  if (rowDrag) rowDrag.refusal = undefined;
+};
+
+/**
+ * The pointer moved onto something else, so what the folder before said no longer matters; a folder
+ * that refuses says so again at its next `dragover`. A `dragleave` without a `relatedTarget` tells
+ * nothing: a browser sends it when the pointer leaves the window, but also to a folder that refused,
+ * right before the `dragend`. With one, the pointer may be in a frame, whose events aren't seen here.
+ */
+const onDragEnter = forgetRefusal;
+const onDragLeave = (e: DragEvent): void => {
+  if (e.relatedTarget) forgetRefusal();
+};
+
 export const setRowDrag = (drag: RowDrag): void => {
   rowDrag = drag;
+  // The same functions each time: a drag whose row went away (no `dragend`) adds nothing twice.
+  document.addEventListener("dragenter", onDragEnter, true);
+  document.addEventListener("dragleave", onDragLeave, true);
 };
 
-/** The drag is over: why the folder it was let go over refused it, if it did. */
-export const endRowDrag = (): string | undefined => {
+/**
+ * The drag is over, let go at `point`: why the folder there refused it, if it did. Undefined when
+ * that is outside the window, where the folder the pointer was over last has no say.
+ */
+export const endRowDrag = (point: {
+  readonly clientX: number;
+  readonly clientY: number;
+}): string | undefined => {
   const refusal = rowDrag?.refusal;
   rowDrag = null;
-  return refusal;
-};
-
-/** The pointer left a tree: what its folders would have said no longer matters. */
-export const forgetRefusal = (): void => {
-  if (rowDrag) rowDrag.refusal = undefined;
+  document.removeEventListener("dragenter", onDragEnter, true);
+  document.removeEventListener("dragleave", onDragLeave, true);
+  const { clientX: x, clientY: y } = point;
+  const inside = x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+  return inside ? refusal : undefined;
 };
 
 /** The row that `dt` carries, when its drag started on this page. */

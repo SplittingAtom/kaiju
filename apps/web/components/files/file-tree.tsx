@@ -16,7 +16,6 @@ import type { FileEntry } from "../../lib/files/api";
 import { carriesFiles, droppedItems, type DroppedItems } from "../../lib/files/drop";
 import {
   endRowDrag,
-  forgetRefusal,
   rowDragOf,
   setRowDrag,
   startRowDrag,
@@ -212,7 +211,7 @@ interface DragHandlers {
   /** The pointer left the tree. */
   leave(): void;
   /** The drag of one of this tree's rows is over, wherever it was dropped. */
-  end(): void;
+  end(e: DragEvent): void;
 }
 
 function EntryRow({
@@ -471,12 +470,9 @@ function useDrag(actions: TreeActions) {
         actions.onUpload(folder, items);
       }
     },
-    leave() {
-      forgetRefusal();
-      leave();
-    },
-    end() {
-      const refusal = endRowDrag();
+    leave,
+    end(e) {
+      const refusal = endRowDrag(e);
       leave();
       if (refusal !== undefined) actions.onRefusedRow?.(refusal);
     },
