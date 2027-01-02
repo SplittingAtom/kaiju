@@ -11,7 +11,14 @@ import { announceWorkspaceFeed } from "../../lib/files/page-events";
 import type { WorkspaceEventFeed, WorkspaceMoved } from "../../lib/files/workspace-events";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
-import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi, summary } from "../admin/testing";
+import {
+  answerConfirm,
+  forbidNativeConfirm,
+  renderTeam,
+  stubApi,
+  summary,
+  type RecordedCall,
+} from "../admin/testing";
 import { ProjectFolders } from "../projects/project-folders";
 import { AttachToNew } from "./attach-to-new";
 
@@ -38,6 +45,7 @@ const list = (...folders: unknown[]) => [200, { folders, limit: 10 }] as const;
 const wire = (id: string, name: string) => ({ id, name, kind: "folder", archived_at: null });
 const FOLDERS = "GET /v1/projects/p-1/folders";
 const MARK = "/v1/projects/f-1/attach-to-new";
+const changes = (calls: readonly RecordedCall[]) => calls.filter((c) => c.method !== "GET");
 
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
@@ -164,7 +172,7 @@ describe("Attach to new conversations", () => {
     await user.click(within(dialog).getByRole("button", { name: "Attach to new conversations" }));
     expect(await screen.findByText("Every new conversation now gets this folder.")).toBeTruthy();
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(must(calls[0]).body).toBe("{}");
+    expect(must(changes(calls)[0]).body).toBe("{}");
     await waitFor(() => expect(screen.getByRole("button")).toBe(document.activeElement));
   });
 
@@ -184,7 +192,7 @@ describe("Attach to new conversations", () => {
     await user.click(within(dialog).getByRole("radio", { name: /Travel/ }));
     await user.click(replace);
     expect(await screen.findByText(/in place of Travel\./)).toBeTruthy();
-    expect(JSON.parse(String(must(calls.at(-1)).body))).toEqual({ replace: "id-Travel" });
+    expect(JSON.parse(String(must(changes(calls).at(-1)).body))).toEqual({ replace: "id-Travel" });
   });
 
   it("sends a member with nothing to replace to an admin", async () => {
@@ -228,10 +236,28 @@ describe("Attach to new conversations", () => {
       .setup()
       .click(screen.getByRole("button", { name: "Stop attaching to new conversations" }));
     expect(await screen.findByText(/Those that have it keep it/)).toBeTruthy();
-    expect(summary(calls)).toEqual([`DELETE ${MARK}`]);
+    expect(summary(changes(calls))).toEqual([`DELETE ${MARK}`]);
     cleanup();
     mount({ attachToNew: true }, false);
     expect(screen.getByText(/Every new conversation in this workspace gets/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the size beside the limit, and reads it again after a change (KOBE-1210)", async () => {
+    const GiB = 1024 ** 3;
+    const room = (marked: boolean, marked_bytes: number) =>
+      [200, { marked, size_bytes: GiB / 2, marked_bytes, limit_bytes: 2 * GiB }] as const;
+    stubApi({
+      [`GET ${MARK}`]: [room(false, GiB), room(true, 1.5 * GiB)],
+      [`PUT ${MARK}`]: [200, {}],
+    });
+    mount();
+    const text = await screen.findByText(/hold 1 GB together; the limit is 2 GB/);
+    expect(text.textContent).toContain("This one would add 512 MB.");
+    const { user, dialog } = await ask();
+    await user.click(within(dialog).getByRole("button", { name: "Attach to new conversations" }));
+    expect((await screen.findByText(/hold 1\.5 GB together/)).textContent).toContain(
+      "This one holds 512 MB.",
+    );
   });
 });

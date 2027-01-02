@@ -2,7 +2,8 @@
 
 /**
  * The Workspace Rail's Shared Folders section (KOBE-1204; Shared Folders UI1): every folder that is
- * not archived as a row, its files below it, in the same tree component as Projects and My Files. A
+ * not archived as a row, and an archived one while the conversation on screen has it (KOBE-1210, SF7),
+ * its files below it, in the same tree component as Projects and My Files. A
  * folder's files are at `projects/<slug>/` when it is in the member's sandbox and list from its
  * latest version when it is not (`project-heads.ts`), so its rows come from the same file tree.
  */
@@ -37,7 +38,7 @@ import { useWorkspaceProjects } from "../projects/workspace-projects";
 const CHIP = "text-muted-foreground shrink-0 rounded-full border px-1.5 text-[0.65rem] leading-4";
 const NONE: ReadonlySet<string> = new Set();
 
-export function useFoldersInTree(tree: FileTree) {
+export function useFoldersInTree(tree: FileTree, here: FoldersHere | null = null) {
   const ctx = useWorkspaceProjects();
   const [filter, setFilter] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -46,17 +47,21 @@ export function useFoldersInTree(tree: FileTree) {
   const mounted = loads.get(PROJECTS_FOLDER)?.entries;
   const mountedSlugs = useMemo(() => new Set((mounted ?? []).map((e) => e.name)), [mounted]);
 
+  const held = here?.folders;
   const shaped = useMemo(() => {
-    const live = [...(folders?.values() ?? [])].filter((f) => f.archivedAt === null);
+    const live = [...(folders?.values() ?? [])].filter(
+      (f) => f.archivedAt === null || held?.some((h) => h.id === f.id),
+    );
     const rows = sharedFolderRows(live, { folders: loads, expanded, limits });
     return shapeProjectRows(rows, {
+      chosen: true,
       projects: folders ?? new Map<string, Project>(),
       activeSlug: undefined,
       checkedOut: NONE,
       filter,
       showAll,
     });
-  }, [folders, loads, expanded, limits, filter, showAll]);
+  }, [folders, held, loads, expanded, limits, filter, showAll]);
 
   const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
   /** In the member's sandbox, as far as their own listing says. */
@@ -166,6 +171,7 @@ export function folderTreeActions({
     dropRefusal: (path) => {
       const folder = work.folderOf(path);
       if (folder === undefined) return undefined;
+      if (folder.archivedAt !== null) return "This folder is archived, so it can't change.";
       return mayEdit(effectiveRole(folder))
         ? `Files can't be dropped on ${folder.name} yet: select it, then use Upload.`
         : "You can read this folder, not change it.";
@@ -175,14 +181,16 @@ export function folderTreeActions({
       const folder = work.folderOf(entry.path);
       const role = folder ? ROLE_LABELS[effectiveRole(folder)] : undefined;
       const held = here?.folders.find((f) => f.id === folder?.id);
+      // SF7: nobody's role counts while it is archived.
+      const words = folder !== undefined && folder.archivedAt !== null ? "Archived" : role;
       return {
         active: held !== undefined && held.available !== false,
         label: folder?.name ?? entry.name,
-        title: [folder?.name ?? entry.name, folder?.description, role].filter(Boolean).join(" · "),
+        title: [folder?.name ?? entry.name, folder?.description, words].filter(Boolean).join(" · "),
         icon: expanded.has(entry.path) ? FolderOpenIcon : FolderClosedIcon,
         kind: "Shared folder",
-        description: role ?? "",
-        chips: role && <span className={CHIP}>{role}</span>,
+        description: words ?? "",
+        chips: words && <span className={CHIP}>{words}</span>,
       };
     },
     bindings: (entry): MenuBindings => {
@@ -235,11 +243,12 @@ export function withFolderLinks(
       const shown = of(entry.path).decorate?.(entry);
       const folder = work.folderOf(entry.path);
       if (shown === undefined || folder === undefined) return shown;
-      const words = folder.archivedAt === null ? "attached" : "attached, archived";
+      const archived = folder.archivedAt !== null;
+      const words = archived ? "attached, archived" : "attached";
       return {
         ...shown,
-        title: `${shown.title} · ${words}`,
-        description: `${words}, ${shown.description}`,
+        title: `${shown.title} · attached`,
+        description: archived ? words : `${words}, ${shown.description}`,
         chips: <span className={CHIP}>{words}</span>,
       };
     },

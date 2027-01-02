@@ -89,7 +89,10 @@ export function AttachedFolderNames({
   if (conversation === null || conversation.folders.length === 0) return null;
   return (
     <p className="text-muted-foreground m-0 px-2 text-xs">
-      Shared folders: {conversation.folders.map((f) => visible(f.name)).join(", ")}
+      Shared folders:{" "}
+      {conversation.folders
+        .map((f) => visible(f.name) + (f.archivedAt === null ? "" : " (archived)"))
+        .join(", ")}
     </p>
   );
 }

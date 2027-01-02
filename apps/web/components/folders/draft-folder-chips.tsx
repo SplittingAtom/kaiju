@@ -9,8 +9,7 @@ const CHIP = "bg-background flex max-w-60 items-center gap-1.5 rounded-lg border
 
 /**
  * The shared folders a new conversation starts with (KOBE-1209, AT9), above the input: the member
- * can take each off before the first message, except the project's. Locked while the
- * conversation is being created. They stay, locked, while the conversation is being created.
+ * can take each off before the first message, except the project's. They stay, locked, while the conversation is being created.
  */
 export default function DraftFolderChips({
   conversation,
@@ -28,10 +27,15 @@ export default function DraftFolderChips({
             <li
               key={f.id}
               className={CHIP}
-              title={[visible(f.name), sourceText(f)].filter(Boolean).join(" · ")}
+              title={[visible(f.name), f.archivedAt !== null && "Archived", sourceText(f)]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <FoldersIcon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
               <span className="truncate font-medium">{visible(f.name)}</span>
+              {f.archivedAt !== null && (
+                <span className="text-muted-foreground shrink-0">archived</span>
+              )}
               {isProjectOnly(f) ? (
                 <span className="text-muted-foreground shrink-0">project</span>
               ) : (

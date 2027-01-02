@@ -1,0 +1,5 @@
+title: Archive or delete a shared folder
+summary: Owners and workspace admins archive a shared folder in its Settings, or delete it when it is empty. Kaiju first lists the projects that use it. An archived folder stays readable where it is attached.
+guide: files/workspaces-and-projects.md#archive-or-delete-a-shared-folder
+audience: member
+icon: folder
