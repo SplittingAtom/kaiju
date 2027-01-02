@@ -124,7 +124,8 @@ wherever you see one outside the site console. It never says which workspace the
 from. See [Memory](memory.md#site-memories-outside-the-site-console).
 
 **Shared folder.** Files the whole workspace uses, versioned and saved at once, without
-conversations or instructions of their own. See
+conversations or instructions of their own. Make one from a My files folder (**Share with
+workspace…**), from a project's files (**Copy to a new shared folder…**) or empty. See
 [Shared folders](files/workspaces-and-projects.md#shared-folders).
 
 **Single sign-on (SSO).** Signing in to Kaiju with your organization's account instead of a Kaiju

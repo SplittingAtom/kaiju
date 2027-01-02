@@ -75,6 +75,7 @@ export function policyContextKey(run: ActiveRunContext): string {
   return JSON.stringify([
     run.mode,
     run.trigger,
+    run.startedBy ?? null,
     [...run.toolsAllow].sort(),
     [...run.toolsDeny].sort(),
     run.projectId ?? null,

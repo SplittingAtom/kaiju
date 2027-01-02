@@ -188,12 +188,17 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
     );
   });
 
-  it("describes exactly the promote-folder route (KOBE-586)", () => {
-    expect(documented("/v1/projects/from-folder")).toEqual(
+  it("describes exactly the promote-folder and copy-to-folder routes (KOBE-586, KOBE-1205)", () => {
+    const ours = (op: string) => /\/(from|copy-to)-folder(\/preview)?$/.test(op);
+    expect(documented("/v1/projects").filter(ours)).toEqual(
       mountedOperations("/v1/projects", projectFromFolderRoutes(fakeDeps)),
     );
     const schemas = (doc.components as { schemas: Record<string, { properties: object }> }).schemas;
-    expect(Object.keys(schemas.PromoteFolderBody?.properties ?? {})).toEqual(["path", "name"]);
+    expect(Object.keys(schemas.PromoteFolderBody?.properties ?? {})).toEqual([
+      "path",
+      "name",
+      "kind",
+    ]);
   });
 
   it("documents the semantic memory item, import/export and steward contract (KOBE-377)", () => {

@@ -14,7 +14,7 @@ import type { useProjectsInTree } from "./workspace-tree";
 /**
  * A row's ⋯ menu (KOBE-292, KOBE-304): Open, Mention in message (files, KOBE-374), Download,
  * History (a text file the member may write, KOBE-877), Rename, Move to…, Copy path, Promote to
- * project… (a My files folder, KOBE-586), Delete.
+ * project… and Share with workspace… (a My files folder, KOBE-586, KOBE-1205), Delete.
  */
 export function rowBindings(
   entry: FileEntry,
@@ -29,6 +29,8 @@ export function rowBindings(
     readonly onDelete: () => void;
     /** Present only where the row offers it (PF1: a My files folder, team admins and contributors). */
     readonly onPromote: (() => void) | undefined;
+    /** Share with workspace… (KOBE-1205), on the same rows. */
+    readonly onShare?: (() => void) | undefined;
     /** Opens the file with its History (KOBE-877); absent: no such item. */
     readonly onHistory?: (() => void) | undefined;
   },
@@ -57,6 +59,7 @@ export function rowBindings(
       : { "rename-file": change(handlers.onRename), "move-file": change(handlers.onMove) }),
     "copy-file-path": { onSelect: handlers.onCopyPath },
     ...(handlers.onPromote ? { "promote-to-project": change(handlers.onPromote) } : {}),
+    ...(handlers.onShare ? { "share-with-workspace": change(handlers.onShare) } : {}),
     ...(readOnly ? {} : { "delete-file": change(handlers.onDelete, true) }),
   };
 }
@@ -134,6 +137,8 @@ export function projectBindings(
     readonly onNewConversationIn: ((project: ProjectRef) => void) | undefined;
     readonly onMoveHere: ((ref: ProjectRef) => void) | undefined;
     readonly onOpenPage: (projectId: string) => void;
+    /** Present for members who can create a shared folder (KOBE-1205); Repos never offer it. */
+    readonly onCopy?: (() => void) | undefined;
   },
 ): MenuBindings {
   const ref = { id: project.project.id, name: project.project.name };
@@ -172,6 +177,9 @@ export function projectBindings(
               }
             : {}),
         }),
+    ...(handlers.onCopy && project.project.kind !== "repo"
+      ? { "copy-project-to-folder": { onSelect: handlers.onCopy, movesFocus: true } }
+      : {}),
     "open-project-page": { onSelect: () => handlers.onOpenPage(project.project.id) },
   };
 }

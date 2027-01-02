@@ -5,6 +5,9 @@ import {
   REMEMBER_SCOPE_LABELS,
   REMEMBER_SCOPES,
   rememberScopeSchema,
+  SAVE_SHARED_FILES_TOOL,
+  saveSharedFilesApprovalSchema,
+  sharedFilesPlaceSchema,
   timestampSchema,
   uuidSchema,
   type ActorContext,
@@ -13,7 +16,7 @@ import {
 import { eq, users, withTeam } from "@kaiju/db";
 import { threadLiveFor } from "../policy/live-rule.js";
 import { ALWAYS_ASKS_MESSAGE } from "../policy/patterns.js";
-import { rememberRefusal } from "../policy/remember.js";
+import { pinsExactly, rememberRefusal } from "../policy/remember.js";
 import { readTeamRememberLimits } from "../policy/remember-limits-store.js";
 import { isViewedFileAsk, VIEWED_FILE_NOT_REMEMBERED } from "../policy/viewed-file-guard.js";
 import { isKaijuAdminAsk, KAIJU_ADMIN_NOT_REMEMBERED } from "../policy/kaiju-admin-guard.js";
@@ -60,6 +63,8 @@ export const rememberOptionsViewSchema = z.strictObject({
       pins_all: z.boolean(),
     })
     .nullable(),
+  /** A save of shared files (KOBE-1212): remembering covers only this folder or project. */
+  covers: sharedFilesPlaceSchema.pick({ kind: true, id: true, name: true }).nullable(),
   /** The team allows only exact actions to be remembered. */
   exact_only: z.boolean(),
   /** Every waiting approval of this run "Approve all waiting" would allow; null = not offered. */
@@ -74,6 +79,25 @@ function cannotRemember(tool: ToolDescriptor | undefined): string | null {
   if (tool.risk === "destructive") return "Tools that can delete data are never remembered.";
   return null;
 }
+
+const ASKED_ANYWAY: ReadonlySet<string> = new Set([
+  "mode_ask_all",
+  "site_ask_rule",
+  "team_ask_rule",
+  "run_not_from_member",
+]);
+
+/**
+ * KOBE-1212: a save that a rule or "Ask for every tool" asks for would be asked again whatever is
+ * remembered, so nothing is offered; the member isn't told saving here stopped asking.
+ */
+export const saveAskedAnyway = (row: {
+  readonly tool: string;
+  readonly reasons: readonly { readonly code: string }[];
+}): string | null =>
+  row.tool === SAVE_SHARED_FILES_TOOL && row.reasons.some((r) => ASKED_ANYWAY.has(r.code))
+    ? "Saving asks every time here: because of a rule, this conversation's approval setting, or because no message of yours started this run."
+    : null;
 
 export async function rememberOptions(
   ctx: ApprovalContext,
@@ -111,13 +135,14 @@ export async function rememberOptions(
     (isViewedFileAsk(row.reasons) ? VIEWED_FILE_NOT_REMEMBERED : null) ??
     (isKaijuAdminAsk(row.reasons) ? KAIJU_ADMIN_NOT_REMEMBERED : null) ??
     cannotRemember(tool) ??
+    saveAskedAnyway(row) ??
     (pending ? null : "This approval is no longer waiting.");
   const choices =
     blocked !== null || tool === undefined
       ? []
       : REMEMBER_SCOPES.filter(
           (scope) =>
-            rememberRefusal(scope, true, { tool }, limits) === undefined &&
+            rememberRefusal(scope, pinsExactly(tool), { tool }, limits) === undefined &&
             // An archived or unreachable conversation can't hold a rule (review R1).
             (scope !== "thread" || threadLive),
         ).map((scope) => {
@@ -128,7 +153,13 @@ export async function rememberOptions(
             expires_at: expires?.toISOString() ?? null,
           };
         });
-  const pattern = tool === undefined ? undefined : exactArgPattern(tool, parseCanonicalInput(row));
+  const input = parseCanonicalInput(row);
+  const pattern =
+    tool === undefined || !pinsExactly(tool) ? undefined : exactArgPattern(tool, input);
+  const save =
+    row.tool === SAVE_SHARED_FILES_TOOL
+      ? saveSharedFilesApprovalSchema.safeParse(input)
+      : undefined;
   const canRemember =
     choices.length > 0 && (!limits.exact_only || pattern !== undefined) && blocked === null;
 
@@ -153,7 +184,7 @@ export async function rememberOptions(
     reason: canRemember
       ? null
       : (blocked ??
-        (choices.length === 0
+        (choices.length === 0 && !(limits.exact_only && save?.success)
           ? "Your team doesn't allow remembering this approval."
           : "Your team allows only exact actions to be remembered, and this one can't be pinned.")),
     choices: canRemember ? choices : [],
@@ -162,6 +193,9 @@ export async function rememberOptions(
       pattern === undefined || tool === undefined
         ? null
         : { arg_pattern: pattern, pins_all: exactPinsAllArguments(tool) },
+    covers: save?.success
+      ? { kind: save.data.place.kind, id: save.data.place.id, name: save.data.place.name }
+      : null,
     exact_only: limits.exact_only,
     approve_all:
       approveAllReason === null ? { approval_ids: others.map((w) => w.id).sort() } : null,

@@ -21,7 +21,7 @@ import {
  * `save_shared_files` and `delete_shared_files` (KOBE-1211, Shared Folders SV4, AP1, AP5). Registered
  * with the `shared_file_tools` capability and listed only in runs with a place to save to
  * (memory-hooks.ts). The server decides everything: where the run may save, whether each file is
- * still the version named, and the person's approval, which each call waits for.
+ * still the version named, and the person's approval, which a call waits for unless a rule allows the save (KOBE-1212).
  */
 const FOLDER = {
   type: "string",
@@ -86,7 +86,7 @@ export function sharedFilesTools(transport: ToolsTransport): ToolDefinitionLike[
       name: TOOL_SAVE_SHARED_FILES,
       label: "Save shared files",
       description:
-        "Add or replace files in a shared folder attached to this conversation, or in its project when that saves directly. Other people use these files. All files of one call become one new version, after the user approves them; the call waits for that. If a file changed since you read it, nothing is saved: read it again, merge, and call again.",
+        "Add or replace files in a shared folder attached to this conversation, or in its project when that saves directly. Other people use these files. All files of one call become one new version. The user approves them first, unless they or the Workspace allowed saves to that folder before; the call waits for that. If a file changed since you read it, nothing is saved: read it again, merge, and call again.",
       promptSnippet: "Save prepared files to a shared folder",
       promptGuidelines: [
         "To change a shared file: copy it from /workspace/projects/<folder> to a folder elsewhere under /workspace and run sha256sum on the copy, edit the copy, then call save_shared_files with that hash as base_sha256. Put files that belong together in one call, and do not change them while the call waits.",

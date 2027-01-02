@@ -1,4 +1,5 @@
 import {
+  folderPreviewSchema,
   commitFromProposalResponseSchema,
   projectFileSchema,
   projectFilesResponseSchema,
@@ -37,6 +38,18 @@ describe("fake projects area: answers parse with the protocol (KOBE-717)", () =>
     await expectContract(fake, projectSchema, "POST", "/v1/projects/from-folder", {
       name: "Hiring",
     });
+    await expectContract(
+      fake,
+      folderPreviewSchema,
+      "GET",
+      "/v1/projects/from-folder/preview?path=docs&kind=folder",
+    );
+    for (const [path, body] of [
+      ["/v1/projects/from-folder", { name: "Docs", path: "docs", kind: "folder" }],
+      [`/v1/projects/${id}/copy-to-folder`, { name: "Copy" }],
+    ] as const) {
+      await expectContract(fake, projectSchema, "POST", path, body);
+    }
   });
 
   it("saves directly: uploads, one version per save, conflicts (KOBE-1203)", async () => {

@@ -1,7 +1,13 @@
 import { Hono } from "hono";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
-import { parseRuleBody, ruleIdParam, ruleLimitReached, ruleNotFound } from "../policy/http.js";
+import {
+  noSuchPlace,
+  parseRuleBody,
+  ruleIdParam,
+  ruleLimitReached,
+  ruleNotFound,
+} from "../policy/http.js";
 import { rememberLimitsSchema, teamAgentVariableValuesBodySchema } from "@kaiju/protocol";
 import {
   readTeamAgentVariableValues,
@@ -53,7 +59,9 @@ export function teamPolicyRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariab
     if (!body.ok) return body.response;
     const team = c.get("team").id;
     const result = await createTeamRule(db, team, body.value, c.get("user").id, SCOPE_LIMITS);
-    if (!result.ok) return ruleLimitReached(c);
+    if (!result.ok) {
+      return result.error === "place_not_found" ? noSuchPlace(c) : ruleLimitReached(c);
+    }
     return c.json({ rule: result.rule }, 201);
   });
 
@@ -64,6 +72,7 @@ export function teamPolicyRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariab
     if (id === undefined) return invalidRequest(c);
     const result = await updateTeamRule(db, c.get("team").id, id, body.value, SCOPE_LIMITS);
     if (result.ok) return c.json({ rule: result.rule });
+    if (result.error === "place_not_found") return noSuchPlace(c);
     return result.error === "not_found" ? ruleNotFound(c) : ruleLimitReached(c);
   });
 

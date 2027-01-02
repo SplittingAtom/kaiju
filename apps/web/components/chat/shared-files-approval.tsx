@@ -36,9 +36,9 @@ interface Change {
   readonly files: readonly FileRow[];
 }
 
-const PLACE_KIND = { folder: "shared folder", project: "project" } as const;
+export const PLACE_KIND = { folder: "shared folder", project: "project" } as const;
 /** In a name even a line break is shown as an escape. */
-const NEVER = /(?!)/;
+export const NEVER = /(?!)/;
 const count = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 /** What the card says, or undefined when the input is not one of these tools'. */

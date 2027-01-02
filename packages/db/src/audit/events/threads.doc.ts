@@ -25,12 +25,12 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.committed": {
     fields:
-      "`projectId`, `commitId`, `seq`, `authorKind` (user, agent), `threadId?`, `runId?`, `source?` (proposal), `proposalId?`, `added`, `modified`, `deleted`, `fileCount`, `bytes`",
+      "`projectId`, `commitId`, `seq`, `authorKind` (user, agent), `threadId?`, `runId?`, `source?` (proposal), `proposalId?`, `approvalId?`, `ruleId?`, `ruleScope?` (user, team: what allowed an agent to save shared files, KOBE-1212), `added`, `modified`, `deleted`, `fileCount`, `bytes`",
     when: "A commit became the project head (CM5, CM6; an accepted agent proposal, KOBE-591); never paths, names, messages or content",
   },
   "project.created": {
     fields:
-      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
+      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201), and `from` (my_files: shared from the member's My files, project: copied from `sourceProjectId`) when it was not made empty (KOBE-1205); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
     when: "Project or shared folder created (D23, KOBE-161); never its name or instructions",
   },
   "project.deleted": {
