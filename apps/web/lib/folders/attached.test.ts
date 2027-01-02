@@ -33,6 +33,7 @@ const fakeApi = (over: Partial<AttachedApi>): AttachedApi => ({
   detach: vi.fn().mockResolvedValue(answer()),
   mark: vi.fn(),
   unmark: vi.fn(),
+  room: vi.fn(),
   ...over,
 });
 const names = (store: AttachedFoldersStore) => store.get(PLACE).folders.map((f) => f.name);

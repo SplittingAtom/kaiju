@@ -93,7 +93,7 @@ describe("confirming what is affected (ac-3, ac-4)", () => {
 
   it("waits for an attachment being written, and finds it", async () => {
     const { revision } = await usedIn();
-    const other = new pg.Client({ connectionString: fx.adminUrl });
+    const other = new pg.Client({ connectionString: fx.database.adminUrl });
     await other.connect();
     try {
       await other.query("BEGIN");
@@ -264,13 +264,13 @@ describe("deleting (ac-4)", () => {
   });
 
   it("nothing under a legal hold, also a folder that never had a file", async () => {
-    await setHold(w.team, w.people.admin.id, true);
+    await setHold(w.team, w.people.alice.id, true);
     const res = await remove(w.as.admin);
     expect([res.status, res.json.code]).toEqual([409, "forbidden"]);
     expect(res.json.message).toContain("legal hold");
     // Archiving deletes nothing.
     expect((await archive(w.as.admin)).status).toBe(200);
-    await setHold(w.team, w.people.admin.id, false);
+    await setHold(w.team, w.people.alice.id, false);
     expect((await remove(w.as.admin)).status).toBe(204);
   });
 });

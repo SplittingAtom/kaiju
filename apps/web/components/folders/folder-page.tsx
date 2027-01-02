@@ -32,6 +32,10 @@ import { useFoldersApi } from "./use-folders";
 
 const AttachToNew = lazy(() => import("./attach-to-new").then((m) => ({ default: m.AttachToNew })));
 
+const FolderLifecycle = lazy(() =>
+  import("./folder-lifecycle").then((m) => ({ default: m.FolderLifecycle })),
+);
+
 const TABS = [
   ["files", "Files"],
   ["history", "History"],
@@ -181,6 +185,11 @@ export function FolderView({
             </Suspense>
           )}
           <ProjectStorage project={folder} />
+          {can.manage && (
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <FolderLifecycle folder={folder} onChanged={onChanged} />
+            </Suspense>
+          )}
         </TabsContent>
       </Tabs>
     </>

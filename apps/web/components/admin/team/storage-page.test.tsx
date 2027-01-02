@@ -71,6 +71,21 @@ describe("storage and history settings (GV2, GV3; ac-1)", () => {
     ).toBe(true);
   });
 
+  it("shows uploads that are not saved yet (KOBE-1210), and nothing without any", async () => {
+    const figures = { waiting_upload_bytes: 2048, waiting_upload_objects: 3 };
+    stubApi({
+      "GET /v1/team/storage": [200, view(figures)],
+      "GET /v1/team/members": [200, ROSTER],
+    });
+    renderTeam(<TeamStoragePage />);
+    expect(await screen.findByText(/2 KB more in 3 uploads not saved yet/)).toBeTruthy();
+    cleanup();
+    stubApi({ "GET /v1/team/storage": [200, view()], "GET /v1/team/members": [200, ROSTER] });
+    renderTeam(<TeamStoragePage />);
+    await screen.findByRole("rowheader", { name: /^Budget/ });
+    expect(screen.queryByText(/not saved yet/)).toBeNull();
+  });
+
   it("saves only what changed, snake_case, and shows the answer", async () => {
     const calls = stubApi({
       "GET /v1/team/storage": [200, view()],

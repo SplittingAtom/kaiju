@@ -39,6 +39,14 @@ export interface MarkedFolder {
   readonly canReplace: boolean;
 }
 
+export interface MarkedRoom {
+  readonly marked: boolean;
+  readonly sizeBytes: number;
+  /** Every marked folder together, this one too when it is marked. */
+  readonly markedBytes: number;
+  readonly limitBytes: number;
+}
+
 export interface AttachedApi {
   list(place: AttachPlace): Promise<ApiResult<AttachedFolders>>;
   attach(place: AttachPlace, folderId: string): Promise<ApiResult<AttachedFolders>>;
@@ -46,6 +54,8 @@ export interface AttachedApi {
   /** Attach to new conversations (AT9); `replace` loses its mark in the same step. */
   mark(folderId: string, replace?: string): Promise<ApiResult<Project>>;
   unmark(folderId: string): Promise<ApiResult<Project>>;
+  /** What the marked folders hold together, and the limit (KOBE-1210). */
+  room(folderId: string): Promise<ApiResult<MarkedRoom>>;
 }
 
 /** The refusals of attaching and marking, where the server's own words are not for this page. */
@@ -97,5 +107,6 @@ export function createAttachedApi(teamId: string, fetchFn?: typeof fetch): Attac
     detach: (place, folderId) => call(one(place, folderId), "DELETE"),
     mark: (id, replace) => call(markPath(id), "PUT", replace === undefined ? {} : { replace }),
     unmark: (id) => call(markPath(id), "DELETE"),
+    room: (id) => call(markPath(id)),
   };
 }
