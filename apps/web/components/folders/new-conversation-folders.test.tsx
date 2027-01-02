@@ -324,6 +324,59 @@ describe("the pane that sent is gone or went on", { timeout: 30_000 }, () => {
       expect(within(pane("primary")).queryByRole("button", { name: /Remove sales/ })).toBeNull(),
     );
   });
+
+  describe("both panes have a file, and the first sends and closes", () => {
+    const files = (which: Which) =>
+      within(pane(which))
+        .queryAllByRole("button", { name: /^Remove .*\.csv/ })
+        .map((b) => b.getAttribute("aria-label"));
+    const attachFile = async (which: Which, name: string) => {
+      const file = new File(["a,b"], name, { type: "text/csv" });
+      await user.upload(within(pane(which)).getByLabelText("Choose files to attach"), file);
+      await within(pane(which)).findByText("Ready", undefined, WAIT);
+    };
+    const sendFirstAndClose = async () => {
+      const hold = holdCreation();
+      let n = 0;
+      openApp(fake, undefined, async ({ file: { name, type, size } }) => ({
+        ok: true,
+        file: {
+          fileId: `00000000-0000-4000-8000-00000000000${(n += 1)}`,
+          name,
+          mimeType: type,
+          sizeBytes: size,
+        },
+      }));
+      await splitNew();
+      await attachFile("primary", "first.csv");
+      await attachFile("secondary", "second.csv");
+      await write("secondary", "Mine");
+      await write("primary", "Plan{Enter}");
+      await waitFor(() => expect(hold.asked()).toBe(true));
+      await closePane("primary");
+      await waitFor(async () => expect((await input("primary")).value).toBe("Mine"), WAIT);
+      return hold;
+    };
+
+    it("created: the second's new conversation has only its own file", async () => {
+      const hold = await sendFirstAndClose();
+      expect(files("primary")).toEqual(["Remove second.csv"]);
+      await act(async () => hold.release());
+      await waitFor(() => expect(posted()).toHaveLength(1), WAIT);
+      expect(posted()[0]?.body).toMatchObject({
+        file_ids: ["00000000-0000-4000-8000-000000000001"],
+      });
+      go("");
+      await waitFor(() => expect(files("primary")).toEqual(["Remove second.csv"]), WAIT);
+    });
+
+    it("refused: its file comes back with its text", async () => {
+      const hold = await sendFirstAndClose();
+      await act(async () => hold.release(refusal()));
+      await waitFor(async () => expect((await input("primary")).value).toContain("Plan"), WAIT);
+      expect(files("primary").sort()).toEqual(["Remove first.csv", "Remove second.csv"]);
+    });
+  });
 });
 
 it("an unreadable folder list: says that every marked folder comes, until it is read", async () => {

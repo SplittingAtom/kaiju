@@ -37,6 +37,7 @@ import { NEW_DRAFT } from "../../lib/chat/attachments";
 import { headOf, isBrowsing } from "../../lib/chat/head";
 import type { ThreadMarkers } from "../../lib/chat/markers";
 import { withRunEndings } from "../../lib/chat/run-endings";
+import { moveChips, returnChips } from "../../lib/chat/draft-handover";
 import type { DraftTrack } from "../../lib/chat/new-drafts";
 import type { ChatSession } from "../../lib/chat/session";
 import { ChatSessionContext } from "./chat-session-context";
@@ -244,7 +245,8 @@ export function useKaijuThreadRuntime(
         // assistant-ui returns the text to the new conversation of the pane that sent it. When that
         // pane is gone, the one that has the draft now, or the next there, gets it (KOBE-1209).
         if (at.paneOpen()) controller?.reportError(error, text);
-        else session.composerTexts.giveBack(at.key, text, error);
+        else session.composerTexts.giveBack(at.onScreen, text, error);
+        returnChips(session, at.key, at.onScreen);
         return false;
       }
     }
@@ -263,12 +265,10 @@ export function useKaijuThreadRuntime(
       ) ?? Promise.resolve(false)
     ).catch(() => false);
     if (sent) {
-      // Another pane's draft in its place keeps its chips.
-      if (!at.replaced) {
-        session.attachments.sent(at.key);
-        session.mentions.clear(at.key);
-        session.skillPicks.clear(at.key);
-      }
+      // Only what went: what another draft has, or was added meanwhile, stays (KOBE-1210).
+      session.attachments.sent(at.key, attach);
+      session.mentions.settleSent(at.key, mentions, "");
+      session.skillPicks.clearSent(at.key, skill);
       session.appContexts.clear(draft); // stays with its pane: a handover doesn't move it
       session.appItems.removeSent(at.key, items);
       session.pagePicks.removeSent(at.key, picks);
@@ -276,13 +276,7 @@ export function useKaijuThreadRuntime(
     // The thread exists but the message did not go: the composer is on that thread now, so the
     // files (and picked mentions) follow it instead of staying under the abandoned "new" draft
     // (KOBE-194).
-    else if (created && !at.replaced) {
-      session.attachments.move(at.key, threadId);
-      session.mentions.move(at.key, threadId);
-      session.skillPicks.move(at.key, threadId);
-      session.appItems.move(at.key, threadId);
-      session.pagePicks.move(at.key, threadId);
-    }
+    else if (created) moveChips(session, at.key, threadId);
     if (created) session.threadCreated();
     return sent;
   };

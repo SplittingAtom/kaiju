@@ -123,7 +123,7 @@ export function createQueue(q: QueueInput): () => Promise<void> {
     ) {
       // Only what went: text, mentions, chips and a skill added during the send stay (KOBE-415).
       const remaining = textAfterSend(aui.composer.getState().text, text);
-      session.attachments.sent(draft);
+      session.attachments.sent(draft, attach);
       session.mentions.settleSent(draft, mentions, remaining);
       session.appContexts.removeSent(draft, chips);
       session.appItems.removeSent(draft, items);

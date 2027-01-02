@@ -187,13 +187,15 @@ export class AttachmentStore {
     this.#update(to, (files) => [...files, ...moving]);
   }
 
-  /** The message was accepted: the draft's files now belong to it. */
-  sent(draft: string): void {
-    for (const f of this.get(draft)) {
+  /** The message was accepted: the files it carried are its own now; others of the draft stay. */
+  sent(draft: string, message: MessageFiles): void {
+    const gone = new Set(message.fileIds);
+    const went = (f: DraftFile) => f.fileId !== undefined && gone.has(f.fileId);
+    for (const f of this.get(draft).filter(went)) {
       this.#sizes.set(f.name, f.size);
       this.#files.delete(f.id);
     }
-    this.#update(draft, () => EMPTY);
+    this.#update(draft, (files) => files.filter((f) => !went(f)));
   }
 
   dispose(): void {
