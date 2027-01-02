@@ -187,7 +187,7 @@ Each conversation keeps its own open tabs in the canvas. With two conversations 
 screen, the column shows both conversations' tabs together, the first conversation's first; when
 one is collapsed (or, below 820 pixels, switched away) it shows only the other one's, and closing
 a conversation takes its tabs out of the column. A file or artifact you open from a conversation
-(its answer, its files, the badges under its title) becomes that conversation's tab only; one you
+(its answer, its files, the badges or the stack under its title) becomes that conversation's tab only; one you
 (or memory note) open from the Workspace Rail or the command palette goes to the conversation you last worked in. A
 new conversation, in either place, starts with no tabs of its own, even while the other
 conversation's tabs are showing. Closing a tab closes it for every conversation on screen that has
@@ -209,6 +209,14 @@ to the conversation**. Files open in the editor or a viewer there, with the tabs
 top and, under them, one row of tools for the open file (icon buttons; the less-used ones move into
 a **⋯** menu when the column is narrow); see [Editing files](../files/file-editor.md) and
 [The file toolbar](../files/file-editor.md#the-file-toolbar).
+
+The files the agent wrote in a conversation, and the artifacts it made, are listed under the
+conversation's title: up to three as badges, and four or more as one **stack** with their number,
+for example **12 files and artifacts**. Point at the stack, or click or tap it, to see the list, newest
+first: each row has the name and the folder it is in (**My files**, or the name of the shared
+folder or project), and the one you have in front is marked **Open**. Click a row to open it in the canvas. By
+keyboard, press Enter on the stack, move with the arrow keys, Home and End, and close the list with
+Esc. The stack keeps its size while the agent adds files, so the conversation does not move.
 
 The tabs look like folder cards, each slightly behind its neighbour; the selected one sits in front,
 a little higher, in bold, and joins the content below it. Each shows an icon for what it holds (a

@@ -192,6 +192,35 @@ describe("opening and closing tags the pane's own thread (ac-3)", { timeout: 30_
   });
 });
 
+describe("each pane's own stack of files (KOBE-1225)", { timeout: 30_000 }, () => {
+  it("counts and opens its own conversation's files only", async () => {
+    windowWidth(1400);
+    const threads = (["left", "right"] as const).map((side, i) => {
+      const t = fake.addThread(side);
+      const u = fake.addEntry(t, null, { role: "user", content: `hello from ${side}` });
+      fake.addEntry(t, u, { role: "assistant", content: [{ type: "text", text: "done" }] });
+      for (let n = 0; n < 4 + i; n++) {
+        fake.addArtifact(t, { kind: "markdown", title: `${side} ${n}`, versions: ["body"] });
+      }
+      return t;
+    });
+    openApp(fake, undefined, undefined, `?thread=${threads[0]}&thread2=${threads[1]}`);
+    const user = userEvent.setup();
+    await waitFor(() => within(pane("secondary")).getByText("hello from right"), WAIT);
+    await within(pane("primary")).findByRole("button", { name: "4 artifacts" }, WAIT);
+    await user.click(
+      await within(pane("secondary")).findByRole("button", { name: "5 artifacts" }, WAIT),
+    );
+    const list = await screen.findByRole("dialog", {
+      name: "Artifacts and files in this conversation",
+    });
+    expect(within(list).getAllByRole("button")).toHaveLength(5);
+    await user.click(within(list).getByRole("button", { name: "Open artifact right 2" }));
+    await waitFor(() => expect(tabTitles()).toEqual(["right 2"]), WAIT);
+    expect(remembered(must(threads[0]))).toEqual([]);
+  });
+});
+
 describe("the second pane's run (review MEDIUM)", { timeout: 30_000 }, () => {
   it("refreshes an open artifact's content when the second pane's agent updates it", async () => {
     windowWidth(1400);
