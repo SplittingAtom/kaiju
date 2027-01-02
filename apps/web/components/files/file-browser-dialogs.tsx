@@ -26,6 +26,7 @@ export function FileBrowserDialog({
   onMove,
   onPromoted,
   onShared,
+  onAway,
   onClose,
 }: {
   readonly dialog: Dialog;
@@ -35,11 +36,13 @@ export function FileBrowserDialog({
   readonly checkedOut: ReadonlySet<string> | undefined;
   readonly folders: readonly FileEntry[];
   readonly projectsApi: ProjectsApi;
-  readonly foldersApi: Pick<FoldersApi, "share">;
+  readonly foldersApi: Pick<FoldersApi, "share" | "previewFolder">;
   onRemove(entry: FileEntry, seen?: readonly SeenFile[]): void;
   onMove(from: string, to: string, verb: "Moved" | "Renamed"): void;
   onPromoted(entry: FileEntry, project: Project): void;
   onShared(entry: FileEntry, folder: Project): void;
+  /** Either was made after the member left the dialog. */
+  onAway(made: Project, entry: FileEntry): void;
   onClose(entry: FileEntry): void;
 }) {
   if (dialog === null) return null;
@@ -86,6 +89,7 @@ export function FileBrowserDialog({
           entry={entry}
           api={projectsApi}
           onDone={(project) => onPromoted(entry, project)}
+          onAway={(project) => onAway(project, entry)}
           onCancel={() => onClose(entry)}
         />
       );
@@ -95,6 +99,7 @@ export function FileBrowserDialog({
           entry={entry}
           api={foldersApi}
           onDone={(folder) => onShared(entry, folder)}
+          onAway={(folder) => onAway(folder, entry)}
           onCancel={() => onClose(entry)}
         />
       );

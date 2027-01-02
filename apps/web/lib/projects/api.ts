@@ -118,6 +118,14 @@ export interface OwnerTransfer {
   readonly previousOwnerUserId: string | null;
 }
 
+/** What would move out of My files (KOBE-1205): `folderPreviewSchema` as the API client reads it. */
+export interface FolderPreview {
+  readonly files: number;
+  /** The first hidden files and folders. */
+  readonly hidden: readonly string[];
+  readonly hiddenCount: number;
+}
+
 export interface ProjectsApi {
   list(includeArchived: boolean): Promise<ApiResult<readonly Project[]>>;
   /** Team admins: projects without an owner row (PR5, "No owner: assign one"). */
@@ -132,6 +140,8 @@ export interface ProjectsApi {
    * (one commit), leaves My files and mounts for them. Team admins and contributors only.
    */
   promoteFolder(path: string, name: string): Promise<ApiResult<Project>>;
+  /** What promoting that folder would move (KOBE-1205). */
+  previewFolder(path: string): Promise<ApiResult<FolderPreview>>;
   update(id: string, input: ProjectChange): Promise<ApiResult<Project>>;
   /**
    * `confirmed`: working copies with uncommitted changes the member agreed to discard (KOBE-780).
@@ -198,6 +208,8 @@ export function createProjectsApi(teamId: string, fetchFn?: typeof fetch): Proje
     create: (input) => call<Project>("/v1/projects", "POST", toBody(input)),
     promoteFolder: (path, name) =>
       call<Project>("/v1/projects/from-folder", "POST", { path, name: name.trim() }),
+    previewFolder: (path) =>
+      call<FolderPreview>(`/v1/projects/from-folder/preview?path=${encodeURIComponent(path)}`),
     update: (id, input) => call<Project>(base(id), "PATCH", toBody(input)),
     remove: (id, confirmed) =>
       apiRequest(`${base(id)}?confirmed_uncommitted=${confirmed}`, {

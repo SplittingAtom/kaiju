@@ -67,7 +67,7 @@ export function useFileActions({
   /** A change went through: what was read before it is old. */
   readonly onWritten?: (() => void) | undefined;
   /** A shared folder was made, from `from` of My files or from a project (KOBE-1205). */
-  readonly onFolderMade?: ((folder: Project, from?: FileEntry) => void) | undefined;
+  readonly onFolderMade?: ((folder: Project, from?: FileEntry, away?: boolean) => void) | undefined;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -275,6 +275,14 @@ export function useFileActions({
     tree.reloadAll();
   };
 
+  /** The same once the member left the dialog, without touching what they do now. */
+  const madeAway = (made: Project, from?: FileEntry) => {
+    onWritten?.();
+    if (made.kind === "folder") onFolderMade?.(made, from, true);
+    retryProjects();
+    tree.reloadAll();
+  };
+
   const moveHere = async (ref: ProjectRef) => {
     start();
     const refused = await onMoveHere?.(ref);
@@ -309,6 +317,7 @@ export function useFileActions({
     createFolder,
     promoted,
     folderMade,
+    madeAway,
     moveHere,
     note,
   };

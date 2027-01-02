@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { withTeam } from "@kaiju/db";
 import {
   copyProjectRequestSchema,
+  folderPreviewQuerySchema,
   projectFilesMax,
   promoteFolderRequestSchema,
   WORKSPACE_SYNC_WAIT_MS,
@@ -13,7 +14,7 @@ import { logger } from "../logger.js";
 import { decide, loadAccess } from "../projects/access.js";
 import { copyToFolder } from "../projects/copy-to-folder.js";
 import type { NewFromFiles } from "../projects/new-from-files.js";
-import { promoteFolder } from "../projects/promote.js";
+import { previewFolder, promoteFolder } from "../projects/promote.js";
 import { toProject } from "../projects/repository.js";
 import { PROJECT_WRITE_BLOCK_CODES } from "../projects/repo-state.js";
 import { DEFAULT_TEAM_MAX_OBJECTS, DEFAULT_UPLOAD_SETTINGS } from "../uploads/settings.js";
@@ -130,6 +131,7 @@ function refusal(
  * `kind: "folder"` a shared folder (KOBE-1205, SF5).
  * `POST /v1/projects/:id/copy-to-folder` (KOBE-1205, SF6; `copyProjectRequestSchema`): a new shared
  * folder with the project's files, the project unchanged (`projects/copy-to-folder.ts`).
+ * `GET /v1/projects/from-folder/preview`: how many files would move and which are hidden.
  * Team admins and contributors only (`team.projects.create`, PR4); members get 403. What makes
  * files readable for the Workspace is a member's own decision: an agent is refused (SE4).
  */
@@ -180,13 +182,33 @@ export function projectFromFolderRoutes(
     return c.json(project, 201);
   };
 
+  const settle = (owner: { teamId: string; userId: string }) =>
+    deps.sandboxWire.syncWorkspace(owner, WORKSPACE_SYNC_WAIT_MS);
+  // Both make private files readable for the whole Workspace, a project's as much as a folder's.
+  const noAgent = (c: Ctx) => memberOnly(c, "Only a member can make files of My files shared.");
+
+  app.get("/from-folder/preview", async (c) => {
+    const agent = noAgent(c);
+    if (agent) return agent;
+    const query = folderPreviewQuerySchema.safeParse(c.req.query());
+    if (!query.success) return invalidRequest(c, "Give the folder's path.");
+    const folder = query.data.kind === "folder";
+    const thing = folder ? "shared folder" : "project";
+    if (!mayCreate(c)) return fail(c, 403, "forbidden", FORBIDDEN[thing]);
+    const owner = { teamId: c.get("team").id, userId: c.get("user").id };
+    // As the share itself does, so that the newest files are counted and named.
+    if (folder) await settle(owner);
+    const preview = await previewFolder(db, owner, query.data);
+    return "status" in preview ? refusal(c, preview, thing) : c.json(preview, 200);
+  });
+
   app.post("/from-folder", async (c) => {
+    const agent = noAgent(c);
+    if (agent) return agent;
     const body = await parseBody(c, promoteFolderRequestSchema);
     if (!body) return invalidRequest(c, "Give the folder's path and a name (1-100).");
     const folder = body.kind === "folder";
     const thing = folder ? "shared folder" : "project";
-    const agent = folder ? memberOnly(c, "Only a member can share a folder.") : null;
-    if (agent) return agent;
     if (!mayCreate(c)) return fail(c, 403, "forbidden", FORBIDDEN[thing]);
     return respond(c, thing, false, (owner) =>
       promoteFolder(
@@ -194,9 +216,7 @@ export function projectFromFolderRoutes(
           ...shared(),
           sync,
           mounts: deps.projectMounts,
-          ...(folder
-            ? { settle: () => deps.sandboxWire.syncWorkspace(owner, WORKSPACE_SYNC_WAIT_MS) }
-            : {}),
+          ...(folder ? { settle: () => settle(owner) } : {}),
         },
         owner,
         body,

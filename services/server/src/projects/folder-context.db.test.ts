@@ -149,6 +149,8 @@ describe("run.start.folders (KOBE-1208)", () => {
       ["POST", "/v1/threads", { folder_ids: [mine.id] }],
       // KOBE-1205: nor share a folder of My files or copy a project to a shared folder.
       ["POST", "/v1/projects/from-folder", { path: "docs", name: "X", kind: "folder" }],
+      ["POST", "/v1/projects/from-folder", { path: "docs", name: "X" }],
+      ["GET", "/v1/projects/from-folder/preview?path=docs"],
       ["POST", `/v1/projects/${projectId}/copy-to-folder`, { name: "X" }],
     ] as const) {
       const res = await asAgent(method, path, body);

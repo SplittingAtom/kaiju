@@ -2,7 +2,7 @@ import { isLegalHoldViolation, type KaijuTx } from "@kaiju/db";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { decide, teamRoleFor, type ProjectRow } from "./access.js";
 import { fitsMount } from "./paths.js";
-import { createProject, type CreatedFrom } from "./repository.js";
+import { auditCreated, createProject, type CreatedFrom } from "./repository.js";
 import { checkLimitsAfterWrite, OverLimit, type TeamLimits } from "./storage.js";
 import { writeCommit, type Tree } from "./tree.js";
 
@@ -41,10 +41,12 @@ export type NewFromFiles =
       readonly limit?: "bytes" | "objects";
     };
 
+export type Refused = Extract<NewFromFiles, { readonly status: "refused" }>;
+
 export const refused = (
   error: NewFromFilesRefusal,
   extra: { path?: string; limit?: "bytes" | "objects" } = {},
-): NewFromFiles => ({ status: "refused", error, ...extra });
+): Refused => ({ status: "refused", error, ...extra });
 
 /** A path too long under the slug the project got (KOBE-780); rolls the project back. */
 class PathTooLong extends Error {
@@ -54,8 +56,9 @@ class PathTooLong extends Error {
 }
 
 /**
- * Creates it with its one version, in a savepoint: a refusal leaves nothing. `after` runs once both
- * exist, before the team's storage is checked (its lock comes last, see `lockMarkedSizes`).
+ * Creates it with its one version, in a savepoint: a refusal leaves nothing. Every row is written
+ * and `removes` done before the first audit row, whose lock holds up the whole install; the team's
+ * storage is checked last (`lockMarkedSizes` has the order).
  */
 export async function createFromFiles(
   tx: KaijuTx,
@@ -70,7 +73,11 @@ export async function createFromFiles(
     readonly limits: TeamLimits;
     /** What the team holds more once this is written. */
     readonly added: { readonly bytes: number; readonly objects: number };
-    readonly after?: (sp: KaijuTx) => Promise<void>;
+    /** What a move takes out of the source, and its audit row. */
+    readonly removes?: {
+      readonly write: (sp: KaijuTx) => Promise<void>;
+      readonly audit: (sp: KaijuTx) => Promise<void>;
+    };
   },
 ): Promise<NewFromFiles> {
   const { id, kind, tree } = input;
@@ -83,7 +90,7 @@ export async function createFromFiles(
         sp,
         owner,
         { name: input.name, ...(kind === undefined ? {} : { kind }) },
-        { id, ...(input.from === undefined ? {} : { from: input.from }) },
+        { id, audit: false },
       );
       if (!created.ok) return refused("slug_taken");
       const { row } = created.value;
@@ -96,8 +103,12 @@ export async function createFromFiles(
         tree,
         author: { userId: owner.userId, kind: "user" },
         message: input.message,
+        beforeAudit: async () => {
+          await input.removes?.write(sp);
+          await auditCreated(sp, row, input.from);
+        },
       });
-      await input.after?.(sp);
+      await input.removes?.audit(sp);
       await checkLimitsAfterWrite(sp, owner.teamId, input.limits, input.added);
       return { status: "created", project: row };
     });

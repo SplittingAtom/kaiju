@@ -387,6 +387,7 @@ export function FileBrowser({
             setCopying(null);
             act.folderMade(folder);
           }}
+          onAway={(folder) => act.madeAway(folder)}
           onCancel={() => {
             setCopying(null);
             focusRow(`projects/${copied.slug}`);
@@ -424,6 +425,7 @@ export function FileBrowser({
             setSharing(false);
             act.folderMade(folder, entry);
           }}
+          onAway={act.madeAway}
           onCancel={() => setSharing(false)}
         />
       ) : (
@@ -568,6 +570,7 @@ export function FileBrowser({
         onMove={(from, to, verb) => void act.move(from, to, verb)}
         onPromoted={act.promoted}
         onShared={(entry, folder) => act.folderMade(folder, entry)}
+        onAway={act.madeAway}
         onClose={act.closeDialog}
       />
       <p role="status" className="sr-only">

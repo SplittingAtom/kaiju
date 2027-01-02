@@ -112,6 +112,16 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     const projectId = k.addProject(name);
     return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
   }
+  if (area === "projects" && id === "from-folder" && action === "preview" && method === "GET") {
+    const root = `${url.searchParams.get("path") ?? ""}/`;
+    const files = [...k.workspaceFiles.keys()].filter((p) => p.startsWith(root));
+    const hidden = files.map((p) => p.slice(root.length)).filter((p) => p.startsWith("."));
+    return json(200, {
+      files: Math.max(files.length, 1),
+      hidden: hidden.slice(0, 5),
+      hidden_count: hidden.length,
+    });
+  }
   if (area === "projects" && id && action === "copy-to-folder" && method === "POST") {
     const source = k.projects.find((p) => p.id === id);
     const name = String((body as { name?: unknown } | undefined)?.name ?? "");

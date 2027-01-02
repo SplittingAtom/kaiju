@@ -5,19 +5,26 @@ import {
   projectFilesMax,
   promotedFolderMessage,
   SHARED_FOLDER_MESSAGE,
+  type FolderPreview,
   type PromoteFolderRequest,
 } from "@kaiju/protocol";
 import type { Logger } from "pino";
 import type { BlobStore } from "../retention/blobs.js";
-import { deleteWorkspaceFiles } from "../workspace-files/delete.js";
+import { auditDeleted } from "../workspace-files/delete.js";
 import { areaOf, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
-import { countedBytes, currentEntry, listLive, lockWorkspace } from "../workspace-sync/store.js";
+import {
+  countedBytes,
+  currentEntry,
+  deleteServerFiles,
+  listLive,
+  lockWorkspace,
+} from "../workspace-sync/store.js";
 import { sourceCheck } from "./commits.js";
 import { copyFrom, copyThenWrite, sumSizes, type Copy } from "./copy-loop.js";
 import type { ProjectMounts } from "./mounts.js";
-import { createFromFiles, refused, type NewFromFiles } from "./new-from-files.js";
+import { createFromFiles, refused, type NewFromFiles, type Refused } from "./new-from-files.js";
 import { fitsMount, isConflictCopy } from "./paths.js";
 import { deriveSlug } from "./slug.js";
 import type { TeamLimits } from "./storage.js";
@@ -34,10 +41,10 @@ import { projectBlobKey, type TreeFile } from "./tree.js";
  *     `blobs/<sha256>`, hash and size verified, its key reserved first in
  *     `retention_blob_deletions` (due in hours), so a failure leaves nothing the deleter won't take;
  *  3. write (legal-hold lock, the member's workspace lock): plan again (the same files, else back
- *     to 2), then the project (caller = owner, `project.created`), its one commit
- *     (`project.committed`), only once both exist the folder's Delete as the Files panel does it
- *     (tombstones the sandbox pulls, `workspace.file_deleted`), and last the quota under the team's
- *     storage lock. The bytes that leave My files are taken off, so a move fits in a full team. One
+ *     to 2), then the project (caller = owner), its one commit and the folder's Delete as the Files
+ *     panel does it (tombstones the sandbox pulls), then the audit rows (`project.created`,
+ *     `project.committed`, `workspace.file_deleted`), and last the quota under the team's storage
+ *     lock. The bytes that leave My files are taken off, so a move fits in a full team. One
  *     transaction: any failure leaves My files and the projects as they were.
  * An edit the member's sandbox has not pushed by then is not in the new one and is not lost: its push
  * puts the file back into My files (a deletion never beats a modification).
@@ -67,6 +74,59 @@ interface Plan {
   readonly fingerprint: string;
 }
 
+/** The folder's live files in the caller's own My files; refused past `max`. */
+async function filesIn(
+  tx: KaijuTx,
+  owner: WorkspaceOwner,
+  folder: string,
+  max: number,
+): Promise<Awaited<ReturnType<typeof listLive>> | Refused> {
+  if (isInternalPath(folder)) return refused("not_found");
+  if (areaOf(folder) !== "workspace") return refused("outside_my_files");
+  const exact = await currentEntry(tx, owner, folder);
+  if (exact && !exact.deleted) return refused("not_a_folder");
+  const live = await listLive(tx, owner, `${folder}/`, max + 1);
+  if (live.length === 0) return refused("empty_folder");
+  return live.length > max ? refused("too_many_files") : live;
+}
+
+/** How many hidden files and folders the preview names. */
+const HIDDEN_NAMED = 5;
+
+/**
+ * The hidden file or folder `rel` is or is in (`.git/`, `app/.env`), which the member may not know
+ * is there. Kaiju's own `.keep` in an empty folder is not one.
+ */
+export function hiddenPart(rel: string): string | undefined {
+  const parts = rel.split("/");
+  const at = parts.findIndex((p) => p.startsWith("."));
+  if (at === -1) return undefined;
+  const last = at === parts.length - 1;
+  if (last && parts[at] === ".keep") return undefined;
+  return `${parts.slice(0, at + 1).join("/")}${last ? "" : "/"}`;
+}
+
+/** What the dialog says before anything moves (KOBE-1205): nothing is written. */
+export async function previewFolder(
+  db: KaijuDb,
+  owner: WorkspaceOwner,
+  request: Pick<PromoteFolderRequest, "path" | "kind">,
+): Promise<FolderPreview | Refused> {
+  const max = projectFilesMax(request.kind ?? "project");
+  const live = await withTeam(db, owner.teamId, (tx) => filesIn(tx, owner, request.path, max));
+  if ("status" in live) return live;
+  const hidden = new Set<string>();
+  for (const e of live) {
+    const part = hiddenPart(e.path.slice(request.path.length + 1));
+    if (part !== undefined) hidden.add(part);
+  }
+  return {
+    files: live.length,
+    hidden: [...hidden].slice(0, HIDDEN_NAMED),
+    hidden_count: hidden.size,
+  };
+}
+
 /**
  * Step 1 (and again in step 3). Every path must fit once mounted under the slug the name derives
  * (KOBE-780); the write step checks again under the slug the project really gets.
@@ -79,14 +139,8 @@ async function plan(
   projectId: string,
 ): Promise<Plan | NewFromFiles> {
   const slug = deriveSlug(name);
-  const max = projectFilesMax(kind ?? "project");
-  if (isInternalPath(folder)) return refused("not_found");
-  if (areaOf(folder) !== "workspace") return refused("outside_my_files");
-  const exact = await currentEntry(tx, owner, folder);
-  if (exact && !exact.deleted) return refused("not_a_folder");
-  const live = await listLive(tx, owner, `${folder}/`, max + 1);
-  if (live.length === 0) return refused("empty_folder");
-  if (live.length > max) return refused("too_many_files");
+  const live = await filesIn(tx, owner, folder, projectFilesMax(kind ?? "project"));
+  if ("status" in live) return live;
   if (await isUnderLegalHold(tx, owner.teamId, owner.userId)) return refused("legal_hold");
   const maxBytes = Math.min(PROJECT_FILE_MAX_BYTES, deps.limits.maxFileBytes);
   for (const e of live) {
@@ -220,8 +274,17 @@ async function writeStep(
       message: folder ? SHARED_FOLDER_MESSAGE : promotedFolderMessage(request.path),
       limits: deps.limits,
       added: { bytes: sumSizes(again.copies) - again.freed, objects: again.copies.length },
-      // Only now that it and its commit exist does the folder leave My files.
-      after: (sp) => deleteWorkspaceFiles(sp, owner, again.live),
+      // In the same transaction the folder leaves My files.
+      removes: {
+        write: async (sp) => {
+          await deleteServerFiles(
+            sp,
+            owner,
+            again.live.map((f) => f.path),
+          );
+        },
+        audit: (sp) => auditDeleted(sp, owner, again.live),
+      },
     });
   });
 }

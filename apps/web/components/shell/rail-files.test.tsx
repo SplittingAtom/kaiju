@@ -613,6 +613,7 @@ describe("Promote to project… from the rail (KOBE-586, PF1, PF6)", () => {
     expect(menuNames(menu)).toContain("Promote to project…");
     await user.click(within(menu).getByRole("menuitem", { name: "Promote to project…" }));
     const dialog = await screen.findByRole("dialog", { name: "Promote notes to a project" });
+    await screen.findByText(/files? moves?\.$/);
     await user.click(within(dialog).getByRole("button", { name: "Promote" }));
     expect(
       await screen.findByRole("heading", { level: 2, name: "New conversation in notes" }),

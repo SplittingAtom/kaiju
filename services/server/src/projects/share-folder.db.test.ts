@@ -121,6 +121,39 @@ describe("Share with workspace (ac-2)", () => {
     expect(JSON.stringify([committed, gone])).not.toMatch(/docs|a\.md/);
   });
 
+  it("says before how many files would move and which are hidden", async () => {
+    const w = await world();
+    await seed(w);
+    const preview = (b: TestBrowser, path: string) =>
+      b.get(`/v1/projects/from-folder/preview?kind=folder&path=${path}`);
+    expect((await preview(w.as.alice, "private/docs")).json).toEqual({
+      files: 3,
+      hidden: [],
+      hidden_count: 0,
+    });
+    for (const [folder, name] of [
+      ["private/docs", ".env"],
+      ["private/docs/.git", "config"],
+      ["private/docs/.git/refs", "head"],
+      ["private/docs/sub", ".keep"],
+      ["private/docs/sub", ".npmrc"],
+      ...["a", "b", "c"].map((d) => [`private/docs/z${d}`, ".env"] as const),
+    ] as const) {
+      expect((await workspaceUpload(w.as.alice, folder, name, "S")).status).toBe(201);
+    }
+    const res = await preview(w.as.alice, "private/docs");
+    expect(res.json).toMatchObject({ files: 11, hidden_count: 6 });
+    const { hidden } = res.json as { hidden: string[] };
+    expect(hidden).toHaveLength(5);
+    expect(hidden).toEqual(expect.arrayContaining([".env", ".git/", "sub/.npmrc"]));
+    expect(hidden.join()).not.toMatch(/refs|keep/);
+    // Only the caller's own files, and only for who may create.
+    expect((await preview(w.as.admin, "private/docs")).status).toBe(422);
+    expect((await preview(w.as.bob, "private/docs")).status).toBe(403);
+    expect((await preview(w.as.alice, "uploads")).status).toBe(422);
+    expect(Object.keys(await myFiles(w, w.people.alice.id))).toHaveLength(12);
+  });
+
   it("takes 1,000 files and refuses more", async () => {
     const w = await world();
     expect((await workspaceUpload(w.as.alice, "many", "f0.md", "M")).status).toBe(201);

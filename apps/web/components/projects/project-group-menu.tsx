@@ -86,6 +86,7 @@ export function useProjectGroupMenu(projectId: string | undefined) {
           ctx.reload();
           navigate(`/me/folders/${folder.id}`);
         }}
+        onAway={ctx.reload}
         onCancel={() => setCopying(false)}
       />
     ) : (

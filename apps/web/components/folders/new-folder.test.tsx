@@ -24,6 +24,7 @@ const AUDIENCE =
   "Everyone in this workspace will be able to read its files. Workspace admins and contributors will be able to edit them.";
 const SHARE = "POST /v1/projects/from-folder";
 const COPY = "POST /v1/projects/p-budget/copy-to-folder";
+const PREVIEW = "GET /v1/projects/from-folder/preview?path=notes&kind=folder";
 const FOLDERS = "GET /v1/projects?kind=folder&include_archived=true";
 const dir = (path: string) => ({
   name: path.slice(path.lastIndexOf("/") + 1),
@@ -45,12 +46,27 @@ const made = wireProject("team-notes", {
 });
 
 let routes: Parameters<typeof routedFetch>[0];
+/** The server answers a share or a copy once this is done. */
+let gate: Promise<void> | undefined;
+const held = () => {
+  let open = () => {};
+  gate = new Promise((resolve) => (open = resolve));
+  return () => act(async () => open());
+};
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("../../lib/ui/toast", async (original) => {
+  const real = await original<typeof import("../../lib/ui/toast")>();
+  return { ...real, toast: { ...real.toast, ...toasts } };
+});
 const onMoved = vi.fn<(from: string, to: string) => void>();
 const onFolderMade = vi.fn<() => void>();
 
 beforeEach(() => {
   onMoved.mockClear();
   onFolderMade.mockClear();
+  toasts.success.mockClear();
+  toasts.error.mockClear();
+  gate = undefined;
   routes = {
     "POST /v1/workspace/wake": [202, { status: "waking" }],
     "GET /v1/workspace/files": listing("", "notes", "projects", "uploads"),
@@ -66,6 +82,7 @@ beforeEach(() => {
     ],
     [FOLDERS]: [200, { projects: [] }],
     "GET /v1/projects/p-team-notes/files": [200, { files: [] }],
+    [PREVIEW]: [200, { files: 2, hidden: [], hidden_count: 0 }],
     "GET /v1/me/checkouts": [200, { checkouts: [] }],
     [SHARE]: [201, made],
     [COPY]: [201, made],
@@ -98,6 +115,7 @@ function mount(canCreate = true) {
   const { fetchFn: answer, calls } = routedFetch(routes);
   const fetchFn: typeof fetch = async (input, init) => {
     const res = await answer(input, init);
+    if (/from-folder$|copy-to-folder$/.test(String(input))) await gate;
     // The lists have the new folder from then on, not before.
     if (res.status === 201) routes[FOLDERS] = [200, { projects: [made] }];
     return res;
@@ -114,6 +132,8 @@ function mount(canCreate = true) {
   return { user: userEvent.setup(), view, posted };
 }
 
+/** The dialog has said what moves. */
+const counted = () => screen.findByText(/files? moves?\.$/);
 const tree = (name: string) => screen.getByRole("tree", { name });
 async function menuOf(user: ReturnType<typeof userEvent.setup>, name: string, where: string) {
   const row = await within(tree(where)).findByRole("treeitem", { name });
@@ -140,6 +160,7 @@ describe("Share with workspace… (ac-1)", () => {
     expect(dialog.textContent).toContain(AUDIENCE);
     expect(dialog.textContent).toContain("moves out of My files");
     expect(posted()).toEqual([]);
+    await counted();
     await expectNoAxeViolations(view.container);
     const name = within(dialog).getByRole("textbox", { name: "Shared folder name" });
     expect(document.activeElement).toBe(name);
@@ -162,6 +183,7 @@ describe("Share with workspace… (ac-1)", () => {
     const { menu } = await menuOf(user, "notes", "My files");
     await user.click(menu.getByRole("menuitem", { name: "Share with workspace…" }));
     const dialog = within(await screen.findByRole("dialog"));
+    await counted();
     await user.click(dialog.getByRole("button", { name: "Share" }));
     expect((await dialog.findByRole("alert")).textContent).toBe(message);
     expect(onMoved).not.toHaveBeenCalled();
@@ -184,6 +206,127 @@ describe("Share with workspace… (ac-1)", () => {
       expect(items.join()).not.toMatch(/Share with|shared folder/);
       await member.user.keyboard("{Escape}");
     }
+  });
+});
+
+describe("what goes along", () => {
+  const openShare = async () => {
+    const { user, posted } = mount();
+    const { menu } = await menuOf(user, "notes", "My files");
+    await user.click(menu.getByRole("menuitem", { name: "Share with workspace…" }));
+    return { user, posted, dialog: within(await screen.findByRole("dialog")) };
+  };
+  const shareButton = (d: Awaited<ReturnType<typeof openShare>>["dialog"]) =>
+    d.getByRole("button", { name: "Share" }) as HTMLButtonElement;
+
+  it("counts the files, names hidden ones and leaves earlier versions out", async () => {
+    routes[PREVIEW] = [200, { files: 1200, hidden: [".env", ".git/"], hidden_count: 7 }];
+    const { dialog } = await openShare();
+    expect(await dialog.findByText("1,200 files move.")).toBeTruthy();
+    expect(dialog.getByText(/go along too.*: \.env, \.git\/ and 5 more\.$/)).toBeTruthy();
+    expect(dialog.getByText(/Earlier versions of its files don't go along/)).toBeTruthy();
+  });
+
+  it("can't share before it knows, and asks again", async () => {
+    const good = routes[PREVIEW] as readonly [number, unknown];
+    routes[PREVIEW] = [[503, { code: "busy", message: "Not now." }], good];
+    const { user, dialog, posted } = await openShare();
+    expect((await dialog.findByRole("alert")).textContent).toContain("Not now.");
+    expect(shareButton(dialog).disabled).toBe(true);
+    await user.type(dialog.getByRole("textbox"), "{Enter}");
+    expect(posted()).toEqual([]);
+    await user.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(await dialog.findByText("2 files move.")).toBeTruthy();
+    expect(shareButton(dialog).disabled).toBe(false);
+  });
+});
+
+describe("while it runs it can't be called back", () => {
+  const refusal = "The shared folder would pass your workspace's storage quota.";
+  const start = async (what: "share" | "promote" | "copy") => {
+    const answer = held();
+    const made = mount();
+    const [row, where, item, button] = {
+      share: ["notes", "My files", "Share with workspace…", "Share"],
+      promote: ["notes", "My files", "Promote to project…", "Promote"],
+      copy: ["Budget plan", "Projects", "Copy to a new shared folder…", "Copy"],
+    }[what] as [string, string, string, string];
+    const { menu } = await menuOf(made.user, row, where);
+    await made.user.click(menu.getByRole("menuitem", { name: item }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() =>
+      expect((dialog.getByRole("button", { name: button }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    await made.user.click(dialog.getByRole("button", { name: button }));
+    await dialog.findByText(/can take a moment and can't be stopped/);
+    return { ...made, dialog, answer };
+  };
+
+  it.each(["share", "promote", "copy"] as const)(
+    "%s: Cancel and Escape do nothing, and a refusal shows in the dialog",
+    async (what) => {
+      routes[SHARE] = routes[COPY] = [507, { code: "quota_exceeded", message: refusal }];
+      routes["GET /v1/projects/from-folder/preview?path=notes"] = routes[PREVIEW] as [
+        number,
+        unknown,
+      ];
+      const { user, dialog, answer } = await start(what);
+      const cancel = dialog.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+      expect(cancel.disabled).toBe(true);
+      await user.click(cancel);
+      expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+      await user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      await answer();
+      expect((await dialog.findByRole("alert")).textContent).toBe(refusal);
+      expect(toasts.error).not.toHaveBeenCalled();
+      expect(cancel.disabled).toBe(false);
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+
+  it.each(["hidden", "gone"] as const)("a dialog that is %s ends in a toast", async (how) => {
+    for (const ok of [true, false]) {
+      if (!ok) routes[SHARE] = [507, { code: "quota_exceeded", message: refusal }];
+      routes[FOLDERS] = [200, { projects: [] }];
+      const { view, answer } = await start("share");
+      if (how === "gone") view.unmount();
+      else view.container.hidden = true;
+      await answer();
+      if (ok) {
+        await waitFor(() => expect(toasts.success).toHaveBeenCalledTimes(1));
+        expect(toasts.success.mock.calls[0]?.[0]).toBe(
+          "Shared notes with the workspace as Team notes",
+        );
+        expect(toasts.error).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() =>
+          expect(toasts.error).toHaveBeenCalledWith("notes was not shared", {
+            description: refusal,
+          }),
+        );
+      }
+      cleanup();
+    }
+  });
+
+  it("another row's dialog in its place stays open, and the lists follow", async () => {
+    const { user, answer } = await start("share");
+    const { menu } = await menuOf(user, "Budget plan", "Projects");
+    await user.keyboard("{Escape}");
+    expect(menu).toBeTruthy();
+    const mine = await menuOf(user, "notes", "My files");
+    await user.click(mine.menu.getByRole("menuitem", { name: "Delete" }));
+    await answer();
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledTimes(1));
+    expect(
+      await within(tree("Shared folders")).findByRole("treeitem", { name: "Team notes" }),
+    ).toBeTruthy();
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("notes", "projects/team-notes"));
+    expect(onFolderMade).not.toHaveBeenCalled();
   });
 });
 
@@ -221,6 +364,7 @@ describe("Share a folder, in the empty section", () => {
     expect([...choice.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["notes"]);
     const empty = within(dialog).getByRole("link", { name: "create an empty shared folder" });
     expect(empty.getAttribute("href")).toBe("/me/folders#new");
+    await counted();
     await user.click(within(dialog).getByRole("button", { name: "Share" }));
     await arrived();
     expect(posted()).toEqual([{ path: "notes", name: "notes", kind: "folder" }]);
@@ -237,6 +381,55 @@ describe("Share a folder, in the empty section", () => {
     );
   });
 });
+
+it.each(["collapsing the rail", "switching conversation"])(
+  "a refusal is told after %s while the share runs",
+  async (how) => {
+    sessionStorage.clear();
+    localStorage.clear();
+    const message = "The shared folder would pass your workspace's storage quota.";
+    const fake = new FakeKaiju();
+    fake.teamRole = "contributor";
+    fake.workspaceFiles.set("notes/todo.md", new TextEncoder().encode("one\n"));
+    fake.workspaceDirs.add("notes");
+    const answer = held();
+    const fetchFn: typeof fetch = async (input, init) => {
+      if (!String(input).endsWith("/from-folder")) return fake.fetch(input, init);
+      await gate;
+      return Response.json({ code: "quota_exceeded", message }, { status: 507 });
+    };
+    vi.stubGlobal("fetch", fetchFn);
+    const thread = fake.addThread("Plan");
+    const other = fake.addThread("Other");
+    fake.addEntry(other, null, { role: "user", content: "elsewhere" });
+    openApp({ fetch: fetchFn, eventSource: fake.eventSource } as unknown as FakeKaiju, thread);
+    const user = userEvent.setup();
+    await screen.findByRole("tree", { name: "My files" });
+    const { menu } = await menuOf(user, "notes", "My files");
+    await user.click(menu.getByRole("menuitem", { name: "Share with workspace…" }));
+    await counted();
+    const dialog = within(screen.getByRole("dialog", { name: /Share notes/ }));
+    await user.click(dialog.getByRole("button", { name: "Share" }));
+    await screen.findByText(/can't be stopped/);
+    if (how === "collapsing the rail") {
+      await user.click(screen.getByRole("button", { name: /Collapse the Workspace Rail/ }));
+      await answer();
+      await waitFor(() =>
+        expect(toasts.error).toHaveBeenCalledWith("notes was not shared", { description: message }),
+      );
+    } else {
+      act(() => {
+        window.history.pushState(null, "", `/?thread=${other}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(await screen.findByText("elsewhere")).toBeTruthy();
+      await answer();
+      // The rail stays, and so does the dialog, in sight.
+      expect((await screen.findByText(message)).closest("[role=dialog]")).toBeTruthy();
+      expect(toasts.error).not.toHaveBeenCalled();
+    }
+  },
+);
 
 it("unsaved text in an open file of the folder goes along, still unsaved (ac-2)", async () => {
   sessionStorage.clear();
@@ -262,6 +455,7 @@ it("unsaved text in an open file of the folder goes along, still unsaved (ac-2)"
   const { menu } = await menuOf(user, "notes", "My files");
   await user.click(menu.getByRole("menuitem", { name: "Share with workspace…" }));
   const dialog = within(await screen.findByRole("dialog", { name: /Share notes/ }));
+  await counted();
   await user.click(dialog.getByRole("button", { name: "Share" }));
   await screen.findByRole("region", { name: "Shared folder notes" });
   expect((await view()).state.doc.toString()).toBe("mine\n");

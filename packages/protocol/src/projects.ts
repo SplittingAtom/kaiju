@@ -422,6 +422,19 @@ export const promoteFolderRequestSchema = z.strictObject({
 });
 export type PromoteFolderRequest = z.infer<typeof promoteFolderRequestSchema>;
 
+/**
+ * `GET /v1/projects/from-folder/preview?path=&kind=` (KOBE-1205): what would move, said before it
+ * does. Same rights and the same refusals of the folder itself.
+ */
+export const folderPreviewQuerySchema = promoteFolderRequestSchema.omit({ name: true });
+export const folderPreviewSchema = z.strictObject({
+  files: z.int().positive(),
+  /** The first hidden files and folders (`.env`, `.git/`), relative to the folder. */
+  hidden: z.array(z.string()),
+  hidden_count: z.int().nonnegative(),
+});
+export type FolderPreview = z.infer<typeof folderPreviewSchema>;
+
 /** The first commit's message of a promoted folder (PF3). */
 export const promotedFolderMessage = (path: string): string => `Imported from My files/${path}`;
 

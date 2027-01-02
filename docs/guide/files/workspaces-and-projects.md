@@ -48,7 +48,8 @@ and your agent see it. Every conversation you have runs in your own sandbox with
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.
 - **Add to project** on a file (or on an artifact) copies it into a project you can edit.
 - **Promote to project…** on a My files folder's **⋯** menu (team admins and contributors) turns the
-  folder into a new project you own, as its first commit.
+  folder into a new project you own, as its first commit. Everyone in the workspace can read it then;
+  like **Share with workspace…**, the dialog says how many files move and names hidden ones.
 - **Share with workspace…** beside it turns the folder into a [shared folder](#share-a-folder).
 
 Your files are kept while your sandbox sleeps and come back when it wakes.
@@ -116,16 +117,20 @@ the new folder, and team admins and contributors can edit it; change that under 
 - **Share with workspace…** on a My files folder's **⋯** menu **moves** the folder: its files leave My
   files. Files you or your agent add or change while it is being shared go along or stay in My files;
   none is lost. Unsaved text in an open file of the folder stays in its tab and is not shared until
-  you press **Save**.
+  you press **Save**. The dialog says how many files move and names the first hidden files and folders
+  (such as `.env` or `.git`), which go along and can hold passwords or keys.
 - **Copy to a new shared folder…** on a project's **⋯** menu, or on the project's page, **copies** the
   project's current files; where changes are reviewed, the files as last committed. The project, its
   conversations and its memory stay as they are. Repos can't be copied.
 
+Once started, sharing or copying can't be stopped, and a large folder takes a moment. If you leave
+the dialog meanwhile, for example by collapsing the Workspace Rail, a notification says how it ended.
+
 The new folder's history starts with these files; earlier versions don't come along. Kaiju checks the
 limits first (1,000 files, 50 MiB a file, the workspace's [storage](storage-limits.md)). If something
 can't go along, it names the file and changes nothing. Sharing a folder is refused while the
-workspace is under a legal hold, or while the folder has a conflict copy. Agents can't share a folder
-or copy a project this way: only you can.
+workspace is under a legal hold, or while the folder has a conflict copy. Agents can't promote or
+share a folder or copy a project this way: only you can.
 
 ### Who can read and edit
 

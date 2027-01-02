@@ -18,6 +18,7 @@ import {
   projectSaveResponseSchema,
   projectSchema,
   projectUploadSchema,
+  folderPreviewSchema,
   promoteFolderRequestSchema,
   copyProjectRequestSchema,
   restoreProjectFileRequestSchema,
@@ -354,17 +355,41 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         { "200": { description: "A zip.", content: { "application/zip": {} } } },
       ),
     },
+    "/v1/projects/from-folder/preview": {
+      get: op(
+        "previewFolderMove",
+        "What promoting or sharing a My files folder would move (team admins, contributors)",
+        "KOBE-1205: how many files of the caller's own folder would move, and the first hidden files and folders among them (`.env`, `.git/`). Nothing is written. Members only: an agent is refused.",
+        {
+          "200": json("FolderPreview", "The files that would move."),
+          "400": json("Error", "`invalid_request`: path and kind (folder) only."),
+          "403": json(
+            "Error",
+            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
+          ),
+          "422": json(
+            "Error",
+            "`invalid_input`: not a folder of My files, a file, an empty folder or too many files.",
+          ),
+        },
+        {},
+        [
+          { name: "path", in: "query", required: true, schema: { type: "string" } },
+          { name: "kind", in: "query", required: false, schema: { const: "folder" } },
+        ],
+      ),
+    },
     "/v1/projects/from-folder": {
       post: op(
         "promoteFolderToProject",
         "Promote a My files folder to a project, or share it as a shared folder (team admins, contributors)",
-        'KOBE-586 (PF3): the caller\'s own folder (never `uploads/`, `projects/` or an internal path) becomes a project they own; its files, sub-folders kept as paths, are the first commit "Imported from My files/<path>" (blobs copied server-side, hash-verified). Only once the project and the commit exist is the folder deleted from My files (as the Files panel\'s Delete), then the project mounts for the caller. Any refusal leaves My files and the projects unchanged. Audited `project.created`, `project.committed`, `workspace.file_deleted`. With `kind: folder` (KOBE-1205, Share with workspace) it becomes a shared folder: every member of the workspace can read it, admins and contributors can change it, its first version is "Shared from My files", and an agent is refused.',
+        'KOBE-586 (PF3): the caller\'s own folder (never `uploads/`, `projects/` or an internal path) becomes a project they own; its files, sub-folders kept as paths, are the first commit "Imported from My files/<path>" (blobs copied server-side, hash-verified). Only once the project and the commit exist is the folder deleted from My files (as the Files panel\'s Delete), then the project mounts for the caller. Any refusal leaves My files and the projects unchanged. Audited `project.created`, `project.committed`, `workspace.file_deleted`. With `kind: folder` (KOBE-1205, Share with workspace) it becomes a shared folder: every member of the workspace can read it, admins and contributors can change it, its first version is "Shared from My files". Members only: an agent is refused.',
         {
           "201": json("Project", "The new project or shared folder."),
           "400": json("Error", "`invalid_request`: path, name (1-100) and kind (folder) only."),
           "403": json(
             "Error",
-            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent, with `kind: folder`.",
+            "`forbidden`: not a team admin or contributor; `member_session_required`: an agent.",
           ),
           "409": json("Error", "`legal_hold`, or `slug_taken`."),
           "413": json("Error", "`file_too_large` (the message names the file)."),
@@ -501,6 +526,7 @@ export function projectCommitsOpenApiSchemas(): Record<string, JsonSchema> {
     ProposalStale: schema(proposalStaleErrorSchema),
     ProposalNotAllowed: schema(proposalNotAllowedErrorSchema),
     CopyProjectBody: schema(copyProjectRequestSchema, "input"),
+    FolderPreview: schema(folderPreviewSchema),
     PromoteFolderBody: schema(promoteFolderRequestSchema, "input"),
     Project: schema(projectSchema),
     TeamStorage: schema(teamStorageSchema),

@@ -177,7 +177,11 @@ export async function createProject(
   viewer: Viewer,
   body: CreateProjectRequest,
   /** Promote to project (KOBE-586) picks the id first: its blobs are copied before the insert. */
-  options: { readonly id?: string; readonly from?: CreatedFrom } = {},
+  options: {
+    readonly id?: string;
+    /** The caller audits it with {@link auditCreated} once its other writes are done. */
+    readonly audit?: false;
+  } = {},
 ): Promise<Outcome<{ row: ProjectRow }>> {
   const folder = body.kind === "folder";
   if (folder && hasProjectOnlyFields(body)) return fail("not_for_folders");
@@ -225,16 +229,24 @@ export async function createProject(
       addedBy: viewer.userId,
     })),
   ]);
+  if (options.audit !== false) await auditCreated(tx, row);
+  return { ok: true, value: { row } };
+}
+
+export async function auditCreated(
+  tx: KaijuTx,
+  row: ProjectRow,
+  from?: CreatedFrom,
+): Promise<void> {
   await recordAudit(tx, {
     action: "project.created",
-    teamId: viewer.teamId,
+    teamId: row.teamId,
     target: {
       projectId: row.id,
-      ...(folder ? { kind: "folder", editAccess: row.editAccess } : {}),
-      ...options.from,
+      ...(row.kind === "folder" ? { kind: "folder", editAccess: row.editAccess } : {}),
+      ...from,
     },
   });
-  return { ok: true, value: { row } };
 }
 
 /** Lists hold projects and Repos, or only shared folders (KOBE-1201); never both unasked. */

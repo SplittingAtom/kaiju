@@ -286,6 +286,7 @@ function ProjectView({
               reloadLists?.();
               navigate(`/me/folders/${folder.id}`);
             }}
+            onAway={() => reloadLists?.()}
             onCancel={() => setCopying(false)}
           />
         </Suspense>
