@@ -259,6 +259,9 @@ export const createProjectRequestSchema = z.strictObject({
 });
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 
+/** The `revision` of `GET /v1/projects/:id/used-in` (`attached-folders.ts`). */
+const confirmedUseSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /**
  * `PATCH /v1/projects/:id` -> {@link projectSchema}; absent key = unchanged; owners and admins.
  * `save_mode` (KOBE-1201, SV5): a folder and a Repo keep theirs (409 `save_mode_fixed`); going to
@@ -268,9 +271,6 @@ export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
  * seconds); if one may still hold edits the server has not got, it is 409
  * {@link projectUnsyncedWorkErrorSchema}. `edit_access` is for shared folders only.
  */
-/** The `revision` of `GET /v1/projects/:id/used-in` (`attached-folders.ts`). */
-const confirmedUseSchema = z.string().regex(/^[0-9a-f]{64}$/);
-
 export const updateProjectRequestSchema = z
   .strictObject({
     name: nameSchema.optional(),

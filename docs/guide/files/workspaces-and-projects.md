@@ -210,6 +210,8 @@ A folder's owners and team admins do this in the folder's **Settings**. An agent
   new conversations no longer get it. Where it is attached, people and agents can still read it, and
   see that it is **Archived**. The rail lists it only while the conversation on screen has it;
   **Show archived folders** on the **Shared folders** page lists them all.
+  Its owners and team admins can still change its **People**, so that somebody can become its owner
+  and bring it back.
 - **Unarchive…** brings it back. If every new conversation got the folder before, turn that on again
   yourself: it doesn't come back with the folder.
 - **Delete…** is there only when the folder is empty. Its history is deleted too, and it disappears
