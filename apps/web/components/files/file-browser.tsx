@@ -205,10 +205,6 @@ export function FileBrowser({
   const fileThreads = useFileThreads(fileLinks?.api ?? null, shownFiles);
   const split = useMemo(() => splitProjectRows(tree.rows), [tree.rows]);
   const projectsTree = useMemo(() => ({ ...tree, rows: work.rows }), [tree, work.rows]);
-  const foldersTree = useMemo(
-    () => ({ ...tree, rows: sharedFolders.rows }),
-    [tree, sharedFolders.rows],
-  );
   const myTree = useMemo(() => ({ ...tree, rows: split.mine }), [tree, split]);
   const [projectAction, setProjectAction] = useState<{
     readonly project: ProjectRef;
@@ -362,7 +358,7 @@ export function FileBrowser({
     <div className="flex flex-col gap-1">
       <div className="contents" onFocusCapture={enterTree("folders")}>
         <FileTreeView
-          tree={foldersTree}
+          tree={sharedFolders.tree}
           label="Shared folders"
           idPrefix="kaiju-folders-row"
           actions={folderActions}

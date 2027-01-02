@@ -1,6 +1,8 @@
 import { sql, type KaijuTx } from "@kaiju/db";
 import type { Tree, TreeFile } from "./tree.js";
 
+type SQL = ReturnType<typeof sql>;
+
 /**
  * How a project's versions are stored (KOBE-1199, Shared Folders SV7). `project_tree_entries` holds
  * one row per content a path had, with the range of commit seqs it was there for (`from_seq`
@@ -62,6 +64,14 @@ export const beforeVersion = (e: string, c: string) => {
     AND ${entry}.from_seq < ${commit}.seq
     AND (${entry}.until_seq IS NULL OR ${entry}.until_seq >= ${commit}.seq))`;
 };
+
+/** SQL: entry `e` came after version `seq`, and is there now. */
+export const cameAfter = (e: string, seq: SQL) =>
+  sql`(${isCurrent(e)} AND ${sql.identifier(e)}.from_seq > ${seq})`;
+
+/** SQL: entry `e` was a file at version `seq`, kept or not, and is not there any more. */
+export const leftAfter = (e: string, seq: SQL) =>
+  sql`(${sql.identifier(e)}.from_seq <= ${seq} AND ${sql.identifier(e)}.until_seq > ${seq})`;
 
 /**
  * SQL: the seq of the oldest kept commit that has entry `e` (`from_seq` itself may be pruned); null

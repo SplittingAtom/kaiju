@@ -66,6 +66,7 @@ const person = (user_id: string, name: string, role: string) => ({
 const base = (over: Record<string, unknown> = {}) => ({
   [`GET /v1/projects/${F}`]: [200, folder(over)] as const,
   [`GET /v1/projects/${F}/files`]: [200, { files: [file(), file("empty/.keep")] }] as const,
+  [`POST /v1/projects/${F}/opened`]: [200, { files: [] }] as const,
   [`GET /v1/projects/${F}/members`]: [
     200,
     { members: [{ user_id: "u-me", role: "owner", added_at: "2026-10-02T10:00:00Z" }] },
@@ -448,5 +449,65 @@ describe("a folder's page (ac-3)", () => {
     const back = screen.getByRole("link", { name: "All shared folders" });
     expect(back.getAttribute("href")).toBe("/me/folders");
     expect(screen.queryByRole("tab", { name: "Memory" })).toBeNull();
+  });
+});
+
+describe("New and Updated marks on the page (KOBE-1207)", () => {
+  const OPENED = `POST /v1/projects/${F}/opened`;
+
+  it("opening the page records it and marks the files in words", async () => {
+    const calls = stubApi({
+      ...base(),
+      [`GET /v1/projects/${F}/files`]: [200, { files: [file(), file("b.md"), file("c.md")] }],
+      [OPENED]: [
+        200,
+        {
+          files: [
+            { path: "logo.md", mark: "updated" },
+            { path: "b.md", mark: "new" },
+          ],
+        },
+      ],
+    });
+    renderTeam(<FolderPage folderId={F} />);
+    expect(await screen.findByRole("rowheader", { name: "logo.md Updated" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "b.md New" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "c.md" })).toBeTruthy();
+    expect(calls.filter((c) => `${c.method} ${c.url}` === OPENED)).toHaveLength(1);
+  });
+
+  it("the files stay when the marks can't be read", async () => {
+    stubApi({ ...base(), [OPENED]: [500, { code: "internal", message: "no" }] });
+    renderTeam(<FolderPage folderId={F} />);
+    expect(await screen.findByRole("rowheader", { name: "logo.md" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("History names the agent and the schedule, with hidden characters shown (ac-3)", async () => {
+    const agent = { author_kind: "agent", author_user_id: "u-bob" };
+    stubApi({
+      ...base(),
+      [`GET /v1/projects/${F}/commits`]: [
+        200,
+        {
+          commits: [
+            { ...commit(4), ...agent, agent_name: "Re\u202esearcher", by_schedule: true },
+            { ...commit(3), ...agent, agent_name: null, by_schedule: false },
+            { ...commit(2), ...agent },
+            commit(1),
+          ],
+          next_before: null,
+        },
+      ],
+    });
+    renderTeam(<FolderPage folderId={F} />);
+    await openTab("History");
+    expect(
+      await screen.findByRole("cell", {
+        name: "Agent “Re⟨U+202E⟩searcher” for Bob, on a schedule",
+      }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("cell", { name: "Agent for Bob" })).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "Ada" })).toBeTruthy();
   });
 });

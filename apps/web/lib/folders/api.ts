@@ -4,9 +4,10 @@
  * APIs; here are the calls only folders need: their list, creating and editing one, where it is used,
  * and saving directly (`packages/protocol/src/project-saves.ts`): each call is one version.
  */
-import type { ProjectEditAccess } from "@kaiju/protocol";
+import type { FolderChangesResponse, ProjectEditAccess } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 import type { Project } from "../projects/api";
+import type { FolderMarks } from "./changes";
 
 export interface FolderInput {
   readonly name: string;
@@ -28,6 +29,10 @@ export interface FoldersApi {
   create(input: FolderInput): Promise<ApiResult<Project>>;
   update(id: string, input: Partial<FolderInput>): Promise<ApiResult<Project>>;
   usedIn(id: string): Promise<ApiResult<readonly FolderUse[]>>;
+  /** KOBE-1207: the member's New and Updated marks, read without opening the folder. */
+  changes(id: string): Promise<ApiResult<FolderMarks>>;
+  /** The member opened the folder: the marks they see now stay for this visit. */
+  opened(id: string): Promise<ApiResult<FolderMarks>>;
 }
 
 const enc = encodeURIComponent;
@@ -59,6 +64,11 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
     return res.ok ? { ...res, data: res.data.projects.filter((p) => p.kind === "folder") } : res;
   };
 
+  const marks = async (path: string, method: "GET" | "POST"): Promise<ApiResult<FolderMarks>> => {
+    const res = await call<FolderChangesResponse>(path, method);
+    return res.ok ? { ...res, data: new Map(res.data.files.map((f) => [f.path, f.mark])) } : res;
+  };
+
   return {
     list: (includeArchived) =>
       folders(`/v1/projects?kind=folder${includeArchived ? "&include_archived=true" : ""}`),
@@ -69,6 +79,8 @@ export function createFoldersApi(teamId: string, fetchFn?: typeof fetch): Folder
       const res = await call<{ projects: FolderUse[] }>(`${base(id)}/used-in`);
       return res.ok ? { ...res, data: res.data.projects } : res;
     },
+    changes: (id) => marks(`${base(id)}/changes`, "GET"),
+    opened: (id) => marks(`${base(id)}/opened`, "POST"),
   };
 }
 

@@ -10,9 +10,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
+import { isReadOnlyPath } from "../../lib/files/format";
 import { splitProjectRows, visibleRows } from "../../lib/files/tree";
+import { changesInShort, changesInWords, countMarks, MARK_LABELS } from "../../lib/folders/changes";
 import type { Project } from "../../lib/projects/api";
 import {
+  projectFolderPath,
   PROJECTS_FILTER_AT,
   shapeProjectRows,
   unmountedProjectEntry,
@@ -33,8 +36,10 @@ import type { FileTree } from "../files/use-file-tree";
 import { ProjectsFilter, ShowAllProjects } from "../files/workspace-tree";
 import { NEW_FOLDER_HREF } from "../projects/use-open-on-new";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
+import { useFolderMarks } from "./use-folder-marks";
 
 const CHIP = "text-muted-foreground shrink-0 rounded-full border px-1.5 text-[0.65rem] leading-4";
+const MARK = CHIP.replace("text-muted-foreground", "text-foreground font-medium");
 const NONE: ReadonlySet<string> = new Set();
 
 export function useFoldersInTree(tree: FileTree) {
@@ -79,10 +84,54 @@ export function useFoldersInTree(tree: FileTree) {
   }, [folders, loads, expanded, limits, filter, showAll]);
 
   const folderOf = (path: string): Project | undefined => folders?.get(projectSlugOf(path) ?? "");
+
+  const shown = useMemo(
+    () =>
+      [...(folders?.values() ?? [])].filter(
+        (f) => f.archivedAt === null && expanded.has(projectFolderPath(f.slug)),
+      ),
+    [folders, expanded],
+  );
+  const { marksOf, open } = useFolderMarks(ctx?.foldersApi, shown);
+  /** A file's mark, or how many files below a folder have one (KOBE-1207). */
+  const changesAt = (entry: FileEntry) => {
+    const folder = folderOf(entry.path);
+    if (folder === undefined) return undefined;
+    const root = projectFolderPath(folder.slug);
+    if (entry.path === root) return folder.changedFiles;
+    const inside = entry.path.slice(root.length + 1);
+    const marks = marksOf(folder.id);
+    return entry.type === "file" ? marks.get(inside) : countMarks(marks, inside);
+  };
+  /** The member opens a folder's row: a visit. One that was open already, or opens itself, is not. */
+  const opening = (path: string) => {
+    const folder = isProjectFolder(path) && !expanded.has(path) ? folderOf(path) : undefined;
+    if (folder) open(folder);
+  };
+
   /** In the member's sandbox, as far as their own listing says. */
   const isMounted = (path: string) => mountedSlugs.has(projectSlugOf(path) ?? "");
 
   return {
+    /** The section's tree: the whole one's, with only its rows. */
+    tree: {
+      ...tree,
+      rows: shaped.rows,
+      toggle: (path: string) => {
+        opening(path);
+        tree.toggle(path);
+      },
+      expand: (path: string) => {
+        opening(path);
+        tree.expand(path);
+      },
+    },
+    changesAt,
+    /** The member opens one of a folder's files. */
+    openedFile: (path: string) => {
+      const folder = folderOf(path);
+      if (folder) open(folder);
+    },
     rows: shaped.rows,
     total: shaped.total,
     hidden: shaped.hidden,
@@ -138,11 +187,17 @@ export function folderTreeActions({
     const folder = work.folderOf(path);
     return folder !== undefined && !work.isMounted(path) ? notHere(folder.name) : undefined;
   };
+  const openFile =
+    onOpenFile &&
+    ((entry: FileEntry) => {
+      work.openedFile(entry.path);
+      onOpenFile(entry);
+    });
   const ask = (kind: "rename" | "move" | "delete") => (entry: FileEntry) =>
     act.setDialog({ kind, entry });
   const [rename, move, remove] = [ask("rename"), ask("move"), ask("delete")];
   return {
-    onOpenFile,
+    onOpenFile: openFile,
     onRename: rename,
     onDelete: remove,
     onMove: nothing,
@@ -159,23 +214,46 @@ export function folderTreeActions({
         : "You can read this folder, not change it.";
     },
     decorate: (entry): RowDecoration | undefined => {
-      if (!isProjectFolder(entry.path)) return undefined;
+      const changes = work.changesAt(entry);
+      const words = typeof changes === "string" ? MARK_LABELS[changes] : changesInWords(changes);
+      const mark = words !== undefined && changes !== undefined && (
+        <span className={MARK}>
+          {typeof changes === "string" ? words : changesInShort(changes)}
+        </span>
+      );
+      if (!isProjectFolder(entry.path)) {
+        if (words === undefined) return undefined;
+        return {
+          label: entry.name,
+          title: `${entry.path} · ${words}`,
+          kind: "Folder",
+          description: isReadOnlyPath(entry.path, checkedOut) ? `${words}, read-only` : words,
+          chips: mark,
+        };
+      }
       const folder = work.folderOf(entry.path);
       const role = folder ? ROLE_LABELS[effectiveRole(folder)] : undefined;
       return {
         label: folder?.name ?? entry.name,
-        title: [folder?.name ?? entry.name, folder?.description, role].filter(Boolean).join(" · "),
+        title: [folder?.name ?? entry.name, folder?.description, role, words]
+          .filter(Boolean)
+          .join(" · "),
         icon: expanded.has(entry.path) ? FolderOpenIcon : FolderClosedIcon,
         kind: "Shared folder",
-        description: role ?? "",
-        chips: role && <span className={CHIP}>{role}</span>,
+        description: [role, words].filter(Boolean).join(", "),
+        chips: (
+          <>
+            {mark}
+            {role && <span className={CHIP}>{role}</span>}
+          </>
+        ),
       };
     },
     bindings: (entry): MenuBindings => {
       const folder = work.folderOf(entry.path);
       const mounted = work.isMounted(entry.path);
       const { "copy-file-path": copyPath, ...rest } = rowBindings(entry, checkedOut, {
-        onOpen: entry.type === "file" && onOpenFile ? () => onOpenFile(entry) : undefined,
+        onOpen: entry.type === "file" && openFile ? () => openFile(entry) : undefined,
         onMention: mounted && onMention ? () => onMention(entry) : undefined,
         onDownload: () => void act.download(entry),
         onCopyPath: () => act.copyPath(entry),

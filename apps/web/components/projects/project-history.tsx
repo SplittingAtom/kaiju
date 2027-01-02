@@ -9,6 +9,7 @@
  * and Workspace admins revert all of it (SF9).
  */
 import { lazy, Suspense, useState } from "react";
+import { visibleText } from "../../lib/admin/visible-text";
 import type { ApiError, ApiResult } from "../../lib/api/client";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
@@ -80,10 +81,13 @@ export function ProjectHistory({
       was.includes(seq) ? was.filter((s) => s !== seq) : [...was, seq].slice(-2),
     );
 
-  const author = (c: ProjectCommit) =>
-    c.authorKind === "agent"
-      ? `Agent for ${roster.nameOf(c.authorUserId)}`
-      : roster.nameOf(c.authorUserId);
+  /** KOBE-1207: the agent's name is text a member wrote, so what hides in it is shown. */
+  const author = (c: ProjectCommit) => {
+    const member = roster.nameOf(c.authorUserId);
+    if (c.authorKind !== "agent") return member;
+    const agent = c.agentName ? `Agent “${visibleText(c.agentName)}”` : "Agent";
+    return `${agent} for ${member}${c.bySchedule ? ", on a schedule" : ""}`;
+  };
 
   async function more(next: number) {
     if (loadingOlder) return;

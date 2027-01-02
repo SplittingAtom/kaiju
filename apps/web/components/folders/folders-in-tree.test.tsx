@@ -242,3 +242,98 @@ describe("the Shared Folders section (ac-1)", () => {
     expect(await row("Brand plan")).toBeTruthy();
   });
 });
+
+describe("New and Updated marks (KOBE-1207)", () => {
+  const LEGAL = "projects/p-legal";
+  const opened = (calls: { method: string; url: string }[]) =>
+    calls.filter((c) => c.method === "POST" && c.url.endsWith("/opened"));
+  const read = (calls: { method: string; url: string }[]) =>
+    calls.filter((c) => c.url.endsWith("/changes"));
+  const described = (el: HTMLElement) =>
+    document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
+  const marked = {
+    files: [
+      { path: "terms.md", mark: "updated" },
+      { path: "drafts/one.md", mark: "new" },
+    ],
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    routes = {
+      ...routes,
+      [FOLDERS]: [
+        200,
+        {
+          projects: [
+            wireFolder("brand", { my_role: "editor" }),
+            wireFolder("legal", { my_role: "reader", changed_files: { new: 1, updated: 1 } }),
+          ],
+        },
+      ],
+      [`GET /v1/${LEGAL}/files`]: [
+        200,
+        { files: [headFile("terms.md"), headFile("old.md"), headFile("drafts/one.md")] },
+      ],
+      [`GET /v1/${LEGAL}/changes`]: [200, marked],
+      [`POST /v1/${LEGAL}/opened`]: [200, marked],
+      "POST /v1/projects/p-brand/opened": [200, { files: [] }],
+    };
+  });
+
+  it("opening a folder records it once and marks its files, in words", async () => {
+    const { calls, view } = mount();
+    const user = userEvent.setup();
+    const legal = await row("Legal plan");
+    expect(within(legal).getByText("2 changed")).toBeTruthy();
+    expect(described(legal)).toContain("1 new file, 1 updated file");
+    expect(described(await row("Brand plan"))).not.toContain("file");
+    expect(opened(calls)).toEqual([]);
+
+    await user.click(legal);
+    const terms = await row("terms.md");
+    expect(await within(terms).findByText("Updated")).toBeTruthy();
+    expect(described(terms)).toMatch(/Updated, read-only/);
+    expect(within(await row("old.md")).queryByText(/New|Updated/)).toBeNull();
+    expect(within(await row("drafts")).getByText("1 new")).toBeTruthy();
+    await user.click(await row("drafts"));
+    expect(within(await row("one.md")).getByText("New")).toBeTruthy();
+    expect(opened(calls)).toHaveLength(1);
+    expect(read(calls)).toEqual([]);
+
+    // Closing it is not opening it.
+    await user.click(await row("Legal plan"));
+    expect(opened(calls)).toHaveLength(1);
+    await expectNoAxeViolations(view.container);
+  });
+
+  it("a folder that is open from before shows its marks without a visit; opening a file is one", async () => {
+    const first = mount();
+    const user = userEvent.setup();
+    await user.click(await row("Legal plan"));
+    await row("terms.md");
+    first.view.unmount();
+    onOpenFile.mockClear();
+
+    const { calls } = mount();
+    const terms = await row("terms.md");
+    expect(await within(terms).findByText("Updated")).toBeTruthy();
+    expect(opened(calls)).toEqual([]);
+    expect(read(calls)).toHaveLength(1);
+    await user.click(terms);
+    expect(opened(calls)).toHaveLength(1);
+    expect(onOpenFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing for an open folder without changes, and works when marks can't be read", async () => {
+    routes["POST /v1/projects/p-brand/opened"] = [500, { code: "internal", message: "no" }];
+    const first = mount();
+    const user = userEvent.setup();
+    await user.click(await row("Brand plan"));
+    expect(await row("logo.md")).toBeTruthy();
+    first.view.unmount();
+    const { calls } = mount();
+    await row("logo.md");
+    expect([...read(calls), ...opened(calls)]).toEqual([]);
+  });
+});

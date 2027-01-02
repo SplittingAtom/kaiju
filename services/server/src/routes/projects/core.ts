@@ -8,7 +8,9 @@ import {
 } from "@kaiju/protocol";
 import { notifyTeamWorkspaces } from "../../event-stream/access.js";
 import { type TeamVariables } from "../../authz/middleware.js";
+import { delegationOf } from "../../kaiju-mcp/delegation.js";
 import { decide } from "../../projects/access.js";
+import { folderChangeCounts } from "../../projects/folder-visits.js";
 import {
   createProject,
   deleteProject,
@@ -56,14 +58,22 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
         "role may only be editor and kind only folder; include_archived true or false.",
       );
     const viewer = viewerOf(c);
-    const list = await withTeam(db, viewer.teamId, (tx) =>
-      listProjects(tx, viewer, {
+    const foldersOnly = query.data.kind === "folder";
+    const list = await withTeam(db, viewer.teamId, async (tx) => {
+      const found = await listProjects(tx, viewer, {
         includeArchived: query.data.include_archived ?? false,
         teamRole: c.get("team").role,
         editorOnly: query.data.role === "editor",
-        foldersOnly: query.data.kind === "folder",
-      }),
-    );
+        foldersOnly,
+      });
+      // KOBE-1207: the caller's own marks, for the member in person.
+      if (!foldersOnly || delegationOf(c) !== undefined) return found;
+      const counts = await folderChangeCounts(tx, viewer);
+      return found.map((p) => {
+        const changed_files = counts.get(p.id);
+        return changed_files === undefined ? p : { ...p, changed_files };
+      });
+    });
     return c.json({ projects: list });
   });
 

@@ -14,7 +14,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "get",
         "/v1/projects",
         "List the projects the member can see",
-        "Shared folders are left out; `kind=folder` lists only them.",
+        "Shared folders are left out; `kind=folder` lists only them, with `changed_files` (how many files are marked New and Updated for the caller) where any is.",
       ],
       [
         "post",
@@ -94,6 +94,18 @@ export const projectsAreas: readonly CatalogArea[] = [
         "/v1/projects/{id}/used-in",
         "List the projects a shared folder is attached to",
         "Projects only: conversations are private to their owners and never counted or named.",
+      ],
+      [
+        "get",
+        "/v1/projects/{id}/changes",
+        "List what is new or updated in a shared folder for the caller",
+        "Files added or changed since the caller last opened the folder, without their own saves. Empty until they first open it. Changes nothing. Never for an agent (403 `member_session_required`); 404 for a project.",
+      ],
+      [
+        "post",
+        "/v1/projects/{id}/opened",
+        "Record that the caller opened a shared folder",
+        "Answers what is new or updated, as `GET /v1/projects/{id}/changes` does. Those marks stay for 30 minutes after the folder was opened; opening it again meanwhile changes nothing. Only the caller's own marks follow from it: nobody else can read it. Never for an agent (403 `member_session_required`).",
       ],
       [
         "get",

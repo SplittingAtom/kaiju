@@ -9,6 +9,7 @@ import {
 } from "./common.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 import { PROJECT_COMMIT_ERROR_CODES, commitProjectToolInputSchema } from "./project-commits.js";
+import { folderChangeCountsSchema } from "./folder-changes.js";
 import { uploadFileNameSchema } from "./uploads.js";
 
 /**
@@ -237,6 +238,11 @@ export const projectSchema = z.strictObject({
   edit_access: z.enum(PROJECT_EDIT_ACCESS).optional(),
   /** KOBE-1208 (AT9): marked Attach to new conversations. Shared folders only. */
   attach_to_new: z.boolean().optional(),
+  /**
+   * KOBE-1207 (UI8): how many files of this shared folder are marked New and Updated for the caller.
+   * Only in their own `GET /v1/projects?kind=folder`, and absent when none is.
+   */
+  changed_files: folderChangeCountsSchema.optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 

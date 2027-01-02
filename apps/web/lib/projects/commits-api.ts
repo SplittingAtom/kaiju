@@ -53,6 +53,9 @@ export interface ProjectCommit {
   readonly authorKind: "user" | "agent";
   readonly threadId: string | null;
   readonly runId: string | null;
+  /** KOBE-1207: the agent that saved it, as named then. Null or absent: not known, or personal. */
+  readonly agentName?: string | null | undefined;
+  readonly bySchedule?: boolean | undefined;
   readonly message: string;
   readonly fileCount: number;
   readonly bytes: number;

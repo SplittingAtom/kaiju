@@ -106,6 +106,25 @@ the folder is selected. Files can't be dragged onto a shared folder in the rail 
 read it, its files open read-only. If you lose the right to edit, or the folder is archived, while you
 have unsaved changes, your text stays in the tab: **Save As** keeps a copy in My files.
 
+### New and updated files
+
+Files that someone added or changed since you last opened a shared folder are marked **New** or
+**Updated**, in the rail and on the folder's page. In the rail, the folder's row, and each folder
+inside it, says how many there are, such as **2 new**. Nobody is notified.
+
+- **Opening** the folder is opening its page, its row in the rail, or one of its files from the rail.
+- **The marks stay for 30 minutes** after you open the folder, on all your devices, so you have time
+  to look. Then they go: what was marked counts as seen. The rail takes them away the next time its
+  list is read, for example when you reload the page. Files changed while you were looking stay
+  marked until your next visit.
+- **The first time** you open a folder nothing is marked.
+- **Your own changes** are not marked for you. What an agent saved for you is, so you can check it.
+- A file that was only renamed or moved is not marked, nor one that has its old contents again.
+
+Only you see your marks. Nobody else, admins included, can see when you opened a folder.
+
+### Who can edit a shared folder
+
 Everyone in the workspace can read every shared folder. **Who can edit** (add, change and delete
 files) is one of:
 
@@ -119,7 +138,9 @@ A folder's page has five tabs:
   saved together as one version) and delete a file with the red bin icon. If a name is already taken,
   nothing is saved until you choose **Keep both**, **Replace** or **Cancel**.
 - **History**: the versions, newest first, with the same compare and download as a project's
-  commits. Editors can **Restore** one file from an older version; only owners and team admins can
+  commits. **Author** names the member who saved each one, or the agent and the member it worked for,
+  and says when that was on a schedule. Versions from before this was kept, and those of a member's
+  personal agent, say only **Agent for** and the member. Editors can **Restore** one file from an older version; only owners and team admins can
   **Revert** the whole folder. Both add a new version, so nothing is lost. Every version is kept for
   30 days, then one a day for a year.
 - **People**: **Who can edit**, and the owners and editors. Owners and team admins change them. When

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { projectPermissions, type ProjectEditAccess } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { wordedFolder, type FolderInput } from "../../lib/folders/api";
+import type { FolderMarks } from "../../lib/folders/changes";
 import type { Project } from "../../lib/projects/api";
 import { useTeamAccess } from "../admin/console-context";
 import { MutationStatus } from "../admin/error-notice";
@@ -76,6 +77,15 @@ export function FolderView({
     if (TABS.some(([id]) => id === asked)) setTab(asked);
   }, []);
 
+  // KOBE-1207: the page is open, whichever tab shows. Without an answer nothing is marked.
+  const [marks, setMarks] = useState<FolderMarks>();
+  const readMarks = useCallback(() => {
+    void api.opened(folder.id).then((res) => {
+      if (res.ok) setMarks(res.data);
+    });
+  }, [api, folder.id]);
+  useEffect(readMarks, [readMarks]);
+
   async function save(input: Partial<FolderInput>, notice: string) {
     const done = await mutation.run(
       async () => wordedFolder(await api.update(folder.id, input)),
@@ -135,7 +145,12 @@ export function FolderView({
           ))}
         </TabsList>
         <TabsContent value="files">
-          <FolderFiles folder={folder} canEdit={can.edit && !archived} />
+          <FolderFiles
+            folder={folder}
+            canEdit={can.edit && !archived}
+            marks={marks}
+            onRead={readMarks}
+          />
         </TabsContent>
         <TabsContent value="history">
           <ProjectHistory project={folder} canRevert={can.revert} canRestoreFile={can.edit} />

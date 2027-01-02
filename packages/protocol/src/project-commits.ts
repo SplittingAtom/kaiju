@@ -102,6 +102,13 @@ export const projectCommitSchema = z.strictObject({
   author_kind: z.enum(PROJECT_COMMIT_AUTHOR_KINDS),
   thread_id: uuidSchema.nullable(),
   run_id: uuidSchema.nullable(),
+  /**
+   * KOBE-1207 (UI8): the agent that saved it, as it was called then. Null for a member's own version,
+   * a personal agent and versions from before; absent on older answers. Written by members: data.
+   */
+  agent_name: z.string().max(200).nullable().optional(),
+  /** Saved by an agent in a scheduled run. Absent on older answers. */
+  by_schedule: z.boolean().optional(),
   message: messageSchema,
   file_count: countSchema,
   bytes: countSchema,
