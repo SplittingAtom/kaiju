@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startDrag } from "../files/drag-testing";
 import { THREAD_DRAG_TYPE } from "../../lib/chat/organize";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { isMacPlatform } from "../../lib/shell/shortcuts";
@@ -45,19 +46,6 @@ async function saveMenu(rowName: string): Promise<HTMLElement> {
   trigger.focus();
   await userEvent.setup().keyboard("{ArrowRight}");
   return screen.findByRole("menu", { name: "Save to folder…" });
-}
-
-function dragData() {
-  const data = new Map<string, string>();
-  return {
-    get types() {
-      return [...data.keys()];
-    },
-    setData: (k: string, v: string) => data.set(k, v),
-    getData: (k: string) => data.get(k) ?? "",
-    effectAllowed: "",
-    dropEffect: "",
-  };
 }
 
 async function open(threadId?: string) {
@@ -168,40 +156,40 @@ describe("Save to folder (ac-3)", () => {
     Object.assign(must(fake.threads.get(s)), { read_only: true, visibility: "team" });
     const panel = await open();
     await within(panel).findByRole("button", { name: "Budget" }, WAIT);
-    const row = must(panel.querySelector(`[data-kaiju-thread="${t}"]`));
-    let data = dragData();
-    fireEvent.dragStart(row, { dataTransfer: data });
+    const row = must(panel.querySelector<HTMLElement>(`[data-kaiju-thread="${t}"]`));
+    let moving = startDrag(row);
     const target = node(panel, "Budgets");
-    fireEvent.dragOver(target, { dataTransfer: data });
+    expect(moving.over(target)).toBe(true);
     expect(target.hasAttribute("data-drop-target")).toBe(true);
     // Archived and Deleted take no drop.
-    fireEvent.dragOver(node(panel, "Deleted"), { dataTransfer: data });
+    expect(moving.over(node(panel, "Deleted"))).toBe(false);
+    expect(target.hasAttribute("data-drop-target")).toBe(false);
     expect(node(panel, "Deleted").hasAttribute("data-drop-target")).toBe(false);
-    fireEvent.drop(target, { dataTransfer: data });
+    moving.over(target);
+    moving.letGo();
     await waitFor(() => expect(fake.threads.get(t)?.folder_id).toBe(f));
     await waitFor(() => expect(status(panel)).toBe("Saved “Budget” to Budgets."));
     // A shared row drags (for folders) but a project header refuses it.
-    const sharedRow = must(panel.querySelector(`[data-kaiju-thread="${s}"]`));
+    const sharedRow = must(panel.querySelector<HTMLElement>(`[data-kaiju-thread="${s}"]`));
     expect(sharedRow.getAttribute("draggable")).toBe("true");
-    data = dragData();
-    fireEvent.dragStart(sharedRow, { dataTransfer: data });
+    moving = startDrag(sharedRow);
     const header = within(
       must(panel.querySelector<HTMLElement>('[data-group="project"]')),
     ).getByRole("button", { expanded: true });
-    fireEvent.dragOver(header, { dataTransfer: data });
+    expect(moving.over(header)).toBe(false);
     expect(header.dataset.dropTarget).toBeUndefined();
+    moving.letGo();
     // Dropping a filed row on Current takes it out of its folder.
     await chooseNode("Budgets");
     const filed = await waitFor(
-      () => must(panel.querySelector(`[data-kaiju-thread="${t}"]`)),
+      () => must(panel.querySelector<HTMLElement>(`[data-kaiju-thread="${t}"]`)),
       WAIT,
     );
-    data = dragData();
-    fireEvent.dragStart(filed, { dataTransfer: data });
-    fireEvent.dragOver(node(panel, "Current"), { dataTransfer: data });
-    fireEvent.drop(node(panel, "Current"), { dataTransfer: data });
+    const { dataTransfer } = (moving = startDrag(filed));
+    expect(moving.over(node(panel, "Current"))).toBe(true);
+    moving.letGo();
     await waitFor(() => expect(fake.threads.get(t)?.folder_id).toBeNull());
-    expect(data.getData(THREAD_DRAG_TYPE)).toBe(t);
+    expect(dataTransfer.getData(THREAD_DRAG_TYPE)).toBe(t);
   });
 
   it("reads the tree again on window focus: another member's new folder appears", async () => {

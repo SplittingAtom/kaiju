@@ -4,10 +4,11 @@
  * (ac-1); a file that moved on offers Compare, Save as a copy or Replace, and the member's text is
  * never lost (ac-2); nothing says checkout, commit or update (ac-3).
  */
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drag } from "./drag-testing";
 import { tabsKey } from "../../lib/chat/canvas-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import type { FakeDirectProject } from "../../lib/chat/testing/fake/direct-saves";
@@ -653,25 +654,6 @@ describe("the project now reviews changes", () => {
 
 /** KOBE-1206: a Move over a file that has unsaved text in a tab of its own. */
 describe("a file moved onto one that is open with unsaved text", () => {
-  async function drop(from: HTMLElement, to: HTMLElement) {
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      files: [],
-      items: [],
-      get types() {
-        return [...data.keys()];
-      },
-      setData: (k: string, v: string) => void data.set(k, v),
-      getData: (k: string) => data.get(k) ?? "",
-      effectAllowed: "all",
-      dropEffect: "none",
-    };
-    fireEvent.dragStart(from, { dataTransfer });
-    fireEvent.dragOver(to, { dataTransfer });
-    fireEvent.drop(to, { dataTransfer });
-    fireEvent.dragEnd(from, { dataTransfer });
-  }
-
   /** The editor of the tab on screen; the other tab's stays mounted. */
   const shown = () =>
     waitFor(() => {
@@ -700,7 +682,7 @@ describe("a file moved onto one that is open with unsaved text", () => {
     type(await shown(), "project text\n");
 
     const mine = within(screen.getByRole("tree", { name: "My files" }));
-    await drop(mine.getByRole("treeitem", { name: "plan.md" }), notes);
+    drag(mine.getByRole("treeitem", { name: "plan.md" }), notes);
     const dialog = within(await screen.findByRole("dialog", { name: "Add plan.md to Notes" }));
     await dialog.findByText("1 file.");
     if (how === "overwrites it") {

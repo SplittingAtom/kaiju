@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drag, startDrag, transfer, type TestTransfer } from "../files/drag-testing";
 import { LAKEHOUSE_DRAG_TYPE, LAKEHOUSE_DROP_REFUSED } from "../../lib/apps/lakehouse-drop";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -58,19 +59,8 @@ const posts = () =>
     .map((r) => r.body as { content?: string; references?: unknown[] });
 
 /** The drag as a sandboxed picker starts it: both types, the JSON only on drop. */
-function transfer(data: Record<string, string>) {
-  return {
-    types: Object.keys(data),
-    getData: (t: string) => data[t] ?? "",
-    setData: () => undefined,
-    effectAllowed: "copy",
-    dropEffect: "none",
-    files: [],
-    items: [],
-  };
-}
 const item = (payload: unknown, plain = "`mlb.lahman.batting`") =>
-  transfer({ "text/plain": plain, [LAKEHOUSE_DRAG_TYPE]: JSON.stringify(payload) });
+  transfer({ data: { "text/plain": plain, [LAKEHOUSE_DRAG_TYPE]: JSON.stringify(payload) } });
 
 const TABLE = {
   kind: "table",
@@ -82,11 +72,11 @@ const TABLE = {
 };
 
 /** Drags `dt` over the composer and drops it: whether each event was taken, and the hover. */
-function dropOnComposer(dt: ReturnType<typeof transfer>) {
-  const overDefault = fireEvent.dragOver(panel(), { dataTransfer: dt });
+function dropOnComposer(dt: TestTransfer) {
+  const moving = startDrag(null, dt);
+  const overTaken = moving.over(panel());
   const hover = { drop: panel().getAttribute("data-mention-drop"), hint: hint() };
-  const dropDefault = fireEvent.drop(panel(), { dataTransfer: dt });
-  return { overTaken: !overDefault, dropTaken: !dropDefault, hover };
+  return { overTaken, dropTaken: moving.letGo(), hover };
 }
 
 describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
@@ -215,7 +205,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
   it("a plain text drag is not ours: no hover, the browser keeps it (ac-1)", async () => {
     const input = await openWork();
     const { overTaken, dropTaken, hover } = dropOnComposer(
-      transfer({ "text/plain": "`mlb.lahman.batting`" }),
+      transfer({ data: { "text/plain": "`mlb.lahman.batting`" } }),
     );
     expect(overTaken).toBe(false);
     expect(dropTaken).toBe(false);
@@ -231,7 +221,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
     mount(shared);
     const note = await screen.findByText(/You are reading a shared conversation/);
     expect(document.querySelector("[data-kaiju-composer-panel]")).toBeNull();
-    expect(fireEvent.drop(note, { dataTransfer: item(TABLE) })).toBe(true);
+    expect(drag(null, note, item(TABLE))).toBe(false);
     expect(screen.queryByRole("list", { name: "Items sent with your next message" })).toBeNull();
     cleanup();
 
@@ -240,7 +230,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
     mount(trashed);
     const trash = await screen.findByText(/This conversation is in Trash/);
     expect(document.querySelector("[data-kaiju-composer-panel]")).toBeNull();
-    expect(fireEvent.drop(trash, { dataTransfer: item(TABLE) })).toBe(true);
+    expect(drag(null, trash, item(TABLE))).toBe(false);
     expect(within(document.body).queryByText("mlb.lahman.batting")).toBeNull();
   });
 });

@@ -1,0 +1,5 @@
+title: A drop that isn't accepted now says why
+summary: Let go of a file or folder on a shared folder or project that can't take it, or a folder on the message box, and a message says why nothing was added.
+guide: files/workspaces-and-projects.md#add-files-from-my-files
+audience: member
+icon: wrench

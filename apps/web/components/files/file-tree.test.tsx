@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startDrag, transfer } from "./drag-testing";
 import { createFilesApi, type FileEntry } from "../../lib/files/api";
 import { expandedKey, FOLDER_PAGE_ROWS } from "../../lib/files/tree";
 import { visibleAt } from "../../lib/testing/container-width";
@@ -152,34 +153,13 @@ const listed = (path: string) =>
   ).length;
 const moves = () => seen.filter((s) => s.url === "/v1/workspace/files/move").map((s) => s.body);
 
-/** A DataTransfer good enough for happy-dom drag events. */
-function transfer(types: string[] = [], filesList: File[] = []) {
-  const data = new Map<string, string>();
-  return {
-    get types() {
-      return [...types, ...data.keys()];
-    },
-    setData: (t: string, v: string) => data.set(t, v),
-    getData: (t: string) => data.get(t) ?? "",
-    effectAllowed: "all",
-    dropEffect: "none",
-    files: filesList,
-    items: filesList.map((f) => ({
-      kind: "file",
-      getAsFile: () => f,
-      webkitGetAsEntry: () => null,
-    })),
-  };
-}
-
+/** Drags `from` onto `to`; whether a folder lit up (a file row's own folder, or the top-level row). */
 function drag(from: HTMLElement, to: HTMLElement) {
-  const dt = transfer();
-  fireEvent.dragStart(from, { dataTransfer: dt });
-  fireEvent.dragOver(to, { dataTransfer: dt });
-  // The folder that would take it lights up (a file row's own folder, or the top-level row).
+  const moving = startDrag(from);
+  const takes = moving.over(to);
   const highlighted = document.querySelector("[data-drop-target]") !== null;
-  fireEvent.drop(to, { dataTransfer: dt });
-  fireEvent.dragEnd(from, { dataTransfer: dt });
+  expect(highlighted).toBe(takes);
+  moving.letGo();
   return highlighted;
 }
 
@@ -688,10 +668,10 @@ describe("moving (ac-7)", () => {
     expect(item("report.csv").hasAttribute("data-kaiju-drop-folder")).toBe(false);
     expect((await findProject("plan")).hasAttribute("data-kaiju-drop-folder")).toBe(false);
     const file = new File(["hello"], "up.txt", { type: "text/plain" });
-    const dt = transfer(["Files"], [file]);
-    fireEvent.dragOver(notes, { dataTransfer: dt });
+    const moving = startDrag(null, transfer({ files: [file] }));
+    expect(moving.over(notes)).toBe(true);
     expect(notes.hasAttribute("data-drop-target")).toBe(true);
-    fireEvent.drop(notes, { dataTransfer: dt });
+    moving.letGo();
     await waitFor(() => expect(files.get("notes/up.txt")).toBe(5));
     expect(await findItem("up.txt")).toBeTruthy();
     // An internal drag never counts as files.

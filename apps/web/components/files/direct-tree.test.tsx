@@ -4,10 +4,11 @@
  * delete and new folder without a checkout, each one version however many files it has, and never
  * over a version the member did not see. The same for a project that is not mounted.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { drag, transfer } from "./drag-testing";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import type { FakeDirectProject } from "../../lib/chat/testing/fake/direct-saves";
 import { createFilesApi } from "../../lib/files/api";
@@ -96,15 +97,7 @@ async function choose(name: string, item: string) {
   await user.click(await screen.findByRole("menuitem", { name: item }));
 }
 
-const dropped = (...files: File[]) => ({
-  files,
-  types: ["Files"],
-  items: files.map((f) => ({ kind: "file", getAsFile: () => f, webkitGetAsEntry: () => null })),
-  dropEffect: "none",
-  effectAllowed: "all",
-  getData: () => "",
-  setData: () => undefined,
-});
+const dropped = (...files: File[]) => transfer({ files });
 const file = (name: string, text: string) => new File([text], name, { type: "text/plain" });
 
 for (const mounted of [true, false]) {
@@ -118,9 +111,13 @@ for (const mounted of [true, false]) {
 
     it("uploads many files as one version", async () => {
       await mount();
-      fireEvent.drop(await row("Notes"), {
-        dataTransfer: dropped(file("x.md", "X"), file("y.md", "Y"), file("z.md", "Z")),
-      });
+      expect(
+        drag(
+          null,
+          await row("Notes"),
+          dropped(file("x.md", "X"), file("y.md", "Y"), file("z.md", "Z")),
+        ),
+      ).toBe(true);
       await waitFor(() => expect(project.versions).toHaveLength(1));
       expect(project.versions[0]).toHaveLength(3);
       expect([live("x.md"), live("y.md"), live("z.md")]).toEqual(["X", "Y", "Z"]);
@@ -223,9 +220,9 @@ describe("nothing of someone else's is lost", () => {
   it("taken names: nothing is uploaded until the member chooses Keep both or Replace", async () => {
     const user = await mount();
     const drop = async () =>
-      fireEvent.drop(await row("Notes"), {
-        dataTransfer: dropped(file("plan.md", "mine"), file("new.md", "new")),
-      });
+      expect(
+        drag(null, await row("Notes"), dropped(file("plan.md", "mine"), file("new.md", "new"))),
+      ).toBe(true);
     await drop();
     let question = await screen.findByRole("alertdialog");
     expect(question.textContent).toContain("plan.md is there already, so nothing is uploaded yet.");
@@ -249,7 +246,7 @@ describe("nothing of someone else's is lost", () => {
     const user = await mount();
     const notes = await row("Notes");
     const ask = async () => {
-      fireEvent.drop(notes, { dataTransfer: dropped(file("plan.md", "mine")) });
+      expect(drag(null, notes, dropped(file("plan.md", "mine")))).toBe(true);
       return screen.findByRole("alertdialog");
     };
     await ask();
@@ -328,7 +325,7 @@ describe("new folder and the menus", () => {
     const made = fake.projects[0];
     if (made) made["my_role"] = "reader";
     await mount();
-    fireEvent.drop(await row("Notes"), { dataTransfer: dropped(file("x.md", "X")) });
+    expect(drag(null, await row("Notes"), dropped(file("x.md", "X")))).toBe(false);
     expect(await screen.findByText("You can read this project, not change it.")).toBeTruthy();
     expect(project.versions).toHaveLength(0);
   });

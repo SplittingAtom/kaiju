@@ -4,10 +4,11 @@
  * UI4): every live folder with its files, apart from the projects, whether or not it is in the
  * member's sandbox; one line when there is none. Changing files: `folder-tree-actions.test.tsx`.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drag, transfer } from "../files/drag-testing";
 import { createFilesApi, type FileEntry } from "../../lib/files/api";
 import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { FileBrowser } from "../files/file-browser";
@@ -191,15 +192,7 @@ describe("the Shared Folders section (ac-1)", () => {
   it("refuses files dropped from the computer on a folder the member can only read", async () => {
     const { calls } = mount();
     const csv = new File(["a"], "a.csv");
-    const dataTransfer = {
-      files: [csv],
-      types: ["Files"],
-      items: [{ kind: "file", getAsFile: () => csv, webkitGetAsEntry: () => null }],
-      dropEffect: "none",
-      getData: () => "",
-      setData: () => undefined,
-    };
-    fireEvent.drop(await row("Legal plan"), { dataTransfer });
+    expect(drag(null, await row("Legal plan"), transfer({ files: [csv] }))).toBe(false);
     expect(screen.getByText("You can read this folder, not change it.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.url === "/v1/workspace/files")).toBe(false);
   });
