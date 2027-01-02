@@ -6,6 +6,7 @@
  */
 import { Popover } from "radix-ui";
 import { lazy, Suspense, useState } from "react";
+import { visible } from "../../lib/security/visible";
 import { chatPortalContainer } from "../ui/chat-portal";
 import { IconAction } from "../shell/icon-action";
 import { useBindCommands } from "../shell/command-bindings";
@@ -88,7 +89,7 @@ export function AttachedFolderNames({
   if (conversation === null || conversation.folders.length === 0) return null;
   return (
     <p className="text-muted-foreground m-0 px-2 text-xs">
-      Shared folders: {conversation.folders.map((f) => f.name).join(", ")}
+      Shared folders: {conversation.folders.map((f) => visible(f.name)).join(", ")}
     </p>
   );
 }

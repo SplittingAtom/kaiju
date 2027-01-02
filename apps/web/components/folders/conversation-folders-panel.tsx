@@ -12,6 +12,7 @@ import {
   sourceText,
   unavailableText,
 } from "../../lib/folders/conversation-folders";
+import { visible } from "../../lib/security/visible";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 import type { ConversationFolders } from "./use-conversation-folders";
 
@@ -32,7 +33,7 @@ export default function ConversationFoldersPanel({
   const [saving, setSaving] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
-  const { ready, folders, limit, canChange } = conversation;
+  const { ready, folders, limit, canChange, sending } = conversation;
   const status = ctx?.foldersStatus ?? "idle";
   const loaded = ready && status === "ready";
 
@@ -59,7 +60,8 @@ export default function ConversationFoldersPanel({
     setNotice("");
     const refused = await conversation.set(folder.id, attach);
     setSaving(null);
-    if (refused === undefined) setNotice(`${attach ? "Attached" : "Took off"} ${folder.name}.`);
+    if (refused === undefined)
+      setNotice(`${attach ? "Attached" : "Took off"} ${visible(folder.name)}.`);
     else setError(refused);
   };
 
@@ -117,13 +119,13 @@ export default function ConversationFoldersPanel({
                     type="checkbox"
                     className="accent-foreground"
                     checked={here !== undefined}
-                    disabled={!canChange || locked || (here === undefined && full)}
+                    disabled={!canChange || sending || locked || (here === undefined && full)}
                     aria-busy={saving === f.id || undefined}
                     aria-describedby={words.length > 0 ? wordsId : undefined}
                     onChange={(e) => void toggle(f, e.target.checked)}
                   />
-                  <span className="min-w-0 truncate" title={f.name}>
-                    {f.name}
+                  <span className="min-w-0 truncate" title={visible(f.name)}>
+                    {visible(f.name)}
                   </span>
                 </label>
                 {words.length > 0 && (

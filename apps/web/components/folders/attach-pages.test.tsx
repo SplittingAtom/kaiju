@@ -116,7 +116,7 @@ describe("a project's shared folders", () => {
     expect(screen.queryByRole("button")).toBeNull();
     // The chat's feed may come after the page.
     const gone = announceWorkspaceFeed("t-1", feed);
-    act(() => heard?.({ files: false, projects: true }));
+    act(() => heard?.({ files: false, projects: true, folders: true }));
     await screen.findByRole("link", { name: "Legal" });
     unmount();
     expect(heard).toBeUndefined();
@@ -198,6 +198,18 @@ describe("Attach to new conversations", () => {
     expect(within(dialog).queryByRole("radio")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows hidden characters in the names of the dialog", async () => {
+    stubApi({ [`PUT ${MARK}`]: [limit(["Le\u200bgal", true])] });
+    mount({ name: "Br\u202eand" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Attach to new conversations…" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Attach Br\\u202eand to new conversations?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Attach to new conversations" }));
+    expect(await within(dialog).findByLabelText(/^Le\\u200bgal/)).toBeTruthy();
   });
 
   it("says a folder is too large in the dialog", async () => {

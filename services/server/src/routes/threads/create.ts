@@ -25,7 +25,7 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
     if (!body) {
       return invalidRequest(
         c,
-        "Give agent_id, project_id, title, model, folder_ids and test only.",
+        "Give agent_id, project_id, title, model, folder_ids, marked_folder_ids and test only.",
       );
     }
     const test = body.test === true;
@@ -41,7 +41,8 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
       return invalidRequest(c, "A test conversation starts with every connector on.");
     }
     const folderIds = body.folder_ids ?? [];
-    const refusedAgent = folderIds.length > 0 ? memberOnly(c) : null;
+    const refusedAgent =
+      folderIds.length > 0 || body.marked_folder_ids !== undefined ? memberOnly(c) : null;
     if (refusedAgent) return refusedAgent;
     const actor = { userId: c.get("user").id, role: c.get("team").role };
     // KOBE-934: connectors turned off at creation are checked with the member's Site credential
@@ -96,6 +97,7 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
         title: body.title ?? null,
         modelAlias: model,
         thinkingLevel: body.thinking_level ?? null,
+        markedFolderIds: body.marked_folder_ids,
       });
       await turnOffAtCreation(tx, viewer, created.thread_id, off);
       await attachAtCreation(tx, viewer, created.thread_id, folderIds);

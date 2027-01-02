@@ -5,7 +5,7 @@ import type { Project } from "../projects/api";
 import { createAttachedApi, type AttachedApi, type AttachedFolders } from "./attached-api";
 import { AttachedFoldersStore } from "./attached-store";
 import { draftConversationFolders } from "./conversation-folders";
-import { DraftFolderStore } from "./draft-folders";
+import { NewDraftStore } from "../chat/new-drafts";
 
 const PLACE = { kind: "thread", id: "t-1" } as const;
 const answer = (...names: string[]): ApiResult<AttachedFolders> => ({
@@ -91,30 +91,29 @@ describe("a new conversation's folders", () => {
   const all = [folder("a", { attachToNew: true }), folder("b"), folder("c", { attachToNew: true })];
 
   it("are the marked ones not taken off, those attached here and the project's", () => {
-    const draft = new DraftFolderStore();
-    draft.set("a", false, true);
-    draft.set("b", true, false);
+    const drafts = new NewDraftStore();
+    drafts.setFolder("new", "a", false, true);
+    drafts.setFolder("new", "b", true, false);
     const project = [{ ...folder("c"), description: "", sources: ["project"] as const }];
     expect(
-      draftConversationFolders(all, draft.snapshot(), project).map((f) => [f.id, f.sources]),
+      draftConversationFolders(all, drafts.get("new"), project).map((f) => [f.id, f.sources]),
     ).toEqual([
       ["b", ["conversation"]],
       ["c", ["marked", "project"]],
     ]);
-    draft.set("a", true, true);
-    draft.set("b", false, false);
-    expect(draft.snapshot()).toEqual({ added: [], removed: [], issue: null });
+    drafts.setFolder("new", "a", true, true);
+    expect(drafts.get("new")).toMatchObject({ added: ["b"], removed: [] });
   });
 
-  it("come back after a refused send, without one that is gone", () => {
-    const draft = new DraftFolderStore();
-    draft.set("b", true, false);
-    draft.set("gone", true, false);
-    const taken = draft.take();
-    expect(draft.snapshot().added).toEqual([]);
-    draft.restore(taken, "Why.");
-    draft.keepOnly(new Set(["b"]));
-    expect(draft.snapshot()).toEqual({ added: ["b"], removed: [], issue: "Why." });
+  it("stay off once taken off, also when the folder is marked afterwards", () => {
+    const drafts = new NewDraftStore();
+    drafts.setFolder("new", "b", true, false);
+    drafts.setFolder("new", "b", false, false);
+    const marked = all.map((f) => ({ ...f, attachToNew: true }));
+    expect(draftConversationFolders(marked, drafts.get("new"), []).map((f) => f.id)).toEqual([
+      "a",
+      "c",
+    ]);
   });
 });
 

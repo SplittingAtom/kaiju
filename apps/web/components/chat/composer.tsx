@@ -118,7 +118,11 @@ export function Composer({
   const picker = useComposerPicker(extras);
   // KOBE-450: the selectors leave the toolbar once the thread has its first prompt.
   const started = remoteId !== undefined;
-  const folders = useConversationFolders(remoteId ?? null, state.summary);
+  const folders = useConversationFolders(remoteId ?? null, state.summary, newDraft);
+  // The conversation made of this pane's draft is on screen now: its chips can go (KOBE-1209).
+  useEffect(() => {
+    if (remoteId !== undefined) session.drafts.arrived(newDraft, remoteId);
+  }, [remoteId, session, newDraft]);
   // A fork at a prompt opens with that prompt as its draft (KOBE-216), once.
   useEffect(() => {
     if (remoteId === undefined) return;

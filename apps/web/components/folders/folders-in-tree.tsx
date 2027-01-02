@@ -90,6 +90,8 @@ export interface FoldersHere {
   readonly folders: readonly ConversationFolder[];
   /** Only its owner attaches. */
   readonly canChange: boolean;
+  /** The new conversation is being created: its folders can't change until that is done. */
+  readonly sending?: boolean;
   set(folderId: string, attach: boolean): Promise<string | undefined>;
 }
 
@@ -99,7 +101,7 @@ function hereBindings(
   here: FoldersHere | null,
   run: (folder: Project, attach: boolean) => void,
 ): MenuBindings {
-  if (here === null || !here.canChange) return {};
+  if (here === null || !here.canChange || here.sending === true) return {};
   const held = here.folders.find((f) => f.id === folder.id);
   if (held === undefined) {
     return folder.archivedAt === null

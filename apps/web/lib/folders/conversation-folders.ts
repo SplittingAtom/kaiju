@@ -5,7 +5,7 @@
 import { MEMBER_FOLDERS_MAX, type AttachedFolderSource } from "@kaiju/protocol";
 import type { Project } from "../projects/api";
 import type { AttachedFolder } from "./attached-api";
-import type { DraftFolders } from "./draft-folders";
+import type { NewDraft } from "../chat/new-drafts";
 
 export type ConversationFolder = Pick<
   AttachedFolder,
@@ -22,7 +22,7 @@ export const markedFolders = (folders: Iterable<Project>): readonly Project[] =>
 /** What a conversation not created yet will have: marked, attached here, and its project's. */
 export function draftConversationFolders(
   folders: Iterable<Project>,
-  draft: DraftFolders,
+  draft: Pick<NewDraft, "added" | "removed">,
   ofProject: readonly AttachedFolder[],
 ): readonly ConversationFolder[] {
   const all = [...folders];

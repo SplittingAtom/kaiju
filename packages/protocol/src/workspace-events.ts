@@ -37,10 +37,23 @@ export type WorkspaceEventType = (typeof WORKSPACE_EVENT_TYPES)[number];
 export const workspaceEventSchema = z.strictObject({
   /** The manifest's head revision (0 before the first file). */
   files_rev: z.number().int().nonnegative(),
-  /** An opaque version of the workspace's projects, their shared folders and the caller's checkouts. */
+  /**
+   * A version of the workspace's projects, their shared folders and the caller's checkouts. Since
+   * KOBE-1209 `<all but the attachments>.<attachments>` ({@link foldersRevOf}): in this field, since
+   * open pages from before it refuse a new one.
+   */
   projects_rev: z.string().min(1).max(64),
 });
 export type WorkspaceEvent = z.infer<typeof workspaceEventSchema>;
+
+/**
+ * The part that moves only when a shared folder is attached to a project or taken off, marked for
+ * new conversations, renamed, archived or deleted; undefined from a server that does not send it.
+ */
+export function foldersRevOf(event: Pick<WorkspaceEvent, "projects_rev">): string | undefined {
+  const at = event.projects_rev.indexOf(".");
+  return at < 0 ? undefined : event.projects_rev.slice(at + 1);
+}
 
 export const workspaceEventsQuerySchema = z.strictObject({ team: uuidSchema });
 export type WorkspaceEventsQuery = z.infer<typeof workspaceEventsQuerySchema>;
