@@ -209,7 +209,8 @@ copies nothing: everyone keeps working with the same files.
   project can have 10 folders. A project's folders can't be taken off one conversation.
 
 In the rail, a project's folders are inside it, after its own files, with the mark **attached**. They
-are links: opening one shows the same files as the **Shared Folders** section. A green dot marks the
+are links: opening one shows the same files as the **Shared Folders** section. Files can be
+dragged onto them there too. A green dot marks the
 folders the conversation on screen can use. With two conversations side by side, the rail shows and
 changes the one you last clicked in.
 
