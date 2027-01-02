@@ -1,3 +1,5 @@
+import { windowRequest } from "../shell/window-request";
+
 /**
  * The agent builder's tab in the canvas (KOBE-1035, spec docs/specs/agent-builder.md
  * §5.3, §11 choice 12): a tab of kind `agent`, `agent:<agentId>`, showing one agent's draft in the
@@ -58,26 +60,21 @@ export function openBesideAgent(
 
 export const OPEN_AGENT_EVENT = "kaiju:open-agent";
 
-interface OpenAgentRequest {
-  readonly agentId: string;
-}
+const openRequest = windowRequest<{ readonly agentId: string }, string>(
+  OPEN_AGENT_EVENT,
+  (detail) => {
+    const id = (detail as { readonly agentId?: unknown } | null)?.agentId;
+    return typeof id === "string" && UUID.test(id) ? id.toLowerCase() : null;
+  },
+);
 
 /** Opens an agent's builder beside the conversation on screen (from anywhere in the page). */
 export function requestOpenAgent(agentId: string): void {
-  window.dispatchEvent(
-    new CustomEvent<OpenAgentRequest>(OPEN_AGENT_EVENT, { detail: { agentId } }),
-  );
+  openRequest.request({ agentId });
 }
 
 /** Calls `open` for every valid request; returns the unsubscribe. */
-export function onOpenAgentRequest(open: (agentId: string) => void): () => void {
-  const on = (e: Event) => {
-    const agentId = (e as CustomEvent<Partial<OpenAgentRequest> | null>).detail?.agentId;
-    if (typeof agentId === "string" && UUID.test(agentId)) open(agentId.toLowerCase());
-  };
-  window.addEventListener(OPEN_AGENT_EVENT, on);
-  return () => window.removeEventListener(OPEN_AGENT_EVENT, on);
-}
+export const onOpenAgentRequest = openRequest.listen;
 
 export const AGENT_WITH_CHAT_EVENT = "kaiju:agent-with-chat";
 
@@ -87,50 +84,22 @@ export interface AgentWithChatRequest {
   readonly name?: string;
 }
 
-/** How long a request waits for the workspace to listen (a page loaded by its address). */
-const PENDING_MS = 60_000;
-
-/**
- * The request no listener has taken yet: on a page loaded by its address, the panel shows before
- * the workspace (and its listener) mounts, so a quick Build with chat had nobody to hear it
- * (KOBE-1037). The first listener to subscribe takes it.
- */
-let pending: { readonly request: AgentWithChatRequest; readonly at: number } | null = null;
-
-/** The request as the workspace may act on it, or null when it is not valid. */
-function validRequest(d: Partial<AgentWithChatRequest>): AgentWithChatRequest | null {
+/** A named agent needs an id and a name. */
+function validRequest(detail: unknown): AgentWithChatRequest | null {
+  const d = (detail ?? {}) as Partial<AgentWithChatRequest>;
   if (d.agentId === undefined) return {};
   if (typeof d.agentId !== "string" || !UUID.test(d.agentId)) return null;
   if (typeof d.name !== "string" || d.name.trim() === "") return null;
   return { agentId: d.agentId.toLowerCase(), name: d.name };
 }
 
-/** Starts a new conversation for agent-creator, with the agent's tab beside it when named. */
-export function requestAgentWithChat(request: AgentWithChatRequest): void {
-  pending = { request, at: Date.now() };
-  window.dispatchEvent(
-    new CustomEvent<AgentWithChatRequest>(AGENT_WITH_CHAT_EVENT, { detail: request }),
-  );
-}
+const withChat = windowRequest<AgentWithChatRequest, AgentWithChatRequest>(
+  AGENT_WITH_CHAT_EVENT,
+  validRequest,
+);
 
-/**
- * Calls `start` for every valid request (a named agent needs an id and a name), and at once for
- * one made in the last minute that no listener took yet.
- */
-export function onAgentWithChatRequest(start: (request: AgentWithChatRequest) => void): () => void {
-  const on = (e: Event) => {
-    pending = null;
-    const request = validRequest(
-      (e as CustomEvent<Partial<AgentWithChatRequest> | null>).detail ?? {},
-    );
-    if (request !== null) start(request);
-  };
-  window.addEventListener(AGENT_WITH_CHAT_EVENT, on);
-  const waiting = pending;
-  pending = null;
-  if (waiting !== null && Date.now() - waiting.at <= PENDING_MS) {
-    const request = validRequest(waiting.request);
-    if (request !== null) start(request);
-  }
-  return () => window.removeEventListener(AGENT_WITH_CHAT_EVENT, on);
-}
+/** Starts a new conversation for agent-creator, with the agent's tab beside it when named. */
+export const requestAgentWithChat = withChat.request;
+
+/** Calls `start` for every valid request; returns the unsubscribe. */
+export const onAgentWithChatRequest = withChat.listen;

@@ -1,3 +1,5 @@
+import { windowRequest } from "../shell/window-request";
+
 /**
  * The skill builder's tab in the canvas (KOBE-963, spec docs/specs/skill-builder.md
  * §6.3, SB-12): a tab of kind `skill`, `skill:<draftId>`, showing one Workbench draft beside the
@@ -24,23 +26,18 @@ export const isSkillTab = (id: string): boolean => draftIdOfTab(id) !== null;
 
 export const OPEN_SKILL_EVENT = "kaiju:open-skill";
 
-export interface OpenSkillRequest {
-  readonly draftId: string;
-}
+const openRequest = windowRequest<{ readonly draftId: string }, string>(
+  OPEN_SKILL_EVENT,
+  (detail) => {
+    const id = (detail as { readonly draftId?: unknown } | null)?.draftId;
+    return typeof id === "string" && UUID.test(id) ? id.toLowerCase() : null;
+  },
+);
 
-/** Opens a draft's builder beside the conversation on screen (from anywhere in the page). */
+/** Opens a skill draft's builder beside the conversation on screen (from anywhere in the page). */
 export function requestOpenSkill(draftId: string): void {
-  window.dispatchEvent(
-    new CustomEvent<OpenSkillRequest>(OPEN_SKILL_EVENT, { detail: { draftId } }),
-  );
+  openRequest.request({ draftId });
 }
 
 /** Calls `open` for every valid request; returns the unsubscribe. */
-export function onOpenSkillRequest(open: (draftId: string) => void): () => void {
-  const on = (e: Event) => {
-    const draftId = (e as CustomEvent<Partial<OpenSkillRequest> | null>).detail?.draftId;
-    if (typeof draftId === "string" && UUID.test(draftId)) open(draftId.toLowerCase());
-  };
-  window.addEventListener(OPEN_SKILL_EVENT, on);
-  return () => window.removeEventListener(OPEN_SKILL_EVENT, on);
-}
+export const onOpenSkillRequest = openRequest.listen;

@@ -22,6 +22,15 @@ None of these came with the release: each web test fails on the web code of `547
    remembered thread; another team's ends in the notice of KOBE-933.
    Tests: `shell/workspace-panel.test.tsx`, `lib/shell/last-thread.test.ts`.
 
+4. **Open beside chat sometimes showed no builder** (one browser run in three; branch `kobe-1214-beside-chat`). The
+   request is a window event, and on a page opened by its address the click can come before the chat under it is
+   mounted: nobody heard it. Skills, agents, notes and "Show in Files" now use `lib/shell/window-request.ts`, which
+   keeps a request up to 60 seconds for the first listener, as Edit beside chat already did. Also, `useCanvasTabs`
+   read the stored tabs again when the thread's conversation came on screen and lost a tab opened in that very
+   render. Both fail on `d6b4e51f8` too. Tests: `chat/open-beside-early.test.tsx` (each kind, over an existing and a
+   new conversation), `shell/workspace-panel.test.tsx`, `chat/use-canvas-tabs.test.ts`. Release note: `chat-start-fixes` covers it.
+   File, app and proposal tabs are opened from inside the mounted chat, so only the second fault could reach them.
+
 **Guide:** no change; it already describes all three as they work now.
 
 ## Evidence

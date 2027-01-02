@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { rememberLastThread } from "../../lib/shell/last-thread";
+import { requestOpenSkill } from "../../lib/skills/skill-tabs";
 import { FakeNavigation } from "../../lib/shell/testing/fake-navigation";
 import { must } from "../../lib/testing/must";
 import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
@@ -456,6 +457,32 @@ describe("addresses, Back and reload (KOBE-452 ac-2)", () => {
     await act(async () => release());
     expect(await screen.findByRole("heading", { level: 2, name: "Forecast" }, WAIT)).toBeTruthy();
     expect(`${window.location.pathname}${window.location.search}`).toBe(`/?thread=${t}`);
+  });
+
+  it("Open beside chat then Close before the Workspace is known shows the builder (KOBE-1214)", async () => {
+    const t = fake.addThread("Forecast");
+    rememberLastThread(fake.teamId, t);
+    const answer = fake.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(fake, "fetch").mockImplementation(async (input, init) => {
+      if (String(input).includes("/v1/me/teams")) await held;
+      return answer(input, init);
+    });
+    open("/admin/team");
+    const panel = await dialog("Team console");
+    act(() => requestOpenSkill("8e9f0a1b-2c3d-4e4f-9a5b-6c7d8e9f0a1b"));
+    await userEvent
+      .setup()
+      .click(within(panel).getByRole("button", { name: "Close Team console" }));
+    await waitFor(() => expect(panelEl()).toBeNull());
+    await act(async () => release());
+    expect(await screen.findByRole("heading", { level: 2, name: "Forecast" }, WAIT)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        document.querySelector("#kaiju-canvas [role='tab'][aria-selected='true']"),
+      ).toBeTruthy(),
+    );
   });
 
   it("a link without a remembered thread opens the panel over a new conversation", async () => {
