@@ -4,6 +4,7 @@ import {
   artifactVersions,
   artifacts,
   files,
+  folderVisits,
   memoryDocVersions,
   memoryDocs,
   projectAttachedFolders,
@@ -243,6 +244,13 @@ export const workspaceFixtures: Record<(typeof workspace.team)[number], ProbeFix
     await tx
       .insert(threadAttachedFolders)
       .values({ teamId, threadId, folderId, attachedBy: userId });
+  },
+  folder_visits: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    const folderId = await insertSharedFolder(tx, teamId, userId);
+    await tx.insert(folderVisits).values({ teamId, userId, folderId, seenSeq: 0, openedSeq: 1 });
   },
   workspace_rail_layouts: async (tx, teamId) => {
     const userId = randomUUID();
