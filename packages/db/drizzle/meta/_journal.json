@@ -2486,6 +2486,20 @@
       "when": 1798818111086,
       "tag": "0354_attached_folders_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1798848002884,
+      "tag": "0355_folder_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1798848009504,
+      "tag": "0356_folder_visits_rls",
+      "breakpoints": true
     }
   ]
 }
