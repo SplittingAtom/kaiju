@@ -86,6 +86,30 @@ test("sections open together, resize, and are kept per member (WR-1..WR-3, WR-7)
       .poll(async () => (await railLayout(page)).sizes["projects"] ?? 1)
       .toBeGreaterThan(1);
 
+    // KOBE-1222: with the mouse the line goes as far as the pointer, both ways and again; the rail
+    // stays full, also with one section open.
+    const drag = async (dy: number): Promise<number> => {
+      const from = await divider.boundingBox();
+      if (!from) throw new Error("the divider is not on screen");
+      const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 20 });
+      await page.mouse.up();
+      return Math.round(((await divider.boundingBox())?.y ?? 0) - from.y);
+    };
+    await divider.dblclick();
+    for (const dy of [30, -50, 40]) expect(Math.abs((await drag(dy)) - dy)).toBeLessThanOrEqual(2);
+    const emptyPx = () =>
+      page.locator("[data-kaiju-accordion]").evaluate((rail) => {
+        const used = [...rail.children].reduce((n, e) => n + e.getBoundingClientRect().height, 0);
+        return Math.round(rail.getBoundingClientRect().height - used);
+      });
+    await projects.click();
+    await expect.poll(emptyPx).toBeLessThanOrEqual(1);
+    await projects.click();
+    await expect(divider).toBeVisible();
+
     // WR-3: closed here, closed in another browser of the same member.
     await projects.click();
     await expect.poll(async () => (await railLayout(page)).open.includes("projects")).toBe(false);

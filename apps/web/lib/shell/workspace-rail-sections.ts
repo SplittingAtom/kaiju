@@ -42,8 +42,8 @@ export const FIRST_VISIT: RailLayout = { open: ["projects", "my-files"], sizes: 
 /** Weights stay within these bounds (the server refuses others). */
 export const MIN_SHARE = 0.05;
 export const MAX_SHARE = 100;
-/** An open section is never dragged below this many px of content. */
-export const MIN_SECTION_PX = 56;
+/** An open section, header included, is never dragged below this (the CSS min-height, 5.5rem). */
+export const MIN_SECTION_PX = 88;
 /** One arrow key's step on a divider, in px. */
 export const DIVIDER_STEP_PX = 24;
 
@@ -139,39 +139,58 @@ export const shareOf = (layout: RailLayout, id: SectionId): number => layout.siz
 const clampShare = (n: number) =>
   Math.round(Math.min(MAX_SHARE, Math.max(MIN_SHARE, n)) * 1000) / 1000;
 
+/** An open section and its height in px, header included, as laid out when the drag began. */
+export interface SectionHeight {
+  readonly id: SectionId;
+  readonly px: number;
+}
+
 /**
- * The divider between open sections `above` and `below` moved `dy` px (WR-2): the two share
- * their combined weight in proportion to their new heights; neither goes under MIN_SECTION_PX.
- * `heights` are the two sections' heights in px as laid out now.
+ * The divider under open section `above` moved `dy` px since `heights` were read (WR-2). `heights`
+ * are all open sections in rail order: each one's share is written from its height, so the shares
+ * say what is on screen, a section held at its minimum included, and the divider follows the
+ * pointer (KOBE-1222). The section beside the divider gives way first, then the ones after it;
+ * none goes under `min`.
  */
 export function dragDivider(
   layout: RailLayout,
   above: SectionId,
-  below: SectionId,
-  heights: { readonly above: number; readonly below: number },
+  heights: readonly SectionHeight[],
   dy: number,
+  min: number = MIN_SECTION_PX,
 ): RailLayout {
-  const total = heights.above + heights.below;
-  if (!(total > 0) || !Number.isFinite(dy)) return layout;
-  const min = Math.min(MIN_SECTION_PX, total / 2);
-  const top = Math.min(total - min, Math.max(min, heights.above + dy));
-  const weight = shareOf(layout, above) + shareOf(layout, below);
-  return {
-    ...layout,
-    sizes: {
-      ...layout.sizes,
-      [above]: clampShare((weight * top) / total),
-      [below]: clampShare((weight * (total - top)) / total),
-    },
-  };
+  const at = heights.findIndex((h) => h.id === above);
+  const total = heights.reduce((sum, h) => sum + h.px, 0);
+  if (at < 0 || at === heights.length - 1 || !(total > 0) || !Number.isFinite(dy)) return layout;
+  const px = heights.map((h) => h.px);
+  const order = px.map((_, i) => i);
+  const giving = dy > 0 ? order.slice(at + 1) : order.slice(0, at + 1).reverse();
+  let moved = 0;
+  for (const i of giving) {
+    const take = Math.min(Math.max(0, (px[i] ?? 0) - min), Math.abs(dy) - moved);
+    px[i] = (px[i] ?? 0) - take;
+    moved += take;
+  }
+  const growing = dy > 0 ? at : at + 1;
+  px[growing] = (px[growing] ?? 0) + moved;
+  const sizes = heights.map((h, i) => [h.id, clampShare(((px[i] ?? 0) * px.length) / total)]);
+  return { ...layout, sizes: { ...layout.sizes, ...Object.fromEntries(sizes) } };
 }
 
-/** Back to equal shares for the two sections (a divider's double-click). */
+/**
+ * How much of the rail's height each of the `open` sections grows by. The factors add up to at
+ * least 1: with less, CSS leaves the rest of the rail empty, as it did when a section that had
+ * been made small was the only one still open (KOBE-1222).
+ */
+export function growOf(layout: RailLayout, open: readonly SectionId[], id: SectionId): number {
+  const total = open.reduce((sum, s) => sum + shareOf(layout, s), 0);
+  return (shareOf(layout, id) * open.length) / total;
+}
+
+/** Equal shares for the two sections beside a divider (its double-click); the others keep theirs. */
 export function resetDivider(layout: RailLayout, above: SectionId, below: SectionId): RailLayout {
-  const sizes = Object.fromEntries(
-    Object.entries(layout.sizes).filter(([id]) => id !== above && id !== below),
-  );
-  return { ...layout, sizes };
+  const half = clampShare((shareOf(layout, above) + shareOf(layout, below)) / 2);
+  return { ...layout, sizes: { ...layout.sizes, [above]: half, [below]: half } };
 }
 
 /**
