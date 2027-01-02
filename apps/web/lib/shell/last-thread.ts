@@ -72,10 +72,12 @@ function stored(): Stored | null {
 /**
  * The chat's address for the remembered thread, or "/" when there is none, it isn't an id, or it
  * belongs to another team than `activeTeamId` (the session's, which another tab may have switched).
+ * `undefined`: the active team is not read yet (KOBE-1214). The thread is given then: should it be
+ * another team's, the chat opens a new conversation and says so (KOBE-933).
  */
-export function lastThreadHref(activeTeamId: string | null): string {
+export function lastThreadHref(activeTeamId: string | null | undefined): string {
   const last = stored();
-  if (last === null || last.teamId !== activeTeamId) return "/";
+  if (last === null || (activeTeamId !== undefined && last.teamId !== activeTeamId)) return "/";
   return last.search !== undefined ? `/${last.search}` : `/?thread=${last.threadId.toLowerCase()}`;
 }
 

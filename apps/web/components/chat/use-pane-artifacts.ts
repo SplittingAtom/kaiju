@@ -184,7 +184,16 @@ export function usePaneArtifacts(
   pane: PaneId,
 ): PaneArtifacts {
   // assistant-ui's id of the pane's conversation: unchanged when a new one gets its thread id.
-  const conversation = useAuiState((s) => s.threadListItem.id);
+  const { drafts } = useChatSession();
+  // None while it still shows the one before `threadId`, chosen elsewhere: a new conversation left
+  // for an existing one is not the same conversation with its thread id (KOBE-1214).
+  const conversation = useAuiState((s) =>
+    threadId === undefined ||
+    s.threadListItem.remoteId === threadId ||
+    drafts.became(newDraftKey(pane), threadId)
+      ? s.threadListItem.id
+      : undefined,
+  );
   const t = useCanvasTabs(threadId === undefined ? null : tabsKey(teamId, threadId), conversation);
   const createdTitles = useAgentCreated(threadId, t.autoOpen);
   // AB-9 (KOBE-1039): a skill draft the agent starts opens beside the agent builder it serves.

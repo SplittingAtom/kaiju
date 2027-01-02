@@ -83,11 +83,12 @@ export function ChatApp({
   const panel = panelOfPath(pathname);
   // The chat entry a panel returns to (KOBE-452): the latest one shown without a panel.
   useEffect(() => followWorkspaceEntries(onChatPage), []);
+  const returnTeamId = team.status === "loading" ? undefined : teamId;
   const closePanel = useCallback(() => {
     const steps = stepsBackToWorkspace();
     if (steps !== null) window.history.go(steps);
-    else route.replace(lastThreadHref(teamId));
-  }, [route, teamId]);
+    else route.replace(lastThreadHref(returnTeamId));
+  }, [route, returnTeamId]);
   // The bell under a panel: the thread opens in the chat, and the panel closes.
   const openThreadFromHeader = useCallback(
     (id: string) => {
