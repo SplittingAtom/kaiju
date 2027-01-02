@@ -252,7 +252,7 @@ export function FileBrowser({
     show: (path) => {
       sections?.onFolderMade?.();
       reveal(path);
-      focusRow(path);
+      focusRow(path, "folders");
     },
   });
   /** What the Shared Folders and Projects sections ask for a new folder (KOBE-1205). */

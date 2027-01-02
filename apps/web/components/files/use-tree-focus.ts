@@ -8,7 +8,7 @@ export type Which = "projects" | "folders" | "mine";
 export interface FocusRequest {
   readonly path: string;
   readonly seq: number;
-  /** The tree the member was in. */
+  /** The tree the member was in, or the one asked for. */
   readonly from: Which;
 }
 
@@ -52,11 +52,11 @@ export function useTreeFocus() {
     setFocus(lastFocus.current[which]);
   };
   const focusRow = useCallback(
-    (path: string) =>
+    (path: string, tree?: Which) =>
       setFocusRequest((prev) => ({
         path,
         seq: (prev?.seq ?? 0) + 1,
-        from: focusSource.current,
+        from: tree ?? focusSource.current,
       })),
     [],
   );
