@@ -23,6 +23,20 @@ import { BUTTON } from "./text-modes";
 /** Names tried for a copy in My files before the member is told. */
 const COPY_NAMES = 20;
 
+/**
+ * After Save As: the copy opens in this tab, with what was typed while it was saved (`openCopy`). A
+ * path to name instead when the tab stays: the file then shows as saved, unless it is gone or there
+ * is newer text.
+ */
+export async function afterSaveAs(
+  options: Parameters<typeof openCopy>[0] & { readonly gone: boolean },
+): Promise<string | null> {
+  const { drafts, path, to, text, gone } = options;
+  if (await openCopy(options)) return null;
+  if (!gone && drafts.get(path)?.text === text) drafts.clear(path);
+  return to;
+}
+
 /** Where the tab stays and the copy is somewhere it can't open. */
 export const savedCopyNote = (path: string) => `Saved a copy as ${path}.`;
 
@@ -34,7 +48,7 @@ export interface GoneDraftOptions {
   readonly text: string;
   readonly base: string | undefined;
   readonly drafts: EditDraftStore;
-  readonly saver: Pick<ReturnType<typeof useSave>, "saveAgain">;
+  readonly saver: Pick<ReturnType<typeof useSave>, "state" | "saveAgain">;
   /** The member may write there. */
   readonly writable: boolean;
   /** Slugs of the projects whose folders take their changes. */
@@ -80,9 +94,15 @@ export function useGoneDraft(options: GoneDraftOptions): ReactNode {
     });
   const saveAgain = () => act(async () => void (await saver.saveAgain(base ?? "", text)));
   const name = fileName(path);
+  // A save that makes the file again was refused: another file is there, and it stays.
+  const taken = saver.state.status === "conflict";
   return (
     <div role="alert" data-kaiju-file-gone="" className="rounded-md border p-2 text-sm">
-      <p>{`${name} is no longer in your files. Your changes are not saved yet.`}</p>
+      <p>
+        {taken
+          ? `${name} is no longer in your files, and a new file has its name now, so nothing was saved. Save your changes as a copy.`
+          : `${name} is no longer in your files. Your changes are not saved yet.`}
+      </p>
       <div className="mt-1 flex flex-wrap gap-1">
         {writable && (
           <button type="button" className={BUTTON} disabled={busy} onClick={() => void saveAgain()}>

@@ -31,7 +31,11 @@ out. Read-only unless the user (an editor or owner) checked it out. Changes are 
 **Shared folder.** Files the whole workspace uses, versioned, without conversations or instructions.
 Users find them in the **Shared Folders** section of the Workspace Rail; a folder's page (Files,
 History, People, Used in, Settings) has its versions and who can edit. Editors change its files in
-the rail, in the editor or on that page, each save a version for everyone. What you see of them: [Working in a sandbox](working-in-a-sandbox.md).
+the rail, in the editor or on that page, each save a version for everyone. Only the user can turn a
+My files folder into a project (**Promote to project…**) or into a shared folder (**Share with
+workspace…** on the folder's **⋯** menu), or copy a project's files to a new one (**Copy to a new
+shared folder…** on the project's); you can't, so say where the action is. What you see of them:
+[Working in a sandbox](working-in-a-sandbox.md).
 
 **Uploads.** Files the user attached, at `/workspace/uploads/<thread>/<name>`. Read-only.
 

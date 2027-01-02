@@ -7,7 +7,6 @@
  * latest version when it is not (`project-heads.ts`), so its rows come from the same file tree.
  */
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import type { FileEntry } from "../../lib/files/api";
 import { splitProjectRows, visibleRows } from "../../lib/files/tree";
@@ -31,7 +30,6 @@ import type { RowDecoration, TreeActions } from "../files/file-tree";
 import type { useFileActions } from "../files/use-file-actions";
 import type { FileTree } from "../files/use-file-tree";
 import { ProjectsFilter, ShowAllProjects } from "../files/workspace-tree";
-import { NEW_FOLDER_HREF } from "../projects/use-open-on-new";
 import { useWorkspaceProjects } from "../projects/workspace-projects";
 
 const CHIP = "text-muted-foreground shrink-0 rounded-full border px-1.5 text-[0.65rem] leading-4";
@@ -208,9 +206,12 @@ export function FoldersFilter({ work }: { readonly work: FoldersInTree }) {
 export function FoldersStatus({
   work,
   canCreate,
+  onShare,
 }: {
   readonly work: FoldersInTree;
   readonly canCreate: boolean;
+  /** Asks which folder of My files to share (KOBE-1205). */
+  readonly onShare: () => void;
 }) {
   if (work.status === "error") {
     return (
@@ -230,9 +231,13 @@ export function FoldersStatus({
     return <p className="text-muted-foreground m-0 ps-0.5 text-xs">No shared folder matches.</p>;
   }
   return canCreate ? (
-    <Link href={NEW_FOLDER_HREF} className="text-muted-foreground ps-0.5 text-xs underline">
+    <button
+      type="button"
+      className="text-muted-foreground self-start ps-0.5 text-xs underline"
+      onClick={onShare}
+    >
       Share a folder
-    </Link>
+    </button>
   ) : (
     <p className="text-muted-foreground m-0 ps-0.5 text-xs">No shared folders yet.</p>
   );

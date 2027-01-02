@@ -30,7 +30,7 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.created": {
     fields:
-      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
+      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201), and `from` (my_files: shared from the member's My files, project: copied from `sourceProjectId`) when it was not made empty (KOBE-1205); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
     when: "Project or shared folder created (D23, KOBE-161); never its name or instructions",
   },
   "project.deleted": {

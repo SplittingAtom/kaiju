@@ -44,11 +44,13 @@ and your agent see it. Every conversation you have runs in your own sandbox with
   **Download**, **History** (text files, see
   [History, Compare and Restore](file-editor.md#history-compare-and-restore)), **Rename**,
   **Move to…**, **Copy path**, **Used in** (the threads that read or wrote it), **Promote to
-  project…** (a folder, below) and **Delete**; a project's row adds the project actions below.
+  project…** and **Share with workspace…** (a folder, below) and **Delete**; a project's row adds the project actions below.
 - Files you attach to a message land in `uploads/<thread>/` and are read-only to the agent.
 - **Add to project** on a file (or on an artifact) copies it into a project you can edit.
 - **Promote to project…** on a My files folder's **⋯** menu (team admins and contributors) turns the
-  folder into a new project you own, as its first commit.
+  folder into a new project you own, as its first commit. Everyone in the workspace can read it then;
+  like **Share with workspace…**, the dialog says how many files move and names hidden ones.
+- **Share with workspace…** beside it turns the folder into a [shared folder](#share-a-folder).
 
 Your files are kept while your sandbox sleeps and come back when it wakes.
 
@@ -96,7 +98,7 @@ Find them in the **Shared Folders** section of the Workspace Rail, between **Pro
 Files**, or under **Profile → Shared folders** (`/me/folders`). In the rail, open a folder and click
 a file to read it beside the chat. Team admins and contributors create one with **New shared
 folder** (the **+** in the section's header or on the page). When there is none yet, the section
-shows **Share a folder**, which opens the same form.
+shows **Share a folder**, where you pick one of your folders or create an empty one.
 
 If you can edit a shared folder, you change its files where you see them, as in a project that
 [saves directly](#save-directly): **Save** in the [editor](file-editor.md#save-in-a-project-that-saves-directly)
@@ -105,6 +107,32 @@ the folders inside it; **Upload a file to** and **New folder in** are in the **M
 the folder is selected. Files can't be dragged onto a shared folder in the rail yet. If you can only
 read it, its files open read-only. If you lose the right to edit, or the folder is archived, while you
 have unsaved changes, your text stays in the tab: **Save As** keeps a copy in My files.
+
+### Share a folder
+
+Team admins and contributors can turn a folder they already have into a shared folder. Both dialogs
+ask for a name and say who will be able to read and edit the files before anything happens. You own
+the new folder, and team admins and contributors can edit it; change that under **People**.
+
+- **Share with workspace…** on a My files folder's **⋯** menu **moves** the folder: its files leave My
+  files. Files you or your agent add or change while it is being shared go along or stay in My files;
+  none is lost. Unsaved text in an open file of the folder stays in its tab and is not shared until
+  you press **Save**. The dialog says how many files move and names the first hidden files and folders
+  (such as `.env` or `.git`), which go along and can hold passwords or keys.
+- **Copy to a new shared folder…** on a project's **⋯** menu, or on the project's page, **copies** the
+  project's current files; where changes are reviewed, the files as last committed. The project, its
+  conversations and its memory stay as they are. Repos can't be copied.
+
+Once started, sharing or copying can't be stopped, and a large folder takes a moment. If you leave
+the dialog meanwhile, for example by collapsing the Workspace Rail, a notification says how it ended.
+
+The new folder's history starts with these files; earlier versions don't come along. Kaiju checks the
+limits first (1,000 files, 50 MiB a file, the workspace's [storage](storage-limits.md)). If something
+can't go along, it names the file and changes nothing. Sharing a folder is refused while the
+workspace is under a legal hold, or while the folder has a conflict copy. Agents can't promote or
+share a folder or copy a project this way: only you can.
+
+### Who can read and edit
 
 Everyone in the workspace can read every shared folder. **Who can edit** (add, change and delete
 files) is one of:

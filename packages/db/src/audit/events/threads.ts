@@ -160,6 +160,9 @@ export const THREADS_EVENTS = {
     /** KOBE-1201: a shared folder; both absent for a project. */
     kind: z.enum(["folder"]).optional(),
     editAccess: z.enum(PROJECT_EDIT_ACCESS_VALUES).optional(),
+    /** KOBE-1205: Share with workspace (my_files) or a project's copy; absent when made empty. */
+    from: z.enum(["my_files", "project"]).optional(),
+    sourceProjectId: id.optional(),
   }),
   /** `fields` lists which settings changed (names, not values). */
   "project.updated": event("team", { projectId: id, fields: z.array(z.string().max(40)).max(10) }),

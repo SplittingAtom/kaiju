@@ -539,6 +539,13 @@ const LIST = [
     icon: FolderKanbanIcon,
     scope: "file-menu",
   },
+  // The same folder becomes a shared folder (KOBE-1205, Shared Folders SF5).
+  {
+    id: "share-with-workspace",
+    name: "Share with workspace…",
+    icon: FoldersIcon,
+    scope: "file-menu",
+  },
   { id: "delete-file", name: "Delete", icon: Trash2Icon, scope: "file-menu" },
   // A memory note's copy as an ordinary file of My files (KOBE-1056, MN-6): on the note's tab and
   // its ⋯ menu in the Workspace Rail's Agent Notes section.
@@ -553,6 +560,13 @@ const LIST = [
     id: "open-project-page",
     name: "Open project page",
     icon: FolderKanbanIcon,
+    scope: "file-menu",
+  },
+  // For members who can create one; never on a Repo (KOBE-1205, SF6).
+  {
+    id: "copy-project-to-folder",
+    name: "Copy to a new shared folder…",
+    icon: CopyPlusIcon,
     scope: "file-menu",
   },
   // A shared folder's row in the Workspace Rail (KOBE-1204).

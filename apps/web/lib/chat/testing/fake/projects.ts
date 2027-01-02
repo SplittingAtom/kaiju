@@ -81,6 +81,17 @@ export function projectFiles(
   return error(404, "not_found");
 }
 
+/** KOBE-1205: a shared folder with the files below `from`, which leave there when they move. */
+function newFolder(k: FakeCore, name: string, from: string, moves: boolean): Response {
+  const { id, slug } = k.addSharedFolder(name);
+  for (const [path, bytes] of [...k.workspaceFiles]) {
+    if (!path.startsWith(from)) continue;
+    k.workspaceFiles.set(`projects/${slug}/${path.slice(from.length)}`, bytes);
+    if (moves) k.workspaceFiles.delete(path);
+  }
+  return json(201, { ...k.projects.find((p) => p.id === id), my_role: "owner" });
+}
+
 /** Answers its team-scoped paths; undefined for any other. */
 export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   const { method, url } = req;
@@ -99,9 +110,26 @@ export function projectsArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   }
   if (area === "projects" && id === "from-folder" && method === "POST") {
     // Promote to project (KOBE-586): the folder's name makes the project; recorded in requests.
-    const name = String((body as { name?: unknown } | undefined)?.name ?? "");
+    const asked = body as { name?: unknown; kind?: unknown; path?: unknown } | undefined;
+    const name = String(asked?.name ?? "");
+    if (asked?.kind === "folder") return newFolder(k, name, `${String(asked.path)}/`, true);
     const projectId = k.addProject(name);
     return json(201, { ...k.projects.find((p) => p.id === projectId), my_role: "owner" });
+  }
+  if (area === "projects" && id === "from-folder" && action === "preview" && method === "GET") {
+    const root = `${url.searchParams.get("path") ?? ""}/`;
+    const files = [...k.workspaceFiles.keys()].filter((p) => p.startsWith(root));
+    const hidden = files.map((p) => p.slice(root.length)).filter((p) => p.startsWith("."));
+    return json(200, {
+      files: Math.max(files.length, 1),
+      hidden: hidden.slice(0, 5),
+      hidden_count: hidden.length,
+    });
+  }
+  if (area === "projects" && id && action === "copy-to-folder" && method === "POST") {
+    const source = k.projects.find((p) => p.id === id);
+    const name = String((body as { name?: unknown } | undefined)?.name ?? "");
+    return newFolder(k, name, `projects/${String(source?.["slug"])}/`, false);
   }
   if (area === "projects" && id && action === "files")
     return projectFiles(k, method, id, sub, body);
