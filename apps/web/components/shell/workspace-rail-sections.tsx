@@ -11,12 +11,15 @@ import {
 import { ChevronRightIcon, type LucideIcon } from "lucide-react";
 import {
   DIVIDER_STEP_PX,
+  MIN_SECTION_PX,
   dragDivider,
+  growOf,
   headerAfterKey,
   resetDivider,
   shareOf,
   shownOpen,
   type RailLayout,
+  type SectionHeight,
   type SectionId,
 } from "../../lib/shell/workspace-rail-sections";
 import type { AppIcon } from "../../lib/apps/app-cards";
@@ -117,6 +120,25 @@ function SectionHeader({
   );
 }
 
+interface Measured {
+  readonly heights: readonly SectionHeight[];
+  /** The least an open section can be, in px: the style sheet's, which follows the text size. */
+  readonly min: number;
+}
+
+/** The open sections as laid out now, headers included: what their shares divide. */
+function measureSections(open: readonly SectionId[]): Measured {
+  const found = open.map((id) => ({
+    id,
+    el: document.getElementById(sectionPanelId(id))?.parentElement,
+  }));
+  const first = found[0]?.el;
+  return {
+    heights: found.map(({ id, el }) => ({ id, px: el?.getBoundingClientRect().height ?? 0 })),
+    min: (first && Number.parseFloat(getComputedStyle(first).minHeight)) || MIN_SECTION_PX,
+  };
+}
+
 /**
  * The divider under an open section with another open one below it (WR-2): a separator that
  * drags with the pointer or moves DIVIDER_STEP_PX per arrow key, saved on release.
@@ -124,35 +146,34 @@ function SectionHeader({
 function Divider({
   above,
   below,
+  open,
   layout,
   onResize,
   label,
 }: {
   readonly above: SectionId;
   readonly below: SectionId;
+  /** All open sections, in rail order. */
+  readonly open: readonly SectionId[];
   readonly layout: RailLayout;
   onResize(next: RailLayout): void;
   readonly label: string;
 }) {
-  const drag = useRef<{ y: number; above: number; below: number } | null>(null);
-  const heights = () => {
-    const a = document.getElementById(sectionPanelId(above))?.getBoundingClientRect().height ?? 0;
-    const b = document.getElementById(sectionPanelId(below))?.getBoundingClientRect().height ?? 0;
-    return { above: a, below: b };
-  };
+  const drag = useRef<{ readonly y: number; readonly from: Measured } | null>(null);
+  const measure = () => measureSections(open);
   const total = shareOf(layout, above) + shareOf(layout, below);
   const now = Math.round((shareOf(layout, above) / total) * 100);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { y: e.clientY, ...heights() };
+    drag.current = { y: e.clientY, from: measure() };
   };
+  // Always from where the drag began: what is on screen may be a render behind the pointer.
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const start = drag.current;
-    if (start === null) return;
-    onResize(dragDivider(layout, above, below, start, e.clientY - start.y));
-    drag.current = { ...start, y: e.clientY, ...heights() };
+    if (drag.current === null) return;
+    const { y, from } = drag.current;
+    onResize(dragDivider(layout, above, from.heights, e.clientY - y, from.min));
   };
   const end = () => {
     drag.current = null;
@@ -162,7 +183,8 @@ function Divider({
       e.key === "ArrowDown" ? DIVIDER_STEP_PX : e.key === "ArrowUp" ? -DIVIDER_STEP_PX : null;
     if (dy === null) return;
     e.preventDefault();
-    onResize(dragDivider(layout, above, below, heights(), dy));
+    const { heights, min } = measure();
+    onResize(dragDivider(layout, above, heights, dy, min));
   };
   return (
     <div
@@ -226,7 +248,7 @@ export function RailAccordion({
           section.eager === true ||
           (section.keepMounted === true && shown.current.has(section.id));
         const style: CSSProperties | undefined = isShown
-          ? { flexGrow: shareOf(layout, section.id) }
+          ? { flexGrow: growOf(layout, open, section.id) }
           : undefined;
         return (
           <div
@@ -257,6 +279,7 @@ export function RailAccordion({
               <Divider
                 above={section.id}
                 below={nextOpen}
+                open={open}
                 layout={layout}
                 onResize={onResize}
                 label={`Resize ${section.title} and ${sections.find((s) => s.id === nextOpen)?.title ?? ""}`}

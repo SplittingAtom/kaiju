@@ -87,8 +87,8 @@ or close it:
 
 You can open several sections at once. Open sections share the Workspace Rail's height and each
 scrolls on its own; drag the line between two open sections (or focus it and use the Up and Down
-arrow keys) to give one more room, and double-click it to share the room equally again. On a
-desktop a section's header actions appear when you hover or focus the header; on a touch screen
+arrow keys) to give one more room, and double-click it to give those two the same height. A section
+that can't get any smaller passes the move on to the next open one. On a desktop a section's header actions appear when you hover or focus the header; on a touch screen
 they always show.
 
 Which sections are open, and their heights, are remembered for you in each Workspace, on any

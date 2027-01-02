@@ -119,7 +119,7 @@ describe("RailAccordion", () => {
     expect(screen.queryByRole("separator")).toBeNull();
   });
 
-  it("double-clicking the divider gives both sections their default share back (WR-2)", () => {
+  it("double-clicking the divider gives both sections an equal share (WR-2)", () => {
     const onResize = vi.fn();
     render(
       <Harness
@@ -128,7 +128,26 @@ describe("RailAccordion", () => {
       />,
     );
     fireEvent.doubleClick(screen.getByRole("separator", { name: "Resize Projects and My Files" }));
-    expect(onResize).toHaveBeenLastCalledWith(expect.objectContaining({ sizes: { memory: 3 } }));
+    expect(onResize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sizes: { projects: 1.25, "my-files": 1.25, memory: 3 } }),
+    );
+  });
+
+  it("a drag counts from where it began, however often the pointer reports (KOBE-1222)", () => {
+    const onResize = vi.fn();
+    render(<Harness onResize={onResize} />);
+    // The layout on screen stays a step behind, as it does between two pointer events.
+    for (const id of ["projects", "my-files"]) {
+      const el = document.querySelector(`[data-kaiju-section="${id}"]`) as HTMLElement;
+      el.getBoundingClientRect = () => ({ height: 400 }) as DOMRect;
+    }
+    const divider = screen.getByRole("separator", { name: "Resize Projects and My Files" });
+    fireEvent.pointerDown(divider, { button: 0, clientY: 400 });
+    for (let y = 399; y >= 340; y--) fireEvent.pointerMove(divider, { clientY: y });
+    fireEvent.pointerUp(divider);
+    expect(onResize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sizes: { projects: 0.85, "my-files": 1.15 } }),
+    );
   });
 
   it("draws the divider over the next section, so the mouse reaches all of it (KOBE-1151)", () => {
