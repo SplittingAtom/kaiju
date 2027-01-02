@@ -16,6 +16,7 @@ ones, and the workspace's own storage page shows what applies to you.
 | ----------------------------- | --------------------------- | -------------------- | ---------------------------- |
 | **My files**                  | 1 GiB backed up (see below) | 100,000 per person   | 10 GiB per person (volume)   |
 | **A project**                 | 50 MiB                      | 500 in the file tree | counts against the workspace |
+| **A shared folder**           | 50 MiB                      | 1,000                | counts against the workspace |
 | **Message attachments**       | 100 MiB                     | 100 per message      | 500 MiB per message          |
 | **The workspace (all above)** | —                           | 2,000,000 objects    | 50 GiB storage quota         |
 
@@ -73,7 +74,7 @@ Everything above adds up against two limits for the whole workspace (your team):
 - **Object budget: 2,000,000 stored objects** across the same places. A team admin can change it
   under **Workspace settings → Storage and history**.
 
-Past either limit, new attachments, My files backups and project commits are refused with a
+Past either limit, new attachments, My files backups and changes to projects and shared folders are refused with a
 message that the workspace's storage quota (or object budget) is full. Nothing already stored is
 removed. Free space by deleting files, dropping project history, or asking a team admin.
 

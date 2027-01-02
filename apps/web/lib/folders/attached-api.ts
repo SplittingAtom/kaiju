@@ -6,6 +6,7 @@
 import type { AttachedFolderSource, FolderUnavailableReason } from "@kaiju/protocol";
 import { apiRequest, type ApiError, type ApiResult } from "../api/client";
 import type { Project } from "../projects/api";
+import { answered, readable, readableProject } from "../projects/readable";
 
 /** Where a folder is attached. */
 export interface AttachPlace {
@@ -83,7 +84,7 @@ function described(error: ApiError): ApiError {
 export function markedFoldersOf(error: ApiError): readonly MarkedFolder[] | undefined {
   const folders = error.details?.["folders"];
   return error.code === "marked_folder_limit" && Array.isArray(folders)
-    ? (folders as readonly MarkedFolder[])
+    ? (folders as readonly MarkedFolder[]).map(readable)
     : undefined;
 }
 
@@ -101,12 +102,16 @@ export function createAttachedApi(teamId: string, fetchFn?: typeof fetch): Attac
   const one = (place: AttachPlace, folderId: string) =>
     `${base(place)}/${encodeURIComponent(folderId)}`;
   const markPath = (id: string) => `/v1/projects/${encodeURIComponent(id)}/attach-to-new`;
+  const attached = (...args: Parameters<typeof call>) =>
+    answered(call<AttachedFolders>(...args), (r) => ({ ...r, folders: r.folders.map(readable) }));
+  const marking = (...args: Parameters<typeof call>) =>
+    answered(call<Project>(...args), readableProject);
   return {
-    list: (place) => call(base(place)),
-    attach: (place, folderId) => call(one(place, folderId), "PUT"),
-    detach: (place, folderId) => call(one(place, folderId), "DELETE"),
-    mark: (id, replace) => call(markPath(id), "PUT", replace === undefined ? {} : { replace }),
-    unmark: (id) => call(markPath(id), "DELETE"),
+    list: (place) => attached(base(place)),
+    attach: (place, folderId) => attached(one(place, folderId), "PUT"),
+    detach: (place, folderId) => attached(one(place, folderId), "DELETE"),
+    mark: (id, replace) => marking(markPath(id), "PUT", replace === undefined ? {} : { replace }),
+    unmark: (id) => marking(markPath(id), "DELETE"),
     room: (id) => call(markPath(id)),
   };
 }

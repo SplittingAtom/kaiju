@@ -155,7 +155,7 @@ function MarkDialog({
       onOpenChange={(next) => !next && onClose()}
       returnFocus={returnFocus}
       title={`Attach ${visible(folder.name)} to new conversations?`}
-      description="This reaches everyone: each new conversation of every member in this workspace gets the folder, and its agent can read it. Members can take it off theirs. Conversations that exist already and schedules don't change."
+      description="This reaches everyone: each new conversation of every member in this workspace gets the folder, and its agent can read it. Members can take it off theirs. Conversations that exist already and schedules don't change. Everyone's agents read its text, which can carry instructions, so only attach a folder whose editors you trust."
     >
       <form
         aria-label="Attach to new conversations"

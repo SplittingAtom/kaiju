@@ -111,7 +111,7 @@ export function SuggestionCard({
     const done = await api.approve(s.id, preview.data);
     setBusy(false);
     if (done.ok)
-      onDecided(s.id, `Added to ${s.projectName}'s notes. ${s.suggestedBy.name} is told.`);
+      onDecided(s.id, `Added to ${visible(s.projectName)}'s notes. ${s.suggestedBy.name} is told.`);
     else setError(done.error.message);
   }
 

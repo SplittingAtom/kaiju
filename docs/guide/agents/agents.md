@@ -142,7 +142,9 @@ still asks when the mode or a rule says so. Each conversation uses the lists of 
 
 **Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;
-deny rules and the team's ask rules still apply.
+deny rules and the team's ask rules still apply, and the agent still asks before it
+[changes shared files](../internet-and-approvals/approvals.md#changes-to-shared-files),
+unless you allowed saves to that folder before.
 
 **Save draft** keeps your changes; **Test chat** (in **Test**) tries the draft without publishing.
 **Publish…** creates a new version, after a safety check (see [Publish an agent](#publish-an-agent));

@@ -80,7 +80,7 @@ export function projectSaveRoutes(kit: CommitKit): Hono<{ Variables: TeamVariabl
     if (!body) {
       return invalidRequest(
         c,
-        "Give changes (1 to 1000 of put, move, delete or new_folder) and optionally a message (1 to 500 characters).",
+        "Give changes (1 to 1000 of put, move, delete or new_folder) and optionally a message (1 to 500 characters, without control or direction characters).",
       );
     }
     return answer(

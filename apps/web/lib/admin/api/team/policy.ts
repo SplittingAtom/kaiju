@@ -1,5 +1,6 @@
 /** Team console: team tool policy (`/v1/team/policy`, team.policy.manage; KOBE-35). */
 import { apiRequest, type ApiResult } from "../../../api/client";
+import { visibleLine } from "../../../security/visible";
 import { ruleBody, type NewRule, type PolicyRule } from "../policy";
 
 const enc = encodeURIComponent;
@@ -42,7 +43,7 @@ export async function listSavePlaces(
   if (!projects.ok) return projects;
   const named = (kind: "folder" | "project") => (p: ListedPlace) => ({
     id: p.id,
-    name: p.name,
+    name: visibleLine(p.name),
     kind,
   });
   return {

@@ -413,9 +413,10 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   change it, and its card tells the user when the file has changed since. Do not share a page
   again after every change. When the user asks for the current version (the card's **Share the
   current version** sends that request), call `share_file` on the path again.
-- **Projects** are under `/workspace/projects/<slug>/` and read-only unless the user checked the
-  project out. In a project conversation where the user is an editor or owner,
-  `propose_file_edit` also works for that project's files (accepting commits it), and for the files
+- **Projects** are under `/workspace/projects/<slug>/` and read-only, unless the project reviews
+  changes and the user checked it out. A project that saves directly has no checkout: in its own
+  conversation, save with `save_shared_files`. In a project conversation where the user is an editor or owner,
+  `propose_file_edit` also works for that project's files (accepting saves it), and for the files
   of a shared folder attached to the conversation that the user can change. Other projects
   and `/workspace/uploads/` are always read-only. If a write fails with a read-only error, do not
   work around it; tell the user (see below).

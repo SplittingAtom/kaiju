@@ -14,6 +14,7 @@ import { useResource } from "../admin/use-resource";
 import { ProjectHistory } from "../projects/project-history";
 import { ProjectMembers } from "../projects/project-members";
 import { ProjectStorage } from "../projects/project-storage";
+import { changedIn } from "../projects/project-form";
 import { useProjectMutation } from "../projects/use-project-mutation";
 import { useProjectsApi } from "../projects/use-projects";
 import {
@@ -75,6 +76,8 @@ export function FolderView({
     kind: "folder",
     edit_access: editAccess,
   });
+  const { name, description } = folder.toEdit ?? folder;
+  const initial: FolderInput = { name, description, editAccess };
   const archived = folder.archivedAt !== null;
   const canManage = can.manage && !archived;
   const [tab, setTab] = useState("files");
@@ -186,11 +189,11 @@ export function FolderView({
             <div className="max-w-xl">
               <FolderForm
                 key={folder.updatedAt}
-                initial={{ name: folder.name, description: folder.description, editAccess }}
+                initial={initial}
                 submitLabel="Save changes"
                 disabled={!canManage}
                 pending={mutation.pending}
-                onSubmit={({ name, description }) => void save({ name, description }, "Saved.")}
+                onSubmit={(input) => void save(changedIn(initial, input), "Saved.")}
               />
             </div>
           </Section>

@@ -171,7 +171,10 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
     if (!seq.success) return commitAnswer(c, { status: "commit_not_found" });
     const body = await parseBody(c, revertProjectRequestSchema);
     if (!body)
-      return invalidRequest(c, "Give head_seq, and optionally a message (1 to 500 characters).");
+      return invalidRequest(
+        c,
+        "Give head_seq, and optionally a message (1 to 500 characters, without control or direction characters).",
+      );
     const result = await revertTo(
       { db, mounts: deps.projectMounts, log: logger },
       owner(c),
@@ -193,7 +196,7 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
     if (!body) {
       return invalidRequest(
         c,
-        "Give the file's path and base_sha256 (null when there is no such file now), and optionally a message (1 to 500 characters).",
+        "Give the file's path and base_sha256 (null when there is no such file now), and optionally a message (1 to 500 characters, without control or direction characters).",
       );
     }
     const result = await revertTo(

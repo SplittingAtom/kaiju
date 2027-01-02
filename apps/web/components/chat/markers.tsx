@@ -39,6 +39,7 @@ import {
 } from "../../lib/chat/markers";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
+import { visibleLine } from "../../lib/security/visible";
 import { comparable } from "../../lib/chat/compare";
 import { useTreeData } from "./tree-context";
 import { TreeLink } from "./tree-entry-points";
@@ -294,7 +295,7 @@ function ProjectMoveRow({ move }: { readonly move: ProjectMarker }) {
       <MarkerRow kind="project" icon={FolderInputIcon}>
         Moved out of {move.fromProjectName === null ? "its project" : "project"}
         {move.fromProjectName !== null && (
-          <span className="text-foreground font-medium">{move.fromProjectName}</span>
+          <span className="text-foreground font-medium">{visibleLine(move.fromProjectName)}</span>
         )}
       </MarkerRow>
     );
@@ -305,7 +306,8 @@ function ProjectMoveRow({ move }: { readonly move: ProjectMarker }) {
         "Moved to another project"
       ) : (
         <>
-          Moved to project <span className="text-foreground font-medium">{move.toProjectName}</span>
+          Moved to project{" "}
+          <span className="text-foreground font-medium">{visibleLine(move.toProjectName)}</span>
         </>
       )}
       <span>· its instructions apply from here</span>

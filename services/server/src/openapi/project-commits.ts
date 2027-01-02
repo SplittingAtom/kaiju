@@ -70,7 +70,10 @@ const team = {
 };
 const common = {
   "401": json("Error", "`unauthenticated`: no session."),
-  "403": json("Error", "`not_a_team_member`, or `forbidden`: the project role doesn't allow it."),
+  "403": json(
+    "Error",
+    "`not_a_team_member`, `forbidden` (the project role doesn't allow it), or `member_session_required` (a change, asked for by an agent for its member).",
+  ),
   "404": json("Error", "`not_found`: no such project in the caller's workspace."),
 };
 
@@ -98,7 +101,7 @@ const op = (
   description,
   parameters: [...params, team],
   ...extra,
-  responses: { ...responses, ...common },
+  responses: { ...common, ...responses },
 });
 
 const commitAnswers = {

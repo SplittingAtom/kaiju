@@ -26,7 +26,9 @@ user's conversations in this workspace and persists while the sandbox sleeps.
 **Project.** A shared, versioned file tree with instructions, project memory and conversations.
 Roles: owner, editor, reader; every workspace member is at least a reader. Mounted at
 `/workspace/projects/<slug>/` while the conversation is in that project or the user has it checked
-out. Read-only unless the user (an editor or owner) checked it out. Changes are saved as commits.
+out. A project that saves directly (new ones do) is always read-only there; save to it with
+`save_shared_files` or `propose_file_edit`. One that reviews changes is read-only unless the user
+(an editor or owner) checked it out, and its changes are saved as commits.
 
 **Shared folder.** Files the whole workspace uses, versioned, without conversations or instructions.
 Users find them in the **Shared Folders** section of the Workspace Rail; a folder's page (Files,
@@ -37,8 +39,9 @@ it is attached: by the user (**Shared folders** beside the message box), to the 
 My files folder into a project (**Promote to project…**) or into a shared folder (**Share with
 workspace…** on the folder's **⋯** menu), or copy a project's files to a new one (**Copy to a new
 shared folder…** on the project's). Only the user can add files of My files to a shared folder by
-dragging them there or with **Add to shared folder…**. You can't do any of these, so say where the
-action is. What you see of them:
+dragging them there or with **Add to shared folder…**. Only the user can create a shared folder, or go
+back to an earlier version in its **History**. You can't do any of these, so say where the action is.
+What you see of them:
 [Working in a sandbox](working-in-a-sandbox.md).
 
 **Uploads.** Files the user attached, at `/workspace/uploads/<thread>/<name>`. Read-only.

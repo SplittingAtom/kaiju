@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema, uuidSchema } from "./common.js";
+import { PLAIN_LINE_MESSAGE, isPlainLine } from "./plain-text.js";
 import { projectSlugSchema } from "./projects.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 
@@ -45,8 +46,7 @@ const messageSchema = z
   .string()
   .max(SHARED_FILES_MESSAGE_MAX)
   .regex(/\S/u, "empty")
-  // eslint-disable-next-line no-control-regex
-  .regex(/^[^\u0000-\u001f\u007f\u2028\u2029]*$/u, "one line, without control characters");
+  .refine(isPlainLine, PLAIN_LINE_MESSAGE);
 /**
  * The folder's path in the sandbox, `/workspace/projects/<slug>`. One spelling only, so a deny or ask
  * rule on a folder can't be passed by with another.

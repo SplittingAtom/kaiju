@@ -105,7 +105,7 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
 - **Save As** saves the editor's text, unsaved changes included, to a new path you type (by default
   `<name>-copy` beside the file). If a file is already there, Kaiju asks "already exists. Replace
   it?" first. The tab then moves to the copy; if the copy is in a project that is not in your files,
-  the tab stays and says where it was saved. Read-only files (a project file you cannot commit, a
+  the tab stays and says where it was saved. Read-only files (a shared file you cannot change, a
   thread upload) offer Save As but not Save; the copy goes into My files.
 - The **Rendered**/**Raw** switch, an eye and a code icon side by side, shows Markdown and similar
   files rendered, or as raw text to edit.
@@ -114,7 +114,7 @@ The editor fills the canvas, and its [file toolbar](#the-file-toolbar) holds:
   saved file, so save to see your changes there; the same row then has the
   [preview tools](#preview-tools-for-html-pages). Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
   Rendered is one click away. Your choice for a file stays while this page is open. A read-only
-  Python file (a project file you cannot commit, one over 1 MB) also opens Raw, read-only, with the
+  Python file (a shared file you cannot change, one over 1 MB) also opens Raw, read-only, with the
   reason shown above it.
 - For a `.py` file: **Run** (Mod+Enter), **Run selection** (Shift+Enter), **Stop** (while code runs), **Start** or
   **Restart**, the run's clock and the kernel's state. See [Notebooks and Python](notebooks.md).
@@ -174,7 +174,7 @@ see [The file toolbar](#the-file-toolbar). A disabled button says why in its too
 ## Review the agent's proposed edit
 
 When you have a file open, the composer shows "Viewing _file_" and the agent is told to propose
-changes to it instead of writing it. A proposal writes nothing until you commit it. For a `.py`
+changes to it instead of writing it. A proposal writes nothing until you accept it. For a `.py`
 file the agent can also run it (after asking you) and read its run pane: see
 [The agent and the file you have open](notebooks.md#the-agent-and-the-file-you-have-open).
 
@@ -185,7 +185,8 @@ file the agent can also run it (after asking you) and read its run pane: see
    the current change, then **Commit all** and **Discard all**.
 3. In the text each change also has its own buttons: a green check (Accept change) and a red cross
    (Reject change).
-4. You can keep typing while you review. **Commit all** saves exactly what you see.
+4. You can keep typing while you review. **Commit all** saves exactly what you see to the file; it
+   makes no project commit.
 
 A proposal to an **HTML or Markdown** file opens in three tabs, on **Diffs**, so you can accept
 or reject the changes straight away:
@@ -194,7 +195,7 @@ or reject the changes straight away:
 - **Diffs**: the change-by-change review above, with Accept and Reject;
 - **Old version**: the page as it was when the agent proposed the edit, rendered.
 
-**Commit all** and **Discard all** stay on the tab row, so you can commit from any tab. Commit all
+**Commit all** and **Discard all** stay on the tab row, so you can save from any tab. Commit all
 saves what the Diffs tab holds: every change, unless you rejected some there. Other files show the
 Diffs view alone. The proposal card's own review (a project file, or a proposed new file) has the
 same tabs, also opening on Diffs, with **Accept**, **Reject** and **Close** on the tab row; a new
@@ -239,12 +240,12 @@ project or shared folder file, reject the proposal and ask the agent to propose 
 
 ### When the file changed after the proposal
 
-If the file changed after the agent proposed the edit (you saved it, or committed something else),
+If the file changed after the agent proposed the edit (you or someone else saved it),
 Kaiju compares the proposal, the file as it was when proposed, and the file now:
 
 - if the changes do not overlap, the review offers **Apply to the current file**: the proposal is
   merged into the file as it is now, and the Diffs show the merged result for you to accept,
-  reject and commit as usual (New version still shows the proposal as the agent made it);
+  reject and save as usual (New version still shows the proposal as the agent made it);
 - if they overlap, the review offers only **Discard**; ask the agent to propose again.
 
 For an HTML file you can still look at the New version and Old version tabs. Apply to the
@@ -309,7 +310,7 @@ renders each commit's version in the locked-down frame; other text files show th
 
 When you ask for a web page or a document (an itinerary, a report), the agent writes it as one file
 in My files and opens it here. Ask for changes in the conversation: while the file is open, the
-agent proposes each change for you to review and commit; otherwise it changes the file directly.
+agent proposes each change for you to review and accept; otherwise it changes the file directly.
 It does not also keep a copy of the page as an artifact, so there is only ever one version to look
 at. Artifacts remain for one-off output such as a chart or a diagram.
 
@@ -337,8 +338,9 @@ file has changed; people the conversation is shared with see the copy and its so
 ## Save in a project that saves directly
 
 In a project set to **Save directly** (new projects are; see
-[Change project files](workspaces-and-projects.md#change-project-files)), **Save** makes your text the
-file's new version for everyone, and the project's **History** has every version.
+[Change project files](workspaces-and-projects.md#change-project-files)) and in a
+[shared folder](workspaces-and-projects.md#shared-folders), **Save** makes your text the
+file's new version for everyone, and its **History** has every version.
 
 If someone changed the file since you opened it, nothing is saved yet and you choose:
 
@@ -354,7 +356,7 @@ way. When you run a cell there, its output shows but is not saved into the proje
 
 ## Read-only places
 
-`uploads/` is read-only, and so is a project you can only read or, where changes are reviewed, have
+`uploads/` is read-only, and so is a project or shared folder you can only read or, where changes are reviewed, have
 not checked out: Save is refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
 
 Memory notes opened from the **Agent Notes** section of the Workspace Rail use this editor too, but they

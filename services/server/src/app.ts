@@ -3,6 +3,7 @@ import { annotate, honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { AuditBusyError, dbFailureKind, mayHaveCommitted, withDbWriteTracking } from "@kaiju/db";
 import { auditRequestContext, auditUserContext } from "./audit/context.js";
 import { requireSession, type AuthVariables } from "./auth/session.js";
+import { memberWritesOnly } from "./authz/delegated-writes.js";
 import { delegationOf } from "./kaiju-mcp/delegation.js";
 import type { ServerDeps } from "./deps.js";
 import { logger } from "./logger.js";
@@ -307,6 +308,9 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   app.use("/api/auth/*", auditRequestContext(deps));
   app.use("/v1/setup/*", auditRequestContext(deps));
   app.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw));
+  // KOBE-1214: an agent changes nothing with its member's rights but through the Kaiju tools' routes.
+  // Before every route of the API.
+  app.use("/v1/*", memberWritesOnly());
   app.route("/v1/setup", setupRoutes(deps));
   // Site branding (TH6): public reads, before the session check; request context only.
   app.route("/v1/site/branding", siteBrandingPublicRoutes(deps));

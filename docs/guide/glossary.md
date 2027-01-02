@@ -40,6 +40,10 @@ to keep a copy.
 **Canvas.** The centre column, between the Workspace Rail and the conversation, with tabs for
 files, artifacts and apps. It shows when something is open in it.
 
+**Attached folder.** A [shared folder](files/workspaces-and-projects.md#attach-a-shared-folder) the
+agent can read in a conversation, because it is attached to that conversation or to its project. One
+attached to new conversations is in every conversation started afterwards.
+
 **Checkout.** Your writable copy of a project that reviews changes, from **Check out to edit** until
 you commit or discard.
 
@@ -99,13 +103,20 @@ editors and readers. See [Workspaces, My files and projects](files/workspaces-an
 notices to every member, then deleted unless a site admin cancels. See
 [Retention and deletion](reference/retention-and-deletion.md#when-a-workspace-is-deleted).
 
-**Proposal.** A change the agent suggests to a file; nothing is written until you commit it. See
+**New, Updated.** The marks on files that others added or changed since you last opened a shared folder.
+Only you see yours. See [New and updated files](files/workspaces-and-projects.md#new-and-updated-files).
+
+**Proposal.** A change the agent suggests to a file; nothing is written until you accept it. See
 [Editing files](files/file-editor.md).
 
 **Repo.** A project whose record is a repository in a git organization the Workspace is connected
 to (GitHub, Gitea or Forgejo). It shows a git icon in the Workspace Rail. See
 [Repos](files/workspaces-and-projects.md#repos) and
 [Git organizations](admin/git-organizations.md).
+
+**Review changes.** How a project saves files when editors check it out, change files on their own and
+commit: the way of Repos and of projects made before **Save directly**. See
+[Review changes](files/workspaces-and-projects.md#review-changes).
 
 **Roster.** The list of agents a team or the whole site can run.
 
@@ -115,6 +126,9 @@ to (GitHub, Gitea or Forgejo). It shows a git icon in the Workspace Rail. See
 it sleeps when idle.
 
 **Schedule.** A prompt sent to an agent at set times.
+
+**Save directly.** How new projects and all shared folders save files: each save is at once a version
+for everyone, without a checkout. See [Save directly](files/workspaces-and-projects.md#save-directly).
 
 **SCIM.** The standard an identity provider uses to create, update and deactivate Kaiju accounts
 on its own. A **SCIM token** (created in the Site console, shown once) lets one provider do this.
@@ -145,6 +159,10 @@ site admins (one asks, a second approves) or the Site owner only. See
 **Thinking level.** How much the model reasons before answering: off, low, medium or high.
 
 **Thread.** A conversation, with all its branches.
+
+**Version.** The files of a shared folder or a project as one save left them, listed in its **History**
+with who saved it. Where changes are reviewed it is called a commit. A text file in My files has
+[versions of its own](files/file-editor.md#history-compare-and-restore), which only you see.
 
 **Workspace.** Where a team works: its people, conversations, projects, agents and settings. You
 can belong to several and switch between them.

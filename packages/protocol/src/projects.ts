@@ -8,6 +8,7 @@ import {
   uuidSchema,
 } from "./common.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
+import { PLAIN_LINE_MESSAGE, isPlainLine } from "./plain-text.js";
 import { PROJECT_COMMIT_ERROR_CODES, commitProjectToolInputSchema } from "./project-commits.js";
 import { folderChangeCountsSchema } from "./folder-changes.js";
 import { uploadFileNameSchema } from "./uploads.js";
@@ -72,6 +73,9 @@ export const projectMountPath = (slug: string): string =>
 const storageCountSchema = z.number().int().nonnegative();
 const nameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX);
 const descriptionSchema = z.string().max(PROJECT_DESCRIPTION_MAX);
+/** In a request (KOBE-1214): what is stored already may have characters a new one may not. */
+const newNameSchema = nameSchema.refine(isPlainLine, { message: PLAIN_LINE_MESSAGE });
+const newDescriptionSchema = descriptionSchema.refine(isPlainLine, { message: PLAIN_LINE_MESSAGE });
 const instructionsSchema = z
   .string()
   .refine((s) => utf8ByteLength(s) <= PROJECT_INSTRUCTIONS_MAX_BYTES, {
@@ -254,9 +258,9 @@ export type Project = z.infer<typeof projectSchema>;
  * with `not_for_folders`, and `edit_access` on a project with `invalid_input`.
  */
 export const createProjectRequestSchema = z.strictObject({
-  name: nameSchema,
+  name: newNameSchema,
   slug: projectSlugSchema.optional(),
-  description: descriptionSchema.optional(),
+  description: newDescriptionSchema.optional(),
   instructions: instructionsSchema.optional(),
   default_agent_id: uuidSchema.nullable().optional(),
   member_user_ids: z.array(uuidSchema).max(PROJECT_MEMBERS_MAX).optional(),
@@ -279,8 +283,8 @@ const confirmedUseSchema = z.string().regex(/^[0-9a-f]{64}$/);
  */
 export const updateProjectRequestSchema = z
   .strictObject({
-    name: nameSchema.optional(),
-    description: descriptionSchema.optional(),
+    name: newNameSchema.optional(),
+    description: newDescriptionSchema.optional(),
     instructions: instructionsSchema.optional(),
     default_agent_id: uuidSchema.nullable().optional(),
     archived: z.boolean().optional(),
@@ -435,7 +439,7 @@ export type ImportProjectFileRequest = z.infer<typeof importProjectFileRequestSc
  */
 export const promoteFolderRequestSchema = z.strictObject({
   path: workspacePathSchema,
-  name: nameSchema,
+  name: newNameSchema,
   /** Share with workspace (KOBE-1205, SF5): a shared folder instead of a project. */
   kind: z.literal("folder").optional(),
   /**
@@ -478,7 +482,7 @@ export const SHARED_FOLDER_MESSAGE = "Shared from My files";
  * shared folder holding the project's current files. The project stays as it was. Refused for a Repo
  * and for a shared folder. Rights: `view` on the project and `team.projects.create`.
  */
-export const copyProjectRequestSchema = z.strictObject({ name: nameSchema });
+export const copyProjectRequestSchema = z.strictObject({ name: newNameSchema });
 export type CopyProjectRequest = z.infer<typeof copyProjectRequestSchema>;
 
 /** The first version's message of a folder copied from a project. */

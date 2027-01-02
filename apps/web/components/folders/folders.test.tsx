@@ -510,4 +510,30 @@ describe("New and Updated marks on the page (KOBE-1207)", () => {
     expect(screen.getAllByRole("cell", { name: "Agent for Bob" })).toHaveLength(2);
     expect(screen.getByRole("cell", { name: "Ada" })).toBeTruthy();
   });
+
+  it("shows what hides in a name, a description and a message, and saves only what changed (KOBE-1214)", async () => {
+    const raw = { name: "Re\u202esearch", description: "Notes\u2066x" };
+    const calls = stubApi({
+      ...base(raw),
+      [`GET /v1/projects/${F}/commits`]: [
+        200,
+        { commits: [{ ...commit(1), message: "Sa\u202eved" }], next_before: null },
+      ],
+      [`PATCH /v1/projects/${F}`]: [200, folder(raw)],
+    });
+    const { container } = renderTeam(<FolderPage folderId={F} />);
+    expect(await screen.findByRole("heading", { name: "Re\\u202esearch" })).toBeTruthy();
+    expect(screen.getByText("Notes\\u2066x")).toBeTruthy();
+    await openTab("History");
+    expect(await screen.findByRole("cell", { name: "Sa\\u202eved" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/[\u202e\u2066]/u);
+    await openTab("Settings");
+    const description = await screen.findByLabelText("Description");
+    await userEvent.clear(description);
+    await userEvent.type(description, "Notes");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toBe('{"description":"Notes"}'),
+    );
+  });
 });

@@ -168,6 +168,7 @@ describe("Attach to new conversations", () => {
     const { user, dialog } = await ask();
     expect(dialog.textContent).toContain("This reaches everyone");
     expect(dialog.textContent).toContain("schedules don't change");
+    expect(dialog.textContent).toContain("only attach a folder whose editors you trust");
     await expectNoAxeViolations(dialog);
     await user.click(within(dialog).getByRole("button", { name: "Attach to new conversations" }));
     expect(await screen.findByText("Every new conversation now gets this folder.")).toBeTruthy();

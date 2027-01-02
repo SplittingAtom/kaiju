@@ -25,6 +25,8 @@ import { confirmCheckouts } from "../../projects/unsynced-copies.js";
 import { invalidRequest, parseBody } from "../../http/request.js";
 import { ERRORS, failure, folderMemberOnly, isSlugConflict, type ProjectKit } from "./shared.js";
 
+const PLAIN_TEXTS = "A name or description is one line without control or direction characters.";
+
 /** Creating, listing, reading, changing and deleting projects (and the ownerless list, PR5). */
 export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
@@ -46,7 +48,10 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
   app.post("/", async (c) => {
     const body = await parseBody(c, createProjectRequestSchema);
     if (!body)
-      return invalidRequest(c, "Check the project fields (name, slug, instructions up to 8 KiB).");
+      return invalidRequest(
+        c,
+        `Check the project fields (name, slug, instructions up to 8 KiB). ${PLAIN_TEXTS}`,
+      );
     if (!decide(c.get("team").role, undefined).can.create) return failure(c, "forbidden");
     const viewer = viewerOf(c);
     try {
@@ -122,7 +127,11 @@ export function projectCoreRoutes(kit: ProjectKit): Hono<{ Variables: TeamVariab
 
   app.patch("/:id", async (c) => {
     const body = await parseBody(c, updateProjectRequestSchema);
-    if (!body) return invalidRequest(c, "Check the project fields (instructions up to 8 KiB).");
+    if (!body)
+      return invalidRequest(
+        c,
+        `Check the project fields (instructions up to 8 KiB). ${PLAIN_TEXTS}`,
+      );
     let confirmed: ReadonlySet<string> | undefined;
     if (body.save_mode === "direct") {
       // SV5: the holders' sandboxes push what they still hold. They are asked before the change's

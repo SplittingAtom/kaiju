@@ -15,7 +15,8 @@ and how to take one back.
 Whether a call asks depends on the agent's approval mode and your team's rules:
 
 - **Ask on write** (the usual mode): Kaiju asks before the agent changes something outside its
-  sandbox, such as a connector tool that writes, project memory, or a commit to a project. Work
+  sandbox, such as a connector tool that writes, project memory, a save to a shared folder or a project,
+  or a commit to a project. Work
   inside the sandbox (files in My files, shell commands, Python) runs without asking unless your
   team added a rule that asks.
 - **Ask for every tool**: every call asks.
@@ -27,7 +28,7 @@ Scheduled runs never ask either: a call that would need approval is skipped and 
 notification gives the count).
 
 Connector tools, and the tools Kaiju runs for the agent itself (memory, artifacts, sharing and
-opening files, file edit proposals, notebooks, skill drafts and project commits), look at all your
+opening files, file edit proposals, notebooks, skill drafts, saves to shared files and project commits), look at all your
 conversations running at the same time: your conversations share one sandbox, and Kaiju can't tell
 which of them made a call. Such a call asks whenever any of them would ask for it or refuse it (a
 stricter agent or mode in another conversation, or a scheduled run going meanwhile, for example),
@@ -200,8 +201,10 @@ Every save is still a version you can go back from, and the audit log says what 
 - It still asks in a conversation set to **Ask for every tool**, where your Workspace or site has an
   ask rule for saving, and while a scheduled run of yours is going.
 - Where the Workspace allows only exact actions to be remembered, a save can't be.
-- While the folder is archived nothing can be saved there; the approval counts again when the folder is
-  restored. Once the folder is deleted, the approval is listed as no longer applying.
+- It pauses while nothing can be saved there, and **counts again by itself** afterwards: when an archived
+  folder is unarchived, when a project that went to **Review changes** saves directly again, and when
+  you get back a right to edit that you had lost. Revoke it in **My approvals** if you no longer want
+  it. Once the folder is deleted, the approval is listed as no longer applying.
 
 An agent in **Auto** mode can't ask, so it saves only where a team admin added an
 [allow rule](../admin/team-admin.md#let-agents-save-to-shared-folders). Without one the save is

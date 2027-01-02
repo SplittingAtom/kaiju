@@ -56,6 +56,9 @@ export function openApiDocument(): Record<string, unknown> {
       description:
         "Team-scoped routes act on the session's active team (spec D9); send X-Kaiju-Team on " +
         "changes. Errors are `{code, message}`. Authentication is the Better Auth session cookie.\n\n" +
+        "An agent acting for its member through a Kaiju tool can change only what those tools " +
+        "change: every other write answers 403 `member_session_required` (under /v1/memory and " +
+        "/v1/site/memory `memory_not_allowed`).\n\n" +
         "Coverage: every route of the member and admin API is listed. Operations marked " +
         "`x-kaiju-detail: summary` (tagged by area) document their summary and path parameters " +
         "only; their request and response bodies are not described yet. The rest are fully " +

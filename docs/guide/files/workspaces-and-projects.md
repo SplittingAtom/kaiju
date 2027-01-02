@@ -6,7 +6,7 @@ order: 1
 audience: member
 ---
 
-Kaiju organises files in three layers. The **workspace** is your team's place. **My files** is your
+Kaiju keeps files in a few places. The **workspace** is your team's place. **My files** is your
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
 together, and [**shared folders**](#shared-folders) hold files the whole workspace uses. The
 Workspace Rail shows them in its sections: **Projects** (the Workspace's projects), **Shared
@@ -210,7 +210,8 @@ A folder's page has five tabs:
   one** in the list.
 - **Used in**: the projects the folder is attached to. Conversations are never listed, because they
   are private.
-- **Settings**: the name, the description,
+- **Settings**: the name, the description (both one line; characters that hide text or turn its
+  direction around are refused, and shown as codes like `\u202e` where an older name has one),
   [**Attach to new conversations**](#give-a-folder-to-every-new-conversation), the storage the
   folder uses, and [**Archive** and **Delete**](#archive-or-delete-a-shared-folder).
 
@@ -249,12 +250,17 @@ A folder's owners and team admins can press **Attach to new conversations…** i
 **Settings**. From then on, every new conversation of everyone in the workspace starts with the
 folder. Conversations that exist already and scheduled runs don't change.
 
+Everyone's agents then read what is in the folder, and a text can carry instructions for them. Only
+attach a folder whose editors you trust: under **People** you can choose who can edit it.
+
 Before your first message, these folders show above the message box: press **×** on one to leave it
 out of this conversation. You can also untick it later.
 
 At most 5 folders can be attached to new conversations, and they can only hold a limited amount
 together, because every member's sandbox gets a copy. When there are 5 already, you choose which one
-to replace: owners can replace their own folders, team admins any. The **Settings** show how much
+to replace: owners can replace their own folders, team admins any. The five places are for the whole
+workspace, not per person: one contributor can take all of them with folders of their own, and a team
+admin can then replace any. The **Settings** show how much
 these folders hold together, beside the limit. **Stop attaching to new conversations** ends it;
 conversations that have the folder keep it.
 
@@ -332,12 +338,14 @@ one that is there, nothing is uploaded until you choose: **Keep both** (yours be
 `plan-copy.md`), **Replace** or **Cancel**. If someone changed a file just before you deleted or
 renamed it, Kaiju says so and leaves it. What was replaced or deleted stays in the History.
 
-You can move a single file between My files and such a project. Folders move only inside one project.
-If the file was copied but could not be removed where it was, Kaiju says it is in both places.
+Files and folders of My files go into such a project the way they go
+[into a shared folder](#add-files-from-my-files). The other way, **Move to…** takes a single file back to
+My files; if it was copied but could not be removed from the project, Kaiju says it is in both places.
+Folders of a project move only inside it.
 An empty folder holds a file named `.keep`, as in My files.
 
-The agent sees these files read-only and proposes its changes; see
-[Proposed edits](file-editor.md#review-the-agents-proposed-edit).
+The agent sees these files read-only. It proposes a change for you to review, or asks you before it
+saves files; see [The agent's changes](#the-agents-changes-to-a-project).
 
 ### Review changes
 
@@ -382,7 +390,9 @@ lives in the sandbox's own `.kaiju/` area, so it never mixes with your files: a 
 named `repos/` stays an ordinary synced folder. (Before the rename that area was `.kobe/`; each
 sandbox moved it, with any unpushed work, the first time it started on the new version.)
 
-In a project conversation an editor's agent can also propose an edit to a project file; **Accept**
+### The agent's changes to a project
+
+In a project conversation an editor's agent can propose an edit to a project file; **Accept**
 saves it to the project at once, with no checkout. Where changes are reviewed, the agent can commit a checkout itself with its
 `commit_project` tool, after your approval or a team rule allows it. See
 [Editing files](file-editor.md).
@@ -394,12 +404,14 @@ allowed saves to that folder before. See
 single text file it can also propose an edit for you to review: see
 [Review the agent's proposed edit](file-editor.md#review-the-agents-proposed-edit).
 
+### Deleting and archiving a project
+
 Deleting a project is possible only once it has no files, conversations or project memory left.
 Members may still have working copies of it: the confirmation names how many hold uncommitted
 changes, and deleting the project discards them. If someone starts more uncommitted work before
 the delete goes through, Kaiju asks again with the new count.
 
-An archived project's files are frozen: uploads, deletes, commits, reverts and accepted proposals
+An archived project's files are frozen: uploads, deletes, saves, commits, reverts and accepted proposals
 are all refused until an owner unarchives it.
 
 ### History

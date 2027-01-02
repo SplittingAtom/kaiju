@@ -1,5 +1,5 @@
-title: Shared folders have their own place in the Workspace Rail
-summary: Files the whole workspace uses have a Shared Folders section in the rail, and a page with files, history and people. If you can edit a folder, you change its files right there. Team admins and contributors create them with +.
+title: Shared folders for files the whole workspace uses
+summary: Share a folder from My Files, drag files in or start an empty one. Everyone reads it, its owners choose who edits, and new and updated files are marked. Archive it when it is done. Find them in the Workspace Rail.
 guide: files/workspaces-and-projects.md#shared-folders
 audience: member
 icon: folder

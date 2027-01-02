@@ -40,6 +40,32 @@ describe("visible", () => {
     expect(visible(`😀${at(0xe0100)}`)).toBe("😀\\u{e0100}");
   });
 
+  it.each([
+    ["Persian", "مشاهده\u200cها"],
+    ["Persian with a vowel sign", "خانه\u0650\u200cمن"],
+    ["Hindi", "क्\u200dष"],
+    ["Bengali", "র\u200d্য"],
+    ["Malayalam", "ന്\u200dറ"],
+    ["Sinhala", "ශ්\u200dරී"],
+  ])("keeps the one joiner inside a word of %s", (_what, word) => {
+    expect(visible(word)).toBe(word);
+  });
+
+  it("escapes a joiner elsewhere: doubled, at an end, in Latin or between two scripts", () => {
+    expect(visible("ه\u200c\u200cها")).toBe("ه\\u200c\\u200cها");
+    expect(visible("ها\u200c")).toBe("ها\\u200c");
+    expect(visible("\u200cها")).toBe("\\u200cها");
+    expect(visible("ه\u200c ها")).toBe("ه\\u200c ها");
+    expect(visible("pay\u200cpal")).toBe("pay\\u200cpal");
+    expect(visible("한\u200d국")).toBe("한\\u200d국");
+    expect(visible("ه\u200cक")).toBe("ه\\u200cक");
+    // Marks alone are no word: a letter of the script has to stand on each side.
+    expect(visible("pay\u0650\u200c\u0650pal")).toBe("pay\u0650\\u200c\u0650pal");
+    expect(visible("ه\u200c\u0650pal")).toBe("ه\\u200c\u0650pal");
+    expect(visible("pay\u0650\u200cه")).toBe("pay\u0650\\u200cه");
+    expect(visible("१\u200c२")).toBe("१\\u200c२");
+  });
+
   it("leaves ordinary text of other scripts as it is", () => {
     for (const text of ["café", "한국어", "日本語", "ភាសាខ្មែរ", "हिन्दी", "العربية"]) {
       expect(visible(text)).toBe(text);
