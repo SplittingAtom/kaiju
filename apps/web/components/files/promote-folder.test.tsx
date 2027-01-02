@@ -46,6 +46,10 @@ beforeEach(() => {
       [200, { projects: [wireProject("budget")] }],
       [200, { projects: [wireProject("budget"), wireProject("notes", { my_role: "owner" })] }],
     ],
+    "GET /v1/projects/from-folder/preview?path=notes": [
+      200,
+      { files: 2, files_sha256: "f".repeat(64), hidden: [], hidden_count: 0 },
+    ],
     "GET /v1/me/checkouts": [200, { checkouts: [] }],
   };
 });
@@ -110,11 +114,13 @@ describe("Promote to project… in the Files panel (PF1)", () => {
     expect(
       (within(dialog).getByRole("textbox", { name: "Project name" }) as HTMLInputElement).value,
     ).toBe("notes");
+    await screen.findByText(/files? moves?\.$/);
     await user.click(within(dialog).getByRole("button", { name: "Promote" }));
     await waitFor(() => expect(onPromoted).toHaveBeenCalledWith({ id: "p-notes", name: "Notes" }));
     expect(calls.find((c) => c.url === "/v1/projects/from-folder")?.body).toEqual({
       path: "notes",
       name: "notes",
+      files_sha256: "f".repeat(64),
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     const projects = screen.getByRole("tree", { name: "Projects" });
@@ -138,6 +144,7 @@ describe("Promote to project… in the Files panel (PF1)", () => {
     const { user, menu } = await menuOf("notes");
     await user.click(within(menu).getByRole("menuitem", { name: "Promote to project…" }));
     const dialog = await screen.findByRole("dialog", { name: "Promote notes to a project" });
+    await screen.findByText(/files? moves?\.$/);
     await user.click(within(dialog).getByRole("button", { name: "Promote" }));
     expect((await within(dialog).findByRole("alert")).textContent).toContain("storage quota");
     expect(onPromoted).not.toHaveBeenCalled();

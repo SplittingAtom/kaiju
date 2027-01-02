@@ -1,11 +1,12 @@
 "use client";
 
-import { WORKSPACE_FOLDER_PLACEHOLDER } from "@kaiju/protocol";
+import { WORKSPACE_FOLDER_PLACEHOLDER, type FolderFileMark } from "@kaiju/protocol";
 import { DownloadIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { formatBytes } from "../../lib/files/format";
 import { saveBytes } from "../../lib/files/save";
 import { cleanFolder, describeFolderError, wordedFolder } from "../../lib/folders/api";
+import { MARK_LABELS, type FolderMarks } from "../../lib/folders/changes";
 import type { Project, ProjectFile } from "../../lib/projects/api";
 import type { ApiResult } from "../../lib/api/client";
 import type { PendingUpload, SeenFile, UploadResult } from "../../lib/projects/direct-files";
@@ -20,6 +21,7 @@ import { DirectDelete, UploadTaken } from "../files/direct-dialogs";
 import { useProjectMutation } from "../projects/use-project-mutation";
 import { useCommitsApi, useDirectFiles, useProjectsApi, useRoster } from "../projects/use-projects";
 import {
+  Badge,
   Button,
   EntityPanel,
   Field,
@@ -39,6 +41,10 @@ import {
   useEntityPanel,
 } from "../ui/console";
 
+function ChangeMark({ mark }: { readonly mark: FolderFileMark | undefined }) {
+  return mark && <Badge tone="accent">{MARK_LABELS[mark]}</Badge>;
+}
+
 /** The list's heading: focus lands here when a delete empties the list. */
 const HEADING = "folder-files";
 
@@ -52,17 +58,27 @@ const isPlaceholder = (path: string) => baseName(path) === WORKSPACE_FOLDER_PLAC
 export function FolderFiles({
   folder,
   canEdit,
+  marks,
+  onRead,
 }: {
   readonly folder: Project;
   readonly canEdit: boolean;
+  /** The member's New and Updated marks (KOBE-1207). */
+  readonly marks: FolderMarks | undefined;
+  /** The files are read again after a change: so are the marks. */
+  onRead(): void;
 }) {
   const projects = useProjectsApi();
   const commits = useCommitsApi();
   const direct = useDirectFiles();
-  const { state, reload } = useResource(async () => {
+  const { state, reload: readFiles } = useResource(async () => {
     const res = await projects.files(folder.id);
     return res.ok ? { ...res, data: res.data.filter((f) => !isPlaceholder(f.path)) } : res;
   });
+  const reload = () => {
+    readFiles();
+    onRead();
+  };
   const roster = useRoster();
   const mutation = useProjectMutation();
   const picker = useRef<HTMLInputElement>(null);
@@ -239,7 +255,9 @@ export function FolderFiles({
                 <TableBody>
                   {files.map((f, index) => (
                     <TableRow key={f.id}>
-                      <TableRowHeader className="break-all">{f.path}</TableRowHeader>
+                      <TableRowHeader className="break-all">
+                        {f.path} <ChangeMark mark={marks?.get(f.path)} />
+                      </TableRowHeader>
                       <TableCell numeric>{formatBytes(f.sizeBytes)}</TableCell>
                       <TableCell>{roster.nameOf(f.addedBy)}</TableCell>
                       <TableCell>

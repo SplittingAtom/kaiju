@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry } from "../files/api";
-import { canCreateProjects, offersPromote, promoteNameProblem } from "./promote";
+import { canCreateProjects, offersPromote, nameProblem } from "./promote";
 
 const dir = (path: string, area: FileEntry["area"]): FileEntry => ({
   name: path.slice(path.lastIndexOf("/") + 1),
@@ -31,8 +31,8 @@ describe("Promote to project (PF1)", () => {
   });
 
   it("asks for a name of 1 to 100 characters (PF2)", () => {
-    expect(promoteNameProblem("Q3 report")).toBeNull();
-    expect(promoteNameProblem("   ")).toBe("Type a name for the project.");
-    expect(promoteNameProblem("x".repeat(101))).toContain("100");
+    expect(nameProblem("Q3 report", "project")).toBeNull();
+    expect(nameProblem("   ", "project")).toBe("Type a name for the project.");
+    expect(nameProblem("x".repeat(101), "project")).toContain("100");
   });
 });

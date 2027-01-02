@@ -20,12 +20,12 @@ export function offersPromote(entry: FileEntry, canCreate: boolean): boolean {
   return canCreate && entry.type === "dir" && entry.area === "workspace";
 }
 
-/** Why `name` can't name the project, or null. */
-export function promoteNameProblem(name: string): string | null {
+/** Why `name` can't name the project or shared folder, or null. */
+export function nameProblem(name: string, what: "project" | "shared folder"): string | null {
   const trimmed = name.trim();
-  if (trimmed === "") return "Type a name for the project.";
+  if (trimmed === "") return `Type a name for the ${what}.`;
   if (trimmed.length > PROMOTE_NAME_MAX) {
-    return `A project name has at most ${PROMOTE_NAME_MAX} characters.`;
+    return `A ${what} name has at most ${PROMOTE_NAME_MAX} characters.`;
   }
   return null;
 }

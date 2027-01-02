@@ -8,7 +8,12 @@
  * drop or sleep). A stream the server ended or refused is opened again after a bounded backoff,
  * unless `probe` says the page's team is no longer the active one: then it stops.
  */
-import { WORKSPACE_EVENT_TYPES, workspaceEventSchema, type WorkspaceEvent } from "@kaiju/protocol";
+import {
+  foldersRevOf,
+  WORKSPACE_EVENT_TYPES,
+  workspaceEventSchema,
+  type WorkspaceEvent,
+} from "@kaiju/protocol";
 import "../security/zod-jitless";
 import {
   browserEventSource,
@@ -21,10 +26,20 @@ import {
 export interface WorkspaceMoved {
   readonly files: boolean;
   readonly projects: boolean;
+  /**
+   * Which shared folder is attached or marked where, or a folder's name or archiving (KOBE-1209);
+   * only with `projects`.
+   */
+  readonly folders: boolean;
 }
 
 /** Waits after a change before telling listeners, so a burst is heard once (ms). */
 export const EVENTS_DEBOUNCE_MS = 400;
+/**
+ * Every open page of the Workspace hears a project change at the same moment: each waits up to this
+ * much longer, at random, before it reads (ms). Not for the member's own files.
+ */
+export const EVENTS_SPREAD_MS = 2_000;
 export const EVENTS_REOPEN_DELAYS_MS: readonly number[] = [5_000, 15_000, 30_000, 60_000];
 
 export function workspaceEventsUrl(teamId: string): string {
@@ -35,6 +50,7 @@ export interface WorkspaceEventFeedOptions {
   readonly teamId: string;
   readonly eventSource?: EventSourceFactory | undefined;
   readonly debounceMs?: number;
+  readonly spreadMs?: number | undefined;
   readonly reopenDelaysMs?: readonly number[];
   /** Before re-opening a stream the server ended: false stops the feed (team changed). */
   readonly probe?: (() => Promise<boolean>) | undefined;
@@ -44,12 +60,13 @@ export class WorkspaceEventFeed {
   readonly #teamId: string;
   readonly #factory: EventSourceFactory;
   readonly #debounceMs: number;
+  readonly #spreadMs: number;
   readonly #reopenDelays: readonly number[];
   readonly #probe: (() => Promise<boolean>) | undefined;
   readonly #listeners = new Set<(moved: WorkspaceMoved) => void>();
   #source: EventSourceLike | undefined;
   #last: WorkspaceEvent | undefined;
-  #pending: { files: boolean; projects: boolean } | undefined;
+  #pending: WorkspaceMoved | undefined;
   #notifyTimer: ReturnType<typeof setTimeout> | undefined;
   #reopenTimer: ReturnType<typeof setTimeout> | undefined;
   #attempt = 0;
@@ -60,6 +77,7 @@ export class WorkspaceEventFeed {
     this.#teamId = options.teamId;
     this.#factory = options.eventSource ?? browserEventSource;
     this.#debounceMs = options.debounceMs ?? EVENTS_DEBOUNCE_MS;
+    this.#spreadMs = options.spreadMs ?? EVENTS_SPREAD_MS;
     this.#reopenDelays = options.reopenDelaysMs ?? EVENTS_REOPEN_DELAYS_MS;
     this.#probe = options.probe;
   }
@@ -135,18 +153,26 @@ export class WorkspaceEventFeed {
     const files = last.files_rev !== now.files_rev;
     const projects = last.projects_rev !== now.projects_rev;
     if (!files && !projects) return;
+    // A server that does not say (an older one): they may have moved.
+    const was = foldersRevOf(last);
+    const folders = projects && (was === undefined || was !== foldersRevOf(now));
+    const waiting = this.#pending;
     this.#pending = {
-      files: files || (this.#pending?.files ?? false),
-      projects: projects || (this.#pending?.projects ?? false),
+      files: files || (waiting?.files ?? false),
+      projects: projects || (waiting?.projects ?? false),
+      folders: folders || (waiting?.folders ?? false),
     };
-    if (this.#notifyTimer !== undefined) return;
+    // The member's own files don't wait for the spread, and take a waiting change along.
+    if (waiting !== undefined && (waiting.files || !files)) return;
+    clearTimeout(this.#notifyTimer);
+    const wait = this.#debounceMs + (files ? 0 : Math.random() * this.#spreadMs);
     this.#notifyTimer = setTimeout(() => {
       this.#notifyTimer = undefined;
       const moved = this.#pending;
       this.#pending = undefined;
       if (moved === undefined) return;
       for (const listener of [...this.#listeners]) listener(moved);
-    }, this.#debounceMs);
+    }, wait);
   }
 
   #scheduleReopen(ms: number): void {

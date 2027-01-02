@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   and,
   eq,
@@ -17,6 +18,7 @@ import {
   MEMBER_FOLDERS_MAX,
   type AttachedFolder,
   type AttachedFolderSource,
+  type AttachToNewState,
   type FolderUsedInResponse,
 } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
@@ -296,19 +298,22 @@ export async function detachFromThread(
 /**
  * The marked folders on a conversation that starts now (AT9); `createThread` calls it for every
  * conversation a member starts. The key-share lock is the one the insert's foreign key takes; here
- * it also makes a folder being archived or deleted count as it is once that is decided.
+ * it also makes a folder being archived or deleted count as it is once that is decided. `only`: the ones
+ * of these, when the member took some off before the first message (KOBE-1209).
  */
 export async function attachMarkedFolders(
   tx: KaijuTx,
   teamId: string,
   threadId: string,
+  only?: readonly string[],
 ): Promise<void> {
+  const chosen = only === undefined ? sql`` : sql`AND id = ANY(${`{${only.join(",")}}`}::uuid[])`;
   await tx.execute(sql`
     INSERT INTO thread_attached_folders (team_id, thread_id, folder_id, source)
     SELECT f.team_id, ${threadId}::uuid, f.id, 'marked'
       FROM (SELECT team_id, id FROM projects
              WHERE team_id = ${teamId} AND attach_to_new AND kind = 'folder'
-               AND archived_at IS NULL
+               AND archived_at IS NULL ${chosen}
              ORDER BY id
                FOR KEY SHARE) f
     ON CONFLICT DO NOTHING`);
@@ -461,11 +466,30 @@ export const toAttachedFolder = (
   ...availability(folder.id, mounts),
 });
 
-/** UI5, SF8: the projects a folder is attached to. Nothing about conversations, not even a count. */
+/** What is the same while the same projects have the folder and its mark stays. */
+const useRevision = (projectIds: readonly string[], marked: boolean): string =>
+  createHash("sha256")
+    .update(JSON.stringify([[...projectIds].sort(), marked]))
+    .digest("hex");
+
+/** Used nowhere: what archiving or deleting without `confirmed_use` stands for. */
+const UNUSED = useRevision([], false);
+
+/**
+ * SF7, SF8 (KOBE-1210): whether the folder is used as the member saw it when they confirmed. `use`
+ * was read under the folder's row lock (`for update`), which attaching (`share`) and marking (`no key
+ * update`) wait for, so it holds until the change commits.
+ */
+export const confirmsUse = (use: FolderUsedInResponse, confirmed: string | undefined): boolean =>
+  use.revision === (confirmed ?? UNUSED);
+
+/**
+ * UI5, SF7, SF8: the projects a folder is attached to, and its mark. Nothing about conversations,
+ * not even a count.
+ */
 export async function folderUsedIn(
   tx: KaijuTx,
-  teamId: string,
-  folderId: string,
+  { teamId, id: folderId, attachToNew }: ProjectRow,
 ): Promise<FolderUsedInResponse> {
   const rows = await tx
     .select({ id: projects.id, name: projects.name, archivedAt: projects.archivedAt })
@@ -482,6 +506,11 @@ export async function folderUsedIn(
     )
     .orderBy(projects.name, projects.id);
   return {
+    attach_to_new: attachToNew,
+    revision: useRevision(
+      rows.map((r) => r.id),
+      attachToNew,
+    ),
     projects: rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -585,6 +614,26 @@ export async function markFolder(
     target: { projectId: id, attachToNew: true },
   });
   return undefined;
+}
+
+/** What the marked folders hold beside the limit, and this one. */
+export async function attachToNewState(
+  tx: KaijuTx,
+  { teamId, id, attachToNew }: ProjectRow,
+  limitBytes: number,
+): Promise<AttachToNewState> {
+  const marked = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.teamId, teamId), eq(projects.attachToNew, true)));
+  const ids = marked.map((f) => f.id);
+  const sizes = await folderSizes(tx, teamId, [...new Set([id, ...ids])]);
+  return {
+    marked: attachToNew,
+    size_bytes: sizes.get(id) ?? 0,
+    marked_bytes: ids.reduce((n, f) => n + (sizes.get(f) ?? 0), 0),
+    limit_bytes: limitBytes,
+  };
 }
 
 export async function unmarkFolder(tx: KaijuTx, access: ProjectAccess): Promise<void> {

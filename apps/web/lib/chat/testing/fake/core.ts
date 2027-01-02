@@ -11,6 +11,7 @@ import {
   type KaijuEventType,
 } from "@kaiju/protocol";
 import { defaultRemember } from "./approvals";
+import { FakeAttachedFolders } from "./attached-folders";
 import { FakeStore } from "./store";
 import {
   ACTIVE,
@@ -341,6 +342,7 @@ export class FakeCore extends FakeStore {
       slug: name.toLowerCase(),
       seq: 1,
       versions: [],
+      added: [],
       uploads: new Map(),
       movedTo: new Map(),
       refusals: [],
@@ -348,6 +350,8 @@ export class FakeCore extends FakeStore {
     this.directProjects.set(id, project);
     return Object.assign(project, { id });
   }
+
+  readonly attached = new FakeAttachedFolders(this);
 
   /** A shared folder (KOBE-1204): saves directly, listed apart from the projects. */
   addSharedFolder(name: string): { readonly id: string } & FakeDirectProject {

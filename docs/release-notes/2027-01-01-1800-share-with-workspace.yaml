@@ -1,0 +1,5 @@
+title: Share a folder with your workspace
+summary: Share with workspace… on a My files folder makes it a shared folder; Copy to a new shared folder… does it with a copy of a project's files. Both say first who can read and edit. For team admins and contributors.
+guide: files/workspaces-and-projects.md#share-a-folder
+audience: member
+icon: folder

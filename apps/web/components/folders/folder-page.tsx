@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { projectPermissions, type ProjectEditAccess } from "@kaiju/protocol";
 import { saveBytes } from "../../lib/files/save";
 import { wordedFolder, type FolderInput } from "../../lib/folders/api";
+import type { FolderMarks } from "../../lib/folders/changes";
 import type { Project } from "../../lib/projects/api";
 import { useTeamAccess } from "../admin/console-context";
 import { MutationStatus } from "../admin/error-notice";
@@ -29,6 +30,12 @@ import { EditAccessField, FolderForm } from "./folder-form";
 import { FolderFiles } from "./folder-files";
 import { FolderUsedIn } from "./folder-used-in";
 import { useFoldersApi } from "./use-folders";
+
+const AttachToNew = lazy(() => import("./attach-to-new").then((m) => ({ default: m.AttachToNew })));
+
+const FolderLifecycle = lazy(() =>
+  import("./folder-lifecycle").then((m) => ({ default: m.FolderLifecycle })),
+);
 
 const TABS = [
   ["files", "Files"],
@@ -75,6 +82,15 @@ export function FolderView({
     const asked = window.location.hash.slice(1);
     if (TABS.some(([id]) => id === asked)) setTab(asked);
   }, []);
+
+  // KOBE-1207: the page is open, whichever tab shows. Without an answer nothing is marked.
+  const [marks, setMarks] = useState<FolderMarks>();
+  const readMarks = useCallback(() => {
+    void api.opened(folder.id).then((res) => {
+      if (res.ok) setMarks(res.data);
+    });
+  }, [api, folder.id]);
+  useEffect(readMarks, [readMarks]);
 
   async function save(input: Partial<FolderInput>, notice: string) {
     const done = await mutation.run(
@@ -135,7 +151,12 @@ export function FolderView({
           ))}
         </TabsList>
         <TabsContent value="files">
-          <FolderFiles folder={folder} canEdit={can.edit && !archived} />
+          <FolderFiles
+            folder={folder}
+            canEdit={can.edit && !archived}
+            marks={marks}
+            onRead={readMarks}
+          />
         </TabsContent>
         <TabsContent value="history">
           <ProjectHistory project={folder} canRevert={can.revert} canRestoreFile={can.edit} />
@@ -173,7 +194,17 @@ export function FolderView({
               />
             </div>
           </Section>
+          {!archived && (
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <AttachToNew folder={folder} canManage={canManage} onChanged={onChanged} />
+            </Suspense>
+          )}
           <ProjectStorage project={folder} />
+          {can.manage && (
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <FolderLifecycle folder={folder} onChanged={onChanged} />
+            </Suspense>
+          )}
         </TabsContent>
       </Tabs>
     </>

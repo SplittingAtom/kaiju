@@ -292,6 +292,32 @@ describe("the project header menu (Workspaces FP4, KOBE-581)", () => {
     expect(items).toEqual(["Check out", "Open project page"]);
   });
 
+  it("copies a project to a new shared folder, for who can create one (KOBE-1205)", async () => {
+    fake.teamRole = "contributor";
+    const p = fake.addProject("Website");
+    Object.assign(must(fake.projects.find((x) => x.id === p)), { my_role: "reader" });
+    fake.addThread("Site");
+    must(fake.threads.get([...fake.threads.keys()].at(-1) ?? "")).project_id = p;
+    const { user, dialog } = await openOn();
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Actions for project Website" }, WAIT),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Copy to a new shared folder…" }, WAIT),
+    );
+    const form = within(
+      await screen.findByRole("dialog", { name: "Copy Website to a new shared folder" }, WAIT),
+    );
+    const name = form.getByRole("textbox", { name: "Shared folder name" });
+    await user.clear(name);
+    await user.type(name, "Shared site");
+    await user.click(form.getByRole("button", { name: "Copy" }));
+    await waitFor(
+      () => expect(fake.projects.at(-1)).toMatchObject({ name: "Shared site", kind: "folder" }),
+      WAIT,
+    );
+  });
+
   it("offers no work to a reader", async () => {
     const p = fake.addProject("Website");
     Object.assign(must(fake.projects.find((x) => x.id === p)), { my_role: "reader" });

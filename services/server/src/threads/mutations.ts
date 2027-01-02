@@ -78,6 +78,8 @@ export async function createThread(
     forkedFrom?: { readonly threadId: string; readonly entryId: string };
     /** The team folder to start in (KOBE-534, TF9: a fork starts in its source's folder). */
     folderId?: string | null;
+    /** Of the marked folders only these (KOBE-1209); absent: all of them. */
+    markedFolderIds?: readonly string[] | undefined;
   },
 ): Promise<ThreadSummary> {
   const {
@@ -89,6 +91,7 @@ export async function createThread(
     skillDraftId,
     skillEvalRunId,
     agentScenarioRunId,
+    markedFolderIds,
     ...rest
   } = input;
   const [row] = await tx
@@ -114,7 +117,7 @@ export async function createThread(
   // AT9 (KOBE-1208): every conversation a member starts, test chats too. Not a schedule's run, and
   // not an eval, whose result must not depend on the Workspace's folders.
   if (rest.scheduleId === undefined && !row.skillEval) {
-    await attachMarkedFolders(tx, input.teamId, row.id);
+    await attachMarkedFolders(tx, input.teamId, row.id, markedFolderIds);
   }
   return toSummary(row);
 }

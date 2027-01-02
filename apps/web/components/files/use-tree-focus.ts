@@ -3,7 +3,27 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { TreeFocus } from "./file-tree";
 
-type Which = "projects" | "folders" | "mine";
+export type Which = "projects" | "folders" | "mine";
+
+export interface FocusRequest {
+  readonly path: string;
+  readonly seq: number;
+  /** The tree the member was in, or the one asked for. */
+  readonly from: Which;
+}
+
+/**
+ * The request as one tree gets it. A shared folder's rows are in two trees when a project has it
+ * attached (KOBE-1209): the focus stays in the one the member was in.
+ */
+export function requestFor(
+  tree: Which,
+  request: FocusRequest | null,
+  isShared: (path: string) => boolean,
+): FocusRequest | null {
+  if (request === null || !isShared(request.path)) return request;
+  return tree === (request.from === "projects" ? "projects" : "folders") ? request : null;
+}
 
 /**
  * Focus across the rail's trees (Projects, Shared Folders, My files). Trees report focus; only the one
@@ -12,7 +32,7 @@ type Which = "projects" | "folders" | "mine";
  */
 export function useTreeFocus() {
   const [focus, setFocus] = useState<TreeFocus>({ path: null, folder: "" });
-  const [focusRequest, setFocusRequest] = useState<{ path: string; seq: number } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const focusSource = useRef<Which>("mine");
   const lastFocus = useRef<Record<Which, TreeFocus>>({
     projects: { path: null, folder: "" },
@@ -32,7 +52,12 @@ export function useTreeFocus() {
     setFocus(lastFocus.current[which]);
   };
   const focusRow = useCallback(
-    (path: string) => setFocusRequest((prev) => ({ path, seq: (prev?.seq ?? 0) + 1 })),
+    (path: string, tree?: Which) =>
+      setFocusRequest((prev) => ({
+        path,
+        seq: (prev?.seq ?? 0) + 1,
+        from: tree ?? focusSource.current,
+      })),
     [],
   );
   return { focus, focusRequest, focusFrom, enterTree, focusRow };

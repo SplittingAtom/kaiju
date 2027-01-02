@@ -20,7 +20,7 @@ const ROOT = "projects/notes";
 const enc = (s: string) => new TextEncoder().encode(s);
 const sha = (s: string) => sha256Hex(enc(s));
 let fake: FakeKaiju;
-let project: FakeDirectProject;
+let project: { readonly id: string } & FakeDirectProject;
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -267,25 +267,28 @@ describe("nothing of someone else's is lost", () => {
     await waitFor(() => expect(question.contains(document.activeElement)).toBe(true));
   });
 
-  it("a file moved in that can't be deleted here says it is in both places, and shows both", async () => {
-    fake.workspaceFiles.set("todo.md", enc("mine"));
+  it("a file moved out that can't be deleted there says it is in both places, and shows both", async () => {
     const user = await mount();
     fake.failNext.set(
-      "DELETE /v1/workspace/files",
+      `POST /v1/projects/${project.id}/save`,
       Response.json({ code: "internal", message: "Something went wrong." }, { status: 500 }),
     );
-    const mine = within(screen.getByRole("tree", { name: "My files" }));
-    const todo = await mine.findByRole("treeitem", { name: "todo.md" });
-    await user.click(within(todo).getByRole("button", { name: "Actions for todo.md" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Move to…" }));
-    const dialog = await screen.findByRole("dialog", { name: /Move todo\.md/ });
-    await user.click(within(dialog).getByRole("radio", { name: ROOT }));
+    // The fake has no upload to My files of its own.
+    fake.failNext.set(
+      "POST /v1/workspace/files",
+      Response.json({ name: "plan.md", path: "plan.md", type: "file" }, { status: 201 }),
+    );
+    await choose("plan.md", "Move to…");
+    fake.workspaceFiles.set("plan.md", enc("plan"));
+    const dialog = await screen.findByRole("dialog", { name: /Move plan\.md/ });
+    await user.click(within(dialog).getByRole("radio", { name: "My files (top level)" }));
     await user.click(within(dialog).getByRole("button", { name: "Move here" }));
     expect(
-      await screen.findByText(/todo\.md was copied there, but .*so it also stays here/),
+      await screen.findByText(/plan\.md was copied there, but .*so it also stays here/),
     ).toBeTruthy();
-    expect(await row("todo.md")).toBeTruthy();
-    expect([live("todo.md"), fake.workspaceFiles.has("todo.md")]).toEqual(["mine", true]);
+    const mine = within(screen.getByRole("tree", { name: "My files" }));
+    expect(await mine.findByRole("treeitem", { name: "plan.md" })).toBeTruthy();
+    expect([live("plan.md"), fake.workspaceFiles.has("plan.md")]).toEqual(["plan", true]);
   });
 
   it("a rename onto a taken name says so and changes nothing", async () => {

@@ -14,7 +14,7 @@ export const projectsAreas: readonly CatalogArea[] = [
         "get",
         "/v1/projects",
         "List the projects the member can see",
-        "Shared folders are left out; `kind=folder` lists only them.",
+        "Shared folders are left out; `kind=folder` lists only them, with `changed_files` (how many files are marked New and Updated for the caller) where any is.",
       ],
       [
         "post",
@@ -26,14 +26,14 @@ export const projectsAreas: readonly CatalogArea[] = [
         "delete",
         "/v1/projects/{id}",
         "Delete a project",
-        "Answers 204. Query `confirmed_uncommitted` (absent = 0): how many working copies with uncommitted changes the caller agreed to discard; when more hold such changes now, 409 `uncommitted_work` with `uncommitted_working_copies`, to confirm again.",
+        "Answers 204. Query `confirmed_uncommitted` (absent = 0): how many working copies with uncommitted changes the caller agreed to discard; when more hold such changes now, 409 `uncommitted_work` with `uncommitted_working_copies`, to confirm again. A shared folder must be empty too, and not by an agent (403 `member_session_required`). `confirmed_use` is the `revision` of `used-in` the caller saw: when projects have it, or it attaches to new conversations, otherwise than that (absent: at all), 409 `folder_use_changed` with `used_in`. Under a legal hold 409 `forbidden`.",
       ],
       ["get", "/v1/projects/{id}", "Read one project"],
       [
         "patch",
         "/v1/projects/{id}",
         "Change a project's fields",
-        "Project managers. `save_mode` and, for a shared folder, `edit_access`: switching to `direct` while working copies hold uncommitted changes is 409 `uncommitted_work` (the message names the members, `user_ids` lists them). It first asks their running sandboxes to sync and waits up to 10 seconds; while an edit may not have synced yet it is 409 `unsynced_work`, naming them the same way. A shared folder and a Repo keep their save mode (409 `save_mode_fixed`).",
+        "Project managers. `save_mode` and, for a shared folder, `edit_access`: switching to `direct` while working copies hold uncommitted changes is 409 `uncommitted_work` (the message names the members, `user_ids` lists them). It first asks their running sandboxes to sync and waits up to 10 seconds; while an edit may not have synced yet it is 409 `unsynced_work`, naming them the same way. A shared folder and a Repo keep their save mode (409 `save_mode_fixed`). A shared folder is changed by a member in Kaiju itself (403 `member_session_required` for an agent). Archiving one takes `confirmed_use`, the `revision` of `used-in` the caller saw: 409 `folder_use_changed` with `used_in` when it is used otherwise by now. It stays attached where it is, read-only, and no longer attaches to new conversations, also after it is unarchived. While archived only `archived: false` changes it (409 `archived`).",
       ],
       ["get", "/v1/projects/{id}/files", "List a project's files"],
       [
@@ -78,6 +78,12 @@ export const projectsAreas: readonly CatalogArea[] = [
         "Project editors. Answers the project's folders.",
       ],
       [
+        "get",
+        "/v1/projects/{id}/attach-to-new",
+        "How much room the folders for new conversations take",
+        "Every member. This folder's size, all marked folders together, and the limit.",
+      ],
+      [
         "put",
         "/v1/projects/{id}/attach-to-new",
         "Attach a shared folder to every new conversation",
@@ -93,7 +99,19 @@ export const projectsAreas: readonly CatalogArea[] = [
         "get",
         "/v1/projects/{id}/used-in",
         "List the projects a shared folder is attached to",
-        "Projects only: conversations are private to their owners and never counted or named.",
+        "Projects only: conversations are private to their owners and never counted or named. `revision` names the answer, to confirm archiving or deleting the folder.",
+      ],
+      [
+        "get",
+        "/v1/projects/{id}/changes",
+        "List what is new or updated in a shared folder for the caller",
+        "Files added or changed since the caller last opened the folder, without their own saves. Empty until they first open it. Changes nothing. Never for an agent (403 `member_session_required`); 404 for a project.",
+      ],
+      [
+        "post",
+        "/v1/projects/{id}/opened",
+        "Record that the caller opened a shared folder",
+        "Answers what is new or updated, as `GET /v1/projects/{id}/changes` does. Those marks stay for 30 minutes after the folder was opened; opening it again meanwhile changes nothing. Only the caller's own marks follow from it: nobody else can read it. Never for an agent (403 `member_session_required`).",
       ],
       [
         "get",

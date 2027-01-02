@@ -188,7 +188,7 @@ describe("the Shared Folders section (ac-1)", () => {
     expect(navigate).toHaveBeenCalledWith("/me/folders/p-brand");
   });
 
-  it("refuses files dropped from the computer with a reason", async () => {
+  it("refuses files dropped from the computer on a folder the member can only read", async () => {
     const { calls } = mount();
     const csv = new File(["a"], "a.csv");
     const dataTransfer = {
@@ -201,18 +201,13 @@ describe("the Shared Folders section (ac-1)", () => {
     };
     fireEvent.drop(await row("Legal plan"), { dataTransfer });
     expect(screen.getByText("You can read this folder, not change it.")).toBeTruthy();
-    fireEvent.drop(await row("Brand plan"), { dataTransfer });
-    expect(
-      screen.getByText("Files can't be dropped on Brand plan yet: select it, then use Upload."),
-    ).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.url === "/v1/workspace/files")).toBe(false);
   });
 
   it("shows one line, Share a folder, when there is none", async () => {
     routes[FOLDERS] = [200, { projects: [] }];
     mount();
-    const link = await screen.findByRole("link", { name: "Share a folder" });
-    expect(link.getAttribute("href")).toBe("/me/folders#new");
+    await screen.findByRole("button", { name: "Share a folder" });
     expect(screen.getByTestId("folders").textContent).toBe("Share a folder");
   });
 
@@ -220,7 +215,7 @@ describe("the Shared Folders section (ac-1)", () => {
     routes[FOLDERS] = [200, { projects: [] }];
     mount(false);
     expect(await screen.findByText("No shared folders yet.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Share a folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share a folder" })).toBeNull();
   });
 
   it("keeps the projects when the folders can't be read, and reads them again on request", async () => {
@@ -229,7 +224,7 @@ describe("the Shared Folders section (ac-1)", () => {
     routes[FOLDERS] = [500, { code: "internal", message: "down" }];
     mount();
     expect(await screen.findByText(/The shared folders could not be read/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Share a folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share a folder" })).toBeNull();
     expect(
       await within(screen.getByRole("tree", { name: "Projects" })).findByRole("treeitem", {
         name: "Budget plan",
@@ -240,5 +235,100 @@ describe("the Shared Folders section (ac-1)", () => {
       .setup()
       .click(within(screen.getByTestId("folders")).getByRole("button", { name: "Try again" }));
     expect(await row("Brand plan")).toBeTruthy();
+  });
+});
+
+describe("New and Updated marks (KOBE-1207)", () => {
+  const LEGAL = "projects/p-legal";
+  const opened = (calls: { method: string; url: string }[]) =>
+    calls.filter((c) => c.method === "POST" && c.url.endsWith("/opened"));
+  const read = (calls: { method: string; url: string }[]) =>
+    calls.filter((c) => c.url.endsWith("/changes"));
+  const described = (el: HTMLElement) =>
+    document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
+  const marked = {
+    files: [
+      { path: "terms.md", mark: "updated" },
+      { path: "drafts/one.md", mark: "new" },
+    ],
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    routes = {
+      ...routes,
+      [FOLDERS]: [
+        200,
+        {
+          projects: [
+            wireFolder("brand", { my_role: "editor" }),
+            wireFolder("legal", { my_role: "reader", changed_files: { new: 1, updated: 1 } }),
+          ],
+        },
+      ],
+      [`GET /v1/${LEGAL}/files`]: [
+        200,
+        { files: [headFile("terms.md"), headFile("old.md"), headFile("drafts/one.md")] },
+      ],
+      [`GET /v1/${LEGAL}/changes`]: [200, marked],
+      [`POST /v1/${LEGAL}/opened`]: [200, marked],
+      "POST /v1/projects/p-brand/opened": [200, { files: [] }],
+    };
+  });
+
+  it("opening a folder records it once and marks its files, in words", async () => {
+    const { calls, view } = mount();
+    const user = userEvent.setup();
+    const legal = await row("Legal plan");
+    expect(within(legal).getByText("2 changed")).toBeTruthy();
+    expect(described(legal)).toContain("1 new file, 1 updated file");
+    expect(described(await row("Brand plan"))).not.toContain("file");
+    expect(opened(calls)).toEqual([]);
+
+    await user.click(legal);
+    const terms = await row("terms.md");
+    expect(await within(terms).findByText("Updated")).toBeTruthy();
+    expect(described(terms)).toMatch(/Updated, read-only/);
+    expect(within(await row("old.md")).queryByText(/New|Updated/)).toBeNull();
+    expect(within(await row("drafts")).getByText("1 new")).toBeTruthy();
+    await user.click(await row("drafts"));
+    expect(within(await row("one.md")).getByText("New")).toBeTruthy();
+    expect(opened(calls)).toHaveLength(1);
+    expect(read(calls)).toEqual([]);
+
+    // Closing it is not opening it.
+    await user.click(await row("Legal plan"));
+    expect(opened(calls)).toHaveLength(1);
+    await expectNoAxeViolations(view.container);
+  });
+
+  it("a folder that is open from before shows its marks without a visit; opening a file is one", async () => {
+    const first = mount();
+    const user = userEvent.setup();
+    await user.click(await row("Legal plan"));
+    await row("terms.md");
+    first.view.unmount();
+    onOpenFile.mockClear();
+
+    const { calls } = mount();
+    const terms = await row("terms.md");
+    expect(await within(terms).findByText("Updated")).toBeTruthy();
+    expect(opened(calls)).toEqual([]);
+    expect(read(calls)).toHaveLength(1);
+    await user.click(terms);
+    expect(opened(calls)).toHaveLength(1);
+    expect(onOpenFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing for an open folder without changes, and works when marks can't be read", async () => {
+    routes["POST /v1/projects/p-brand/opened"] = [500, { code: "internal", message: "no" }];
+    const first = mount();
+    const user = userEvent.setup();
+    await user.click(await row("Brand plan"));
+    expect(await row("logo.md")).toBeTruthy();
+    first.view.unmount();
+    const { calls } = mount();
+    await row("logo.md");
+    expect([...read(calls), ...opened(calls)]).toEqual([]);
   });
 });

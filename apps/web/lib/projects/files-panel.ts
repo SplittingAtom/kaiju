@@ -5,8 +5,8 @@
  */
 import { WORKSPACE_FOLDER_PLACEHOLDER } from "@kaiju/protocol";
 import type { FileEntry } from "../files/api";
-import { joinPath } from "../files/tree";
-import type { TreeRow } from "../files/tree";
+import { joinPath, splitProjectRows, visibleRows } from "../files/tree";
+import type { FolderLoad, TreeRow } from "../files/tree";
 import type { Project, ProjectFile } from "./api";
 import { PROJECTS_FOLDER } from "./workspace";
 
@@ -74,6 +74,8 @@ export function headListing(
 }
 
 export interface ShapeInput {
+  /** The rows are chosen already: archived ones among them stay (a conversation's folder, SF7). */
+  readonly chosen?: boolean;
   /** Display name by slug. */
   readonly projects: ReadonlyMap<string, Project>;
   /** The active project's slug, or undefined. */
@@ -110,7 +112,7 @@ export function shapeProjectRows(rows: readonly TreeRow[], input: ShapeInput): S
     else groups.get(slug)?.push(row);
   }
   const live = [...groups.keys()].filter(
-    (slug) => (input.projects.get(slug)?.archivedAt ?? null) === null,
+    (slug) => input.chosen === true || (input.projects.get(slug)?.archivedAt ?? null) === null,
   );
   const nameOf = (slug: string) => input.projects.get(slug)?.name ?? slug;
   const needle = input.filter.trim().toLowerCase();
@@ -150,4 +152,75 @@ export function shapeProjectRows(rows: readonly TreeRow[], input: ShapeInput): S
     }
   });
   return { rows: out, total: live.length, hidden };
+}
+
+/**
+ * The rows of shared folders by slug, each folder at level 1 with its open files below it
+ * (KOBE-1204): listed like projects, whether or not the member's sandbox has them.
+ */
+export function sharedFolderRows(
+  folders: readonly Pick<Project, "slug" | "updatedAt">[],
+  tree: {
+    readonly folders: ReadonlyMap<string, FolderLoad>;
+    readonly expanded: ReadonlySet<string>;
+    readonly limits: ReadonlyMap<string, number>;
+  },
+): readonly TreeRow[] {
+  const listed = (entries: readonly FileEntry[]): FolderLoad => ({
+    entries,
+    nextCursor: null,
+    loading: false,
+    error: null,
+  });
+  const loaded = new Map(tree.folders);
+  const root = unmountedProjectEntry({ slug: "", updatedAt: "" });
+  loaded.set("", listed([{ ...root, name: PROJECTS_FOLDER, path: PROJECTS_FOLDER }]));
+  loaded.set(PROJECTS_FOLDER, listed(folders.map(unmountedProjectEntry)));
+  return splitProjectRows(
+    visibleRows(loaded, new Set([...tree.expanded, PROJECTS_FOLDER]), tree.limits),
+  ).projects;
+}
+
+/**
+ * Each open project with the shared folders attached to it after its own files (KOBE-1209, AT1):
+ * links, since a folder's rows are those of the Shared Folders section, one level down.
+ */
+export function withAttachedFolders(
+  rows: readonly TreeRow[],
+  attached: ReadonlyMap<string, readonly Pick<Project, "slug" | "updatedAt">[]>,
+  tree: Parameters<typeof sharedFolderRows>[1],
+): readonly TreeRow[] {
+  if (attached.size === 0) return rows;
+  const out: TreeRow[] = [];
+  const links = (slug: string | undefined) => {
+    const folders = slug === undefined ? [] : (attached.get(slug) ?? []);
+    if (slug === undefined || folders.length === 0) return;
+    // The project's own top rows count the links too (aria-setsize).
+    let own = 0;
+    for (let i = out.length - 1; i >= 0; i -= 1) {
+      const row = out[i];
+      if (row === undefined || row.level === 1) break;
+      if (row.kind !== "entry" || row.level !== 2) continue;
+      own = Math.max(own, row.setsize);
+      out[i] = { ...row, setsize: row.setsize + folders.length };
+    }
+    for (const row of sharedFolderRows(folders, tree)) {
+      const link = { ...row, level: row.level + 1, via: slug };
+      out.push(
+        link.kind === "entry" && row.level === 1
+          ? { ...link, posinset: own + link.posinset, setsize: own + folders.length }
+          : link,
+      );
+    }
+  };
+  let open: string | undefined;
+  for (const row of rows) {
+    if (row.kind === "entry" && row.level === 1) {
+      links(open);
+      open = row.expanded ? slugOfRow(row) : undefined;
+    }
+    out.push(row);
+  }
+  links(open);
+  return out;
 }

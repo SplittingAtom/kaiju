@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { workspaceEventSchema, type WorkspaceEvent } from "@kaiju/protocol";
+import { foldersRevOf, workspaceEventSchema, type WorkspaceEvent } from "@kaiju/protocol";
 import { CAPABILITY_WORKSPACE_SYNC_NOW } from "@kaiju/protocol/sandbox-wire";
 import { withTeam } from "@kaiju/db";
 import { createApp } from "../app.js";
@@ -315,6 +315,42 @@ describe("GET /v1/workspace/events (KOBE-599)", () => {
       expect([res.status, res.json.save_mode]).toEqual([200, mode]);
       expect(await panel.within()).toMatchObject({ event: "workspace.changed" });
     }
+    await panel.reader.cancel();
+  });
+
+  it("moves for every member when a folder is attached, detached or marked (KOBE-1209)", async () => {
+    const w = await world();
+    await fx.activate(w.alice, w.team);
+    const alice = browserFor(w.alice, w.team);
+    const make = async (body: Record<string, unknown>) =>
+      (await alice.post("/v1/projects", body)).json.id as string;
+    const project = await make({ name: "Japan" });
+    const folder = await make({ name: "Research", kind: "folder" });
+    const panel = await events(w.bob, w.team);
+    const next = async (event: string) => {
+      const heard = await panel.within();
+      if (heard === "none" || heard === undefined) throw new Error("nothing heard");
+      expect(heard).toMatchObject({ event });
+      return foldersRevOf(heard.data);
+    };
+    let folders = await next("workspace.state");
+    const attached = `/v1/projects/${project}/folders/${folder}`;
+    const mark = `/v1/projects/${folder}/attach-to-new`;
+    for (const change of [
+      () => alice.put(attached, {}),
+      () => alice.delete(attached),
+      () => alice.put(mark, {}),
+      () => alice.delete(mark),
+    ]) {
+      expect((await change()).status).toBe(200);
+      const now = await next("workspace.changed");
+      expect(now).not.toBe(folders);
+      folders = now;
+    }
+    // Another change of a project leaves the part about the folders as it was.
+    const switched = await alice.patch(`/v1/projects/${project}`, { save_mode: "review" });
+    expect(switched.status).toBe(200);
+    expect(await next("workspace.changed")).toBe(folders);
     await panel.reader.cancel();
   });
 

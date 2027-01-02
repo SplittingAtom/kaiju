@@ -21,6 +21,7 @@ it("reads the projects again when the Workspace's projects changed", async () =>
   const fake = new FakeKaiju();
   fake.addDirectProject("Notes");
   const events = new WorkspaceEventFeed({
+    spreadMs: 0,
     teamId: fake.teamId,
     eventSource: () => fake.workspaceEvents.connect(),
     debounceMs: 0,

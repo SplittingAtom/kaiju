@@ -299,6 +299,14 @@ export const projectCommits = pgTable(
     authorKind: text().$type<ProjectCommitAuthorKind>().notNull(),
     threadId: uuid(),
     runId: uuid(),
+    /**
+     * The agent that saved it, as it was called then (KOBE-1207, UI8); null for a member's own
+     * version, for one from before this column and for a personal agent, whose name is its owner's.
+     * Kept here because thread_id and run_id go with the conversation.
+     */
+    agentName: text(),
+    /** Saved by an agent in a scheduled run. */
+    bySchedule: boolean().notNull().default(false),
     message: text().notNull(),
     fileCount: integer().notNull(),
     bytes: bigint({ mode: "number" }).notNull(),
@@ -329,6 +337,11 @@ export const projectCommits = pgTable(
     check("project_commits_seq", sql`${t.seq} >= 1`),
     check("project_commits_parent", sql`${t.parentId} IS DISTINCT FROM ${t.id}`),
     check("project_commits_author_kind", sql`${t.authorKind} IN ('user', 'agent')`),
+    check(
+      "project_commits_agent",
+      sql`${t.authorKind} = 'agent' OR (${t.agentName} IS NULL AND NOT ${t.bySchedule})`,
+    ),
+    check("project_commits_agent_name", sql`char_length(${t.agentName}) BETWEEN 1 AND 200`),
     check(
       "project_commits_message",
       sql`char_length(btrim(${t.message})) BETWEEN 1 AND ${sql.raw(String(PROJECT_COMMIT_MESSAGE_MAX))}`,

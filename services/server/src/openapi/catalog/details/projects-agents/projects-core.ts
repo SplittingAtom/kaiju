@@ -2,6 +2,8 @@ import {
   addProjectMemberRequestSchema,
   attachedFoldersResponseSchema,
   attachToNewRequestSchema,
+  folderChangesResponseSchema,
+  attachToNewStateSchema,
   folderUsedInResponseSchema,
   createProjectRequestSchema,
   importProjectFileRequestSchema,
@@ -37,6 +39,7 @@ import { named, type CatalogDetail } from "../../build.js";
 // ------------------------------------------------------------------------------------ Projects
 
 const Project = named("Project", projectSchema);
+const FolderChanges = named("FolderChanges", folderChangesResponseSchema);
 
 const AttachedFolders = named("AttachedFolders", attachedFoldersResponseSchema);
 
@@ -213,6 +216,11 @@ export const projectsCoreDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404", "409", "422"],
   },
 
+  "get /v1/projects/{id}/attach-to-new": {
+    response: named("AttachToNewState", attachToNewStateSchema),
+    errors: ["404", "422"],
+  },
+
   "put /v1/projects/{id}/attach-to-new": {
     body: named("AttachToNewBody", attachToNewRequestSchema),
     response: Project,
@@ -225,6 +233,10 @@ export const projectsCoreDetails: Readonly<Record<string, CatalogDetail>> = {
     response: named("FolderUsedIn", folderUsedInResponseSchema),
     errors: ["404", "422"],
   },
+
+  "get /v1/projects/{id}/changes": { response: FolderChanges, errors: ["404"] },
+
+  "post /v1/projects/{id}/opened": { body: null, response: FolderChanges, errors: ["404"] },
 
   "get /v1/projects/no-owner": {
     query: {

@@ -163,8 +163,8 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
   it("describes exactly the project commit, checkout and storage routes (KOBE-579)", () => {
     const wildcard = (op: string) => op.replace(/\/\*$/, "/{path}");
     const ours = (op: string) =>
-      ["checkout", "commit", "/download", "{id}/uploads", "{id}/save"].some((word) =>
-        op.includes(word),
+      ["checkout", "commit", "/download", "{id}/uploads", "{id}/save", "add-from-my-files"].some(
+        (word) => op.includes(word),
       );
     expect(documented("/v1/projects").filter(ours)).toEqual(
       mountedOperations("/v1/projects", projectCommitRoutes(fakeDeps)).map(wildcard).sort(),
@@ -188,12 +188,18 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
     );
   });
 
-  it("describes exactly the promote-folder route (KOBE-586)", () => {
-    expect(documented("/v1/projects/from-folder")).toEqual(
+  it("describes exactly the promote-folder and copy-to-folder routes (KOBE-586, KOBE-1205)", () => {
+    const ours = (op: string) => /\/(from|copy-to)-folder(\/preview)?$/.test(op);
+    expect(documented("/v1/projects").filter(ours)).toEqual(
       mountedOperations("/v1/projects", projectFromFolderRoutes(fakeDeps)),
     );
     const schemas = (doc.components as { schemas: Record<string, { properties: object }> }).schemas;
-    expect(Object.keys(schemas.PromoteFolderBody?.properties ?? {})).toEqual(["path", "name"]);
+    expect(Object.keys(schemas.PromoteFolderBody?.properties ?? {})).toEqual([
+      "path",
+      "name",
+      "kind",
+      "files_sha256",
+    ]);
   });
 
   it("documents the semantic memory item, import/export and steward contract (KOBE-377)", () => {

@@ -66,9 +66,11 @@ or close it:
 - **Projects**: the Workspace's projects, with how many there are. **Manage projects** (the gear
   in the header) opens the projects page; **New project** (the **+**) opens its form.
 - **Shared Folders**: the folders the whole Workspace uses, with how many there are. Open a folder
-  to see its files, and to change them if you can edit it. **Manage shared folders** (the gear) opens their page and **New shared folder**
-  (the **+**) its form; without any folder the section shows **Share a folder**, which opens the
-  form too. See [Shared folders](../files/workspaces-and-projects.md#shared-folders). In both
+  to see its files, and to change them if you can edit it; its **⋯** menu attaches it to the
+  conversation. Files that are [new or updated](../files/workspaces-and-projects.md#new-and-updated-files)
+  since you last opened it are marked. An archived folder is listed only while the conversation has it. A project's own shared folders also show inside the project. **Manage shared folders** (the gear) opens their page and **New shared folder**
+  (the **+**) its form; without any folder the section shows **Share a folder**, which turns one
+  of your folders into a shared one or creates an empty one. See [Shared folders](../files/workspaces-and-projects.md#shared-folders). In both
   sections the **+** shows only for team admins and contributors, who can create them.
 - **My Files**: your own files. **New folder**, **Upload** and **Refresh files** are in the header.
   **New folder** opens a name field above your files and creates the folder in the folder you are

@@ -25,18 +25,18 @@ export const THREADS_EVENT_DOCS = {
   },
   "project.committed": {
     fields:
-      "`projectId`, `commitId`, `seq`, `authorKind` (user, agent), `threadId?`, `runId?`, `source?` (proposal), `proposalId?`, `approvalId?`, `ruleId?`, `ruleScope?` (user, team: what allowed an agent to save shared files, KOBE-1212), `added`, `modified`, `deleted`, `fileCount`, `bytes`",
+      "`projectId`, `commitId`, `seq`, `authorKind` (user, agent), `threadId?`, `runId?`, `source?` (proposal; my_files: added from the member's My files, KOBE-1206), `proposalId?`, `approvalId?`, `ruleId?`, `ruleScope?` (user, team: what allowed an agent to save shared files, KOBE-1212), `added`, `modified`, `deleted`, `fileCount`, `bytes`",
     when: "A commit became the project head (CM5, CM6; an accepted agent proposal, KOBE-591); never paths, names, messages or content",
   },
   "project.created": {
     fields:
-      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
+      "`projectId`; a shared folder's row also `kind` (folder) and `editAccess` (contributors, chosen) (KOBE-1201), and `from` (my_files: shared from the member's My files, project: copied from `sourceProjectId`) when it was not made empty (KOBE-1205); rows before KOBE-587 also carry `visibility` (workspace, restricted), rows before KOBE-577 `membersMode`",
     when: "Project or shared folder created (D23, KOBE-161); never its name or instructions",
   },
   "project.deleted": {
     fields:
-      "`projectId`, `workingCopies`, `uncommittedWorkingCopies` (KOBE-780; absent on older rows)",
-    when: "Project deleted (refused while threads, memory or files remain)",
+      "`projectId`, `workingCopies`, `uncommittedWorkingCopies` (KOBE-780; absent on older rows); a shared folder's row also `kind` (folder) and `attachedProjects` (KOBE-1210)",
+    when: "Project or shared folder deleted (refused while threads, memory or files remain)",
   },
   "project.edit_access_changed": {
     fields: "`projectId`, `from`, `to` (contributors, chosen)",
@@ -96,7 +96,8 @@ export const THREADS_EVENT_DOCS = {
     when: "A team admin changed the workspace storage settings (GV2, GV3, MT3; KOBE-579): the values in force afterwards",
   },
   "project.updated": {
-    fields: "`projectId`, `fields` (names of the changed settings)",
+    fields:
+      "`projectId`, `fields` (names of the changed settings), `archived?` (when it was archived: true, or came back: false; KOBE-1210)",
     when: "Project settings changed; values (instructions, description) are not audited",
   },
   "project.visibility_changed": {

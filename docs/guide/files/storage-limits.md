@@ -51,7 +51,9 @@ Projects are shared and versioned, so their limits are tighter than My files:
   (`<name>.conflict-<time>`) cannot be committed.
 
 A My files folder with a file over 50 MiB, more than 500 files, or a path that would be too long in
-the project, cannot be promoted to a project as it is. A file added before the path rule whose path
+the project, cannot be promoted to a project as it is. A folder you
+[share with the workspace](workspaces-and-projects.md#share-a-folder), or a project you copy to a
+shared folder, can have up to 1,000 files. A file added before the path rule whose path
 is too long is marked "Path too long" in the project's **Files**: it does not appear in members'
 files until an editor deletes it and adds it again with a shorter folder or name. Older versions of a project's files count against the workspace's storage until the
 history that holds them is dropped.
@@ -67,7 +69,8 @@ workspace's storage quota. See [The composer](../chat/composer.md).
 Everything above adds up against two limits for the whole workspace (your team):
 
 - **Storage quota: 50 GiB.** Attachments, the backed-up copy of every member's My files and every
-  project's files and history count towards it.
+  project's files and history count towards it. So do uploads that are not saved yet, until they are
+  saved or, after a few hours, deleted; **Storage and history** shows a team admin how much that is.
 - **Object budget: 2,000,000 stored objects** across the same places. A team admin can change it
   under **Workspace settings → Storage and history**.
 

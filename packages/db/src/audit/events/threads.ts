@@ -160,18 +160,28 @@ export const THREADS_EVENTS = {
     /** KOBE-1201: a shared folder; both absent for a project. */
     kind: z.enum(["folder"]).optional(),
     editAccess: z.enum(PROJECT_EDIT_ACCESS_VALUES).optional(),
+    /** KOBE-1205: Share with workspace (my_files) or a project's copy; absent when made empty. */
+    from: z.enum(["my_files", "project"]).optional(),
+    sourceProjectId: id.optional(),
   }),
-  /** `fields` lists which settings changed (names, not values). */
-  "project.updated": event("team", { projectId: id, fields: z.array(z.string().max(40)).max(10) }),
+  /** `fields` lists which settings changed (names, not values); `archived` when that did (KOBE-1210). */
+  "project.updated": event("team", {
+    projectId: id,
+    fields: z.array(z.string().max(40)).max(10),
+    archived: z.boolean().optional(),
+  }),
   /**
    * KOBE-780: `workingCopies` = the checkouts the delete ended (each also audited as
    * `project.checkout_discarded {reason: project_deleted}`), `uncommittedWorkingCopies` = those
-   * holding changes that were never committed. Both absent on older rows.
+   * holding changes that were never committed. Both absent on older rows. A shared folder's row
+   * has `kind` and how many projects it was attached to (KOBE-1210).
    */
   "project.deleted": event("team", {
     projectId: id,
     workingCopies: count.optional(),
     uncommittedWorkingCopies: count.optional(),
+    kind: z.enum(["folder"]).optional(),
+    attachedProjects: count.optional(),
   }),
   "project.member_added": event("team", { projectId: id, userId: id, role: projectRole }),
   "project.member_removed": event("team", { projectId: id, userId: id }),
@@ -269,6 +279,7 @@ export const THREADS_EVENTS = {
    * proposal (KOBE-591, PE4: `source: "proposal"` with its `proposalId`, author the accepting member).
    * An agent's save of shared files names what allowed it (KOBE-1212): the member's approval, or
    * the rule (`user`: remembered by the member; `team`: the Workspace's allow rule).
+   * `source: "my_files"`: files a member added from their My files (KOBE-1206).
    */
   "project.committed": event("team", {
     projectId: id,
@@ -277,7 +288,7 @@ export const THREADS_EVENTS = {
     authorKind: z.enum(PROJECT_COMMIT_AUTHOR_KINDS),
     threadId: id.optional(),
     runId: id.optional(),
-    source: z.enum(["proposal"]).optional(),
+    source: z.enum(["proposal", "my_files"]).optional(),
     proposalId: id.optional(),
     approvalId: id.optional(),
     ruleId: id.optional(),

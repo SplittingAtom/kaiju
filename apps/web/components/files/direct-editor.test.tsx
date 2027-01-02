@@ -4,7 +4,7 @@
  * (ac-1); a file that moved on offers Compare, Save as a copy or Replace, and the member's text is
  * never lost (ac-2); nothing says checkout, commit or update (ac-3).
  */
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -427,6 +427,114 @@ describe("the file is gone and there is unsaved text", () => {
   });
 });
 
+/** KOBE-1205: what the re-review of KOBE-1203 found in tabs whose file is gone, and in Save As. */
+describe("Save in a tab whose file is gone", () => {
+  const BOOK = JSON.stringify({
+    nbformat: 4,
+    nbformat_minor: 5,
+    metadata: {},
+    cells: [
+      {
+        cell_type: "code",
+        id: "c1",
+        metadata: {},
+        execution_count: null,
+        source: "x = 1",
+        outputs: [],
+      },
+    ],
+  });
+  const cell = async () =>
+    must(EditorView.findFromDOM((await screen.findByLabelText("Code of cell 1")) as HTMLElement));
+  const text = (path: string) => new TextDecoder().decode(fake.workspaceFiles.get(path));
+
+  it("makes the file again: the button and Ctrl+S, in My files", async () => {
+    const { user } = await openPath("todo.md", "one\n");
+    await user.click(await button("Raw"));
+    type(await view("todo.md"), "mine\n");
+    await awayAndBack(user, () => fake.workspaceFiles.delete("todo.md"));
+    await screen.findByText(/todo\.md is no longer in your files/);
+    await user.click(await button("Save"));
+    await screen.findByText("Saved.");
+    expect(text("todo.md")).toBe("mine\n");
+    expect(screen.queryByText(/no longer in your files|changed since/)).toBeNull();
+
+    type(await view("todo.md"), "again\n");
+    await awayAndBack(user, () => fake.workspaceFiles.delete("todo.md"));
+    await screen.findByText(/todo\.md is no longer in your files/);
+    (await view("todo.md")).focus();
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(text("todo.md")).toBe("again\n"));
+  });
+
+  it("and in a notebook", async () => {
+    const { user } = await openPath("book.ipynb", BOOK);
+    type(await cell(), "x = 2");
+    await awayAndBack(user, () => fake.workspaceFiles.delete("book.ipynb"));
+    await screen.findByText(/book\.ipynb is no longer in your files/);
+    await user.click(await button("Save"));
+    await waitFor(() => expect(text("book.ipynb")).toContain("x = 2"));
+    await waitFor(() => expect(screen.queryByText(/no longer in your files/)).toBeNull());
+  });
+
+  it.each([
+    ["the editor", "todo.md", "one\n", async () => type(await view("todo.md"), "mine\n")],
+    ["a notebook", "book.ipynb", BOOK, async () => type(await cell(), "mine")],
+  ] as const)(
+    "a new file of that name is never replaced, and the choices stay: %s",
+    async (_, path, start, change) => {
+      const { user } = await openPath(path, start);
+      if (path === "todo.md") await user.click(await button("Raw"));
+      await change();
+      await awayAndBack(user, () => fake.workspaceFiles.delete(path));
+      await screen.findByText(new RegExp(`${path} is no longer in your files`));
+      fake.workspaceFiles.set(path, enc("someone else's"));
+      await user.click(await button("Save"));
+      await screen.findByText(/a new file has its name now, so nothing was saved/i);
+      expect(text(path)).toBe("someone else's");
+      for (const dead of ["Keep mine", "Reload the file"])
+        expect(screen.queryByRole("button", { name: dead })).toBeNull();
+      await user.click(await button("Save as a copy"));
+      const copies = () => [...fake.workspaceFiles.keys()].filter((p) => p !== path);
+      await waitFor(() => expect(copies()).toHaveLength(1));
+      expect(text(must(copies()[0]))).toContain("mine");
+    },
+  );
+
+  it("what is typed while Save As runs goes along to the copy, in the editor and a notebook", async () => {
+    for (const [path, to, start, first, later, current] of [
+      ["todo.md", "copy.md", "one\n", "mine\n", "mine and more\n", view],
+      ["book.ipynb", "copy.ipynb", BOOK, "x = 2", "x = 3", cell],
+    ] as const) {
+      const { user } = await openPath(path, start);
+      if (path === "todo.md") await user.click(await button("Raw"));
+      type(await current(path), first);
+      await user.click(await button("Save As"));
+      const form = within(await screen.findByRole("dialog", { name: "Save as" }));
+      await user.clear(form.getByRole("textbox"));
+      await user.type(form.getByRole("textbox"), to);
+      let release = () => {};
+      const waiting = new Promise<void>((done) => (release = done));
+      const real = fake.fetch.bind(fake);
+      const held = vi.spyOn(fake, "fetch").mockImplementation(async (input, init) => {
+        if (init?.method === "PUT") await waiting;
+        return real(input, init);
+      });
+      await user.click(form.getByRole("button", { name: "Save copy" }));
+      type(await current(path), later);
+      release();
+      await waitFor(() => expect(text(to)).toContain(first.trim()));
+      held.mockRestore();
+      await screen.findByText("Unsaved changes.");
+      expect((await current(to)).state.doc.toString()).toBe(later);
+      await user.click(await button("Save"));
+      await waitFor(() => expect(text(to)).toContain(later.trim()));
+      expect(text(path)).toBe(start);
+      cleanup();
+    }
+  });
+});
+
 describe("Save As into a project that is not in the member's files", () => {
   async function saveAs(to: string) {
     notMounted = true;
@@ -514,5 +622,82 @@ describe("the project now reviews changes", () => {
     expect(within(bar).queryByRole("button", { name: /^Check out/ })).toBeNull();
     await user.click(await button("Raw"));
     expect((await view("plan.md")).state.readOnly).toBe(false);
+  });
+});
+
+/** KOBE-1206: a Move over a file that has unsaved text in a tab of its own. */
+describe("a file moved onto one that is open with unsaved text", () => {
+  async function drop(from: HTMLElement, to: HTMLElement) {
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      files: [],
+      items: [],
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (k: string, v: string) => void data.set(k, v),
+      getData: (k: string) => data.get(k) ?? "",
+      effectAllowed: "all",
+      dropEffect: "none",
+    };
+    fireEvent.dragStart(from, { dataTransfer });
+    fireEvent.dragOver(to, { dataTransfer });
+    fireEvent.drop(to, { dataTransfer });
+    fireEvent.dragEnd(from, { dataTransfer });
+  }
+
+  /** The editor of the tab on screen; the other tab's stays mounted. */
+  const shown = () =>
+    waitFor(() => {
+      const seen = screen
+        .queryAllByLabelText("Edit plan.md")
+        .filter((el) => el.closest("[hidden]") === null);
+      expect(seen).toHaveLength(1);
+      return must(EditorView.findFromDOM(seen[0] as HTMLElement));
+    });
+
+  it.each([
+    ["overwrites it", "theirs\n"],
+    ["has the same contents", "one\n"],
+  ])("keeps both texts when it %s", async (how, theirs) => {
+    fake.workspaceDirs.add("projects").add("projects/notes");
+    fake.workspaceFiles.set(`${ROOT}plan.md`, enc(theirs));
+    const { user } = await openPath("plan.md", "one\n");
+    await user.click(await button("Raw"));
+    type(await shown(), "my text\n");
+    const projects = within(await screen.findByRole("tree", { name: "Projects" }));
+    const notes = await projects.findByRole("treeitem", { name: "Notes" });
+    await user.click(notes);
+    await user.click(await projects.findByRole("treeitem", { name: "plan.md" }));
+    await screen.findByRole("region", { name: "Project Notes" });
+    await user.click(await button("Raw"));
+    type(await shown(), "project text\n");
+
+    const mine = within(screen.getByRole("tree", { name: "My files" }));
+    await drop(mine.getByRole("treeitem", { name: "plan.md" }), notes);
+    const dialog = within(await screen.findByRole("dialog", { name: "Add plan.md to Notes" }));
+    await dialog.findByText("1 file.");
+    if (how === "overwrites it") {
+      await user.click(dialog.getByRole("radio", { name: "Overwrite" }));
+    }
+    await user.click(dialog.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(fake.workspaceFiles.has("plan.md")).toBe(false));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const tabs = await screen.findAllByRole("tab", { name: /plan\.md/ });
+    expect(tabs).toHaveLength(2);
+    const texts: string[] = [];
+    for (const tab of tabs) {
+      await user.click(tab);
+      texts.push((await shown()).state.doc.toString());
+    }
+    expect(texts.sort()).toEqual(["my text\n", "project text\n"]);
+    await user.click(must(tabs[0]));
+    expect(await screen.findByText(/plan\.md is no longer in your files/)).toBeTruthy();
+    expect(live("plan.md")).toBe("one\n");
+    await user.click(await button("Save it again"));
+    await waitFor(() =>
+      expect(new TextDecoder().decode(fake.workspaceFiles.get("plan.md"))).toBe("my text\n"),
+    );
   });
 });

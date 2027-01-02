@@ -297,3 +297,14 @@ export function move(b: TestBrowser, from: string, to: string) {
 export function remove(b: TestBrowser, path: string) {
   return b.request("DELETE", `/v1/workspace/files?${new URLSearchParams({ path }).toString()}`);
 }
+
+type FolderToShare = { readonly path: string; readonly name?: string; readonly kind?: string };
+/** What the preview of Promote and Share tells, which goes with the request (KOBE-1206). */
+export async function told(b: TestBrowser, { path, kind }: FolderToShare): Promise<string> {
+  const query = new URLSearchParams({ path, ...(kind === undefined ? {} : { kind }) });
+  const res = await b.get(`/v1/projects/from-folder/preview?${query.toString()}`);
+  return (res.json as { files_sha256?: string } | undefined)?.files_sha256 ?? "0".repeat(64);
+}
+/** Promotes or shares a folder of My files as the dialogs do: after its preview. */
+export const shareTold = async (b: TestBrowser, body: FolderToShare) =>
+  b.post("/v1/projects/from-folder", { ...body, files_sha256: await told(b, body) });

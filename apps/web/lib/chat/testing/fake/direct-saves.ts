@@ -4,10 +4,12 @@
  * `projects/<slug>/`, as the member's own view of them is.
  */
 import type {
+  AddFromMyFilesRequest,
   ProjectFile,
   ProjectSaveChange,
   ProjectSaveConflictItem,
   ProjectSaveResponse,
+  TakenName,
 } from "@kaiju/protocol";
 import { sha256Hex } from "../../../files/editor";
 import type { FakeCore } from "./core";
@@ -19,12 +21,18 @@ export interface FakeDirectProject {
   seq: number;
   /** Each `/save` that went through: one version. */
   readonly versions: (readonly ProjectSaveChange[])[];
+  /** Each drop of My files that went through: one version. */
+  readonly added: AddFromMyFilesRequest[];
   readonly uploads: Map<string, Uint8Array>;
   /** Renames others made: what a conflict on the old name says. */
   readonly movedTo: Map<string, string>;
   /** The next saves answer these instead, in order. */
   readonly refusals: Response[];
 }
+
+/** Names the files a preview told of (the server's hash of their paths). */
+export const filesHash = (paths: readonly string[]): Promise<string> =>
+  sha256Hex(new TextEncoder().encode(JSON.stringify([...paths].sort())));
 
 const root = (d: FakeDirectProject) => `projects/${d.slug}/`;
 
@@ -140,6 +148,81 @@ async function files(k: FakeCore, id: string, d: FakeDirectProject): Promise<Res
   return json(200, { files: list });
 }
 
+/**
+ * Files of My files added as one version (KOBE-1206), or 409 with the taken names; `preview` only
+ * tells. Names are compared as they are: capitals and accents are the server's own tests.
+ */
+async function addFromMyFiles(
+  k: FakeCore,
+  d: FakeDirectProject,
+  asked: AddFromMyFilesRequest,
+  preview: boolean,
+): Promise<Response> {
+  if (!preview) await k.saveGate;
+  const refusal = d.refusals.shift();
+  if (refusal) return refusal;
+  const now = held(k, d);
+  const at = (name: string) => (asked.folder === undefined ? name : `${asked.folder}/${name}`);
+  const sources = asked.paths.flatMap((path) =>
+    [...k.workspaceFiles.keys()]
+      .filter((f) => f === path || f.startsWith(`${path}/`))
+      .map((source) => ({ source, path: at(source.slice(path.lastIndexOf("/") + 1)) })),
+  );
+  if (sources.length === 0) return error(404, "source_missing", "It is not in My files.");
+  const files = await filesHash(sources.map((s) => s.source));
+  if (!preview && asked.files_sha256 !== files) {
+    return error(409, "files_changed", "Files were added or removed since you looked.");
+  }
+  const taken: TakenName[] = [];
+  const placed: { source: string; path: string }[] = [];
+  for (const { source, path } of sources) {
+    const choice = (asked.choices ?? []).find((c) => c.source === source);
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
+    const to = choice !== undefined && "name" in choice ? folder + choice.name : path;
+    const there = now.get(to);
+    const sha256 = there && (await sha256Hex(there));
+    const same = sha256 === (await sha256Hex(k.workspaceFiles.get(source) ?? new Uint8Array()));
+    const agreed =
+      choice !== undefined && "overwrite_sha256" in choice && choice.overwrite_sha256 === sha256;
+    if (sha256 === undefined || same || agreed) {
+      placed.push({ source, path: to });
+      continue;
+    }
+    let n = 2;
+    const name = to.slice(folder.length);
+    const numbered = () => name.replace(/(\.[^.]*)?$/, (ext) => `-${n}${ext}`);
+    while (now.has(folder + numbered())) n += 1;
+    taken.push({ source, path: to, suggestion: numbered(), current_sha256: sha256 });
+  }
+  if (preview) {
+    const hidden = sources.map((s) => s.path).filter((p) => /(^|\/)\./.test(p));
+    return json(200, {
+      files: sources.length,
+      files_sha256: files,
+      hidden,
+      hidden_count: hidden.length,
+      taken,
+      may_move: !k.legalHold,
+    });
+  }
+  if (taken.length > 0) {
+    return json(409, { code: "names_taken", message: "Names are taken already.", taken });
+  }
+  if (asked.mode === "move" && k.legalHold) {
+    return error(409, "legal_hold", "Your files are under a legal hold.");
+  }
+  for (const { source, path } of placed) {
+    k.workspaceFiles.set(root(d) + path, k.workspaceFiles.get(source) ?? new Uint8Array());
+    for (let at = path.lastIndexOf("/"); at > 0; at = path.lastIndexOf("/", at - 1)) {
+      k.workspaceDirs.add(root(d) + path.slice(0, at));
+    }
+    if (asked.mode === "move") k.workspaceFiles.delete(source);
+  }
+  d.added.push(asked);
+  d.seq += 1;
+  return json(200, { status: "saved", seq: d.seq, commit_id: uuid(11, d.seq), added: placed });
+}
+
 /** Answers for the projects made with `addDirectProject`; undefined for any other path. */
 export function directSavesArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   const [, area, id = "", action, ...rest] = req.url.pathname.split("/").filter(Boolean);
@@ -161,6 +244,10 @@ export function directSavesArea(k: FakeCore, req: FakeRequest): FakeAnswer {
         size_bytes: bytes.length,
       });
     })();
+  }
+  if (action === "add-from-my-files" && req.method === "POST") {
+    const asked = req.body as unknown as AddFromMyFilesRequest;
+    return addFromMyFiles(k, d, asked, rest[0] === "preview");
   }
   if (action === "save" && req.method === "POST") {
     return save(k, d, (req.body as unknown as { changes: ProjectSaveChange[] }).changes);
